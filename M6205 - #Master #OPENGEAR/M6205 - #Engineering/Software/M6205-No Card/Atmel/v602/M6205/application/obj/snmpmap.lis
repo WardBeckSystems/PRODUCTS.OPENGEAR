@@ -1,0 +1,875 @@
+                        .module snmpmap.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GATMEL\M6205\zeuslib\framework\snmpmap.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GATMEL\M6205\zeuslib\framework\snmpmap.c
+ 0000           _mibOids:
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\M62053GATMEL\M6205\zeuslib\framework\snmpmap.c
+ 0002                   .dbstruct 0 4 sNamedOid
+ 0002                   .dbfield 0 oid i
+ 0002                   .dbfield 2 name pkc
+ 0002                   .dbend
+ 0002                   .dbsym s mibOids _mibOids pkS[sNamedOid]
+ 0002           _mibCount:
+ 0002                   .blkb 2
+                        .area idata
+ 0002 0000              .word 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile C:\Ali\Projects\M62053GATMEL\M6205\zeuslib\framework\snmpmap.c
+ 0004                   .dbsym s mibCount _mibCount i
+ 0004           _trapOids:
+ 0004                   .blkb 2
+                        .area idata
+ 0004 0000              .word 0
+                        .area data(ram, con, rel)
+ 0006                   .dbfile C:\Ali\Projects\M62053GATMEL\M6205\zeuslib\framework\snmpmap.c
+ 0006                   .dbsym s trapOids _trapOids pkS[sNamedOid]
+ 0006           _trapCount:
+ 0006                   .blkb 2
+                        .area idata
+ 0006 0000              .word 0
+                        .area data(ram, con, rel)
+ 0008                   .dbfile C:\Ali\Projects\M62053GATMEL\M6205\zeuslib\framework\snmpmap.c
+ 0008                   .dbsym s trapCount _trapCount i
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GATMEL\M6205\zeuslib\framework\snmpmap.c
+ 0000                   .dbfunc e initSnmpMap _initSnmpMap fV
+ 0000           ;     pTrapCount -> y+2
+ 0000           ;      pTrapOids -> y+0
+ 0000           ;      pMibCount -> R18,R19
+ 0000           ;       pMibOids -> R16,R17
+                        .even
+ 0000           _initSnmpMap::
+ 0000                   .dbline -1
+ 0000                   .dbline 87
+ 0000           ; // Filename: snmpmap.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:53 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Handles OGP messages relating to SNMP structure.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include <stdio.h>
+ 0000           ; #include <string.h>
+ 0000           ; 
+ 0000           ; #include "common/binio.h"
+ 0000           ; #include "common/ogp.h"
+ 0000           ; #include "common/product.h"
+ 0000           ; 
+ 0000           ; #include "framework/snmpmap.h"
+ 0000           ; 
+ 0000           ; // defines the structure of the response messages
+ 0000           ; // MIBBASEOID and TRAPBASEOID
+ 0000           ; #define MBASE_RC_OFFSET     0
+ 0000           ; #define MBASE_LEN_OFFSET    1
+ 0000           ; #define MBASE_NAME_OFFSET   2
+ 0000           ; 
+ 0000           ; // MIB_OBJOID and MIB_TRAPOID
+ 0000           ; #define MIB_RC_OFFSET      0
+ 0000           ; #define MIB_OID_OFFSET     1
+ 0000           ; #define MIB_LEN_OFFSET     3
+ 0000           ; #define MIB_NAME_OFFSET    4
+ 0000           ; #define MIB_MSG_LEN        64
+ 0000           ; 
+ 0000           ; // required length for each request type
+ 0000           ; #define MBASE_REQ_LEN      1  // get the base MIB object
+ 0000           ; #define MIB_REQ_LEN        3  // get MIB for parameter
+ 0000           ; 
+ 0000           ; // array of params with their SNMP OIDs
+ 0000           ; static NamedOid *mibOids = NULL;
+ 0000           ; static uint16    mibCount = 0;
+ 0000           ; 
+ 0000           ; // array of params with their TRAP OIDs
+ 0000           ; static NamedOid *trapOids = NULL;
+ 0000           ; static uint16    trapCount = 0;
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  initialize the SNMP data structures
+ 0000           ;  *  so they are available for remote access
+ 0000           ;  */
+ 0000           ; void initSnmpMap(NamedOid*   pMibOids,
+ 0000           ;                  uint16      pMibCount,
+ 0000           ;                  NamedOid*   pTrapOids,
+ 0000           ;                  uint16      pTrapCount)
+ 0000           ; {
+ 0000                   .dbline 88
+ 0000           ;    mibOids   = pMibOids;
+ 0000 10930100          sts _mibOids+1,R17
+ 0004 00930000          sts _mibOids,R16
+ 0008                   .dbline 89
+ 0008           ;    mibCount  = pMibCount;
+ 0008 30930300          sts _mibCount+1,R19
+ 000C 20930200          sts _mibCount,R18
+ 0010                   .dbline 90
+ 0010           ;    trapOids  = pTrapOids;
+ 0010 0880              ldd R0,y+0
+ 0012 1980              ldd R1,y+1
+ 0014 10920500          sts _trapOids+1,R1
+ 0018 00920400          sts _trapOids,R0
+ 001C                   .dbline 91
+ 001C           ;    trapCount = pTrapCount;
+ 001C 0A80              ldd R0,y+2
+ 001E 1B80              ldd R1,y+3
+ 0020 10920700          sts _trapCount+1,R1
+ 0024 00920600          sts _trapCount,R0
+ 0028                   .dbline 93
+ 0028           ; 
+ 0028           ;    if (mibOids == NULL)
+ 0028 0030              cpi R16,0
+ 002A 0107              cpc R16,R17
+ 002C 31F4              brne L2
+ 002E           X0:
+ 002E                   .dbline 94
+ 002E           ;       mibCount = 0;
+ 002E 2224              clr R2
+ 0030 3324              clr R3
+ 0032 30920300          sts _mibCount+1,R3
+ 0036 20920200          sts _mibCount,R2
+ 003A           L2:
+ 003A                   .dbline 96
+ 003A           ; 
+ 003A           ;    if (trapOids == NULL)
+ 003A 20900400          lds R2,_trapOids
+ 003E 30900500          lds R3,_trapOids+1
+ 0042 2220              tst R2
+ 0044 41F4              brne L4
+ 0046 3320              tst R3
+ 0048 31F4              brne L4
+ 004A           X1:
+ 004A                   .dbline 97
+ 004A           ;       trapCount = 0;
+ 004A 2224              clr R2
+ 004C 3324              clr R3
+ 004E 30920700          sts _trapCount+1,R3
+ 0052 20920600          sts _trapCount,R2
+ 0056           L4:
+ 0056                   .dbline -2
+ 0056           L1:
+ 0056                   .dbline 0 ; func end
+ 0056 0895              ret
+ 0058                   .dbsym l pTrapCount 2 i
+ 0058                   .dbsym l pTrapOids 0 pkS[sNamedOid]
+ 0058                   .dbsym r pMibCount 18 i
+ 0058                   .dbsym r pMibOids 16 pkS[sNamedOid]
+ 0058                   .dbend
+ 0058                   .dbfunc s useUnused _useUnused fV
+ 0058           ;           data -> R2,R3
+ 0058           ;            len -> R1
+ 0058           ;           dest -> R0
+                        .even
+ 0058           _useUnused:
+ 0058                   .dbline -1
+ 0058                   .dbline 104
+ 0058           ; }
+ 0058           ; 
+ 0058           ; /**
+ 0058           ;  *  hide the compiler warnings
+ 0058           ;  */
+ 0058           ; static void useUnused(uint8 dest, uint8 len, uint8* data)
+ 0058           ; {
+ 0058                   .dbline -2
+ 0058           L6:
+ 0058                   .dbline 0 ; func end
+ 0058 0895              ret
+ 005A                   .dbsym l data 4 pc
+ 005A                   .dbsym l len 2 c
+ 005A                   .dbsym l dest 0 c
+ 005A                   .dbend
+ 005A                   .dbfunc e rxGetMibBaseOid2 _rxGetMibBaseOid2 fV
+ 005A           ;           data -> y+12
+ 005A           ;            len -> y+10
+ 005A           ;            msg -> R20
+ 005A           ;           dest -> R10
+ 005A           ;         source -> R12
+                        .even
+ 005A           _rxGetMibBaseOid2::
+ 005A 0E940000          xcall push_xgset303C
+ 005E A22E              mov R10,R18
+ 0060 C02E              mov R12,R16
+ 0062 2297              sbiw R28,2
+ 0064 4885              ldd R20,y+8
+ 0066                   .dbline -1
+ 0066                   .dbline 114
+ 0066           ; }
+ 0066           ; 
+ 0066           ; /**
+ 0066           ;  *  handle the OGP_GET_SNMP_MIBBASE message
+ 0066           ;  *  sends a response containing the base OID for the MIB
+ 0066           ;  */
+ 0066           ; //Ali-Add Test Start
+ 0066           ; void rxGetMibBaseOid2(uint8 source, uint8 dest, uint8 msg, uint16 len,
+ 0066           ;                      unsigned char *data)
+ 0066           ; {
+ 0066                   .dbline 115
+ 0066           ;    cprintf("OGP_GET_SNMP_BASE\n");
+ 0066 00E0              ldi R16,<L8
+ 0068 10E0              ldi R17,>L8
+ 006A 0E940000          xcall _cprintf
+ 006E                   .dbline 116
+ 006E           ;    cprintf("source = %X\n", source);
+ 006E 2C2D              mov R18,R12
+ 0070 3327              clr R19
+ 0072 00E0              ldi R16,<L9
+ 0074 10E0              ldi R17,>L9
+ 0076 0E940000          xcall _cprintf
+ 007A                   .dbline 117
+ 007A           ;    cprintf("dest = %X\n", dest);
+ 007A 2A2D              mov R18,R10
+ 007C 3327              clr R19
+ 007E 00E0              ldi R16,<L10
+ 0080 10E0              ldi R17,>L10
+ 0082 0E940000          xcall _cprintf
+ 0086                   .dbline 118
+ 0086           ;    cprintf("msg = %X\n", msg);
+ 0086 242F              mov R18,R20
+ 0088 3327              clr R19
+ 008A 00E0              ldi R16,<L11
+ 008C 10E0              ldi R17,>L11
+ 008E 0E940000          xcall _cprintf
+ 0092                   .dbline 120
+ 0092           ;    
+ 0092           ;    ogpSendErrorMessage(source, msg | OGP_RESPONSE, OGP_UNSUPPORTED); 
+ 0092 81E0              ldi R24,1
+ 0094 8883              std y+0,R24
+ 0096 242F              mov R18,R20
+ 0098 2068              ori R18,128
+ 009A 0C2D              mov R16,R12
+ 009C 0E940000          xcall _ogpSendErrorMessage
+ 00A0                   .dbline 121
+ 00A0           ;    useUnused(dest, len, data);
+ 00A0 0C84              ldd R0,y+12
+ 00A2 1D84              ldd R1,y+13
+ 00A4 1982              std y+1,R1
+ 00A6 0882              std y+0,R0
+ 00A8 2A85              ldd R18,y+10
+ 00AA 0A2D              mov R16,R10
+ 00AC D5DF              xcall _useUnused
+ 00AE                   .dbline -2
+ 00AE           L7:
+ 00AE                   .dbline 0 ; func end
+ 00AE 2296              adiw R28,2
+ 00B0 0C940000          xjmp pop_xgset303C
+ 00B4                   .dbsym l data 12 pc
+ 00B4                   .dbsym l len 10 i
+ 00B4                   .dbsym r msg 20 c
+ 00B4                   .dbsym r dest 10 c
+ 00B4                   .dbsym r source 12 c
+ 00B4                   .dbend
+ 00B4                   .dbfunc e sendMibBaseOid _sendMibBaseOid fV
+ 00B4           ;         oidstr -> R10,R11
+ 00B4           ;           dlen -> R10
+ 00B4           ;         buffer -> y+5
+                        .even
+ 00B4           _sendMibBaseOid::
+ 00B4 AA92              st -y,R10
+ 00B6 EF97              sbiw R28,63
+ 00B8 2697              sbiw R28,6  ; offset = 69
+ 00BA                   .dbline -1
+ 00BA                   .dbline 125
+ 00BA           ; }
+ 00BA           ; 
+ 00BA           ; void sendMibBaseOid(void)
+ 00BA           ; {
+ 00BA                   .dbline 127
+ 00BA           ;    char  buffer[MIB_MSG_LEN];
+ 00BA           ;    char* oidstr = getMibBaseOid(&buffer[MBASE_NAME_OFFSET]);
+ 00BA 8E01              movw R16,R28
+ 00BC 095F              subi R16,249  ; offset = 7
+ 00BE 1F4F              sbci R17,255
+ 00C0 0E940000          xcall _getMibBaseOid
+ 00C4                   .dbline 128
+ 00C4           ;    uint8 dlen   = strlen(oidstr) + 1;
+ 00C4 0E940000          xcall _strlen
+ 00C8 C801              movw R24,R16
+ 00CA 0196              adiw R24,1
+ 00CC A82E              mov R10,R24
+ 00CE                   .dbline 130
+ 00CE           ; 
+ 00CE           ;    buffer[MBASE_LEN_OFFSET] = dlen;
+ 00CE AE82              std y+6,R10
+ 00D0                   .dbline 131
+ 00D0           ;    ogpSendReply(0x00, 0x56, MBASE_NAME_OFFSET + dlen, buffer, OGP_OK);
+ 00D0 2224              clr R2
+ 00D2 2C82              std y+4,R2
+ 00D4 CE01              movw R24,R28
+ 00D6 0596              adiw R24,5
+ 00D8 9B83              std y+3,R25
+ 00DA 8A83              std y+2,R24
+ 00DC 8A2D              mov R24,R10
+ 00DE 9927              clr R25
+ 00E0 0296              adiw R24,2
+ 00E2 9983              std y+1,R25
+ 00E4 8883              std y+0,R24
+ 00E6 26E5              ldi R18,86
+ 00E8 0027              clr R16
+ 00EA 0E940000          xcall _ogpSendReply
+ 00EE                   .dbline -2
+ 00EE           L12:
+ 00EE                   .dbline 0 ; func end
+ 00EE EF96              adiw R28,63
+ 00F0 2696              adiw R28,6  ; offset = 69
+ 00F2 A990              ld R10,y+
+ 00F4 0895              ret
+ 00F6                   .dbsym r oidstr 10 pc
+ 00F6                   .dbsym r dlen 10 c
+ 00F6                   .dbsym l buffer 5 A[64:64]c
+ 00F6                   .dbend
+ 00F6                   .dbfunc e rxGetMibBaseOid _rxGetMibBaseOid fV
+ 00F6           ;         oidstr -> R14,R15
+ 00F6           ;           dlen -> R14
+ 00F6           ;         buffer -> y+5
+ 00F6           ;           data -> y+79
+ 00F6           ;            len -> y+77
+ 00F6           ;            msg -> y+75
+ 00F6           ;           dest -> R10
+ 00F6           ;         source -> R12
+                        .even
+ 00F6           _rxGetMibBaseOid::
+ 00F6 0E940000          xcall push_xgset00FC
+ 00FA A22E              mov R10,R18
+ 00FC C02E              mov R12,R16
+ 00FE EF97              sbiw R28,63
+ 0100 2697              sbiw R28,6  ; offset = 69
+ 0102                   .dbline -1
+ 0102                   .dbline 136
+ 0102           ; }
+ 0102           ; //Ali-Add Test End
+ 0102           ; void rxGetMibBaseOid(uint8 source, uint8 dest, uint8 msg, uint16 len,
+ 0102           ;                      unsigned char *data)
+ 0102           ; {
+ 0102                   .dbline 138
+ 0102           ;    char  buffer[MIB_MSG_LEN];
+ 0102           ;    char* oidstr = getMibBaseOid(&buffer[MBASE_NAME_OFFSET]);
+ 0102 8E01              movw R16,R28
+ 0104 095F              subi R16,249  ; offset = 7
+ 0106 1F4F              sbci R17,255
+ 0108 0E940000          xcall _getMibBaseOid
+ 010C                   .dbline 139
+ 010C           ;    uint8 dlen   = strlen(oidstr) + 1;
+ 010C 0E940000          xcall _strlen
+ 0110 C801              movw R24,R16
+ 0112 0196              adiw R24,1
+ 0114 E82E              mov R14,R24
+ 0116                   .dbline 141
+ 0116           ; 
+ 0116           ;    buffer[MBASE_LEN_OFFSET] = dlen;
+ 0116 EE82              std y+6,R14
+ 0118                   .dbline 142
+ 0118           ;    ogpSendReply(source, msg, MBASE_NAME_OFFSET + dlen, buffer, OGP_OK);
+ 0118 2224              clr R2
+ 011A 2C82              std y+4,R2
+ 011C CE01              movw R24,R28
+ 011E 0596              adiw R24,5
+ 0120 9B83              std y+3,R25
+ 0122 8A83              std y+2,R24
+ 0124 8E2D              mov R24,R14
+ 0126 9927              clr R25
+ 0128 0296              adiw R24,2
+ 012A 9983              std y+1,R25
+ 012C 8883              std y+0,R24
+ 012E FE01              movw R30,R28
+ 0130 E55B              subi R30,181  ; addi 75
+ 0132 FF4F              sbci R31,255
+ 0134 2081              ldd R18,z+0
+ 0136 0C2D              mov R16,R12
+ 0138 0E940000          xcall _ogpSendReply
+ 013C                   .dbline 143
+ 013C           ;    useUnused(dest, len, data);
+ 013C FE01              movw R30,R28
+ 013E E15B              subi R30,177  ; addi 79
+ 0140 FF4F              sbci R31,255
+ 0142 0080              ldd R0,z+0
+ 0144 1180              ldd R1,z+1
+ 0146 1982              std y+1,R1
+ 0148 0882              std y+0,R0
+ 014A FE01              movw R30,R28
+ 014C E35B              subi R30,179  ; addi 77
+ 014E FF4F              sbci R31,255
+ 0150 2081              ldd R18,z+0
+ 0152 0A2D              mov R16,R10
+ 0154 81DF              xcall _useUnused
+ 0156                   .dbline -2
+ 0156           L15:
+ 0156                   .dbline 0 ; func end
+ 0156 EF96              adiw R28,63
+ 0158 2696              adiw R28,6  ; offset = 69
+ 015A 0C940000          xjmp pop_xgset00FC
+ 015E                   .dbsym r oidstr 14 pc
+ 015E                   .dbsym r dlen 14 c
+ 015E                   .dbsym l buffer 5 A[64:64]c
+ 015E                   .dbsym l data 79 pc
+ 015E                   .dbsym l len 77 i
+ 015E                   .dbsym l msg 75 c
+ 015E                   .dbsym r dest 10 c
+ 015E                   .dbsym r source 12 c
+ 015E                   .dbend
+ 015E                   .dbfunc s findNamedOid _findNamedOid fi
+ 015E           ;             ix -> R20,R21
+ 015E           ;          count -> y+2
+ 015E           ;           oids -> R18,R19
+ 015E           ;            oid -> R16,R17
+                        .even
+ 015E           _findNamedOid:
+ 015E 4A93              st -y,R20
+ 0160 5A93              st -y,R21
+ 0162                   .dbline -1
+ 0162                   .dbline 151
+ 0162           ; }
+ 0162           ; 
+ 0162           ; /**
+ 0162           ;  *  find the index of the given oid in an array of NamedOids
+ 0162           ;  *  returns the index or count if not found
+ 0162           ;  */
+ 0162           ; static uint16 findNamedOid(ObjectID oid, NamedOid *oids, uint16 count)
+ 0162           ; {
+ 0162                   .dbline 153
+ 0162           ;    uint16 ix;
+ 0162           ;    for (ix = 0; ix < count; ix++)
+ 0162 4427              clr R20
+ 0164 5527              clr R21
+ 0166 0FC0              xjmp L22
+ 0168           L19:
+ 0168                   .dbline 154
+ 0168           ;    {
+ 0168                   .dbline 155
+ 0168           ;       if (oid == oids[ix].oid)
+ 0168 FA01              movw R30,R20
+ 016A EE0F              lsl R30
+ 016C FF1F              rol R31
+ 016E EE0F              lsl R30
+ 0170 FF1F              rol R31
+ 0172 E20F              add R30,R18
+ 0174 F31F              adc R31,R19
+ 0176 2790              elpm R2,Z+
+ 0178 3690              elpm R3,Z
+ 017A 0215              cp R16,R2
+ 017C 1305              cpc R17,R3
+ 017E 09F4              brne L23
+ 0180           X2:
+ 0180                   .dbline 156
+ 0180           ;          break;
+ 0180 07C0              xjmp L21
+ 0182           L23:
+ 0182                   .dbline 157
+ 0182           ;    }
+ 0182           L20:
+ 0182                   .dbline 153
+ 0182 4F5F              subi R20,255  ; offset = 1
+ 0184 5F4F              sbci R21,255
+ 0186           L22:
+ 0186                   .dbline 153
+ 0186 0A80              ldd R0,y+2
+ 0188 1B80              ldd R1,y+3
+ 018A 4015              cp R20,R0
+ 018C 5105              cpc R21,R1
+ 018E 60F3              brlo L19
+ 0190           X3:
+ 0190           L21:
+ 0190                   .dbline 158
+ 0190           ;    return ix;
+ 0190 8A01              movw R16,R20
+ 0192                   .dbline -2
+ 0192           L18:
+ 0192                   .dbline 0 ; func end
+ 0192 5991              ld R21,y+
+ 0194 4991              ld R20,y+
+ 0196 0895              ret
+ 0198                   .dbsym r ix 20 i
+ 0198                   .dbsym l count 2 i
+ 0198                   .dbsym r oids 18 pkS[sNamedOid]
+ 0198                   .dbsym r oid 16 i
+ 0198                   .dbend
+ 0198                   .dbfunc s rxGetSnmpOid _rxGetSnmpOid fV
+ 0198           ;         buffer -> y+5
+ 0198           ;           dlen -> R22,R23
+ 0198           ;           name -> R12,R13
+ 0198           ;          index -> R22,R23
+ 0198           ;            oid -> R14,R15
+ 0198           ;      numParams -> R20,R21
+ 0198           ;         params -> R12,R13
+ 0198           ;           data -> R10,R11
+ 0198           ;            len -> y+83
+ 0198           ;            msg -> y+81
+ 0198           ;         source -> y+79
+                        .even
+ 0198           _rxGetSnmpOid:
+ 0198 0E940000          xcall push_arg4
+ 019C 0E940000          xcall push_xgsetF0FC
+ 01A0 EF97              sbiw R28,63
+ 01A2 2697              sbiw R28,6  ; offset = 69
+ 01A4 FE01              movw R30,R28
+ 01A6 EB5A              subi R30,171  ; addi 85
+ 01A8 FF4F              sbci R31,255
+ 01AA A080              ldd R10,z+0
+ 01AC B180              ldd R11,z+1
+ 01AE FE01              movw R30,R28
+ 01B0 E95A              subi R30,169  ; addi 87
+ 01B2 FF4F              sbci R31,255
+ 01B4 C080              ldd R12,z+0
+ 01B6 D180              ldd R13,z+1
+ 01B8 FE01              movw R30,R28
+ 01BA E75A              subi R30,167  ; addi 89
+ 01BC FF4F              sbci R31,255
+ 01BE 4081              ldd R20,z+0
+ 01C0 5181              ldd R21,z+1
+ 01C2                   .dbline -1
+ 01C2                   .dbline 167
+ 01C2           ; }
+ 01C2           ; 
+ 01C2           ; /**
+ 01C2           ;  *  handle the OGP_GET_SNMP_OID and OGP_GET_TRAP_OID messages
+ 01C2           ;  *  sends a response containing the SNMP OID for a parameter
+ 01C2           ;  */
+ 01C2           ; static void rxGetSnmpOid(uint8 source, uint8 msg, uint16 len, uint8 *data,
+ 01C2           ;                          NamedOid *params, uint16 numParams)
+ 01C2           ; {
+ 01C2                   .dbline 169
+ 01C2           ;    // make sure request is long enough
+ 01C2           ;    if (len < MIB_REQ_LEN)
+ 01C2 FE01              movw R30,R28
+ 01C4 ED5A              subi R30,173  ; addi 83
+ 01C6 FF4F              sbci R31,255
+ 01C8 8081              ldd R24,z+0
+ 01CA 9181              ldd R25,z+1
+ 01CC 8330              cpi R24,3
+ 01CE E0E0              ldi R30,0
+ 01D0 9E07              cpc R25,R30
+ 01D2 70F4              brsh L26
+ 01D4           X4:
+ 01D4                   .dbline 170
+ 01D4           ;    {
+ 01D4                   .dbline 171
+ 01D4           ;       ogpSendErrorMessage(source, msg | OGP_RESPONSE, OGP_INVALID_LENGTH);
+ 01D4 82E0              ldi R24,2
+ 01D6 8883              std y+0,R24
+ 01D8 FE01              movw R30,R28
+ 01DA EF5A              subi R30,175  ; addi 81
+ 01DC FF4F              sbci R31,255
+ 01DE 2081              ldd R18,z+0
+ 01E0 2068              ori R18,128
+ 01E2 FE01              movw R30,R28
+ 01E4 E15B              subi R30,177  ; addi 79
+ 01E6 FF4F              sbci R31,255
+ 01E8 0081              ldd R16,z+0
+ 01EA 0E940000          xcall _ogpSendErrorMessage
+ 01EE                   .dbline 172
+ 01EE           ;    }
+ 01EE 52C0              xjmp L27
+ 01F0           L26:
+ 01F0                   .dbline 174
+ 01F0           ;    else
+ 01F0           ;    {
+ 01F0                   .dbline 175
+ 01F0           ;       uint16 oid = readUint(&data[MIB_OID_OFFSET]);
+ 01F0 8501              movw R16,R10
+ 01F2 0F5F              subi R16,255  ; offset = 1
+ 01F4 1F4F              sbci R17,255
+ 01F6 0E940000          xcall _readUint
+ 01FA 7801              movw R14,R16
+ 01FC                   .dbline 176
+ 01FC           ;       uint16 index = findNamedOid(oid, params, numParams);
+ 01FC 5983              std y+1,R21
+ 01FE 4883              std y+0,R20
+ 0200 9601              movw R18,R12
+ 0202 ADDF              xcall _findNamedOid
+ 0204 B801              movw R22,R16
+ 0206                   .dbline 179
+ 0206           ; 
+ 0206           ;         // return error message if not found
+ 0206           ;       if (index >= numParams)
+ 0206 0417              cp R16,R20
+ 0208 1507              cpc R17,R21
+ 020A 98F0              brlo L28
+ 020C           X5:
+ 020C                   .dbline 180
+ 020C           ;       {
+ 020C                   .dbline 181
+ 020C           ;                ogpSendReply(source, msg, 3, data, OGP_PARAM_NOTFOUND);
+ 020C 81E1              ldi R24,17
+ 020E 8C83              std y+4,R24
+ 0210 BB82              std y+3,R11
+ 0212 AA82              std y+2,R10
+ 0214 83E0              ldi R24,3
+ 0216 90E0              ldi R25,0
+ 0218 9983              std y+1,R25
+ 021A 8883              std y+0,R24
+ 021C FE01              movw R30,R28
+ 021E EF5A              subi R30,175  ; addi 81
+ 0220 FF4F              sbci R31,255
+ 0222 2081              ldd R18,z+0
+ 0224 FE01              movw R30,R28
+ 0226 E15B              subi R30,177  ; addi 79
+ 0228 FF4F              sbci R31,255
+ 022A 0081              ldd R16,z+0
+ 022C 0E940000          xcall _ogpSendReply
+ 0230                   .dbline 182
+ 0230           ;       }
+ 0230 31C0              xjmp L29
+ 0232           L28:
+ 0232                   .dbline 186
+ 0232           ; 
+ 0232           ;       // otherwise fill in the struct and return OK
+ 0232           ;       else
+ 0232           ;       {
+ 0232                   .dbline 188
+ 0232           ;          char buffer[MIB_MSG_LEN];
+ 0232           ;          const char* name = params[index].name;
+ 0232 FB01              movw R30,R22
+ 0234 EE0F              lsl R30
+ 0236 FF1F              rol R31
+ 0238 EE0F              lsl R30
+ 023A FF1F              rol R31
+ 023C EC0D              add R30,R12
+ 023E FD1D              adc R31,R13
+ 0240 3296              adiw R30,2
+ 0242 C790              elpm R12,Z+
+ 0244 D690              elpm R13,Z
+ 0246                   .dbline 189
+ 0246           ;          int dlen = cstrlen(name) + 1;
+ 0246 8601              movw R16,R12
+ 0248 0E940000          xcall _cstrlen
+ 024C B801              movw R22,R16
+ 024E 6F5F              subi R22,255  ; offset = 1
+ 0250 7F4F              sbci R23,255
+ 0252                   .dbline 191
+ 0252           ; 
+ 0252           ;          writeUint(oid, &buffer[MIB_OID_OFFSET]);
+ 0252 9E01              movw R18,R28
+ 0254 2A5F              subi R18,250  ; offset = 6
+ 0256 3F4F              sbci R19,255
+ 0258 8701              movw R16,R14
+ 025A 0E940000          xcall _writeUint
+ 025E                   .dbline 192
+ 025E           ;          buffer[MIB_LEN_OFFSET] = dlen;
+ 025E 6887              std y+8,R22
+ 0260                   .dbline 193
+ 0260           ;          cstrcpy(&buffer[MIB_NAME_OFFSET], name);
+ 0260 9601              movw R18,R12
+ 0262 8E01              movw R16,R28
+ 0264 075F              subi R16,247  ; offset = 9
+ 0266 1F4F              sbci R17,255
+ 0268 0E940000          xcall _cstrcpy
+ 026C                   .dbline 195
+ 026C           ; 
+ 026C           ;          ogpSendReply(source, msg, MIB_NAME_OFFSET + dlen, buffer, OGP_OK);
+ 026C 2224              clr R2
+ 026E 2C82              std y+4,R2
+ 0270 CE01              movw R24,R28
+ 0272 0596              adiw R24,5
+ 0274 9B83              std y+3,R25
+ 0276 8A83              std y+2,R24
+ 0278 CB01              movw R24,R22
+ 027A 0496              adiw R24,4
+ 027C 9983              std y+1,R25
+ 027E 8883              std y+0,R24
+ 0280 FE01              movw R30,R28
+ 0282 EF5A              subi R30,175  ; addi 81
+ 0284 FF4F              sbci R31,255
+ 0286 2081              ldd R18,z+0
+ 0288 FE01              movw R30,R28
+ 028A E15B              subi R30,177  ; addi 79
+ 028C FF4F              sbci R31,255
+ 028E 0081              ldd R16,z+0
+ 0290 0E940000          xcall _ogpSendReply
+ 0294                   .dbline 196
+ 0294           ;       }
+ 0294           L29:
+ 0294                   .dbline 197
+ 0294           ;    }
+ 0294           L27:
+ 0294                   .dbline -2
+ 0294           L25:
+ 0294                   .dbline 0 ; func end
+ 0294 EF96              adiw R28,63
+ 0296 2696              adiw R28,6  ; offset = 69
+ 0298 0E940000          xcall pop_xgsetF0FC
+ 029C 2496              adiw R28,4
+ 029E 0895              ret
+ 02A0                   .dbsym l buffer 5 A[64:64]c
+ 02A0                   .dbsym r dlen 22 I
+ 02A0                   .dbsym r name 12 pkc
+ 02A0                   .dbsym r index 22 i
+ 02A0                   .dbsym r oid 14 i
+ 02A0                   .dbsym r numParams 20 i
+ 02A0                   .dbsym r params 12 pkS[sNamedOid]
+ 02A0                   .dbsym r data 10 pc
+ 02A0                   .dbsym l len 83 i
+ 02A0                   .dbsym l msg 81 c
+ 02A0                   .dbsym l source 79 c
+ 02A0                   .dbend
+ 02A0                   .dbfunc e rxGetMibObject _rxGetMibObject fV
+ 02A0           ;           data -> y+14
+ 02A0           ;            len -> y+12
+ 02A0           ;            msg -> y+10
+ 02A0           ;           dest -> R20
+ 02A0           ;         source -> R10
+                        .even
+ 02A0           _rxGetMibObject::
+ 02A0 AA92              st -y,R10
+ 02A2 4A93              st -y,R20
+ 02A4 422F              mov R20,R18
+ 02A6 A02E              mov R10,R16
+ 02A8 2897              sbiw R28,8
+ 02AA                   .dbline -1
+ 02AA                   .dbline 207
+ 02AA           ; }
+ 02AA           ; 
+ 02AA           ; /**
+ 02AA           ;  *  handle the OGP_GET_SNMP_OID message
+ 02AA           ;  *  sends a response containing the SNMP OID for a param,
+ 02AA           ;  *  relative to the base MIB OID.
+ 02AA           ;  */
+ 02AA           ; void rxGetMibObject(uint8 source, uint8 dest, uint8 msg, uint16 len,
+ 02AA           ;                     unsigned char *data)
+ 02AA           ; {
+ 02AA                   .dbline 208
+ 02AA           ;    rxGetSnmpOid(source, msg, len, data, mibOids, mibCount);
+ 02AA 20900200          lds R2,_mibCount
+ 02AE 30900300          lds R3,_mibCount+1
+ 02B2 3F82              std y+7,R3
+ 02B4 2E82              std y+6,R2
+ 02B6 20900000          lds R2,_mibOids
+ 02BA 30900100          lds R3,_mibOids+1
+ 02BE 3D82              std y+5,R3
+ 02C0 2C82              std y+4,R2
+ 02C2 0E84              ldd R0,y+14
+ 02C4 1F84              ldd R1,y+15
+ 02C6 1B82              std y+3,R1
+ 02C8 0A82              std y+2,R0
+ 02CA 0C84              ldd R0,y+12
+ 02CC 1D84              ldd R1,y+13
+ 02CE 1982              std y+1,R1
+ 02D0 0882              std y+0,R0
+ 02D2 2A85              ldd R18,y+10
+ 02D4 0A2D              mov R16,R10
+ 02D6 60DF              xcall _rxGetSnmpOid
+ 02D8                   .dbline 209
+ 02D8           ;    dest &= OGP_ADDRESS_MASK; // hide compiler warning
+ 02D8 4F73              andi R20,63
+ 02DA                   .dbline -2
+ 02DA           L33:
+ 02DA                   .dbline 0 ; func end
+ 02DA 2896              adiw R28,8
+ 02DC 4991              ld R20,y+
+ 02DE A990              ld R10,y+
+ 02E0 0895              ret
+ 02E2                   .dbsym l data 14 pc
+ 02E2                   .dbsym l len 12 i
+ 02E2                   .dbsym l msg 10 c
+ 02E2                   .dbsym r dest 20 c
+ 02E2                   .dbsym r source 10 c
+ 02E2                   .dbend
+ 02E2                   .dbfunc e rxGetTrapObject _rxGetTrapObject fV
+ 02E2           ;           data -> y+14
+ 02E2           ;            len -> y+12
+ 02E2           ;            msg -> y+10
+ 02E2           ;           dest -> R20
+ 02E2           ;         source -> R10
+                        .even
+ 02E2           _rxGetTrapObject::
+ 02E2 AA92              st -y,R10
+ 02E4 4A93              st -y,R20
+ 02E6 422F              mov R20,R18
+ 02E8 A02E              mov R10,R16
+ 02EA 2897              sbiw R28,8
+ 02EC                   .dbline -1
+ 02EC                   .dbline 219
+ 02EC           ; }
+ 02EC           ; 
+ 02EC           ; /**
+ 02EC           ;  *  handle the OGP_GET_TRAP_OID message
+ 02EC           ;  *  sends a response containing the trap OID for a param,
+ 02EC           ;  *  relative to the base MIB OID.
+ 02EC           ;  */
+ 02EC           ; void rxGetTrapObject(uint8 source, uint8 dest, uint8 msg, uint16 len,
+ 02EC           ;                      unsigned char *data)
+ 02EC           ; {
+ 02EC                   .dbline 220
+ 02EC           ;    rxGetSnmpOid(source, msg, len, data, trapOids, trapCount);
+ 02EC 20900600          lds R2,_trapCount
+ 02F0 30900700          lds R3,_trapCount+1
+ 02F4 3F82              std y+7,R3
+ 02F6 2E82              std y+6,R2
+ 02F8 20900400          lds R2,_trapOids
+ 02FC 30900500          lds R3,_trapOids+1
+ 0300 3D82              std y+5,R3
+ 0302 2C82              std y+4,R2
+ 0304 0E84              ldd R0,y+14
+ 0306 1F84              ldd R1,y+15
+ 0308 1B82              std y+3,R1
+ 030A 0A82              std y+2,R0
+ 030C 0C84              ldd R0,y+12
+ 030E 1D84              ldd R1,y+13
+ 0310 1982              std y+1,R1
+ 0312 0882              std y+0,R0
+ 0314 2A85              ldd R18,y+10
+ 0316 0A2D              mov R16,R10
+ 0318 3FDF              xcall _rxGetSnmpOid
+ 031A                   .dbline 221
+ 031A           ;    dest &= OGP_ADDRESS_MASK; // hide compiler warning
+ 031A 4F73              andi R20,63
+ 031C                   .dbline -2
+ 031C           L34:
+ 031C                   .dbline 0 ; func end
+ 031C 2896              adiw R28,8
+ 031E 4991              ld R20,y+
+ 0320 A990              ld R10,y+
+ 0322 0895              ret
+ 0324                   .dbsym l data 14 pc
+ 0324                   .dbsym l len 12 i
+ 0324                   .dbsym l msg 10 c
+ 0324                   .dbsym r dest 20 c
+ 0324                   .dbsym r source 10 c
+ 0324                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L11:
+ 0000 6D7367203D2025580A00      .byte 'm,'s,'g,32,61,32,37,'X,10,0
+ 000A           L10:
+ 000A 64657374203D2025580A00    .byte 'd,'e,'s,'t,32,61,32,37,'X,10,0
+ 0015           L9:
+ 0015 736F75726365203D2025580A00        .byte 's,'o,'u,'r,'c,'e,32,61,32,37,'X,10,0
+ 0022           L8:
+ 0022 4F47505F4745545F534E4D505F424153  .byte 'O,'G,'P,95,'G,'E,'T,95,'S,'N,'M,'P,95,'B,'A,'S
+ 0032 450A00            .byte 'E,10,0
+ 0035           ; }

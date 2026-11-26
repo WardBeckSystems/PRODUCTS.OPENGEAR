@@ -1,0 +1,393 @@
+                        .module util.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GATMEL\M6205\application\util.c
+ 0000                   .dbfunc e wait _wait fV
+ 0000           ;          delay -> R16,R17
+                        .even
+ 0000           _wait::
+ 0000                   .dbline -1
+ 0000                   .dbline 24
+ 0000           ; /*******************************************************************************
+ 0000           ;  * FILENAME:
+ 0000           ;  *    util.c
+ 0000           ;  *
+ 0000           ;  * PROJECT:
+ 0000           ;  *    M6205 3G
+ 0000           ;  *
+ 0000           ;  * FILE DESCRIPTION:
+ 0000           ;  *    This is a collection of utility functions.
+ 0000           ;  *
+ 0000           ;  * REVISION HISTORY:
+ 0000           ;  *    Glenn Greig (24 August 2010)
+ 0000           ;  *       Adapted from WBS source.
+ 0000           ;  ******************************************************************************/
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; #include <stdio.h>
+ 0000           ; #include "util.h"
+ 0000           ; #include "common/clock.h"
+ 0000           ; 
+ 0000           ; /** wait for a little while */
+ 0000           ; void wait(unsigned int delay)
+ 0000           ; {
+ 0000 03C0              xjmp L4
+ 0002           L3:
+ 0002                   .dbline 26
+ 0002           ;    while(delay)
+ 0002           ;    {
+ 0002                   .dbline 27
+ 0002           ;       WDR();
+ 0002 A895              wdr
+ 0004                   .dbline 28
+ 0004           ;       delay--;
+ 0004 0150              subi R16,1
+ 0006 1040              sbci R17,0
+ 0008                   .dbline 29
+ 0008           ;    }
+ 0008           L4:
+ 0008                   .dbline 25
+ 0008 0030              cpi R16,0
+ 000A 0107              cpc R16,R17
+ 000C D1F7              brne L3
+ 000E           X0:
+ 000E                   .dbline -2
+ 000E           L2:
+ 000E                   .dbline 0 ; func end
+ 000E 0895              ret
+ 0010                   .dbsym r delay 16 i
+ 0010                   .dbend
+ 0010                   .dbfunc e waitMillis _waitMillis fV
+ 0010           ;          start -> R10,R11
+ 0010           ;          delay -> R12,R13
+                        .even
+ 0010           _waitMillis::
+ 0010 0E940000          xcall push_xgset003C
+ 0014 6801              movw R12,R16
+ 0016                   .dbline -1
+ 0016                   .dbline 36
+ 0016           ; }
+ 0016           ; 
+ 0016           ; /**
+ 0016           ;  * wait for the specified number of milliseconds
+ 0016           ;   */
+ 0016           ; void waitMillis(unsigned int delay)
+ 0016           ; {
+ 0016                   .dbline 37
+ 0016           ;    uint16 start = getTickCount();
+ 0016 0E940000          xcall _getTickCount
+ 001A 5801              movw R10,R16
+ 001C 01C0              xjmp L8
+ 001E           L7:
+ 001E                   .dbline 39
+ 001E           ;    while (getTickCount() - start < delay)
+ 001E           ;       WDR();
+ 001E A895              wdr
+ 0020           L8:
+ 0020                   .dbline 38
+ 0020 0E940000          xcall _getTickCount
+ 0024 1801              movw R2,R16
+ 0026 2A18              sub R2,R10
+ 0028 3B08              sbc R3,R11
+ 002A 2C14              cp R2,R12
+ 002C 3D04              cpc R3,R13
+ 002E B8F3              brlo L7
+ 0030           X1:
+ 0030                   .dbline -2
+ 0030           L6:
+ 0030                   .dbline 0 ; func end
+ 0030 0C940000          xjmp pop_xgset003C
+ 0034                   .dbsym r start 10 i
+ 0034                   .dbsym r delay 12 i
+ 0034                   .dbend
+ 0034                   .dbfunc e displayByteReg _displayByteReg fV
+ 0034           ;           last -> R22,R23
+ 0034           ;             ix -> R20,R21
+ 0034           ;           addr -> y+8
+ 0034           ;          count -> R10,R11
+ 0034           ;           data -> R12,R13
+                        .even
+ 0034           _displayByteReg::
+ 0034 0E940000          xcall push_xgsetF03C
+ 0038 5901              movw R10,R18
+ 003A 6801              movw R12,R16
+ 003C                   .dbline -1
+ 003C                   .dbline 84
+ 003C           ; }
+ 003C           ; 
+ 003C           ;    
+ 003C           ; 
+ 003C           ; /**
+ 003C           ;  *  return the bitwise inverse of the data
+ 003C           ;  */
+ 003C           ; /*Ali-Rem Start unsigned char INVERT_DATA(unsigned char data)
+ 003C           ; {
+ 003C           ;    return data ^ 0xFF;
+ 003C           ; }  //Ali-Rem End */
+ 003C           ; 
+ 003C           ; /**
+ 003C           ;  *  return the bitwise inverse of the data
+ 003C           ;  */
+ 003C           ; /* Ali-Rem Start unsigned int INVERT_INT_DATA(unsigned int data)
+ 003C           ; {
+ 003C           ;    return data ^ 0xFFFF;
+ 003C           ; }  //Ali-Rem End */
+ 003C           ; 
+ 003C           ; /**
+ 003C           ;  *  reverse the bits of a byte
+ 003C           ;  */
+ 003C           ; /*Ali-Rem Start unsigned char MIRROR(unsigned char data)
+ 003C           ; {
+ 003C           ;    unsigned char odata = 0;
+ 003C           ;    unsigned char ix;
+ 003C           ;    
+ 003C           ;    for (ix = 0; ix < 8; ix++)
+ 003C           ;    {
+ 003C           ;       odata <<= 1;
+ 003C           ;       if ((data & 0x01) != 0)
+ 003C           ;          odata |= 0x01;
+ 003C           ;       data >>= 1;
+ 003C           ;    }
+ 003C           ;    return odata;
+ 003C           ; } //Ali-Rem End */
+ 003C           ; 
+ 003C           ; /**********************************************/
+ 003C           ; /* static helper functions                    */
+ 003C           ; /**********************************************/
+ 003C           ; 
+ 003C           ; /** display an array of 8-bit register values in standard form */
+ 003C           ; void displayByteReg(uint8 *data, uint16 count, uint16 addr)
+ 003C           ; {
+ 003C                   .dbline 85
+ 003C           ;    uint16 ix = 0;
+ 003C 4427              clr R20
+ 003E 5527              clr R21
+ 0040 2CC0              xjmp L12
+ 0042           L11:
+ 0042                   .dbline 88
+ 0042           ;    uint16 last;
+ 0042           ;    while (ix < count)
+ 0042           ;    {
+ 0042                   .dbline 90
+ 0042           ;       // print 16 bytes per line
+ 0042           ;       last = ix + 16;
+ 0042 BA01              movw R22,R20
+ 0044 605F              subi R22,240  ; offset = 16
+ 0046 7F4F              sbci R23,255
+ 0048                   .dbline 91
+ 0048           ;       if (last > count)
+ 0048 A616              cp R10,R22
+ 004A B706              cpc R11,R23
+ 004C 08F4              brsh L14
+ 004E           X2:
+ 004E                   .dbline 92
+ 004E           ;          last = count;
+ 004E B501              movw R22,R10
+ 0050           L14:
+ 0050                   .dbline 94
+ 0050           ;          
+ 0050           ;       cprintf("%04x  ", addr + ix);
+ 0050 2885              ldd R18,y+8
+ 0052 3985              ldd R19,y+9
+ 0054 240F              add R18,R20
+ 0056 351F              adc R19,R21
+ 0058 00E0              ldi R16,<L16
+ 005A 10E0              ldi R17,>L16
+ 005C 0E940000          xcall _cprintf
+ 0060 15C0              xjmp L18
+ 0062           L17:
+ 0062                   .dbline 96
+ 0062           ;       while (ix < last)
+ 0062           ;       {
+ 0062                   .dbline 97
+ 0062           ;          if (ix % 4 == 0)
+ 0062 CA01              movw R24,R20
+ 0064 8370              andi R24,3
+ 0066 9070              andi R25,0
+ 0068 8030              cpi R24,0
+ 006A 8907              cpc R24,R25
+ 006C 21F4              brne L20
+ 006E           X3:
+ 006E                   .dbline 98
+ 006E           ;             cprintf("  ");
+ 006E 00E0              ldi R16,<L22
+ 0070 10E0              ldi R17,>L22
+ 0072 0E940000          xcall _cprintf
+ 0076           L20:
+ 0076                   .dbline 99
+ 0076           ;          cprintf(" %02x", data[ix]);
+ 0076 FA01              movw R30,R20
+ 0078 EC0D              add R30,R12
+ 007A FD1D              adc R31,R13
+ 007C 2081              ldd R18,z+0
+ 007E 3327              clr R19
+ 0080 00E0              ldi R16,<L23
+ 0082 10E0              ldi R17,>L23
+ 0084 0E940000          xcall _cprintf
+ 0088                   .dbline 100
+ 0088           ;          ix++;
+ 0088 4F5F              subi R20,255  ; offset = 1
+ 008A 5F4F              sbci R21,255
+ 008C                   .dbline 101
+ 008C           ;       }
+ 008C           L18:
+ 008C                   .dbline 95
+ 008C 4617              cp R20,R22
+ 008E 5707              cpc R21,R23
+ 0090 40F3              brlo L17
+ 0092           X4:
+ 0092                   .dbline 102
+ 0092           ;       cprintf("\n");
+ 0092 00E0              ldi R16,<L24
+ 0094 10E0              ldi R17,>L24
+ 0096 0E940000          xcall _cprintf
+ 009A                   .dbline 103
+ 009A           ;    }
+ 009A           L12:
+ 009A                   .dbline 87
+ 009A 4A15              cp R20,R10
+ 009C 5B05              cpc R21,R11
+ 009E 88F2              brlo L11
+ 00A0           X5:
+ 00A0                   .dbline -2
+ 00A0           L10:
+ 00A0                   .dbline 0 ; func end
+ 00A0 0C940000          xjmp pop_xgsetF03C
+ 00A4                   .dbsym r last 22 i
+ 00A4                   .dbsym r ix 20 i
+ 00A4                   .dbsym l addr 8 i
+ 00A4                   .dbsym r count 10 i
+ 00A4                   .dbsym r data 12 pc
+ 00A4                   .dbend
+ 00A4                   .dbfunc e displayWordReg _displayWordReg fV
+ 00A4           ;           last -> R22,R23
+ 00A4           ;             ix -> R20,R21
+ 00A4           ;           addr -> y+8
+ 00A4           ;          count -> R10,R11
+ 00A4           ;           data -> R12,R13
+                        .even
+ 00A4           _displayWordReg::
+ 00A4 0E940000          xcall push_xgsetF03C
+ 00A8 5901              movw R10,R18
+ 00AA 6801              movw R12,R16
+ 00AC                   .dbline -1
+ 00AC                   .dbline 108
+ 00AC           ; }
+ 00AC           ; 
+ 00AC           ; /** display an array of 16-bit register values in standard form */
+ 00AC           ; void displayWordReg(uint16 *data, uint16 count, uint16 addr)
+ 00AC           ; {
+ 00AC                   .dbline 109
+ 00AC           ;    uint16 ix = 0;
+ 00AC 4427              clr R20
+ 00AE 5527              clr R21
+ 00B0 2AC0              xjmp L27
+ 00B2           L26:
+ 00B2                   .dbline 112
+ 00B2           ;    uint16 last;
+ 00B2           ;    while (ix < count)
+ 00B2           ;    {
+ 00B2                   .dbline 114
+ 00B2           ;       // print 8 words per line
+ 00B2           ;       last = ix + 8;
+ 00B2 BA01              movw R22,R20
+ 00B4 685F              subi R22,248  ; offset = 8
+ 00B6 7F4F              sbci R23,255
+ 00B8                   .dbline 115
+ 00B8           ;       if (last > count)
+ 00B8 A616              cp R10,R22
+ 00BA B706              cpc R11,R23
+ 00BC 08F4              brsh L29
+ 00BE           X6:
+ 00BE                   .dbline 116
+ 00BE           ;          last = count;
+ 00BE B501              movw R22,R10
+ 00C0           L29:
+ 00C0                   .dbline 118
+ 00C0           ;          
+ 00C0           ;       cprintf("%04x  ", addr + ix);
+ 00C0 2885              ldd R18,y+8
+ 00C2 3985              ldd R19,y+9
+ 00C4 240F              add R18,R20
+ 00C6 351F              adc R19,R21
+ 00C8 00E0              ldi R16,<L16
+ 00CA 10E0              ldi R17,>L16
+ 00CC 0E940000          xcall _cprintf
+ 00D0 13C0              xjmp L32
+ 00D2           L31:
+ 00D2                   .dbline 120
+ 00D2           ;       while (ix < last)
+ 00D2           ;       {
+ 00D2                   .dbline 121
+ 00D2           ;          if (ix % 2 == 0)
+ 00D2 40FD              sbrc R20,0
+ 00D4 04C0              rjmp L34
+ 00D6           X7:
+ 00D6                   .dbline 122
+ 00D6           ;             cprintf(" ");
+ 00D6 00E0              ldi R16,<L36
+ 00D8 10E0              ldi R17,>L36
+ 00DA 0E940000          xcall _cprintf
+ 00DE           L34:
+ 00DE                   .dbline 123
+ 00DE           ;          cprintf(" %04x", data[ix]);
+ 00DE FA01              movw R30,R20
+ 00E0 EE0F              lsl R30
+ 00E2 FF1F              rol R31
+ 00E4 EC0D              add R30,R12
+ 00E6 FD1D              adc R31,R13
+ 00E8 2081              ldd R18,z+0
+ 00EA 3181              ldd R19,z+1
+ 00EC 00E0              ldi R16,<L37
+ 00EE 10E0              ldi R17,>L37
+ 00F0 0E940000          xcall _cprintf
+ 00F4                   .dbline 124
+ 00F4           ;          ix++;
+ 00F4 4F5F              subi R20,255  ; offset = 1
+ 00F6 5F4F              sbci R21,255
+ 00F8                   .dbline 125
+ 00F8           ;       }
+ 00F8           L32:
+ 00F8                   .dbline 119
+ 00F8 4617              cp R20,R22
+ 00FA 5707              cpc R21,R23
+ 00FC 50F3              brlo L31
+ 00FE           X8:
+ 00FE                   .dbline 126
+ 00FE           ;       cprintf("\n");
+ 00FE 00E0              ldi R16,<L24
+ 0100 10E0              ldi R17,>L24
+ 0102 0E940000          xcall _cprintf
+ 0106                   .dbline 127
+ 0106           ;    }
+ 0106           L27:
+ 0106                   .dbline 111
+ 0106 4A15              cp R20,R10
+ 0108 5B05              cpc R21,R11
+ 010A 98F2              brlo L26
+ 010C           X9:
+ 010C                   .dbline -2
+ 010C           L25:
+ 010C                   .dbline 0 ; func end
+ 010C 0C940000          xjmp pop_xgsetF03C
+ 0110                   .dbsym r last 22 i
+ 0110                   .dbsym r ix 20 i
+ 0110                   .dbsym l addr 8 i
+ 0110                   .dbsym r count 10 i
+ 0110                   .dbsym r data 12 pi
+ 0110                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L37:
+ 0000 202530347800      .byte 32,37,48,52,'x,0
+ 0006           L36:
+ 0006 2000              .byte 32,0
+ 0008           L24:
+ 0008 0A00              .byte 10,0
+ 000A           L23:
+ 000A 202530327800      .byte 32,37,48,50,'x,0
+ 0010           L22:
+ 0010 202000            .byte 32,32,0
+ 0013           L16:
+ 0013 25303478202000    .byte 37,48,52,'x,32,32,0
+ 001A           ; }
+ 001A           ; 

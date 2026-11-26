@@ -1,0 +1,271 @@
+                        .module clock.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GA\Atmel\Bootloader\v601\common\clock.c
+                        .area vector(rom, abs)
+                        .org 64
+ 0040 0C940D00          jmp _timer_isr
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GA\Atmel\Bootloader\v601\common\clock.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GA\Atmel\Bootloader\v601\common\clock.c
+ 0000           _subsec:
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\M62053GA\Atmel\Bootloader\v601\common\clock.c
+ 0002                   .dbsym s subsec _subsec i
+ 0002           _tickCount:
+ 0002                   .blkb 2
+                        .area idata
+ 0002 0000              .word 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile C:\Ali\Projects\M62053GA\Atmel\Bootloader\v601\common\clock.c
+ 0004                   .dbsym s tickCount _tickCount i
+ 0004           _sectick:
+ 0004                   .blkb 1
+                        .area idata
+ 0004 00                .byte 0
+                        .area data(ram, con, rel)
+ 0005                   .dbfile C:\Ali\Projects\M62053GA\Atmel\Bootloader\v601\common\clock.c
+ 0005                   .dbsym s sectick _sectick c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GA\Atmel\Bootloader\v601\common\clock.c
+ 0000                   .dbfunc e clockInit _clockInit fV
+                        .even
+ 0000           _clockInit::
+ 0000                   .dbline -1
+ 0000                   .dbline 67
+ 0000           ; // Filename: clock.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the Bootloader
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:41 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Simple system clock, using basic timer 0.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; 
+ 0000           ; #include "common/types.h"
+ 0000           ; #include "common/clock.h"
+ 0000           ; 
+ 0000           ; #pragma interrupt_handler timer_isr:iv_TIMER0_COMP
+ 0000           ; 
+ 0000           ; #define TICS_PER_SEC 1000
+ 0000           ; 
+ 0000           ; // stores the time in seconds
+ 0000           ; static unsigned int subsec = 0;
+ 0000           ; static unsigned int tickCount = 0;
+ 0000           ; static unsigned char sectick = 0;
+ 0000           ; 
+ 0000           ; #define TIMER_COUNT TCNT0
+ 0000           ; #define TIMER_TICK  8  // 8 microseconds per count
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  initialize the clock and set up the timer
+ 0000           ;  */
+ 0000           ; void clockInit(void)
+ 0000           ; {
+ 0000                   .dbline 69
+ 0000           ;    // configure the timer mode
+ 0000           ;    TCCR0A  = BIT(WGM01);
+ 0000 88E0              ldi R24,8
+ 0002 84BD              out 0x24,R24
+ 0004                   .dbline 71
+ 0004           ;    // set the counter rate to CLK/64 = 125 kHz
+ 0004           ;    TCCR0A |= BIT(CS01) | BIT(CS00);
+ 0004 84B5              in R24,0x24
+ 0006 8360              ori R24,3
+ 0008 84BD              out 0x24,R24
+ 000A                   .dbline 73
+ 000A           ;    // interrupt when count == 125 (every 1 millisecond)
+ 000A           ;    OCR0   = 124;
+ 000A 8CE7              ldi R24,124
+ 000C 87BD              out 0x27,R24
+ 000E                   .dbline 75
+ 000E           ;    // clear the counter
+ 000E           ;    TCNT0  = 0;
+ 000E 2224              clr R2
+ 0010 26BC              out 0x26,R2
+ 0012                   .dbline 77
+ 0012           ;    // enable the overflow interrupt
+ 0012           ;    TIMSK0 = BIT(OCIE0A);
+ 0012 82E0              ldi R24,2
+ 0014 80936E00          sts 110,R24
+ 0018                   .dbline -2
+ 0018           L2:
+ 0018                   .dbline 0 ; func end
+ 0018 0895              ret
+ 001A                   .dbend
+ 001A                   .dbfunc e timer_isr _timer_isr fV
+                        .even
+ 001A           _timer_isr::
+ 001A 2A92              st -y,R2
+ 001C 3A92              st -y,R3
+ 001E 8A93              st -y,R24
+ 0020 9A93              st -y,R25
+ 0022 AA93              st -y,R26
+ 0024 EA93              st -y,R30
+ 0026 2FB6              in R2,0x3f
+ 0028 2A92              st -y,R2
+ 002A                   .dbline -1
+ 002A                   .dbline 85
+ 002A           ; }
+ 002A           ; 
+ 002A           ; /**
+ 002A           ;  *  Basic Timer interrupt service routine.
+ 002A           ;  *  This modifies the SR for main to exit LPM3 mode.
+ 002A           ;  */
+ 002A           ; void timer_isr(void)
+ 002A           ; {
+ 002A                   .dbline 86
+ 002A           ;    tickCount++;
+ 002A 80910200          lds R24,_tickCount
+ 002E 90910300          lds R25,_tickCount+1
+ 0032 0196              adiw R24,1
+ 0034 90930300          sts _tickCount+1,R25
+ 0038 80930200          sts _tickCount,R24
+ 003C                   .dbline 87
+ 003C           ;    subsec++;
+ 003C 80910000          lds R24,_subsec
+ 0040 90910100          lds R25,_subsec+1
+ 0044 0196              adiw R24,1
+ 0046 90930100          sts _subsec+1,R25
+ 004A 80930000          sts _subsec,R24
+ 004E                   .dbline 90
+ 004E           ;   
+ 004E           ;    // every second, increment the main counter and wake up main
+ 004E           ;    if (subsec >= TICS_PER_SEC)
+ 004E 883E              cpi R24,232
+ 0050 E3E0              ldi R30,3
+ 0052 9E07              cpc R25,R30
+ 0054 58F0              brlo L4
+ 0056           X0:
+ 0056                   .dbline 91
+ 0056           ;    {
+ 0056                   .dbline 92
+ 0056           ;       sectick++;
+ 0056 80910400          lds R24,_sectick
+ 005A 8F5F              subi R24,255    ; addi 1
+ 005C 80930400          sts _sectick,R24
+ 0060                   .dbline 93
+ 0060           ;       subsec = 0;
+ 0060 2224              clr R2
+ 0062 3324              clr R3
+ 0064 30920100          sts _subsec+1,R3
+ 0068 20920000          sts _subsec,R2
+ 006C                   .dbline 94
+ 006C           ;    }
+ 006C           L4:
+ 006C                   .dbline -2
+ 006C           L3:
+ 006C                   .dbline 0 ; func end
+ 006C 2990              ld R2,y+
+ 006E 2FBE              out 0x3f,R2
+ 0070 E991              ld R30,y+
+ 0072 A991              ld R26,y+
+ 0074 9991              ld R25,y+
+ 0076 8991              ld R24,y+
+ 0078 3990              ld R3,y+
+ 007A 2990              ld R2,y+
+ 007C 1895              reti
+ 007E                   .dbend
+ 007E                   .dbfunc e getSecond _getSecond fc
+                        .even
+ 007E           _getSecond::
+ 007E                   .dbline -1
+ 007E                   .dbline 102
+ 007E           ; }
+ 007E           ; 
+ 007E           ; /**
+ 007E           ;  *  read the tick count in seconds.
+ 007E           ;  *  this wraps every 256 seconds but is useful for detecting timeouts.
+ 007E           ;  */
+ 007E           ; unsigned char getSecond(void)
+ 007E           ; {
+ 007E                   .dbline 103
+ 007E           ;    return sectick;
+ 007E 00910400          lds R16,_sectick
+ 0082                   .dbline -2
+ 0082           L6:
+ 0082                   .dbline 0 ; func end
+ 0082 0895              ret
+ 0084                   .dbend
+ 0084                   .dbfunc e getTickCount _getTickCount fi
+ 0084           ;       saveSREG -> R18
+ 0084           ;          count -> R16,R17
+                        .even
+ 0084           _getTickCount::
+ 0084                   .dbline -1
+ 0084                   .dbline 112
+ 0084           ; }
+ 0084           ; 
+ 0084           ; /**
+ 0084           ;  *  get the processor time in milliseconds
+ 0084           ;  *  This wraps every 1000 milliseconds,
+ 0084           ;  *  but it is useful for detecting short timeouts.
+ 0084           ;  */
+ 0084           ; unsigned int getTickCount(void)
+ 0084           ; {
+ 0084                   .dbline 114
+ 0084           ;    unsigned int count;
+ 0084           ;    char saveSREG = SREG;
+ 0084 2FB7              in R18,0x3f
+ 0086                   .dbline 115
+ 0086           ;    CLI(); 
+ 0086 F894              cli
+ 0088                   .dbline 116
+ 0088           ;    count = tickCount;
+ 0088 00910200          lds R16,_tickCount
+ 008C 10910300          lds R17,_tickCount+1
+ 0090                   .dbline 117
+ 0090           ;    SREG = saveSREG;
+ 0090 2FBF              out 0x3f,R18
+ 0092                   .dbline 118
+ 0092           ;    return count;
+ 0092                   .dbline -2
+ 0092           L7:
+ 0092                   .dbline 0 ; func end
+ 0092 0895              ret
+ 0094                   .dbsym r saveSREG 18 c
+ 0094                   .dbsym r count 16 i
+ 0094                   .dbend
+ 0094           ; }
+ 0094           ; 
