@@ -1,0 +1,160 @@
+ 0000           ;****************************************************************************
+ 0000           ; flashdrv.s
+ 0000           ;
+ 0000           ; Low-level driver for accessing AVR flash memory.
+ 0000           ;
+ 0000           ; external functions:
+ 0000           ;   void flashProgram(unsigned int address, unsigned int action);
+ 0000           ;   void flashFillBuffer(unsigned int address, unsigned int data);
+ 0000           ;   void flashSetLockBits(unsigned char val);
+ 0000           ;   unsigned char flashGetLockBits(unsigned char select);
+ 0000           ;****************************************************************************
+ 0000           
+                .text
+                ; this enables lock bit functions (1 = compile, 0 = leave out)
+ 0000           COMPILE_LOCKBIT_FUNCS = 0
+ 0000           
+ 0000           ; I/O registers
+ 003F           SREG   = 0x3F  ; status register
+ 0037           SPMCSR = 0x37  ; SPM control & status
+ 003B           RAMPZ  = 0x3B  ; ELPM page control
+ 001F           EECR   = 0x1f  ; EEPROM control & status
+ 0000           
+ 0000           ; EEPROM control bits
+ 0001           EEWE   = 1  ; EE write in progress
+ 0003           EERIE  = 3  ; EE interrupt enable
+ 0000           
+ 0000           ; SPM action is controlled by the following bits
+ 0000           SPMEN  = 0  ; SPM enable
+ 0001           PGERS  = 1  ; page erase
+ 0002           PGWRT  = 2  ; page write
+ 0003           BLBSET = 3  ; set lock bits
+ 0004           RWWSRE = 4  ; enable RWW read
+ 0000           
+ 0000           ; SPM action is controlled by setting one or more bits
+ 0009           SPMBSET = ((1<<SPMEN)|(1<<BLBSET))
+ 0001           SPMFILL =  (1<<SPMEN)
+ 0000           
+ 0000           ;****************************************************************************
+ 0000           ;  void flashProgram(unsigned int address, unsigned int action);
+ 0000           ;
+ 0000           ;  carry out the specified action at the given flash address
+ 0000           ;
+ 0000           ;  address - address in flash (passed in R16-R17)
+ 0000           ;  action  - what action to perform (R18) and page (R19)
+ 0000           ;****************************************************************************
+ 0000           _flashProgram::
+ 0000 19D0        RCALL   waitForSPMEN      ; Wait for SPMEN flag to be cleared
+ 0002 F801        MOVW    R30, R16          ; store address in Z-register (R31=ZH R30=ZL)
+ 0004 1BB7        IN      R17, RAMPZ        ; save RAMPZ in R17
+ 0006 3BBF        OUT     RAMPZ, R19        ; set RAMPZ to access correct page
+ 0008 022F        MOV     R16, R18          ; set the action to be performed in R16
+ 000A 08D0        RCALL   doSPM             ; perform the action
+ 000C 1BBF        OUT     RAMPZ, R17        ; Restore RAMPZ
+ 000E 0895        RET
+ 0010           
+ 0010           /****************************************************************************
+ 0010           ;  void flashFillBuffer(unsigned int address, unsigned int data)
+ 0010           ;
+ 0010           ;  write the data to the temporary buffer at the specified address
+ 0010           ;
+ 0010           ;  address - address in flash (passed as R16-R17)
+ 0010           ;  data - word to write there (passed as R18-R19) 
+ 0010           ;
+ 0010           ;  modifies registers:  R0, R1, R2, R16-19, R30-31
+ 0010           *****************************************************************************/
+ 0010           _flashFillBuffer::
+ 0010 11D0        RCALL   waitForSPMEN      ; wait until previous operation to complete
+ 0012 F801        MOVW    R30, R16          ; move address to z pointer (R31=ZH R30=ZL)
+ 0014 0901        MOVW    R0,  R18          ; move data to reg 0 and 1
+ 0016 01E0        LDI     R16, SPMFILL      ; set the SPM action to be performed
+ 0018 01D0        RCALL   doSPM             ; perform the action
+ 001A 0895        RET
+ 001C           
+ 001C           ;****************************************************************************
+ 001C           ;  void doSPM(unsigned char action)
+ 001C           ; 
+ 001C           ;  perform the action set up in R16
+ 001C           ;  assumes previous SPM action is complete
+ 001C           ;  assumes other registers are already set up
+ 001C           ; 
+ 001C           ;  modifies registers:  R2, R18, R19 
+ 001C           ;****************************************************************************
+ 001C           doSPM:
+ 001C             ; make sure no EEPROM write takes place
+ 001C 3FB3        IN      R19, EECR         ; save EECR in R18
+ 001E FB98        CBI     EECR, EERIE       ; disable EEPROM interrupts
+ 0020           waitForEECR:                ; wait for EEPROM write to finish
+ 0020 F999        SBIC    EECR, EEWE        
+ 0022 FECF        RJMP    waitForEECR
+ 0024           
+ 0024             ; SPM timed sequence
+ 0024 2FB7        IN      R18, SREG         ; save SREG
+ 0026 F894        CLI                       ; disable interrupts to guarantee the write
+ 0028 07BF        OUT     SPMCSR, R16       ; store the action in the SPM control register 
+ 002A E895        SPM                       ; store program memory
+ 002C 2FBF        OUT     SREG, R18         ; restore SREG
+ 002E           
+ 002E             ; wait until done, then restore registers
+ 002E 02D0        RCALL   waitForSPMEN      ; wait until done
+ 0030 3FBB        OUT     EECR, R19         ; restore EECR
+ 0032 0895        RET
+ 0034           
+ 0034           ;****************************************************************************
+ 0034           ;  unsigned char flashGetLockBits(unsigned char select)
+ 0034           ; 
+ 0034           ;  read the lock or fuse bits, depending on the value of select (R16)
+ 0034           ;    select = 0  Fuse Low byte
+ 0034           ;             1  Boot loader lock bits
+ 0034           ;             2  Fuse Extended byte
+ 0034           ;             3  Fuse High byte
+ 0034           ; 
+ 0034           ;  modifies registers:  R16, R17, R30, R31
+ 0034           ;****************************************************************************
+                .if COMPILE_LOCKBIT_FUNCS
+                _flashGetLockBits::
+                   RCALL waitForSPMEN       ; wait until previous operation completes
+                   LDI   R17, 0x03          ; limit selection range to [0..3]
+                   EOR   R16, R17           ;
+                   MOV   R30, R16           ; move selection into ZL
+                   CLR   R31                ; clear ZH
+                   LDI   R16, SPMBSET       ; put the action in R16 
+                   IN    R17, SREG          ; save SREG
+                   CLI                      ; clear interrupts for the timed sequence
+                   OUT   SPMCSR, R16        ; set the action bits in SPMCSR
+                   LPM   R16, Z             ; read the result into R16
+                   OUT   SREG, R17          ; restore SREG
+                   RET
+                .endif
+                
+                ;****************************************************************************
+                ;  voidr flashSetLockBits(unsigned char bits)
+                ; 
+                ;  set the lock bits using the value specified (R16)
+                ;    see datasheet
+                ; 
+                ;  uses registers R0, R16, R17
+                ;****************************************************************************
+                .if COMPILE_LOCKBIT_FUNCS
+                _flashSetLockBits::
+                   RCALL  waitForSPMEN       ; wait until previous operation completes
+                   MOV    R0,  R16           ; put the new value in R0 
+                   LDI    R16, SPMBSET       ; set the action to be performed
+                   RCALL  doSPM              ; perform the action
+                   RET
+                .endif
+                   
+                ;****************************************************************************
+                ;  void waitForSPMEN(void)
+                ; 
+                ;  wait for the SPMEN flag to be cleared
+                ; 
+                ;  modifies registers:  R2
+                ;****************************************************************************
+ 0034           waitForSPMEN:
+ 0034 27B6        IN     R2, SPMCSR     ; load SPMCSR into R2
+ 0036 20FC        SBRC   R2, SPMEN      ; check the SPMEN bit
+ 0038 FDCF        RJMP   waitForSPMEN   ; loop until SPMEN flag cleared
+ 003A 0895        RET
+ 003C            
+ 003C           

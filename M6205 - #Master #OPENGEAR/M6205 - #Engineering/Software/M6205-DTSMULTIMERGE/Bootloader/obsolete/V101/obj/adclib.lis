@@ -1,0 +1,239 @@
+                        .module adclib.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053Gmm\ATMEL\Bootloader\V101\common\adclib.c
+ 0000                   .dbfunc e getAdcValue _getAdcValue fi
+ 0000           ;        channel -> R16
+                        .even
+ 0000           _getAdcValue::
+ 0000                   .dbline -1
+ 0000                   .dbline 75
+ 0000           ; // Filename: adclib.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the Bootloader
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:40 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Driver for the AVR internal 10-bit ADC.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; 
+ 0000           ; #include "common/adclib.h"
+ 0000           ; 
+ 0000           ; #define ADC_BIN      32  // bin size in counts
+ 0000           ; #define MAX_BIN      32  // number of bins in 10-bit register
+ 0000           ; #define ADC_ROUND    16  // half-bin used for rounding
+ 0000           ; 
+ 0000           ; /*****************************************************************************
+ 0000           ;  * NAME:
+ 0000           ;  *    getAdcValue
+ 0000           ;  *
+ 0000           ;  * SYNOPSYS:
+ 0000           ;  *    unsigned int getAdcValue(unsigned char channel)
+ 0000           ;  *
+ 0000           ;  * DESCRIPTION:
+ 0000           ;  *    Reads the specified ADC channel
+ 0000           ;  *
+ 0000           ;  * PARAMETERS:
+ 0000           ;  *    channel - which channel to read (0-7)
+ 0000           ;  *
+ 0000           ;  * RETURNS:
+ 0000           ;  *    Returns the 10-bit value as an unsigned int
+ 0000           ;  *
+ 0000           ;  * REVISION HISTORY:
+ 0000           ;  *    Glenn Greig (15 Feb 2005)
+ 0000           ;  *        Created.
+ 0000           ;  ****************************************************************************/
+ 0000           ; unsigned int getAdcValue(unsigned char channel)
+ 0000           ; {
+ 0000                   .dbline 76
+ 0000           ;    if (channel < ADC_CHANNELS)
+ 0000 0830              cpi R16,8
+ 0002 B0F4              brsh L2
+ 0004           X0:
+ 0004                   .dbline 77
+ 0004           ;    {
+ 0004                   .dbline 79
+ 0004           ;       // select the channel and external Vcc reference
+ 0004           ;       ADMUX  = BIT(REFS0) | (channel & 0x07);
+ 0004 802F              mov R24,R16
+ 0006 8770              andi R24,7
+ 0008 8064              ori R24,64
+ 000A 80937C00          sts 124,R24
+ 000E                   .dbline 81
+ 000E           ;       // turn on the ADC and set the clock divisor
+ 000E           ;       ADCSRA = BIT(ADEN) | BIT(ADPS2) | BIT(ADPS1) | BIT(ADPS0);
+ 000E 87E8              ldi R24,135
+ 0010 80937A00          sts 122,R24
+ 0014                   .dbline 83
+ 0014           ;       // start the conversion
+ 0014           ;       ADCSRA |= BIT(ADSC);
+ 0014 80917A00          lds R24,122
+ 0018 8064              ori R24,64
+ 001A 80937A00          sts 122,R24
+ 001E           L4:
+ 001E                   .dbline 87
+ 001E           ;       
+ 001E           ;       // spin until it is done
+ 001E           ;       while (ADCSRA & BIT(ADSC))
+ 001E           ;          ;
+ 001E           L5:
+ 001E                   .dbline 86
+ 001E 20907A00          lds R2,122
+ 0022 26FC              sbrc R2,6
+ 0024 FCCF              rjmp L4
+ 0026           X1:
+ 0026                   .dbline 88
+ 0026           ;       return ADC;
+ 0026 00917800          lds R16,120
+ 002A 10917900          lds R17,120+1
+ 002E 02C0              xjmp L1
+ 0030           L2:
+ 0030                   .dbline 91
+ 0030           ;    }
+ 0030           ;    
+ 0030           ;    return 0;
+ 0030 0027              clr R16
+ 0032 1127              clr R17
+ 0034                   .dbline -2
+ 0034           L1:
+ 0034                   .dbline 0 ; func end
+ 0034 0895              ret
+ 0036                   .dbsym r channel 16 c
+ 0036                   .dbend
+ 0036                   .dbfunc e getAdcBin _getAdcBin fi
+ 0036           ;        channel -> R10
+                        .even
+ 0036           _getAdcBin::
+ 0036 AA92              st -y,R10
+ 0038 A02E              mov R10,R16
+ 003A                   .dbline -1
+ 003A                   .dbline 116
+ 003A           ; }
+ 003A           ; 
+ 003A           ; /*****************************************************************************
+ 003A           ;  * NAME:
+ 003A           ;  *    getAdcBin
+ 003A           ;  *
+ 003A           ;  * SYNOPSYS:
+ 003A           ;  *    unsigned int getAdcBin(unsigned char channel)
+ 003A           ;  *
+ 003A           ;  * DESCRIPTION:
+ 003A           ;  *    Reads the specified ADC channel and converts it to a bin using
+ 003A           ;  *    the Zeus standard resistor values.
+ 003A           ;  *
+ 003A           ;  * PARAMETERS:
+ 003A           ;  *    channel - which channel to read (0-7)
+ 003A           ;  *
+ 003A           ;  * RETURNS:
+ 003A           ;  *    Returns the scaled value (0 to 31)
+ 003A           ;  *
+ 003A           ;  * REVISION HISTORY:
+ 003A           ;  *    Glenn Greig (15 Feb 2005)
+ 003A           ;  *        Created.
+ 003A           ;  ****************************************************************************/
+ 003A           ; unsigned int getAdcBin(unsigned char channel)
+ 003A           ; {
+ 003A                   .dbline 117
+ 003A           ;    return MAX_BIN - (getAdcValue(channel) + ADC_ROUND) / ADC_BIN;
+ 003A 0A2D              mov R16,R10
+ 003C E1DF              xcall _getAdcValue
+ 003E 25E0              ldi R18,5
+ 0040 30E0              ldi R19,0
+ 0042 005F              subi R16,240  ; offset = 16
+ 0044 1F4F              sbci R17,255
+ 0046 0E940000          xcall lsr16
+ 004A 1801              movw R2,R16
+ 004C 00E2              ldi R16,32
+ 004E 10E0              ldi R17,0
+ 0050 0219              sub R16,R2
+ 0052 1309              sbc R17,R3
+ 0054                   .dbline -2
+ 0054           L7:
+ 0054                   .dbline 0 ; func end
+ 0054 A990              ld R10,y+
+ 0056 0895              ret
+ 0058                   .dbsym r channel 10 c
+ 0058                   .dbend
+ 0058                   .dbfunc e getSlotID _getSlotID fc
+                        .even
+ 0058           _getSlotID::
+ 0058                   .dbline -1
+ 0058                   .dbline 141
+ 0058           ; }
+ 0058           ; 
+ 0058           ; /*****************************************************************************
+ 0058           ;  * NAME:
+ 0058           ;  *    getSlotID
+ 0058           ;  *
+ 0058           ;  * SYNOPSYS:
+ 0058           ;  *    unsigned char getSlotID(void)
+ 0058           ;  *
+ 0058           ;  * DESCRIPTION:
+ 0058           ;  *    Reads the slot ID from ADC channel 0.
+ 0058           ;  *
+ 0058           ;  * PARAMETERS:
+ 0058           ;  *    none
+ 0058           ;  *
+ 0058           ;  * RETURNS:
+ 0058           ;  *    Returns the slot ID (1 to 32) - or 0 for the FINC
+ 0058           ;  *
+ 0058           ;  * REVISION HISTORY:
+ 0058           ;  *    Glenn Greig (15 Feb 2005)
+ 0058           ;  *        Created.
+ 0058           ;  ****************************************************************************/
+ 0058           ; unsigned char getSlotID(void)
+ 0058           ; {
+ 0058                   .dbline 143
+ 0058           ; #ifndef FINC_AVR
+ 0058           ;    return 1 + getAdcBin(ADC_SLOTID);
+ 0058 0027              clr R16
+ 005A EDDF              xcall _getAdcBin
+ 005C 0F5F              subi R16,255  ; offset = 1
+ 005E 1F4F              sbci R17,255
+ 0060                   .dbline -2
+ 0060           L8:
+ 0060                   .dbline 0 ; func end
+ 0060 0895              ret
+ 0062                   .dbend
+ 0062           ; #else
+ 0062           ;    return 0;
+ 0062           ; #endif
+ 0062           ; }
+ 0062           ; 

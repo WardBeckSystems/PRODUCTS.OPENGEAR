@@ -1,0 +1,2863 @@
+                        .module DolbyMetadataReader.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\RAWDAT~1\DolbyMetadataReader.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\RAWDAT~1\DolbyMetadataReader.c
+ 0000           _frame_sync1_received::
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\RAWDAT~1\DolbyMetadataReader.c
+ 0001                   .dbsym e frame_sync1_received _frame_sync1_received c
+ 0001           _frame_sync2_received::
+ 0001                   .blkb 1
+                        .area idata
+ 0001 00                .byte 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\RAWDAT~1\DolbyMetadataReader.c
+ 0002                   .dbsym e frame_sync2_received _frame_sync2_received c
+ 0002           _data_segment_size::
+ 0002                   .blkb 1
+                        .area idata
+ 0002 00                .byte 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\RAWDAT~1\DolbyMetadataReader.c
+ 0003                   .dbsym e data_segment_size _data_segment_size c
+ 0003           _data_segments::
+ 0003                   .blkb 1
+                        .area idata
+ 0003 00                .byte 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\RAWDAT~1\DolbyMetadataReader.c
+ 0004                   .dbsym e data_segments _data_segments c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\RAWDAT~1\DolbyMetadataReader.c
+ 0000                   .dbfunc e PROCESS_METADATA_FRAME _PROCESS_METADATA_FRAME fc
+ 0000           ;           temp -> R12,R13
+ 0000           ;              i -> R22
+ 0000           ;  buffer_status -> R20
+ 0000           ;    data_buffer -> R10,R11
+                        .even
+ 0000           _PROCESS_METADATA_FRAME::
+ 0000 0E940000          xcall push_xgsetF03C
+ 0004 422F              mov R20,R18
+ 0006 5801              movw R10,R16
+ 0008 EF97              sbiw R28,63
+ 000A EF97              sbiw R28,63
+ 000C EF97              sbiw R28,63
+ 000E ED97              sbiw R28,61  ; offset = 250
+ 0010                   .dbline -1
+ 0010                   .dbline 155
+ 0010           ; // DolbyMetadataReader.h
+ 0010           ; 
+ 0010           ; //#include <iom128v.h>
+ 0010           ; //#include <macros.h>
+ 0010           ; //#include <eeprom.h>
+ 0010           ; #include "common.h"
+ 0010           ; #include "DolbyMetadataReader.h"
+ 0010           ; //#include "WBSIO2.h"
+ 0010           ; //#include "ARX422IO.h"
+ 0010           ; 
+ 0010           ; /*******************************************************************/
+ 0010           ; /*    These are declarations of Variables                                                        */
+ 0010           ; /*******************************************************************/
+ 0010           ; #ifdef ALL_DATA
+ 0010           ; unsigned char METADATA1_data_buffer[RECEIVE_BUFFER_SIZE1];
+ 0010           ; unsigned char METADATA2_data_buffer[RECEIVE_BUFFER_SIZE2];
+ 0010           ; #endif
+ 0010           ; unsigned char frame_sync1_received = NO, frame_sync2_received = NO;
+ 0010           ; unsigned char frame_sync1, frame_sync2;
+ 0010           ; unsigned char buffer1_full, buffer2_full;
+ 0010           ; unsigned int  receive_in1, receive_in2;
+ 0010           ; 
+ 0010           ; unsigned char revision_id;
+ 0010           ; #ifdef ALL_DATA
+ 0010           ; unsigned char originator_id;
+ 0010           ; unsigned int metadata_frame_count;
+ 0010           ; unsigned int originator_address;
+ 0010           ; unsigned long SMPTE_time_code_LSB, SMPTE_time_code_MSB;
+ 0010           ; unsigned int sample_offset;
+ 0010           ; #endif
+ 0010           ; unsigned char data_segment_id[METADATA_SEGMENTS];
+ 0010           ; unsigned char data_segment_size = 0;
+ 0010           ; unsigned char data_segments = 0;
+ 0010           ; 
+ 0010           ; struct dolby_e_metadata_parameters dolby_e_segments1[METADATA_SEGMENTS], dolby_e_segments2[METADATA_SEGMENTS];
+ 0010           ; struct dolby_ac3_metadata_parameters dolby_ac3_segments1[METADATA_SEGMENTS], dolby_ac3_segments2[METADATA_SEGMENTS];
+ 0010           ; 
+ 0010           ; // SUBROUTINES
+ 0010           ; unsigned char PROCESS_METADATA_FRAME(unsigned char *data_buffer, unsigned char buffer_status);
+ 0010           ; unsigned char Data_Segment_Checksum(unsigned char *data_buffer2);
+ 0010           ; void Sync_Segment(unsigned char *data_buffer3);
+ 0010           ; 
+ 0010           ; struct dolby_e_metadata_parameters Dolby_E_Complete_Metadata_Data_Segment(unsigned char *data_buffer1, struct dolby_e_metadata_parameters data_array);
+ 0010           ; struct dolby_e_metadata_parameters Dolby_E_Essential_Metadata_Data_Segment(unsigned char *data_buffer1, struct dolby_e_metadata_parameters data_array);
+ 0010           ; struct dolby_ac3_metadata_parameters Dolby_Digital_Complete_Program_Metadata_BSI(unsigned char *data_buffer1, struct dolby_ac3_metadata_parameters data_array);
+ 0010           ; struct dolby_ac3_metadata_parameters Dolby_Digital_Complete_Program_Metadata_XBSI(unsigned char *data_buffer1, struct dolby_ac3_metadata_parameters data_array);
+ 0010           ; struct dolby_ac3_metadata_parameters Dolby_Digital_Essential_Program_Metadata(unsigned char *data_buffer1, struct dolby_ac3_metadata_parameters data_array);
+ 0010           ; 
+ 0010           ; #ifdef UART0_READ_DOLBY
+ 0010           ; #pragma interrupt_handler uart0_rx_isr:19
+ 0010           ; void uart0_rx_isr(void)
+ 0010           ; {
+ 0010           ;  //uart has received a character in UDR
+ 0010           ;  if ((frame_sync1_received == NO) && (frame_sync2_received == NO)){
+ 0010           ;       frame_sync2 = frame_sync1;                              //move the previous byte to the MSByte
+ 0010           ;       frame_sync1 = UDR0;                                             //move the new byte to the LSByte
+ 0010           ;       
+ 0010           ;       if ((frame_sync2 == 0xCF) && (frame_sync1 == 0xFC) && (buffer1_full == NO)){
+ 0010           ;          frame_sync1_received = YES;                             //if frame sync has been received, put the rest of data in the array
+ 0010           ;          
+ 0010           ;          METADATA1_data_buffer[0] = frame_sync2;              //if frame sync has been received load buffer
+ 0010           ;          METADATA1_data_buffer[1] = frame_sync1;              //if frame sync has been received load buffer
+ 0010           ;                  
+ 0010           ;          receive_in1 = 2;                                        //reset index
+ 0010           ;          }
+ 0010           ;       else if ((frame_sync2 == 0x3F) && (frame_sync1 == 0xF3) && (buffer2_full == NO)){
+ 0010           ;          frame_sync2_received = YES;                             //if frame sync has been received, put the rest of data in the array
+ 0010           ;          METADATA2_data_buffer[0] = frame_sync2;              //if frame sync has been received load buffer
+ 0010           ;          METADATA2_data_buffer[1] = frame_sync1;              //if frame sync has been received load buffer
+ 0010           ;          receive_in2 = 2;                                        //reset index
+ 0010           ;          }
+ 0010           ;       
+ 0010           ;       }   
+ 0010           ;  
+ 0010           ;  else if (frame_sync1_received == YES){
+ 0010           ;       frame_sync2 = frame_sync1;                              //move the previous byte to the MSByte
+ 0010           ;       frame_sync1 = UDR0;                                             //move the new byte to the LSByte
+ 0010           ;       
+ 0010           ;       if ((frame_sync2 == 0x0A) && (frame_sync1 == 0x0A) && (buffer1_full == NO)){
+ 0010           ;          frame_sync1_received = NO;                           //look for next frame sync
+ 0010           ;          buffer1_full = YES;                                          //buffer is full, allow for translation
+ 0010           ;          
+ 0010           ;          METADATA1_data_buffer[receive_in1] = frame_sync1;            //if frame sync has been received load buffer
+ 0010           ;          
+ 0010           ;          }
+ 0010           ;       else if ((frame_sync2 == 0xCF) && (frame_sync1 == 0xFC)){
+ 0010           ;          frame_sync1_received = YES;                             //if frame sync has been received, put the rest of data in the array
+ 0010           ;          buffer1_full = NO;
+ 0010           ;          
+ 0010           ;          METADATA1_data_buffer[0] = frame_sync2;              //if frame sync has been received load buffer
+ 0010           ;          METADATA1_data_buffer[1] = frame_sync1;              //if frame sync has been received load buffer
+ 0010           ;                  
+ 0010           ;          receive_in1 = 2;                                        //reset index
+ 0010           ;          }
+ 0010           ;       else if ((frame_sync2 == 0x3F) && (frame_sync1 == 0xF3)){
+ 0010           ;          frame_sync1_received = NO;                              //if frame sync has been received, put the rest of data in the array
+ 0010           ;          frame_sync2_received = YES;                             //if frame sync has been received, put the rest of data in the array
+ 0010           ;          buffer1_full = YES;
+ 0010           ;          METADATA2_data_buffer[0] = frame_sync2;              //if frame sync has been received load buffer
+ 0010           ;          METADATA2_data_buffer[1] = frame_sync1;              //if frame sync has been received load buffer
+ 0010           ;          receive_in2 = 2;                                        //reset index
+ 0010           ;          }
+ 0010           ;       
+ 0010           ;       else if (receive_in1 < (RECEIVE_BUFFER1-1)){
+ 0010           ;          METADATA1_data_buffer[receive_in1] = frame_sync1;            //if frame sync has been received load buffer
+ 0010           ;          receive_in1++;                                                       //increment index
+ 0010           ;          }
+ 0010           ;       else{
+ 0010           ;          METADATA1_data_buffer[RECEIVE_BUFFER1] = frame_sync1;                                //if frame sync has been received load buffer
+ 0010           ;          frame_sync1_received = NO;                           //look for next frame sync
+ 0010           ;          buffer1_full = YES;                                          //buffer is full, allow for translation
+ 0010           ;          }
+ 0010           ;       }
+ 0010           ;  else if (frame_sync2_received == YES){
+ 0010           ;       frame_sync2 = frame_sync1;                              //move the previous byte to the MSByte
+ 0010           ;       frame_sync1 = UDR0;                                             //move the new byte to the LSByte
+ 0010           ;       
+ 0010           ;       if ((frame_sync2 == 0x0A) && (frame_sync1 == 0x0A) && (buffer2_full == NO)){
+ 0010           ;          frame_sync2_received = NO;                           //look for next frame sync
+ 0010           ;          buffer2_full = YES;                                          //buffer is full, allow for translation
+ 0010           ;          METADATA2_data_buffer[receive_in2] = frame_sync1;            //if frame sync has been received load buffer
+ 0010           ;          }
+ 0010           ;       else if ((frame_sync2 == 0x3F) && (frame_sync1 == 0xF3)){
+ 0010           ;          frame_sync2_received = YES;                             //if frame sync has been received, put the rest of data in the array
+ 0010           ;          buffer2_full = NO;
+ 0010           ;          METADATA2_data_buffer[0] = frame_sync2;              //if frame sync has been received load buffer
+ 0010           ;          METADATA2_data_buffer[1] = frame_sync1;              //if frame sync has been received load buffer
+ 0010           ;          receive_in2 = 2;                                        //reset index
+ 0010           ;          }
+ 0010           ;       else if ((frame_sync2 == 0xCF) && (frame_sync1 == 0xFC)){
+ 0010           ;          frame_sync2_received = NO;                              //if frame sync has been received, put the rest of data in the array
+ 0010           ;          frame_sync1_received = YES;                             //if frame sync has been received, put the rest of data in the array
+ 0010           ;          buffer2_full = NO;
+ 0010           ;          
+ 0010           ;          METADATA1_data_buffer[0] = frame_sync2;              //if frame sync has been received load buffer
+ 0010           ;          METADATA1_data_buffer[1] = frame_sync1;              //if frame sync has been received load buffer
+ 0010           ;                  
+ 0010           ;          receive_in1 = 2;                                        //reset index
+ 0010           ;          }
+ 0010           ;       else if (receive_in2 < (RECEIVE_BUFFER2-1)){
+ 0010           ;          METADATA2_data_buffer[receive_in2] = frame_sync1;            //if frame sync has been received load buffer
+ 0010           ;          receive_in2++;                                                       //increment index
+ 0010           ;          }
+ 0010           ;       else{
+ 0010           ;          METADATA2_data_buffer[RECEIVE_BUFFER2] = frame_sync1;                                //if frame sync has been received load buffer
+ 0010           ;          frame_sync2_received = NO;                           //look for next frame sync
+ 0010           ;          buffer2_full = YES;                                          //buffer is full, allow for translation
+ 0010           ;          }
+ 0010           ;       }
+ 0010           ; }
+ 0010           ; #endif
+ 0010           ; 
+ 0010           ; /****************************************************************/
+ 0010           ; unsigned char PROCESS_METADATA_FRAME(unsigned char *data_buffer, unsigned char buffer_status)
+ 0010           ; {
+ 0010                   .dbline 156
+ 0010           ;  int temp = 0;
+ 0010 CC24              clr R12
+ 0012 DD24              clr R13
+ 0014                   .dbline 157
+ 0014           ;  unsigned char i =0;
+ 0014 6627              clr R22
+ 0016 4FC1              xjmp L4
+ 0018           L3:
+ 0018                   .dbline 159
+ 0018           ;  
+ 0018           ;  while (buffer_status == YES){
+ 0018                   .dbline 161
+ 0018           ;       
+ 0018           ;       Sync_Segment(&data_buffer[0]);
+ 0018 8501              movw R16,R10
+ 001A 57D1              xcall _Sync_Segment
+ 001C                   .dbline 163
+ 001C           ;       
+ 001C           ;       if (revision_id != 0){
+ 001C 20900F03          lds R2,_revision_id
+ 0020 2220              tst R2
+ 0022 11F0              breq L6
+ 0024           X0:
+ 0024                   .dbline 163
+ 0024                   .dbline 164
+ 0024           ;          buffer_status = NO;
+ 0024 4427              clr R20
+ 0026                   .dbline 165
+ 0026           ;          break;
+ 0026 4AC1              xjmp L5
+ 0028           L6:
+ 0028                   .dbline 168
+ 0028           ;          }
+ 0028           ;       
+ 0028           ;       i = 9;
+ 0028 69E0              ldi R22,9
+ 002A                   .dbline 169
+ 002A           ;       data_segments = 0;
+ 002A 2224              clr R2
+ 002C 20920300          sts _data_segments,R2
+ 0030 3FC1              xjmp L9
+ 0032           L8:
+ 0032                   .dbline 170
+ 0032           ;       while (buffer_status == YES){
+ 0032                   .dbline 171
+ 0032           ;                 WDR();
+ 0032 A895              wdr
+ 0034                   .dbline 174
+ 0034           ;                 
+ 0034           ;                 //word size = 8 bits
+ 0034           ;                 data_segment_id[data_segments] = *(data_buffer+i);
+ 0034 E62F              mov R30,R22
+ 0036 FF27              clr R31
+ 0038 EA0D              add R30,R10
+ 003A FB1D              adc R31,R11
+ 003C 2080              ldd R2,z+0
+ 003E 80E0              ldi R24,<_data_segment_id
+ 0040 90E0              ldi R25,>_data_segment_id
+ 0042 E0910300          lds R30,_data_segments
+ 0046 FF27              clr R31
+ 0048 E80F              add R30,R24
+ 004A F91F              adc R31,R25
+ 004C 2082              std z+0,R2
+ 004E                   .dbline 175
+ 004E           ;                 i++;
+ 004E 6395              inc R22
+ 0050                   .dbline 177
+ 0050           ;       
+ 0050           ;                 if (data_segment_id[data_segments] == NO){
+ 0050 E0910300          lds R30,_data_segments
+ 0054 FF27              clr R31
+ 0056 E80F              add R30,R24
+ 0058 F91F              adc R31,R25
+ 005A 2080              ldd R2,z+0
+ 005C 2220              tst R2
+ 005E 11F4              brne L11
+ 0060           X1:
+ 0060                   .dbline 177
+ 0060                   .dbline 178
+ 0060           ;                        buffer_status = NO;
+ 0060 4427              clr R20
+ 0062                   .dbline 179
+ 0062           ;                        break;
+ 0062 29C1              xjmp L10
+ 0064           L11:
+ 0064                   .dbline 182
+ 0064           ;                        }
+ 0064           ;                 
+ 0064           ;                 if (data_segments >= METADATA_SEGMENTS){
+ 0064 80910300          lds R24,_data_segments
+ 0068 8930              cpi R24,9
+ 006A 10F0              brlo L13
+ 006C           X2:
+ 006C                   .dbline 182
+ 006C                   .dbline 183
+ 006C           ;                        buffer_status = NO;
+ 006C 4427              clr R20
+ 006E                   .dbline 184
+ 006E           ;                        break;
+ 006E 23C1              xjmp L10
+ 0070           L13:
+ 0070                   .dbline 188
+ 0070           ;                        }
+ 0070           ;                 
+ 0070           ;                 //word size = 8 bits
+ 0070           ;                 data_segment_size = *(data_buffer+i);
+ 0070 E62F              mov R30,R22
+ 0072 FF27              clr R31
+ 0074 EA0D              add R30,R10
+ 0076 FB1D              adc R31,R11
+ 0078 2080              ldd R2,z+0
+ 007A 20920200          sts _data_segment_size,R2
+ 007E                   .dbline 189
+ 007E           ;                 i++;
+ 007E 6395              inc R22
+ 0080                   .dbline 192
+ 0080           ;                 
+ 0080           ;                 //word size = variable
+ 0080           ;                 if (data_segment_id[data_segments] == DOLBYE_COMPLETE_METADATA_DATA_SEGMENT)
+ 0080 80E0              ldi R24,<_data_segment_id
+ 0082 90E0              ldi R25,>_data_segment_id
+ 0084 E0910300          lds R30,_data_segments
+ 0088 FF27              clr R31
+ 008A E80F              add R30,R24
+ 008C F91F              adc R31,R25
+ 008E 8081              ldd R24,z+0
+ 0090 8130              cpi R24,1
+ 0092 79F5              brne L15
+ 0094           X3:
+ 0094                   .dbline 193
+ 0094           ;                        dolby_e_segments1[data_segments] = Dolby_E_Complete_Metadata_Data_Segment(&data_buffer[i], dolby_e_segments1[data_segments]);
+ 0094 20900300          lds R2,_data_segments
+ 0098 85E0              ldi R24,5
+ 009A 829D              mul R24,R2
+ 009C 1001              movw R2,R0
+ 009E 80E0              ldi R24,<_dolby_e_segments1
+ 00A0 90E0              ldi R25,>_dolby_e_segments1
+ 00A2 280E              add R2,R24
+ 00A4 391E              adc R3,R25
+ 00A6 2101              movw R4,R2
+ 00A8 CE01              movw R24,R28
+ 00AA 0296              adiw R24,2
+ 00AC 05E0              ldi R16,5
+ 00AE 10E0              ldi R17,0
+ 00B0 9A93              st -y,R25
+ 00B2 8A93              st -y,R24
+ 00B4 5A92              st -y,R5
+ 00B6 4A92              st -y,R4
+ 00B8 0E940000          xcall asgnblk
+ 00BC CE01              movw R24,R28
+ 00BE 0296              adiw R24,2
+ 00C0 9983              std y+1,R25
+ 00C2 8883              std y+0,R24
+ 00C4 262F              mov R18,R22
+ 00C6 3327              clr R19
+ 00C8 2A0D              add R18,R10
+ 00CA 3B1D              adc R19,R11
+ 00CC 8E01              movw R16,R28
+ 00CE 095F              subi R16,249  ; offset = 7
+ 00D0 1F4F              sbci R17,255
+ 00D2 4F92              push R4
+ 00D4 5F92              push R5
+ 00D6 07D1              xcall _Dolby_E_Complete_Metadata_Data_Segment
+ 00D8 5F90              pop R5
+ 00DA 4F90              pop R4
+ 00DC CE01              movw R24,R28
+ 00DE 0796              adiw R24,7
+ 00E0 05E0              ldi R16,5
+ 00E2 10E0              ldi R17,0
+ 00E4 5A92              st -y,R5
+ 00E6 4A92              st -y,R4
+ 00E8 9A93              st -y,R25
+ 00EA 8A93              st -y,R24
+ 00EC 0E940000          xcall asgnblk
+ 00F0 D6C0              xjmp L16
+ 00F2           L15:
+ 00F2                   .dbline 194
+ 00F2           ;                 else if (data_segment_id[data_segments] == DOLBYE_ESSENTIAL_METADATA_DATA_SEGMENT)
+ 00F2 80E0              ldi R24,<_data_segment_id
+ 00F4 90E0              ldi R25,>_data_segment_id
+ 00F6 E0910300          lds R30,_data_segments
+ 00FA FF27              clr R31
+ 00FC E80F              add R30,R24
+ 00FE F91F              adc R31,R25
+ 0100 8081              ldd R24,z+0
+ 0102 8230              cpi R24,2
+ 0104 79F5              brne L17
+ 0106           X4:
+ 0106                   .dbline 195
+ 0106           ;                        dolby_e_segments2[data_segments] = Dolby_E_Essential_Metadata_Data_Segment(&data_buffer[i], dolby_e_segments2[data_segments]);
+ 0106 20900300          lds R2,_data_segments
+ 010A 85E0              ldi R24,5
+ 010C 829D              mul R24,R2
+ 010E 1001              movw R2,R0
+ 0110 80E0              ldi R24,<_dolby_e_segments2
+ 0112 90E0              ldi R25,>_dolby_e_segments2
+ 0114 280E              add R2,R24
+ 0116 391E              adc R3,R25
+ 0118 2101              movw R4,R2
+ 011A CE01              movw R24,R28
+ 011C 0C96              adiw R24,12
+ 011E 05E0              ldi R16,5
+ 0120 10E0              ldi R17,0
+ 0122 9A93              st -y,R25
+ 0124 8A93              st -y,R24
+ 0126 5A92              st -y,R5
+ 0128 4A92              st -y,R4
+ 012A 0E940000          xcall asgnblk
+ 012E CE01              movw R24,R28
+ 0130 0C96              adiw R24,12
+ 0132 9983              std y+1,R25
+ 0134 8883              std y+0,R24
+ 0136 262F              mov R18,R22
+ 0138 3327              clr R19
+ 013A 2A0D              add R18,R10
+ 013C 3B1D              adc R19,R11
+ 013E 8E01              movw R16,R28
+ 0140 0F5E              subi R16,239  ; offset = 17
+ 0142 1F4F              sbci R17,255
+ 0144 4F92              push R4
+ 0146 5F92              push R5
+ 0148 11D1              xcall _Dolby_E_Essential_Metadata_Data_Segment
+ 014A 5F90              pop R5
+ 014C 4F90              pop R4
+ 014E CE01              movw R24,R28
+ 0150 4196              adiw R24,17
+ 0152 05E0              ldi R16,5
+ 0154 10E0              ldi R17,0
+ 0156 5A92              st -y,R5
+ 0158 4A92              st -y,R4
+ 015A 9A93              st -y,R25
+ 015C 8A93              st -y,R24
+ 015E 0E940000          xcall asgnblk
+ 0162 9DC0              xjmp L18
+ 0164           L17:
+ 0164                   .dbline 196
+ 0164           ;                 else if (data_segment_id[data_segments] == DOLBY_DIGITAL_COMPLETE_PROGRAM_METADATA_BSI)
+ 0164 80E0              ldi R24,<_data_segment_id
+ 0166 90E0              ldi R25,>_data_segment_id
+ 0168 E0910300          lds R30,_data_segments
+ 016C FF27              clr R31
+ 016E E80F              add R30,R24
+ 0170 F91F              adc R31,R25
+ 0172 8081              ldd R24,z+0
+ 0174 8530              cpi R24,5
+ 0176 51F5              brne L19
+ 0178           X5:
+ 0178                   .dbline 197
+ 0178           ;                    dolby_ac3_segments1[data_segments] = Dolby_Digital_Complete_Program_Metadata_BSI(&data_buffer[i], dolby_ac3_segments1[data_segments]);
+ 0178 20900300          lds R2,_data_segments
+ 017C 86E2              ldi R24,38
+ 017E 829D              mul R24,R2
+ 0180 6001              movw R12,R0
+ 0182 80E0              ldi R24,<_dolby_ac3_segments1
+ 0184 90E0              ldi R25,>_dolby_ac3_segments1
+ 0186 C80E              add R12,R24
+ 0188 D91E              adc R13,R25
+ 018A CE01              movw R24,R28
+ 018C 4696              adiw R24,22
+ 018E 06E2              ldi R16,38
+ 0190 10E0              ldi R17,0
+ 0192 9A93              st -y,R25
+ 0194 8A93              st -y,R24
+ 0196 DA92              st -y,R13
+ 0198 CA92              st -y,R12
+ 019A 0E940000          xcall asgnblk
+ 019E CE01              movw R24,R28
+ 01A0 4696              adiw R24,22
+ 01A2 9983              std y+1,R25
+ 01A4 8883              std y+0,R24
+ 01A6 262F              mov R18,R22
+ 01A8 3327              clr R19
+ 01AA 2A0D              add R18,R10
+ 01AC 3B1D              adc R19,R11
+ 01AE 8E01              movw R16,R28
+ 01B0 045C              subi R16,196  ; offset = 60
+ 01B2 1F4F              sbci R17,255
+ 01B4 D0D2              xcall _Dolby_Digital_Complete_Program_Metadata_BSI
+ 01B6 CE01              movw R24,R28
+ 01B8 CC96              adiw R24,60
+ 01BA 06E2              ldi R16,38
+ 01BC 10E0              ldi R17,0
+ 01BE DA92              st -y,R13
+ 01C0 CA92              st -y,R12
+ 01C2 9A93              st -y,R25
+ 01C4 8A93              st -y,R24
+ 01C6 0E940000          xcall asgnblk
+ 01CA 69C0              xjmp L20
+ 01CC           L19:
+ 01CC                   .dbline 198
+ 01CC           ;                 else if (data_segment_id[data_segments] == DOLBY_DIGITAL_COMPLETE_PROGRAM_METADATA_XBSI)
+ 01CC 80E0              ldi R24,<_data_segment_id
+ 01CE 90E0              ldi R25,>_data_segment_id
+ 01D0 E0910300          lds R30,_data_segments
+ 01D4 FF27              clr R31
+ 01D6 E80F              add R30,R24
+ 01D8 F91F              adc R31,R25
+ 01DA 8081              ldd R24,z+0
+ 01DC 8330              cpi R24,3
+ 01DE 69F5              brne L21
+ 01E0           X6:
+ 01E0                   .dbline 199
+ 01E0           ;                    dolby_ac3_segments1[data_segments] = Dolby_Digital_Complete_Program_Metadata_XBSI(&data_buffer[i], dolby_ac3_segments1[data_segments]);
+ 01E0 20900300          lds R2,_data_segments
+ 01E4 86E2              ldi R24,38
+ 01E6 829D              mul R24,R2
+ 01E8 6001              movw R12,R0
+ 01EA 80E0              ldi R24,<_dolby_ac3_segments1
+ 01EC 90E0              ldi R25,>_dolby_ac3_segments1
+ 01EE C80E              add R12,R24
+ 01F0 D91E              adc R13,R25
+ 01F2 CE01              movw R24,R28
+ 01F4 8E59              subi R24,158  ; offset = 98
+ 01F6 9F4F              sbci R25,255
+ 01F8 06E2              ldi R16,38
+ 01FA 10E0              ldi R17,0
+ 01FC 9A93              st -y,R25
+ 01FE 8A93              st -y,R24
+ 0200 DA92              st -y,R13
+ 0202 CA92              st -y,R12
+ 0204 0E940000          xcall asgnblk
+ 0208 CE01              movw R24,R28
+ 020A 8E59              subi R24,158  ; offset = 98
+ 020C 9F4F              sbci R25,255
+ 020E 9983              std y+1,R25
+ 0210 8883              std y+0,R24
+ 0212 262F              mov R18,R22
+ 0214 3327              clr R19
+ 0216 2A0D              add R18,R10
+ 0218 3B1D              adc R19,R11
+ 021A 8E01              movw R16,R28
+ 021C 0857              subi R16,120  ; offset = 136
+ 021E 1F4F              sbci R17,255
+ 0220 DCD0              xcall _Dolby_Digital_Complete_Program_Metadata_XBSI
+ 0222 CE01              movw R24,R28
+ 0224 8857              subi R24,120  ; offset = 136
+ 0226 9F4F              sbci R25,255
+ 0228 06E2              ldi R16,38
+ 022A 10E0              ldi R17,0
+ 022C DA92              st -y,R13
+ 022E CA92              st -y,R12
+ 0230 9A93              st -y,R25
+ 0232 8A93              st -y,R24
+ 0234 0E940000          xcall asgnblk
+ 0238 32C0              xjmp L22
+ 023A           L21:
+ 023A                   .dbline 200
+ 023A           ;                 else{
+ 023A                   .dbline 203
+ 023A           ;                        //buffer_status = NO;
+ 023A           ;                        //break;
+ 023A           ;                        dolby_ac3_segments2[data_segments] = Dolby_Digital_Essential_Program_Metadata(&data_buffer[i], dolby_ac3_segments1[data_segments]);
+ 023A 20900300          lds R2,_data_segments
+ 023E 86E2              ldi R24,38
+ 0240 829D              mul R24,R2
+ 0242 6001              movw R12,R0
+ 0244 80E0              ldi R24,<_dolby_ac3_segments1
+ 0246 90E0              ldi R25,>_dolby_ac3_segments1
+ 0248 1601              movw R2,R12
+ 024A 280E              add R2,R24
+ 024C 391E              adc R3,R25
+ 024E CE01              movw R24,R28
+ 0250 8255              subi R24,82  ; offset = 174
+ 0252 9F4F              sbci R25,255
+ 0254 06E2              ldi R16,38
+ 0256 10E0              ldi R17,0
+ 0258 9A93              st -y,R25
+ 025A 8A93              st -y,R24
+ 025C 3A92              st -y,R3
+ 025E 2A92              st -y,R2
+ 0260 0E940000          xcall asgnblk
+ 0264 CE01              movw R24,R28
+ 0266 8255              subi R24,82  ; offset = 174
+ 0268 9F4F              sbci R25,255
+ 026A 9983              std y+1,R25
+ 026C 8883              std y+0,R24
+ 026E 262F              mov R18,R22
+ 0270 3327              clr R19
+ 0272 2A0D              add R18,R10
+ 0274 3B1D              adc R19,R11
+ 0276 8E01              movw R16,R28
+ 0278 0C52              subi R16,44  ; offset = 212
+ 027A 1F4F              sbci R17,255
+ 027C E9D3              xcall _Dolby_Digital_Essential_Program_Metadata
+ 027E 80E0              ldi R24,<_dolby_ac3_segments2
+ 0280 90E0              ldi R25,>_dolby_ac3_segments2
+ 0282 1601              movw R2,R12
+ 0284 280E              add R2,R24
+ 0286 391E              adc R3,R25
+ 0288 CE01              movw R24,R28
+ 028A 8C52              subi R24,44  ; offset = 212
+ 028C 9F4F              sbci R25,255
+ 028E 06E2              ldi R16,38
+ 0290 10E0              ldi R17,0
+ 0292 3A92              st -y,R3
+ 0294 2A92              st -y,R2
+ 0296 9A93              st -y,R25
+ 0298 8A93              st -y,R24
+ 029A 0E940000          xcall asgnblk
+ 029E                   .dbline 204
+ 029E           ;                        }
+ 029E           L22:
+ 029E           L20:
+ 029E           L18:
+ 029E           L16:
+ 029E                   .dbline 206
+ 029E           ; 
+ 029E           ;                 i = i + data_segment_size + 1;
+ 029E 20900200          lds R2,_data_segment_size
+ 02A2 620D              add R22,R2
+ 02A4 6F5F              subi R22,255    ; addi 1
+ 02A6                   .dbline 207
+ 02A6           ;                 data_segments++;
+ 02A6 80910300          lds R24,_data_segments
+ 02AA 8F5F              subi R24,255    ; addi 1
+ 02AC 80930300          sts _data_segments,R24
+ 02B0                   .dbline 209
+ 02B0           ;                 
+ 02B0           ;                 }
+ 02B0           L9:
+ 02B0                   .dbline 170
+ 02B0 4130              cpi R20,1
+ 02B2 09F4              brne X9
+ 02B4 BECE              xjmp L8
+ 02B6           X9:
+ 02B6           X7:
+ 02B6           L10:
+ 02B6                   .dbline 210
+ 02B6           ;       }
+ 02B6           L4:
+ 02B6                   .dbline 159
+ 02B6 4130              cpi R20,1
+ 02B8 09F4              brne X10
+ 02BA AECE              xjmp L3
+ 02BC           X10:
+ 02BC           X8:
+ 02BC           L5:
+ 02BC                   .dbline 212
+ 02BC           ; 
+ 02BC           ;  return buffer_status;
+ 02BC 042F              mov R16,R20
+ 02BE                   .dbline -2
+ 02BE           L2:
+ 02BE                   .dbline 0 ; func end
+ 02BE EF96              adiw R28,63
+ 02C0 EF96              adiw R28,63
+ 02C2 EF96              adiw R28,63
+ 02C4 ED96              adiw R28,61  ; offset = 250
+ 02C6 0C940000          xjmp pop_xgsetF03C
+ 02CA                   .dbsym r temp 12 I
+ 02CA                   .dbsym r i 22 c
+ 02CA                   .dbsym r buffer_status 20 c
+ 02CA                   .dbsym r data_buffer 10 pc
+ 02CA                   .dbend
+ 02CA                   .dbfunc e Sync_Segment _Sync_Segment fV
+ 02CA           ;           temp -> R10,R11
+ 02CA           ;   data_buffer3 -> R16,R17
+                        .even
+ 02CA           _Sync_Segment::
+ 02CA AA92              st -y,R10
+ 02CC BA92              st -y,R11
+ 02CE                   .dbline -1
+ 02CE                   .dbline 216
+ 02CE           ; }
+ 02CE           ; /****************************************************************/
+ 02CE           ; void Sync_Segment(unsigned char *data_buffer3)
+ 02CE           ; {
+ 02CE                   .dbline 217
+ 02CE           ;  int temp = 0;
+ 02CE AA24              clr R10
+ 02D0 BB24              clr R11
+ 02D2                   .dbline 220
+ 02D2           ;  
+ 02D2           ;       //word size = 4 bits
+ 02D2           ;       revision_id = ((*(data_buffer3+2)) & (BIT7|BIT6|BIT5|BIT4)) >> 4;
+ 02D2 F801              movw R30,R16
+ 02D4 8281              ldd R24,z+2
+ 02D6 807F              andi R24,240
+ 02D8 8295              swap R24
+ 02DA 8F70              andi R24,#0x0F
+ 02DC 80930F03          sts _revision_id,R24
+ 02E0                   .dbline -2
+ 02E0           L23:
+ 02E0                   .dbline 0 ; func end
+ 02E0 B990              ld R11,y+
+ 02E2 A990              ld R10,y+
+ 02E4 0895              ret
+ 02E6                   .dbsym r temp 10 I
+ 02E6                   .dbsym r data_buffer3 16 pc
+ 02E6                   .dbend
+ 02E6                   .dbstruct 0 5 dolby_e_metadata_parameters
+ 02E6                   .dbfield 0 program_config c
+ 02E6                   .dbfield 1 frame_rate c
+ 02E6                   .dbfield 2 data_segment_unused_bits c
+ 02E6                   .dbfield 3 calculated_checksum c
+ 02E6                   .dbfield 4 data_segment_checksum c
+ 02E6                   .dbend
+ 02E6                   .dbfunc e Dolby_E_Complete_Metadata_Data_Segment _Dolby_E_Complete_Metadata_Data_Segment fS[dolby_e_metadata_parameters]
+ 02E6           ;           temp -> R12,R13
+ 02E6           ;     data_array -> R20,R21
+ 02E6           ;   data_buffer1 -> R22,R23
+                        .even
+ 02E6           _Dolby_E_Complete_Metadata_Data_Segment::
+ 02E6 0E940000          xcall push_xgsetF03C
+ 02EA B901              movw R22,R18
+ 02EC 5801              movw R10,R16
+ 02EE 4885              ldd R20,y+8
+ 02F0 5985              ldd R21,y+9
+ 02F2                   .dbline -1
+ 02F2                   .dbline 279
+ 02F2           ;       
+ 02F2           ; #ifdef ALL_DATA       
+ 02F2           ;          
+ 02F2           ;       //word size = 8 bits
+ 02F2           ;       originator_id = (((*(data_buffer3+3)) & (BIT7|BIT6|BIT5|BIT4)) >> 4) 
+ 02F2           ;                                       | (((*(data_buffer3+2)) & (BIT0|BIT1|BIT2|BIT3)) << 4);
+ 02F2           ; 
+ 02F2           ;       //word size = 16 bits
+ 02F2           ;       temp = (((*(data_buffer3+3)) & (BIT3|BIT2|BIT1|BIT0))); // add 4
+ 02F2           ;       originator_address = temp;
+ 02F2           ;       originator_address = originator_address << 12;
+ 02F2           ;       
+ 02F2           ;       temp = *(data_buffer3+4);  // 8
+ 02F2           ;       temp = temp << 4;
+ 02F2           ;       originator_address = originator_address | temp;
+ 02F2           ;       
+ 02F2           ;       temp = ((*(data_buffer3+5)) & (BIT7|BIT6|BIT5|BIT4)); // 4
+ 02F2           ;       temp = temp >> 4;
+ 02F2           ;       originator_address = originator_address | temp;
+ 02F2           ; 
+ 02F2           ; 
+ 02F2           ;                                       
+ 02F2           ;       //word size = 16 bits
+ 02F2           ;       temp = (((*(data_buffer3+5)) & (BIT3|BIT2|BIT1|BIT0)));
+ 02F2           ;       metadata_frame_count = temp; // add 4
+ 02F2           ;       metadata_frame_count = metadata_frame_count << 12;
+ 02F2           ;       
+ 02F2           ;       temp = *(data_buffer3+6); // 8
+ 02F2           ;       temp = temp << 4;
+ 02F2           ;       metadata_frame_count = metadata_frame_count | temp;
+ 02F2           ;       
+ 02F2           ;       temp = ((*(data_buffer3+7)) & (BIT7|BIT6|BIT5|BIT4)); // 4
+ 02F2           ;       temp = temp >> 4;
+ 02F2           ;       metadata_frame_count = metadata_frame_count | temp;
+ 02F2           ;               
+ 02F2           ;       /*//word size = 12 bits
+ 02F2           ;       temp = ((*(data_buffer3+7)) & (BIT7|BIT6|BIT5|BIT4));  // 4
+ 02F2           ;       temp = temp >> 4;
+ 02F2           ;       sample_offset = temp;
+ 02F2           ;       
+ 02F2           ;       temp = *(data_buffer3+8); // 8
+ 02F2           ;       temp = temp << 4;
+ 02F2           ;       sample_offset = sample_offset | temp;
+ 02F2           ;       */
+ 02F2           ; 
+ 02F2           ;       //reserved word size = 12 bits
+ 02F2           ;       temp = ((*(data_buffer3+7)) & (BIT3|BIT2|BIT1|BIT0));  // 4
+ 02F2           ;       temp = temp << 8;
+ 02F2           ;       //sample_offset = temp;
+ 02F2           ;       
+ 02F2           ;       temp = *(data_buffer3+8); // 8
+ 02F2           ;       temp = temp << 4;
+ 02F2           ;       //sample_offset = sample_offset | temp;
+ 02F2           ; #endif
+ 02F2           ;          
+ 02F2           ; }
+ 02F2           ; /****************************************************************/
+ 02F2           ; struct dolby_e_metadata_parameters Dolby_E_Complete_Metadata_Data_Segment(unsigned char *data_buffer1, struct dolby_e_metadata_parameters data_array)
+ 02F2           ; {
+ 02F2                   .dbline 283
+ 02F2           ;  int temp;
+ 02F2           ;  
+ 02F2           ;  //word size = 6 bits
+ 02F2           ;  data_array.program_config = ((*(data_buffer1)) & (BIT7|BIT6|BIT5|BIT4|BIT3|BIT2));
+ 02F2 FB01              movw R30,R22
+ 02F4 8081              ldd R24,z+0
+ 02F6 8C7F              andi R24,252
+ 02F8 FA01              movw R30,R20
+ 02FA 8083              std z+0,R24
+ 02FC                   .dbline 284
+ 02FC           ;  data_array.program_config = data_array.program_config >> 2;
+ 02FC 2080              ldd R2,z+0
+ 02FE 2694              lsr R2
+ 0300 2694              lsr R2
+ 0302 2082              std z+0,R2
+ 0304                   .dbline 287
+ 0304           ;  
+ 0304           ;  //word size = 4 bits
+ 0304           ;  temp = (((*(data_buffer1)) & (BIT1|BIT0)) << 2);
+ 0304 FB01              movw R30,R22
+ 0306 8081              ldd R24,z+0
+ 0308 9927              clr R25
+ 030A 8370              andi R24,3
+ 030C 9070              andi R25,0
+ 030E 6C01              movw R12,R24
+ 0310 CC0C              lsl R12
+ 0312 DD1C              rol R13
+ 0314 CC0C              lsl R12
+ 0316 DD1C              rol R13
+ 0318                   .dbline 288
+ 0318           ;  data_array.frame_rate = temp;
+ 0318 FA01              movw R30,R20
+ 031A C182              std z+1,R12
+ 031C                   .dbline 290
+ 031C           ;  
+ 031C           ;  temp = (((*(data_buffer1+1)) & (BIT7|BIT6)) >> 6);
+ 031C 26E0              ldi R18,6
+ 031E 30E0              ldi R19,0
+ 0320 FB01              movw R30,R22
+ 0322 0181              ldd R16,z+1
+ 0324 1127              clr R17
+ 0326 007C              andi R16,192
+ 0328 1070              andi R17,0
+ 032A 0E940000          xcall asr16
+ 032E 6801              movw R12,R16
+ 0330                   .dbline 291
+ 0330           ;  data_array.frame_rate = data_array.frame_rate | temp;
+ 0330 CA01              movw R24,R20
+ 0332 0196              adiw R24,1
+ 0334 FC01              movw R30,R24
+ 0336 2080              ldd R2,z+0
+ 0338 3324              clr R3
+ 033A 202A              or R2,R16
+ 033C 312A              or R3,R17
+ 033E 2082              std z+0,R2
+ 0340                   .dbline 374
+ 0340           ;   
+ 0340           ; #ifdef ALL_DATA
+ 0340           ;  //word size = 12 bits
+ 0340           ;  temp = (*(data_buffer1+1)) & ((BIT5|BIT4|BIT3|BIT2|BIT1|BIT0));
+ 0340           ;  temp = temp << 7;
+ 0340           ;  data_array.pitch_shift = temp;
+ 0340           ;  temp = (*(data_buffer1+2)) & ((BIT7|BIT6|BIT5|BIT4|BIT3|BIT2));
+ 0340           ;  temp = temp >> 2;
+ 0340           ;  data_array.pitch_shift = data_array.pitch_shift | temp;
+ 0340           ;   
+ 0340           ;  //word size = 64 bits
+ 0340           ;  temp = ((*(data_buffer1+2)) & (BIT1|BIT0));
+ 0340           ;  SMPTE_time_code_MSB = temp << 8;
+ 0340           ;  
+ 0340           ;  temp = *(data_buffer1+3);
+ 0340           ;  SMPTE_time_code_MSB = SMPTE_time_code_MSB | temp;
+ 0340           ;  SMPTE_time_code_MSB = SMPTE_time_code_MSB << 8;
+ 0340           ;  
+ 0340           ;  temp = *(data_buffer1+4);
+ 0340           ;  SMPTE_time_code_MSB = SMPTE_time_code_MSB | temp;
+ 0340           ;  SMPTE_time_code_MSB = SMPTE_time_code_MSB << 8;
+ 0340           ;  
+ 0340           ;  temp = *(data_buffer1+5);
+ 0340           ;  SMPTE_time_code_MSB = SMPTE_time_code_MSB | temp;
+ 0340           ;  SMPTE_time_code_MSB = SMPTE_time_code_MSB << 6;
+ 0340           ;  
+ 0340           ;  temp = ((*(data_buffer1+6)) & (BIT7|BIT6|BIT5|BIT4|BIT3|BIT2));
+ 0340           ;  temp = temp >> 2;
+ 0340           ;  SMPTE_time_code_MSB = SMPTE_time_code_MSB | temp;
+ 0340           ;  
+ 0340           ;   
+ 0340           ;  temp = ((*(data_buffer1+6)) & (BIT1|BIT0));
+ 0340           ;  SMPTE_time_code_LSB = temp << 8;
+ 0340           ;  
+ 0340           ;  temp = *(data_buffer1+7);
+ 0340           ;  SMPTE_time_code_LSB = SMPTE_time_code_LSB | temp;
+ 0340           ;  SMPTE_time_code_LSB = SMPTE_time_code_LSB << 8;
+ 0340           ;  
+ 0340           ;  temp = *(data_buffer1+8);
+ 0340           ;  SMPTE_time_code_LSB = SMPTE_time_code_LSB | temp;
+ 0340           ;  SMPTE_time_code_LSB = SMPTE_time_code_LSB << 8;
+ 0340           ;  
+ 0340           ;  temp = *(data_buffer1+9);
+ 0340           ;  SMPTE_time_code_LSB = SMPTE_time_code_LSB | temp;
+ 0340           ;  SMPTE_time_code_LSB = SMPTE_time_code_LSB << 6;
+ 0340           ;  
+ 0340           ;  temp = ((*(data_buffer1+10)) & (BIT7|BIT6|BIT5|BIT4|BIT3|BIT2));
+ 0340           ;  temp = temp >> 2;
+ 0340           ;  SMPTE_time_code_LSB = SMPTE_time_code_LSB | temp;
+ 0340           ;  
+ 0340           ;  
+ 0340           ;  data_array.SMPTE_byte7 = (SMPTE_time_code_LSB & 0x000000FF) >> 0;
+ 0340           ;  data_array.SMPTE_byte6 = (SMPTE_time_code_LSB & 0x0000FF00) >> 8;
+ 0340           ;  data_array.SMPTE_byte5 = (SMPTE_time_code_LSB & 0x00FF0000) >> 16;
+ 0340           ;  data_array.SMPTE_byte4 = (SMPTE_time_code_LSB & 0xFF000000) >> 24;
+ 0340           ;  data_array.SMPTE_byte3 = (SMPTE_time_code_MSB & 0x000000FF) >> 0;
+ 0340           ;  data_array.SMPTE_byte2 = (SMPTE_time_code_MSB & 0x0000FF00) >> 8;
+ 0340           ;  data_array.SMPTE_byte1 = (SMPTE_time_code_MSB & 0x00FF0000) >> 16;
+ 0340           ;  data_array.SMPTE_byte0 = (SMPTE_time_code_MSB & 0xFF000000) >> 24;
+ 0340           ;  
+ 0340           ;  //word size = 8 bits
+ 0340           ;  //reserved = *(data_buffer+10) - bits6,7 *(data_buffer+11 - bits 0-5
+ 0340           ;  
+ 0340           ; /* for (pgm = 0; pgm < program_count; pgm++){ // program count derived from program config
+ 0340           ;        description = (*(data_buffer+11) & (BIT7|BIT6)) >> 6;
+ 0340           ;        temp = (*(data_buffer+12) & (BIT5|BIT4|BIT3|BIT2|BIT1|BIT0)) << 2;
+ 0340           ;        description = description | temp;
+ 0340           ;        //reserved = *data_buffer+12 BIT7 BIT6
+ 0340           ;        }
+ 0340           ;        
+ 0340           ;  for (ch = 0; ch < max_channels; ch++){ // max channels derived from program config
+ 0340           ;        //reserved *data_buffer+13 BIT0 - BIT4
+ 0340           ;        //reserved *data_buffer+13 bit5
+ 0340           ;        }
+ 0340           ; 
+ 0340           ;  for (ch = 0; ch < max_channels: ch++){ // max channels derived from program config
+ 0340           ;        //reserved *data_buffer+13 bit6 bit 7 *data_buffer +14
+ 0340           ;        //reserved *data_buffer+15 *data_buffer+16 BIT0 BIT1
+ 0340           ;        }
+ 0340           ;  */
+ 0340           ; #endif
+ 0340           ;   
+ 0340           ;  data_array.data_segment_checksum = *(data_buffer1+data_segment_size);
+ 0340 E0910200          lds R30,_data_segment_size
+ 0344 FF27              clr R31
+ 0346 E60F              add R30,R22
+ 0348 F71F              adc R31,R23
+ 034A 2080              ldd R2,z+0
+ 034C FA01              movw R30,R20
+ 034E 2482              std z+4,R2
+ 0350                   .dbline 375
+ 0350           ;  data_array.calculated_checksum = Data_Segment_Checksum(&data_buffer1[0]);
+ 0350 8B01              movw R16,R22
+ 0352 9AD4              xcall _Data_Segment_Checksum
+ 0354 FA01              movw R30,R20
+ 0356 0383              std z+3,R16
+ 0358                   .dbline 377
+ 0358           ;  
+ 0358           ;  return data_array;
+ 0358 05E0              ldi R16,5
+ 035A 10E0              ldi R17,0
+ 035C BA92              st -y,R11
+ 035E AA92              st -y,R10
+ 0360 FA93              st -y,R31
+ 0362 EA93              st -y,R30
+ 0364 0E940000          xcall asgnblk
+ 0368                   .dbline -2
+ 0368           L24:
+ 0368                   .dbline 0 ; func end
+ 0368 0C940000          xjmp pop_xgsetF03C
+ 036C                   .dbsym r temp 12 I
+ 036C                   .dbsym r data_array 20 pS[dolby_e_metadata_parameters]
+ 036C                   .dbsym r data_buffer1 22 pc
+ 036C                   .dbend
+ 036C                   .dbfunc e Dolby_E_Essential_Metadata_Data_Segment _Dolby_E_Essential_Metadata_Data_Segment fS[dolby_e_metadata_parameters]
+ 036C           ;           temp -> R12,R13
+ 036C           ;     data_array -> R20,R21
+ 036C           ;   data_buffer1 -> R22,R23
+                        .even
+ 036C           _Dolby_E_Essential_Metadata_Data_Segment::
+ 036C 0E940000          xcall push_xgsetF03C
+ 0370 B901              movw R22,R18
+ 0372 5801              movw R10,R16
+ 0374 4885              ldd R20,y+8
+ 0376 5985              ldd R21,y+9
+ 0378                   .dbline -1
+ 0378                   .dbline 382
+ 0378           ;  
+ 0378           ; }
+ 0378           ; /****************************************************************/
+ 0378           ; struct dolby_e_metadata_parameters Dolby_E_Essential_Metadata_Data_Segment(unsigned char *data_buffer1, struct dolby_e_metadata_parameters data_array)
+ 0378           ; {
+ 0378                   .dbline 386
+ 0378           ;  int temp;
+ 0378           ;  
+ 0378           ;  //word size = 6 bits
+ 0378           ;  data_array.program_config = ((*(data_buffer1)) & (BIT7|BIT6|BIT5|BIT4|BIT3|BIT2));
+ 0378 FB01              movw R30,R22
+ 037A 8081              ldd R24,z+0
+ 037C 8C7F              andi R24,252
+ 037E FA01              movw R30,R20
+ 0380 8083              std z+0,R24
+ 0382                   .dbline 387
+ 0382           ;  data_array.program_config = data_array.program_config >> 2;
+ 0382 2080              ldd R2,z+0
+ 0384 2694              lsr R2
+ 0386 2694              lsr R2
+ 0388 2082              std z+0,R2
+ 038A                   .dbline 390
+ 038A           ;  
+ 038A           ;  //word size = 4 bits
+ 038A           ;  temp = (((*(data_buffer1)) & (BIT1|BIT0)) << 2);
+ 038A FB01              movw R30,R22
+ 038C 8081              ldd R24,z+0
+ 038E 9927              clr R25
+ 0390 8370              andi R24,3
+ 0392 9070              andi R25,0
+ 0394 6C01              movw R12,R24
+ 0396 CC0C              lsl R12
+ 0398 DD1C              rol R13
+ 039A CC0C              lsl R12
+ 039C DD1C              rol R13
+ 039E                   .dbline 391
+ 039E           ;  data_array.frame_rate = temp;
+ 039E FA01              movw R30,R20
+ 03A0 C182              std z+1,R12
+ 03A2                   .dbline 393
+ 03A2           ;  
+ 03A2           ;  temp = (((*(data_buffer1+1)) & (BIT7|BIT6)) >> 6);
+ 03A2 26E0              ldi R18,6
+ 03A4 30E0              ldi R19,0
+ 03A6 FB01              movw R30,R22
+ 03A8 0181              ldd R16,z+1
+ 03AA 1127              clr R17
+ 03AC 007C              andi R16,192
+ 03AE 1070              andi R17,0
+ 03B0 0E940000          xcall asr16
+ 03B4 6801              movw R12,R16
+ 03B6                   .dbline 394
+ 03B6           ;  data_array.frame_rate = data_array.frame_rate | temp;
+ 03B6 CA01              movw R24,R20
+ 03B8 0196              adiw R24,1
+ 03BA FC01              movw R30,R24
+ 03BC 2080              ldd R2,z+0
+ 03BE 3324              clr R3
+ 03C0 202A              or R2,R16
+ 03C2 312A              or R3,R17
+ 03C4 2082              std z+0,R2
+ 03C6                   .dbline 409
+ 03C6           ; 
+ 03C6           ; #ifdef ALL_DATA
+ 03C6           ;  //word size = 12 bits
+ 03C6           ;  temp = (*(data_buffer1+1)) & ((BIT5|BIT4|BIT3|BIT2|BIT1|BIT0));
+ 03C6           ;  temp = temp << 7;
+ 03C6           ;  data_array.pitch_shift = temp;
+ 03C6           ;  temp = (*(data_buffer1+2)) & ((BIT7|BIT6|BIT5|BIT4|BIT3|BIT2));
+ 03C6           ;  temp = temp >> 2;
+ 03C6           ;  data_array.pitch_shift = data_array.pitch_shift | temp;
+ 03C6           ;   
+ 03C6           ;  data_array.data_segment_checksum = *(data_buffer1+data_segment_size);
+ 03C6           ;  data_array.calculated_checksum = Data_Segment_Checksum(&data_buffer1[0]);
+ 03C6           ; #endif
+ 03C6           ;  
+ 03C6           ;  return data_array;
+ 03C6 05E0              ldi R16,5
+ 03C8 10E0              ldi R17,0
+ 03CA BA92              st -y,R11
+ 03CC AA92              st -y,R10
+ 03CE 5A93              st -y,R21
+ 03D0 4A93              st -y,R20
+ 03D2 0E940000          xcall asgnblk
+ 03D6                   .dbline -2
+ 03D6           L26:
+ 03D6                   .dbline 0 ; func end
+ 03D6 0C940000          xjmp pop_xgsetF03C
+ 03DA                   .dbsym r temp 12 I
+ 03DA                   .dbsym r data_array 20 pS[dolby_e_metadata_parameters]
+ 03DA                   .dbsym r data_buffer1 22 pc
+ 03DA                   .dbend
+ 03DA                   .dbstruct 0 38 dolby_ac3_metadata_parameters
+ 03DA                   .dbfield 0 ac3_program_id c
+ 03DA                   .dbfield 1 ac3_datarate c
+ 03DA                   .dbfield 2 ac3_bsmod c
+ 03DA                   .dbfield 3 ac3_acmod c
+ 03DA                   .dbfield 4 ac3_cmixlev c
+ 03DA                   .dbfield 5 ac3_surmixlev c
+ 03DA                   .dbfield 6 ac3_dsurmod c
+ 03DA                   .dbfield 7 ac3_lfeon c
+ 03DA                   .dbfield 8 ac3_dialnorm c
+ 03DA                   .dbfield 9 ac3_langcode c
+ 03DA                   .dbfield 10 ac3_langcod c
+ 03DA                   .dbfield 11 ac3_audprodie c
+ 03DA                   .dbfield 12 ac3_mixlevel c
+ 03DA                   .dbfield 13 ac3_roomtyp c
+ 03DA                   .dbfield 14 ac3_copyrightb c
+ 03DA                   .dbfield 15 ac3_origbs c
+ 03DA                   .dbfield 16 ac3_xbsi1e c
+ 03DA                   .dbfield 17 ac3_dmixmod c
+ 03DA                   .dbfield 18 ac3_ltrtcmixlev c
+ 03DA                   .dbfield 19 ac3_ltrtsurmixlev c
+ 03DA                   .dbfield 20 ac3_lorocmixlev c
+ 03DA                   .dbfield 21 ac3_lorosurmixlev c
+ 03DA                   .dbfield 22 ac3_compre c
+ 03DA                   .dbfield 23 ac3_compr1 c
+ 03DA                   .dbfield 24 ac3_compr2 c
+ 03DA                   .dbfield 25 ac3_dynrnge c
+ 03DA                   .dbfield 26 ac3_dynrng1 c
+ 03DA                   .dbfield 27 ac3_dynrng2 c
+ 03DA                   .dbfield 28 ac3_dynrng3 c
+ 03DA                   .dbfield 29 ac3_dynrng4 c
+ 03DA                   .dbfield 30 ac3_dynrng5 c
+ 03DA                   .dbfield 31 ac3_dynrng6 c
+ 03DA                   .dbfield 32 ac3_dynrng7 c
+ 03DA                   .dbfield 33 ac3_dynrng8 c
+ 03DA                   .dbfield 34 ac3_addbsie c
+ 03DA                   .dbfield 35 data_segment_unused_bits c
+ 03DA                   .dbfield 36 calculated_checksum c
+ 03DA                   .dbfield 37 data_segment_checksum c
+ 03DA                   .dbend
+ 03DA                   .dbfunc e Dolby_Digital_Complete_Program_Metadata_XBSI _Dolby_Digital_Complete_Program_Metadata_XBSI fS[dolby_ac3_metadata_parameters]
+ 03DA           ;           temp -> R14,R15
+ 03DA           ;     data_array -> R20,R21
+ 03DA           ;   data_buffer1 -> R22,R23
+                        .even
+ 03DA           _Dolby_Digital_Complete_Program_Metadata_XBSI::
+ 03DA 0E940000          xcall push_xgsetF0FC
+ 03DE B901              movw R22,R18
+ 03E0 5801              movw R10,R16
+ 03E2 4A85              ldd R20,y+10
+ 03E4 5B85              ldd R21,y+11
+ 03E6                   .dbline -1
+ 03E6                   .dbline 414
+ 03E6           ;  
+ 03E6           ; }
+ 03E6           ; /****************************************************************/
+ 03E6           ; struct dolby_ac3_metadata_parameters Dolby_Digital_Complete_Program_Metadata_XBSI(unsigned char *data_buffer1, struct dolby_ac3_metadata_parameters data_array)
+ 03E6           ; {
+ 03E6                   .dbline 418
+ 03E6           ;  int temp;
+ 03E6           ; 
+ 03E6           ;  //word size = 5 bits
+ 03E6           ;  data_array.ac3_program_id = ((*(data_buffer1)) & (BIT7|BIT6|BIT5|BIT4|BIT3));
+ 03E6 FB01              movw R30,R22
+ 03E8 8081              ldd R24,z+0
+ 03EA 887F              andi R24,248
+ 03EC FA01              movw R30,R20
+ 03EE 8083              std z+0,R24
+ 03F0                   .dbline 419
+ 03F0           ;  data_array.ac3_program_id = data_array.ac3_program_id >> 2;
+ 03F0 2080              ldd R2,z+0
+ 03F2 2694              lsr R2
+ 03F4 2694              lsr R2
+ 03F6 2082              std z+0,R2
+ 03F8                   .dbline 422
+ 03F8           ;  
+ 03F8           ;  //word size = 5 bits
+ 03F8           ;  data_array.ac3_datarate = ((*data_buffer1) & (BIT2|BIT1|BIT0)) << 2;
+ 03F8 FB01              movw R30,R22
+ 03FA 8081              ldd R24,z+0
+ 03FC 8770              andi R24,7
+ 03FE 880F              lsl R24
+ 0400 880F              lsl R24
+ 0402 FA01              movw R30,R20
+ 0404 8183              std z+1,R24
+ 0406                   .dbline 423
+ 0406           ;  temp = ((*(data_buffer1+1) & (BIT7|BIT6)) >> 6);
+ 0406 26E0              ldi R18,6
+ 0408 30E0              ldi R19,0
+ 040A FB01              movw R30,R22
+ 040C 0181              ldd R16,z+1
+ 040E 1127              clr R17
+ 0410 007C              andi R16,192
+ 0412 1070              andi R17,0
+ 0414 0E940000          xcall asr16
+ 0418                   .dbline 424
+ 0418           ;  data_array.ac3_datarate = data_array.ac3_datarate | temp;
+ 0418 CA01              movw R24,R20
+ 041A 0196              adiw R24,1
+ 041C FC01              movw R30,R24
+ 041E 2080              ldd R2,z+0
+ 0420 3324              clr R3
+ 0422 202A              or R2,R16
+ 0424 312A              or R3,R17
+ 0426 2082              std z+0,R2
+ 0428                   .dbline 427
+ 0428           ;  
+ 0428           ;  //word size = 3 bits
+ 0428           ;  data_array.ac3_bsmod = (*(data_buffer1+1) & (BIT5|BIT4|BIT3)) >> 3;
+ 0428 FB01              movw R30,R22
+ 042A 8181              ldd R24,z+1
+ 042C 8873              andi R24,56
+ 042E 8695              lsr R24
+ 0430 8695              lsr R24
+ 0432 8695              lsr R24
+ 0434 FA01              movw R30,R20
+ 0436 8283              std z+2,R24
+ 0438                   .dbline 430
+ 0438           ;  
+ 0438           ;  //word size = 3 bits
+ 0438           ;  data_array.ac3_acmod = (*(data_buffer1+1) & (BIT2|BIT1|BIT0));
+ 0438 FB01              movw R30,R22
+ 043A 8181              ldd R24,z+1
+ 043C 8770              andi R24,7
+ 043E FA01              movw R30,R20
+ 0440 8383              std z+3,R24
+ 0442                   .dbline 433
+ 0442           ;  
+ 0442           ;  //word size = 2 bits
+ 0442           ;  data_array.ac3_cmixlev = (*(data_buffer1+2) & (BIT7|BIT6)) >> 6;
+ 0442 FB01              movw R30,R22
+ 0444 8281              ldd R24,z+2
+ 0446 807C              andi R24,192
+ 0448 8695              lsr R24
+ 044A 8695              lsr R24
+ 044C 8695              lsr R24
+ 044E 8695              lsr R24
+ 0450 8695              lsr R24
+ 0452 8695              lsr R24
+ 0454 FA01              movw R30,R20
+ 0456 8483              std z+4,R24
+ 0458                   .dbline 436
+ 0458           ;  
+ 0458           ;  //word size = 2 bits
+ 0458           ;  data_array.ac3_surmixlev = (*(data_buffer1+2) & (BIT5|BIT4)) >> 4;
+ 0458 FB01              movw R30,R22
+ 045A 8281              ldd R24,z+2
+ 045C 8073              andi R24,48
+ 045E 8295              swap R24
+ 0460 8F70              andi R24,#0x0F
+ 0462 FA01              movw R30,R20
+ 0464 8583              std z+5,R24
+ 0466                   .dbline 439
+ 0466           ;  
+ 0466           ;  //word size = 2 bits
+ 0466           ;  data_array.ac3_dsurmod = (*(data_buffer1+2) & (BIT3|BIT2)) >> 2;
+ 0466 FB01              movw R30,R22
+ 0468 8281              ldd R24,z+2
+ 046A 8C70              andi R24,12
+ 046C 8695              lsr R24
+ 046E 8695              lsr R24
+ 0470 FA01              movw R30,R20
+ 0472 8683              std z+6,R24
+ 0474                   .dbline 442
+ 0474           ;  
+ 0474           ;  //word size = 1 bit
+ 0474           ;  data_array.ac3_lfeon = (*(data_buffer1+2) & (BIT1)) >> 1;
+ 0474 FB01              movw R30,R22
+ 0476 8281              ldd R24,z+2
+ 0478 8270              andi R24,2
+ 047A 8695              lsr R24
+ 047C FA01              movw R30,R20
+ 047E 8783              std z+7,R24
+ 0480                   .dbline 445
+ 0480           ;  
+ 0480           ;  //word size = 5 bits
+ 0480           ;  data_array.ac3_dialnorm = (*(data_buffer1+2) & (BIT0)) << 4;
+ 0480 FB01              movw R30,R22
+ 0482 8281              ldd R24,z+2
+ 0484 8170              andi R24,1
+ 0486 8F70              andi R24,#0x0F
+ 0488 8295              swap R24
+ 048A FA01              movw R30,R20
+ 048C 8087              std z+8,R24
+ 048E                   .dbline 446
+ 048E           ;  temp = (*(data_buffer1+3) & (BIT7|BIT6|BIT5|BIT4)) >> 4;
+ 048E FB01              movw R30,R22
+ 0490 8381              ldd R24,z+3
+ 0492 9927              clr R25
+ 0494 807F              andi R24,240
+ 0496 9070              andi R25,0
+ 0498 7C01              movw R14,R24
+ 049A F594              asr R15
+ 049C E794              ror R14
+ 049E F594              asr R15
+ 04A0 E794              ror R14
+ 04A2 F594              asr R15
+ 04A4 E794              ror R14
+ 04A6 F594              asr R15
+ 04A8 E794              ror R14
+ 04AA                   .dbline 447
+ 04AA           ;  data_array.ac3_dialnorm = data_array.ac3_dialnorm | temp;
+ 04AA CA01              movw R24,R20
+ 04AC 0896              adiw R24,8
+ 04AE FC01              movw R30,R24
+ 04B0 2080              ldd R2,z+0
+ 04B2 3324              clr R3
+ 04B4 2E28              or R2,R14
+ 04B6 3F28              or R3,R15
+ 04B8 2082              std z+0,R2
+ 04BA                   .dbline 450
+ 04BA           ;  
+ 04BA           ;  //word size = 1 bit
+ 04BA           ;  data_array.ac3_langcode = (*(data_buffer1+3) & (BIT3)) >> 3;
+ 04BA FB01              movw R30,R22
+ 04BC 8381              ldd R24,z+3
+ 04BE 8870              andi R24,8
+ 04C0 8695              lsr R24
+ 04C2 8695              lsr R24
+ 04C4 8695              lsr R24
+ 04C6 FA01              movw R30,R20
+ 04C8 8187              std z+9,R24
+ 04CA                   .dbline 453
+ 04CA           ;  
+ 04CA           ;  //word size = 8 bits
+ 04CA           ;  data_array.ac3_langcod = (*(data_buffer1+3) & (BIT2|BIT1|BIT0)) << 5;
+ 04CA FB01              movw R30,R22
+ 04CC 8381              ldd R24,z+3
+ 04CE 8770              andi R24,7
+ 04D0 880F              lsl R24
+ 04D2 880F              lsl R24
+ 04D4 880F              lsl R24
+ 04D6 880F              lsl R24
+ 04D8 880F              lsl R24
+ 04DA FA01              movw R30,R20
+ 04DC 8287              std z+10,R24
+ 04DE                   .dbline 454
+ 04DE           ;  temp = (*(data_buffer1+4) & (BIT7|BIT6|BIT5|BIT4|BIT3)) << 3;
+ 04DE FB01              movw R30,R22
+ 04E0 8481              ldd R24,z+4
+ 04E2 9927              clr R25
+ 04E4 887F              andi R24,248
+ 04E6 9070              andi R25,0
+ 04E8 7C01              movw R14,R24
+ 04EA EE0C              lsl R14
+ 04EC FF1C              rol R15
+ 04EE EE0C              lsl R14
+ 04F0 FF1C              rol R15
+ 04F2 EE0C              lsl R14
+ 04F4 FF1C              rol R15
+ 04F6                   .dbline 455
+ 04F6           ;  data_array.ac3_langcod = data_array.ac3_langcod | temp;
+ 04F6 CA01              movw R24,R20
+ 04F8 0A96              adiw R24,10
+ 04FA FC01              movw R30,R24
+ 04FC 2080              ldd R2,z+0
+ 04FE 3324              clr R3
+ 0500 2E28              or R2,R14
+ 0502 3F28              or R3,R15
+ 0504 2082              std z+0,R2
+ 0506                   .dbline 458
+ 0506           ;  
+ 0506           ;  //word size = 1 bit
+ 0506           ;  data_array.ac3_audprodie = (*(data_buffer1+4) & (BIT2)) >> 2;
+ 0506 FB01              movw R30,R22
+ 0508 8481              ldd R24,z+4
+ 050A 8470              andi R24,4
+ 050C 8695              lsr R24
+ 050E 8695              lsr R24
+ 0510 FA01              movw R30,R20
+ 0512 8387              std z+11,R24
+ 0514                   .dbline 461
+ 0514           ;  
+ 0514           ;  //word size = 5 bits
+ 0514           ;  data_array.ac3_mixlevel = (*(data_buffer1+4) & (BIT1|BIT0)) << 3;
+ 0514 FB01              movw R30,R22
+ 0516 8481              ldd R24,z+4
+ 0518 8370              andi R24,3
+ 051A 880F              lsl R24
+ 051C 880F              lsl R24
+ 051E 880F              lsl R24
+ 0520 FA01              movw R30,R20
+ 0522 8487              std z+12,R24
+ 0524                   .dbline 462
+ 0524           ;  temp = (*(data_buffer1+5) & (BIT7|BIT6|BIT5)) >> 5;
+ 0524 25E0              ldi R18,5
+ 0526 30E0              ldi R19,0
+ 0528 FB01              movw R30,R22
+ 052A 0581              ldd R16,z+5
+ 052C 1127              clr R17
+ 052E 007E              andi R16,224
+ 0530 1070              andi R17,0
+ 0532 0E940000          xcall asr16
+ 0536                   .dbline 463
+ 0536           ;  data_array.ac3_mixlevel = data_array.ac3_mixlevel | temp;
+ 0536 CA01              movw R24,R20
+ 0538 0C96              adiw R24,12
+ 053A FC01              movw R30,R24
+ 053C 2080              ldd R2,z+0
+ 053E 3324              clr R3
+ 0540 202A              or R2,R16
+ 0542 312A              or R3,R17
+ 0544 2082              std z+0,R2
+ 0546                   .dbline 466
+ 0546           ;  
+ 0546           ;  //word size = 2 bits
+ 0546           ;  data_array.ac3_roomtyp = (*(data_buffer1+5) & (BIT4|BIT3)) >> 3;
+ 0546 FB01              movw R30,R22
+ 0548 8581              ldd R24,z+5
+ 054A 8871              andi R24,24
+ 054C 8695              lsr R24
+ 054E 8695              lsr R24
+ 0550 8695              lsr R24
+ 0552 FA01              movw R30,R20
+ 0554 8587              std z+13,R24
+ 0556                   .dbline 469
+ 0556           ;   
+ 0556           ;  //word size = 1 bit
+ 0556           ;  data_array.ac3_copyrightb = (*(data_buffer1+5) & (BIT2)) >> 2;
+ 0556 FB01              movw R30,R22
+ 0558 8581              ldd R24,z+5
+ 055A 8470              andi R24,4
+ 055C 8695              lsr R24
+ 055E 8695              lsr R24
+ 0560 FA01              movw R30,R20
+ 0562 8687              std z+14,R24
+ 0564                   .dbline 472
+ 0564           ;  
+ 0564           ;  //word size = 1 bit
+ 0564           ;  data_array.ac3_origbs = (*(data_buffer1+5) & (BIT1)) >> 1;
+ 0564 FB01              movw R30,R22
+ 0566 8581              ldd R24,z+5
+ 0568 8270              andi R24,2
+ 056A 8695              lsr R24
+ 056C FA01              movw R30,R20
+ 056E 8787              std z+15,R24
+ 0570                   .dbline 475
+ 0570           ;  
+ 0570           ;  //word size = 1 bit
+ 0570           ;  data_array.ac3_xbsi1e = (*(data_buffer1+5) & (BIT0));
+ 0570 FB01              movw R30,R22
+ 0572 8581              ldd R24,z+5
+ 0574 8170              andi R24,1
+ 0576 FA01              movw R30,R20
+ 0578 808B              std z+16,R24
+ 057A                   .dbline 478
+ 057A           ;  
+ 057A           ;  //word size = 2 bits
+ 057A           ;  data_array.ac3_dmixmod = (*(data_buffer1+6) & (BIT7|BIT6)) >> 6;
+ 057A FB01              movw R30,R22
+ 057C 8681              ldd R24,z+6
+ 057E 807C              andi R24,192
+ 0580 8695              lsr R24
+ 0582 8695              lsr R24
+ 0584 8695              lsr R24
+ 0586 8695              lsr R24
+ 0588 8695              lsr R24
+ 058A 8695              lsr R24
+ 058C FA01              movw R30,R20
+ 058E 818B              std z+17,R24
+ 0590                   .dbline 481
+ 0590           ;  
+ 0590           ;  //word size = 3 bits
+ 0590           ;  data_array.ac3_ltrtcmixlev = (*(data_buffer1+6) & (BIT5|BIT4|BIT3)) >> 3;
+ 0590 FB01              movw R30,R22
+ 0592 8681              ldd R24,z+6
+ 0594 8873              andi R24,56
+ 0596 8695              lsr R24
+ 0598 8695              lsr R24
+ 059A 8695              lsr R24
+ 059C FA01              movw R30,R20
+ 059E 828B              std z+18,R24
+ 05A0                   .dbline 484
+ 05A0           ;  
+ 05A0           ;  //word size = 3 bits
+ 05A0           ;  data_array.ac3_ltrtsurmixlev = (*(data_buffer1+6) & (BIT2|BIT1|BIT0)) >> 0;
+ 05A0 FB01              movw R30,R22
+ 05A2 8681              ldd R24,z+6
+ 05A4 8770              andi R24,7
+ 05A6 FA01              movw R30,R20
+ 05A8 838B              std z+19,R24
+ 05AA                   .dbline 487
+ 05AA           ;  
+ 05AA           ;  //word size = 3 bits
+ 05AA           ;  data_array.ac3_lorocmixlev = (*(data_buffer1+7) & (BIT7|BIT6|BIT5)) << 5;
+ 05AA FB01              movw R30,R22
+ 05AC 8781              ldd R24,z+7
+ 05AE 807E              andi R24,224
+ 05B0 880F              lsl R24
+ 05B2 880F              lsl R24
+ 05B4 880F              lsl R24
+ 05B6 880F              lsl R24
+ 05B8 880F              lsl R24
+ 05BA FA01              movw R30,R20
+ 05BC 848B              std z+20,R24
+ 05BE                   .dbline 490
+ 05BE           ;  
+ 05BE           ;  //word size = 3 bits
+ 05BE           ;  data_array.ac3_lorosurmixlev = (*(data_buffer1+7) & (BIT4|BIT3|BIT2)) >> 2;
+ 05BE FB01              movw R30,R22
+ 05C0 8781              ldd R24,z+7
+ 05C2 8C71              andi R24,28
+ 05C4 8695              lsr R24
+ 05C6 8695              lsr R24
+ 05C8 FA01              movw R30,R20
+ 05CA 858B              std z+21,R24
+ 05CC                   .dbline 536
+ 05CC           ; 
+ 05CC           ; #ifdef ALL_DATA
+ 05CC           ;  //word size = 1 bit
+ 05CC           ;  data_array.ac3_xbsi2e = (*(data_buffer1+7) & (BIT1)) >> 1;
+ 05CC           ;   
+ 05CC           ;  //word size = 2 bits
+ 05CC           ;  data_array.ac3_dsurexmod = (*(data_buffer1+7) & (BIT0));
+ 05CC           ;  temp = data_array.ac3_dsurexmod << 1;
+ 05CC           ;  data_array.ac3_dsurexmod = (*(data_buffer1+8) & (BIT7)) >> 7;
+ 05CC           ;  data_array.ac3_dsurexmod = temp | data_array.ac3_dsurexmod;
+ 05CC           ;  
+ 05CC           ;  //word size = 2 bits
+ 05CC           ;  data_array.ac3_dheadphonmod = (*(data_buffer1+8) & (BIT6|BIT5)) >> 5;
+ 05CC           ;  
+ 05CC           ;  //word size = 1 bit
+ 05CC           ;  data_array.ac3_adconvtyp = (*(data_buffer1+8) & (BIT4)) >> 4;
+ 05CC           ;  
+ 05CC           ;  //reserved word size = 8 bits (ac3_xbsi2)
+ 05CC           ;  temp = (*(data_buffer1+8) & (BIT3|BIT2|BIT1|BIT0));
+ 05CC           ;  temp = (*(data_buffer1+9) & (BIT7|BIT6|BIT5|BIT4));
+ 05CC           ;  
+ 05CC           ;  //word size = 1 bit (ac3_encinfo)
+ 05CC           ;  temp = (*(data_buffer1+9) & BIT3);
+ 05CC           ;  
+ 05CC           ;  //word size = 1 bit
+ 05CC           ;  data_array.ac3_hpfon = (*(data_buffer1+9) & (BIT2)) >> 2;
+ 05CC           ;  
+ 05CC           ;  //word size = 1 bit
+ 05CC           ;  data_array.ac3_bwlpfon = (*(data_buffer1+9) & (BIT1)) >> 1;
+ 05CC           ;  
+ 05CC           ;  //word size = 1 bit
+ 05CC           ;  data_array.ac3_lfelpfon = (*(data_buffer1+9) & (BIT0)) >> 0;
+ 05CC           ;  
+ 05CC           ;  //word size = 1 bit
+ 05CC           ;  data_array.ac3_sur90on = (*(data_buffer1+10) & (BIT7)) >> 7;
+ 05CC           ;  
+ 05CC           ;  //word size = 1 bit
+ 05CC           ;  data_array.ac3_suratton = (*(data_buffer1+10) & (BIT6)) >> 6;
+ 05CC           ;  
+ 05CC           ;  //word size = 1 bit
+ 05CC           ;  data_array.ac3_rfpremphon = (*(data_buffer1+10) & (BIT5)) >> 5;
+ 05CC           ; 
+ 05CC           ; #endif
+ 05CC           ;  
+ 05CC           ;  //word size = 1 bit
+ 05CC           ;  data_array.ac3_compre = (*(data_buffer1+10) & (BIT4)) >> 4;
+ 05CC FB01              movw R30,R22
+ 05CE 8285              ldd R24,z+10
+ 05D0 8071              andi R24,16
+ 05D2 8295              swap R24
+ 05D4 8F70              andi R24,#0x0F
+ 05D6 FA01              movw R30,R20
+ 05D8 868B              std z+22,R24
+ 05DA                   .dbline 539
+ 05DA           ;  
+ 05DA           ;  //word size = 8 bits 
+ 05DA           ;  data_array.ac3_compr1 = (*(data_buffer1+10) & (BIT3|BIT2|BIT1|BIT0)) << 4;
+ 05DA FB01              movw R30,R22
+ 05DC 8285              ldd R24,z+10
+ 05DE 8F70              andi R24,15
+ 05E0 8F70              andi R24,#0x0F
+ 05E2 8295              swap R24
+ 05E4 FA01              movw R30,R20
+ 05E6 878B              std z+23,R24
+ 05E8                   .dbline 540
+ 05E8           ;  temp = (*(data_buffer1+11) & (BIT7|BIT6|BIT5|BIT4)) >> 4;
+ 05E8 FB01              movw R30,R22
+ 05EA 8385              ldd R24,z+11
+ 05EC 9927              clr R25
+ 05EE 807F              andi R24,240
+ 05F0 9070              andi R25,0
+ 05F2 7C01              movw R14,R24
+ 05F4 F594              asr R15
+ 05F6 E794              ror R14
+ 05F8 F594              asr R15
+ 05FA E794              ror R14
+ 05FC F594              asr R15
+ 05FE E794              ror R14
+ 0600 F594              asr R15
+ 0602 E794              ror R14
+ 0604                   .dbline 541
+ 0604           ;  data_array.ac3_compr1 = data_array.ac3_compr1 | temp;
+ 0604 CA01              movw R24,R20
+ 0606 4796              adiw R24,23
+ 0608 FC01              movw R30,R24
+ 060A 2080              ldd R2,z+0
+ 060C 3324              clr R3
+ 060E 2E28              or R2,R14
+ 0610 3F28              or R3,R15
+ 0612 2082              std z+0,R2
+ 0614                   .dbline 544
+ 0614           ;  
+ 0614           ;  //word size = 1 bit
+ 0614           ;  data_array.ac3_dynrnge = (*(data_buffer1+11) & (BIT3)) >> 6;
+ 0614 FB01              movw R30,R22
+ 0616 8385              ldd R24,z+11
+ 0618 8870              andi R24,8
+ 061A 8695              lsr R24
+ 061C 8695              lsr R24
+ 061E 8695              lsr R24
+ 0620 8695              lsr R24
+ 0622 8695              lsr R24
+ 0624 8695              lsr R24
+ 0626 FA01              movw R30,R20
+ 0628 818F              std z+25,R24
+ 062A                   .dbline 547
+ 062A           ;  
+ 062A           ;  //word size = 8 bits
+ 062A           ;  data_array.ac3_dynrng1 = (*(data_buffer1+11) & (BIT2|BIT1|BIT0)) << 5;
+ 062A FB01              movw R30,R22
+ 062C 8385              ldd R24,z+11
+ 062E 8770              andi R24,7
+ 0630 880F              lsl R24
+ 0632 880F              lsl R24
+ 0634 880F              lsl R24
+ 0636 880F              lsl R24
+ 0638 880F              lsl R24
+ 063A FA01              movw R30,R20
+ 063C 828F              std z+26,R24
+ 063E                   .dbline 548
+ 063E           ;  temp = (*(data_buffer1+12) & (BIT7|BIT6|BIT5|BIT4|BIT3)) >> 3;
+ 063E FB01              movw R30,R22
+ 0640 8485              ldd R24,z+12
+ 0642 9927              clr R25
+ 0644 887F              andi R24,248
+ 0646 9070              andi R25,0
+ 0648 7C01              movw R14,R24
+ 064A F594              asr R15
+ 064C E794              ror R14
+ 064E F594              asr R15
+ 0650 E794              ror R14
+ 0652 F594              asr R15
+ 0654 E794              ror R14
+ 0656                   .dbline 549
+ 0656           ;  data_array.ac3_dynrng1 = data_array.ac3_dynrng1 | temp;
+ 0656 CA01              movw R24,R20
+ 0658 4A96              adiw R24,26
+ 065A FC01              movw R30,R24
+ 065C 2080              ldd R2,z+0
+ 065E 3324              clr R3
+ 0660 2E28              or R2,R14
+ 0662 3F28              or R3,R15
+ 0664 2082              std z+0,R2
+ 0666                   .dbline 552
+ 0666           ;  
+ 0666           ;  //word size = 8 bits
+ 0666           ;  data_array.ac3_dynrng2 = (*(data_buffer1+12) & (BIT2|BIT1|BIT0)) << 5;
+ 0666 FB01              movw R30,R22
+ 0668 8485              ldd R24,z+12
+ 066A 8770              andi R24,7
+ 066C 880F              lsl R24
+ 066E 880F              lsl R24
+ 0670 880F              lsl R24
+ 0672 880F              lsl R24
+ 0674 880F              lsl R24
+ 0676 FA01              movw R30,R20
+ 0678 838F              std z+27,R24
+ 067A                   .dbline 553
+ 067A           ;  temp = (*(data_buffer1+13) & (BIT7|BIT6|BIT5|BIT4|BIT3)) >> 3;
+ 067A FB01              movw R30,R22
+ 067C 8585              ldd R24,z+13
+ 067E 9927              clr R25
+ 0680 887F              andi R24,248
+ 0682 9070              andi R25,0
+ 0684 7C01              movw R14,R24
+ 0686 F594              asr R15
+ 0688 E794              ror R14
+ 068A F594              asr R15
+ 068C E794              ror R14
+ 068E F594              asr R15
+ 0690 E794              ror R14
+ 0692                   .dbline 554
+ 0692           ;  data_array.ac3_dynrng2 = data_array.ac3_dynrng2 | temp;
+ 0692 CA01              movw R24,R20
+ 0694 4B96              adiw R24,27
+ 0696 FC01              movw R30,R24
+ 0698 2080              ldd R2,z+0
+ 069A 3324              clr R3
+ 069C 2E28              or R2,R14
+ 069E 3F28              or R3,R15
+ 06A0 2082              std z+0,R2
+ 06A2                   .dbline 557
+ 06A2           ;  
+ 06A2           ;  //word size = 8 bits
+ 06A2           ;  data_array.ac3_dynrng3 = (*(data_buffer1+13) & (BIT2|BIT1|BIT0)) << 5;
+ 06A2 FB01              movw R30,R22
+ 06A4 8585              ldd R24,z+13
+ 06A6 8770              andi R24,7
+ 06A8 880F              lsl R24
+ 06AA 880F              lsl R24
+ 06AC 880F              lsl R24
+ 06AE 880F              lsl R24
+ 06B0 880F              lsl R24
+ 06B2 FA01              movw R30,R20
+ 06B4 848F              std z+28,R24
+ 06B6                   .dbline 558
+ 06B6           ;  temp = (*(data_buffer1+14) & (BIT7|BIT6|BIT5|BIT4|BIT3)) >> 3;
+ 06B6 FB01              movw R30,R22
+ 06B8 8685              ldd R24,z+14
+ 06BA 9927              clr R25
+ 06BC 887F              andi R24,248
+ 06BE 9070              andi R25,0
+ 06C0 7C01              movw R14,R24
+ 06C2 F594              asr R15
+ 06C4 E794              ror R14
+ 06C6 F594              asr R15
+ 06C8 E794              ror R14
+ 06CA F594              asr R15
+ 06CC E794              ror R14
+ 06CE                   .dbline 559
+ 06CE           ;  data_array.ac3_dynrng3 = data_array.ac3_dynrng3 | temp;
+ 06CE CA01              movw R24,R20
+ 06D0 4C96              adiw R24,28
+ 06D2 FC01              movw R30,R24
+ 06D4 2080              ldd R2,z+0
+ 06D6 3324              clr R3
+ 06D8 2E28              or R2,R14
+ 06DA 3F28              or R3,R15
+ 06DC 2082              std z+0,R2
+ 06DE                   .dbline 562
+ 06DE           ;  
+ 06DE           ;  //word size = 8 bits
+ 06DE           ;  data_array.ac3_dynrng4 = (*(data_buffer1+14) & (BIT2|BIT1|BIT0)) << 5;
+ 06DE FB01              movw R30,R22
+ 06E0 8685              ldd R24,z+14
+ 06E2 8770              andi R24,7
+ 06E4 880F              lsl R24
+ 06E6 880F              lsl R24
+ 06E8 880F              lsl R24
+ 06EA 880F              lsl R24
+ 06EC 880F              lsl R24
+ 06EE FA01              movw R30,R20
+ 06F0 858F              std z+29,R24
+ 06F2                   .dbline 563
+ 06F2           ;  temp = (*(data_buffer1+15) & (BIT7|BIT6|BIT5|BIT4|BIT3)) >> 3;
+ 06F2 FB01              movw R30,R22
+ 06F4 8785              ldd R24,z+15
+ 06F6 9927              clr R25
+ 06F8 887F              andi R24,248
+ 06FA 9070              andi R25,0
+ 06FC 7C01              movw R14,R24
+ 06FE F594              asr R15
+ 0700 E794              ror R14
+ 0702 F594              asr R15
+ 0704 E794              ror R14
+ 0706 F594              asr R15
+ 0708 E794              ror R14
+ 070A                   .dbline 564
+ 070A           ;  data_array.ac3_dynrng4 = data_array.ac3_dynrng4 | temp;
+ 070A CA01              movw R24,R20
+ 070C 4D96              adiw R24,29
+ 070E FC01              movw R30,R24
+ 0710 2080              ldd R2,z+0
+ 0712 3324              clr R3
+ 0714 2E28              or R2,R14
+ 0716 3F28              or R3,R15
+ 0718 2082              std z+0,R2
+ 071A                   .dbline 567
+ 071A           ;  
+ 071A           ;  //reserved word size = 1 bit (ac3_addbsie)
+ 071A           ;  data_array.ac3_addbsie = (*(data_buffer1+15)  & (BIT2)) >> 2;
+ 071A FB01              movw R30,R22
+ 071C 8785              ldd R24,z+15
+ 071E 8470              andi R24,4
+ 0720 8695              lsr R24
+ 0722 8695              lsr R24
+ 0724 FA01              movw R30,R20
+ 0726 82A3              std z+34,R24
+ 0728                   .dbline 576
+ 0728           ; 
+ 0728           ; #ifdef ALL_DATA
+ 0728           ;  data_array.ac3_timecod1e = 0;
+ 0728           ;  data_array.ac3_timecod1 = 0;
+ 0728           ;  data_array.ac3_timecod2e = 0;
+ 0728           ;  data_array.ac3_timecod2 = 0;
+ 0728           ; #endif
+ 0728           ;   
+ 0728           ;  data_array.data_segment_checksum = *(data_buffer1+data_segment_size);
+ 0728 E0910200          lds R30,_data_segment_size
+ 072C FF27              clr R31
+ 072E E60F              add R30,R22
+ 0730 F71F              adc R31,R23
+ 0732 2080              ldd R2,z+0
+ 0734 FA01              movw R30,R20
+ 0736 25A2              std z+37,R2
+ 0738                   .dbline 577
+ 0738           ;  data_array.calculated_checksum = Data_Segment_Checksum(&data_buffer1[0]);
+ 0738 8B01              movw R16,R22
+ 073A A6D2              xcall _Data_Segment_Checksum
+ 073C C02E              mov R12,R16
+ 073E FA01              movw R30,R20
+ 0740 C4A2              std z+36,R12
+ 0742                   .dbline 579
+ 0742           ;  
+ 0742           ;  return data_array;
+ 0742 06E2              ldi R16,38
+ 0744 10E0              ldi R17,0
+ 0746 BA92              st -y,R11
+ 0748 AA92              st -y,R10
+ 074A FA93              st -y,R31
+ 074C EA93              st -y,R30
+ 074E 0E940000          xcall asgnblk
+ 0752                   .dbline -2
+ 0752           L28:
+ 0752                   .dbline 0 ; func end
+ 0752 0C940000          xjmp pop_xgsetF0FC
+ 0756                   .dbsym r temp 14 I
+ 0756                   .dbsym r data_array 20 pS[dolby_ac3_metadata_parameters]
+ 0756                   .dbsym r data_buffer1 22 pc
+ 0756                   .dbend
+ 0756                   .dbfunc e Dolby_Digital_Complete_Program_Metadata_BSI _Dolby_Digital_Complete_Program_Metadata_BSI fS[dolby_ac3_metadata_parameters]
+ 0756           ;           temp -> R14,R15
+ 0756           ;     data_array -> R20,R21
+ 0756           ;   data_buffer1 -> R22,R23
+                        .even
+ 0756           _Dolby_Digital_Complete_Program_Metadata_BSI::
+ 0756 0E940000          xcall push_xgsetF0FC
+ 075A B901              movw R22,R18
+ 075C 5801              movw R10,R16
+ 075E 4A85              ldd R20,y+10
+ 0760 5B85              ldd R21,y+11
+ 0762                   .dbline -1
+ 0762                   .dbline 584
+ 0762           ;  
+ 0762           ; }
+ 0762           ; /****************************************************************/
+ 0762           ; struct dolby_ac3_metadata_parameters Dolby_Digital_Complete_Program_Metadata_BSI(unsigned char *data_buffer1, struct dolby_ac3_metadata_parameters data_array)
+ 0762           ; {
+ 0762                   .dbline 588
+ 0762           ;  int temp;
+ 0762           ; 
+ 0762           ;   //word size = 5 bits
+ 0762           ;  data_array.ac3_program_id = ((*(data_buffer1)) & (BIT7|BIT6|BIT5|BIT4|BIT3));
+ 0762 FB01              movw R30,R22
+ 0764 8081              ldd R24,z+0
+ 0766 887F              andi R24,248
+ 0768 FA01              movw R30,R20
+ 076A 8083              std z+0,R24
+ 076C                   .dbline 589
+ 076C           ;  data_array.ac3_program_id = data_array.ac3_program_id >> 2;
+ 076C 2080              ldd R2,z+0
+ 076E 2694              lsr R2
+ 0770 2694              lsr R2
+ 0772 2082              std z+0,R2
+ 0774                   .dbline 592
+ 0774           ;  
+ 0774           ;  //reserved word size = 5 bits (ac3_datarate)
+ 0774           ;  data_array.ac3_datarate = ((*data_buffer1) & (BIT2|BIT1|BIT0)) << 2;
+ 0774 FB01              movw R30,R22
+ 0776 8081              ldd R24,z+0
+ 0778 8770              andi R24,7
+ 077A 880F              lsl R24
+ 077C 880F              lsl R24
+ 077E FA01              movw R30,R20
+ 0780 8183              std z+1,R24
+ 0782                   .dbline 593
+ 0782           ;  temp = ((*(data_buffer1+1) & (BIT7|BIT6)) >> 6);
+ 0782 26E0              ldi R18,6
+ 0784 30E0              ldi R19,0
+ 0786 FB01              movw R30,R22
+ 0788 0181              ldd R16,z+1
+ 078A 1127              clr R17
+ 078C 007C              andi R16,192
+ 078E 1070              andi R17,0
+ 0790 0E940000          xcall asr16
+ 0794                   .dbline 594
+ 0794           ;  data_array.ac3_datarate = data_array.ac3_datarate | temp;
+ 0794 CA01              movw R24,R20
+ 0796 0196              adiw R24,1
+ 0798 FC01              movw R30,R24
+ 079A 2080              ldd R2,z+0
+ 079C 3324              clr R3
+ 079E 202A              or R2,R16
+ 07A0 312A              or R3,R17
+ 07A2 2082              std z+0,R2
+ 07A4                   .dbline 597
+ 07A4           ;  
+ 07A4           ;  //word size = 3 bits
+ 07A4           ;  data_array.ac3_bsmod = (*(data_buffer1+1) & (BIT5|BIT4|BIT3)) >> 3;
+ 07A4 FB01              movw R30,R22
+ 07A6 8181              ldd R24,z+1
+ 07A8 8873              andi R24,56
+ 07AA 8695              lsr R24
+ 07AC 8695              lsr R24
+ 07AE 8695              lsr R24
+ 07B0 FA01              movw R30,R20
+ 07B2 8283              std z+2,R24
+ 07B4                   .dbline 600
+ 07B4           ;  
+ 07B4           ;  //word size = 3 bits
+ 07B4           ;  data_array.ac3_acmod = (*(data_buffer1+1) & (BIT2|BIT1|BIT0));
+ 07B4 FB01              movw R30,R22
+ 07B6 8181              ldd R24,z+1
+ 07B8 8770              andi R24,7
+ 07BA FA01              movw R30,R20
+ 07BC 8383              std z+3,R24
+ 07BE                   .dbline 603
+ 07BE           ;  
+ 07BE           ;  //word size = 2 bits
+ 07BE           ;  data_array.ac3_cmixlev = (*(data_buffer1+2) & (BIT7|BIT6)) >> 6;
+ 07BE FB01              movw R30,R22
+ 07C0 8281              ldd R24,z+2
+ 07C2 807C              andi R24,192
+ 07C4 8695              lsr R24
+ 07C6 8695              lsr R24
+ 07C8 8695              lsr R24
+ 07CA 8695              lsr R24
+ 07CC 8695              lsr R24
+ 07CE 8695              lsr R24
+ 07D0 FA01              movw R30,R20
+ 07D2 8483              std z+4,R24
+ 07D4                   .dbline 606
+ 07D4           ;  
+ 07D4           ;  //word size = 2 bits
+ 07D4           ;  data_array.ac3_surmixlev = (*(data_buffer1+2) & (BIT5|BIT4)) >> 4;
+ 07D4 FB01              movw R30,R22
+ 07D6 8281              ldd R24,z+2
+ 07D8 8073              andi R24,48
+ 07DA 8295              swap R24
+ 07DC 8F70              andi R24,#0x0F
+ 07DE FA01              movw R30,R20
+ 07E0 8583              std z+5,R24
+ 07E2                   .dbline 609
+ 07E2           ;  
+ 07E2           ;  //word size = 2 bits
+ 07E2           ;  data_array.ac3_dsurmod = (*(data_buffer1+2) & (BIT3|BIT2)) >> 2;
+ 07E2 FB01              movw R30,R22
+ 07E4 8281              ldd R24,z+2
+ 07E6 8C70              andi R24,12
+ 07E8 8695              lsr R24
+ 07EA 8695              lsr R24
+ 07EC FA01              movw R30,R20
+ 07EE 8683              std z+6,R24
+ 07F0                   .dbline 612
+ 07F0           ;  
+ 07F0           ;  //word size = 1 bit
+ 07F0           ;  data_array.ac3_lfeon = (*(data_buffer1+2) & (BIT1)) >> 1;
+ 07F0 FB01              movw R30,R22
+ 07F2 8281              ldd R24,z+2
+ 07F4 8270              andi R24,2
+ 07F6 8695              lsr R24
+ 07F8 FA01              movw R30,R20
+ 07FA 8783              std z+7,R24
+ 07FC                   .dbline 615
+ 07FC           ;  
+ 07FC           ;  //word size = 5 bits
+ 07FC           ;  data_array.ac3_dialnorm = (*(data_buffer1+2) & (BIT0)) << 4;
+ 07FC FB01              movw R30,R22
+ 07FE 8281              ldd R24,z+2
+ 0800 8170              andi R24,1
+ 0802 8F70              andi R24,#0x0F
+ 0804 8295              swap R24
+ 0806 FA01              movw R30,R20
+ 0808 8087              std z+8,R24
+ 080A                   .dbline 616
+ 080A           ;  temp = (*(data_buffer1+3) & (BIT7|BIT6|BIT5|BIT4)) >> 4;
+ 080A FB01              movw R30,R22
+ 080C 8381              ldd R24,z+3
+ 080E 9927              clr R25
+ 0810 807F              andi R24,240
+ 0812 9070              andi R25,0
+ 0814 7C01              movw R14,R24
+ 0816 F594              asr R15
+ 0818 E794              ror R14
+ 081A F594              asr R15
+ 081C E794              ror R14
+ 081E F594              asr R15
+ 0820 E794              ror R14
+ 0822 F594              asr R15
+ 0824 E794              ror R14
+ 0826                   .dbline 617
+ 0826           ;  data_array.ac3_dialnorm = data_array.ac3_dialnorm | temp;
+ 0826 CA01              movw R24,R20
+ 0828 0896              adiw R24,8
+ 082A FC01              movw R30,R24
+ 082C 2080              ldd R2,z+0
+ 082E 3324              clr R3
+ 0830 2E28              or R2,R14
+ 0832 3F28              or R3,R15
+ 0834 2082              std z+0,R2
+ 0836                   .dbline 620
+ 0836           ; 
+ 0836           ;  //word size = 1 bit
+ 0836           ;  data_array.ac3_langcode = (*(data_buffer1+3) & (BIT3)) >> 3;
+ 0836 FB01              movw R30,R22
+ 0838 8381              ldd R24,z+3
+ 083A 8870              andi R24,8
+ 083C 8695              lsr R24
+ 083E 8695              lsr R24
+ 0840 8695              lsr R24
+ 0842 FA01              movw R30,R20
+ 0844 8187              std z+9,R24
+ 0846                   .dbline 623
+ 0846           ;  
+ 0846           ;  //word size = 8 bits
+ 0846           ;  data_array.ac3_langcod = (*(data_buffer1+3) & (BIT2|BIT1|BIT0)) << 5;
+ 0846 FB01              movw R30,R22
+ 0848 8381              ldd R24,z+3
+ 084A 8770              andi R24,7
+ 084C 880F              lsl R24
+ 084E 880F              lsl R24
+ 0850 880F              lsl R24
+ 0852 880F              lsl R24
+ 0854 880F              lsl R24
+ 0856 FA01              movw R30,R20
+ 0858 8287              std z+10,R24
+ 085A                   .dbline 624
+ 085A           ;  temp = (*(data_buffer1+4) & (BIT7|BIT6|BIT5|BIT4|BIT3)) << 3;
+ 085A FB01              movw R30,R22
+ 085C 8481              ldd R24,z+4
+ 085E 9927              clr R25
+ 0860 887F              andi R24,248
+ 0862 9070              andi R25,0
+ 0864 7C01              movw R14,R24
+ 0866 EE0C              lsl R14
+ 0868 FF1C              rol R15
+ 086A EE0C              lsl R14
+ 086C FF1C              rol R15
+ 086E EE0C              lsl R14
+ 0870 FF1C              rol R15
+ 0872                   .dbline 625
+ 0872           ;  data_array.ac3_langcod = data_array.ac3_langcod | temp;
+ 0872 CA01              movw R24,R20
+ 0874 0A96              adiw R24,10
+ 0876 FC01              movw R30,R24
+ 0878 2080              ldd R2,z+0
+ 087A 3324              clr R3
+ 087C 2E28              or R2,R14
+ 087E 3F28              or R3,R15
+ 0880 2082              std z+0,R2
+ 0882                   .dbline 628
+ 0882           ;  
+ 0882           ;  //word size = 1 bit
+ 0882           ;  data_array.ac3_audprodie = (*(data_buffer1+4) & (BIT2)) >> 2;
+ 0882 FB01              movw R30,R22
+ 0884 8481              ldd R24,z+4
+ 0886 8470              andi R24,4
+ 0888 8695              lsr R24
+ 088A 8695              lsr R24
+ 088C FA01              movw R30,R20
+ 088E 8387              std z+11,R24
+ 0890                   .dbline 631
+ 0890           ;  
+ 0890           ;  //word size = 5 bits
+ 0890           ;  data_array.ac3_mixlevel = (*(data_buffer1+4) & (BIT1|BIT0)) << 3;
+ 0890 FB01              movw R30,R22
+ 0892 8481              ldd R24,z+4
+ 0894 8370              andi R24,3
+ 0896 880F              lsl R24
+ 0898 880F              lsl R24
+ 089A 880F              lsl R24
+ 089C FA01              movw R30,R20
+ 089E 8487              std z+12,R24
+ 08A0                   .dbline 632
+ 08A0           ;  temp = (*(data_buffer1+5) & (BIT7|BIT6|BIT5)) >> 5;
+ 08A0 25E0              ldi R18,5
+ 08A2 30E0              ldi R19,0
+ 08A4 FB01              movw R30,R22
+ 08A6 0581              ldd R16,z+5
+ 08A8 1127              clr R17
+ 08AA 007E              andi R16,224
+ 08AC 1070              andi R17,0
+ 08AE 0E940000          xcall asr16
+ 08B2                   .dbline 633
+ 08B2           ;  data_array.ac3_mixlevel = data_array.ac3_mixlevel | temp;
+ 08B2 CA01              movw R24,R20
+ 08B4 0C96              adiw R24,12
+ 08B6 FC01              movw R30,R24
+ 08B8 2080              ldd R2,z+0
+ 08BA 3324              clr R3
+ 08BC 202A              or R2,R16
+ 08BE 312A              or R3,R17
+ 08C0 2082              std z+0,R2
+ 08C2                   .dbline 636
+ 08C2           ;  
+ 08C2           ;  //word size = 2 bits
+ 08C2           ;  data_array.ac3_roomtyp = (*(data_buffer1+5) & (BIT4|BIT3)) >> 3;
+ 08C2 FB01              movw R30,R22
+ 08C4 8581              ldd R24,z+5
+ 08C6 8871              andi R24,24
+ 08C8 8695              lsr R24
+ 08CA 8695              lsr R24
+ 08CC 8695              lsr R24
+ 08CE FA01              movw R30,R20
+ 08D0 8587              std z+13,R24
+ 08D2                   .dbline 639
+ 08D2           ;   
+ 08D2           ;  //word size = 1 bit
+ 08D2           ;  data_array.ac3_copyrightb = (*(data_buffer1+5) & (BIT2)) >> 2;
+ 08D2 FB01              movw R30,R22
+ 08D4 8581              ldd R24,z+5
+ 08D6 8470              andi R24,4
+ 08D8 8695              lsr R24
+ 08DA 8695              lsr R24
+ 08DC FA01              movw R30,R20
+ 08DE 8687              std z+14,R24
+ 08E0                   .dbline 642
+ 08E0           ;  
+ 08E0           ;  //word size = 1 bit
+ 08E0           ;  data_array.ac3_origbs = (*(data_buffer1+5) & (BIT1)) >> 1;
+ 08E0 FB01              movw R30,R22
+ 08E2 8581              ldd R24,z+5
+ 08E4 8270              andi R24,2
+ 08E6 8695              lsr R24
+ 08E8 FA01              movw R30,R20
+ 08EA 8787              std z+15,R24
+ 08EC                   .dbline 645
+ 08EC           ;  
+ 08EC           ;  //word size = 1 bit
+ 08EC           ;  data_array.ac3_xbsi1e = 0;
+ 08EC 2224              clr R2
+ 08EE 208A              std z+16,R2
+ 08F0                   .dbline 690
+ 08F0           ; 
+ 08F0           ; #ifdef ALL_DATA
+ 08F0           ; 
+ 08F0           ;  //word size = 1 bit
+ 08F0           ;  data_array.ac3_xbsi2e = 0;
+ 08F0           ;  
+ 08F0           ;  //word size = 1 bit
+ 08F0           ;  data_array.ac3_timecod1e = (*(data_buffer1+5) & (BIT0));
+ 08F0           ;  
+ 08F0           ;  //word size = 14 bits
+ 08F0           ;  data_array.ac3_timecod1 = (*(data_buffer1+6)) << 6;
+ 08F0           ;  data_array.ac3_timecod1 = data_array.ac3_timecod1 | (*(data_buffer1+7) & (BIT7|BIT6|BIT5|BIT4|BIT3|BIT2)) >> 2;
+ 08F0           ;  
+ 08F0           ;  //word size = 1 bit
+ 08F0           ;  data_array.ac3_timecod2e = (*(data_buffer1+7) & (BIT1));
+ 08F0           ;  
+ 08F0           ;  //word size = 14 bits
+ 08F0           ;  data_array.ac3_timecod2 = (*(data_buffer1+7) & (BIT0)) << 8;
+ 08F0           ;  data_array.ac3_timecod2 = data_array.ac3_timecod2 | (*(data_buffer1+8));
+ 08F0           ;  data_array.ac3_timecod2 = data_array.ac3_timecod2 << 5;
+ 08F0           ;  temp = (*(data_buffer1+9) & (BIT7|BIT6|BIT5|BIT4|BIT3)) >> 3;
+ 08F0           ;  data_array.ac3_timecod2 = data_array.ac3_timecod2 | temp;
+ 08F0           ;  
+ 08F0           ;  //word size = 1 bit
+ 08F0           ;  data_array.ac3_hpfon = (*(data_buffer1+9) & (BIT5)) >> 5;
+ 08F0           ;  
+ 08F0           ;  //word size = 1 bit
+ 08F0           ;  data_array.ac3_bwlpfon = (*(data_buffer1+9) & (BIT4)) >> 4;
+ 08F0           ;  
+ 08F0           ;  //word size = 1 bit
+ 08F0           ;  data_array.ac3_lfelpfon = (*(data_buffer1+9) & (BIT3)) >> 3;
+ 08F0           ;  
+ 08F0           ;  //word size = 1 bit
+ 08F0           ;  data_array.ac3_sur90on = (*(data_buffer1+9) & (BIT2)) >> 2;
+ 08F0           ;  
+ 08F0           ;  //word size = 1 bit
+ 08F0           ;  data_array.ac3_suratton = (*(data_buffer1+9) & (BIT1)) >> 1;
+ 08F0           ;  
+ 08F0           ;  //word size = 1 bit
+ 08F0           ;  data_array.ac3_rfpremphon = (*(data_buffer1+9) & (BIT0));
+ 08F0           ; 
+ 08F0           ; #endif
+ 08F0           ;  
+ 08F0           ;  //word size = 1 bit
+ 08F0           ;  data_array.ac3_compre = (*(data_buffer1+10) & (BIT7)) >> 7;
+ 08F0 FB01              movw R30,R22
+ 08F2 8285              ldd R24,z+10
+ 08F4 8078              andi R24,128
+ 08F6 8695              lsr R24
+ 08F8 8695              lsr R24
+ 08FA 8695              lsr R24
+ 08FC 8695              lsr R24
+ 08FE 8695              lsr R24
+ 0900 8695              lsr R24
+ 0902 8695              lsr R24
+ 0904 FA01              movw R30,R20
+ 0906 868B              std z+22,R24
+ 0908                   .dbline 693
+ 0908           ;  
+ 0908           ;  //word size = 8 bits 
+ 0908           ;  data_array.ac3_compr1 = (*(data_buffer1+10) & (BIT6|BIT5|BIT4|BIT3|BIT2|BIT1|BIT0)) >> 1;
+ 0908 FB01              movw R30,R22
+ 090A 8285              ldd R24,z+10
+ 090C 8F77              andi R24,127
+ 090E 8695              lsr R24
+ 0910 FA01              movw R30,R20
+ 0912 878B              std z+23,R24
+ 0914                   .dbline 694
+ 0914           ;  temp = (*(data_buffer1+11) & (BIT7)) >> 7;
+ 0914 27E0              ldi R18,7
+ 0916 30E0              ldi R19,0
+ 0918 FB01              movw R30,R22
+ 091A 0385              ldd R16,z+11
+ 091C 1127              clr R17
+ 091E 0078              andi R16,128
+ 0920 1070              andi R17,0
+ 0922 0E940000          xcall asr16
+ 0926                   .dbline 695
+ 0926           ;  data_array.ac3_compr1 = data_array.ac3_compr1 | temp;
+ 0926 CA01              movw R24,R20
+ 0928 4796              adiw R24,23
+ 092A FC01              movw R30,R24
+ 092C 2080              ldd R2,z+0
+ 092E 3324              clr R3
+ 0930 202A              or R2,R16
+ 0932 312A              or R3,R17
+ 0934 2082              std z+0,R2
+ 0936                   .dbline 698
+ 0936           ;  
+ 0936           ;  //word size = 1 bit
+ 0936           ;  data_array.ac3_dynrnge = (*(data_buffer1+11) & (BIT6)) >> 6;
+ 0936 FB01              movw R30,R22
+ 0938 8385              ldd R24,z+11
+ 093A 8074              andi R24,64
+ 093C 8695              lsr R24
+ 093E 8695              lsr R24
+ 0940 8695              lsr R24
+ 0942 8695              lsr R24
+ 0944 8695              lsr R24
+ 0946 8695              lsr R24
+ 0948 FA01              movw R30,R20
+ 094A 818F              std z+25,R24
+ 094C                   .dbline 701
+ 094C           ;  
+ 094C           ;  //word size = 8 bits
+ 094C           ;  data_array.ac3_dynrng1 = (*(data_buffer1+11) & (BIT5|BIT4|BIT3|BIT2|BIT1|BIT0)) << 2;
+ 094C FB01              movw R30,R22
+ 094E 8385              ldd R24,z+11
+ 0950 8F73              andi R24,63
+ 0952 880F              lsl R24
+ 0954 880F              lsl R24
+ 0956 FA01              movw R30,R20
+ 0958 828F              std z+26,R24
+ 095A                   .dbline 702
+ 095A           ;  temp = (*(data_buffer1+11) & (BIT7|BIT6)) >> 6;
+ 095A 26E0              ldi R18,6
+ 095C 30E0              ldi R19,0
+ 095E FB01              movw R30,R22
+ 0960 0385              ldd R16,z+11
+ 0962 1127              clr R17
+ 0964 007C              andi R16,192
+ 0966 1070              andi R17,0
+ 0968 0E940000          xcall asr16
+ 096C                   .dbline 703
+ 096C           ;  data_array.ac3_dynrng1 = data_array.ac3_dynrng1 | temp;
+ 096C CA01              movw R24,R20
+ 096E 4A96              adiw R24,26
+ 0970 FC01              movw R30,R24
+ 0972 2080              ldd R2,z+0
+ 0974 3324              clr R3
+ 0976 202A              or R2,R16
+ 0978 312A              or R3,R17
+ 097A 2082              std z+0,R2
+ 097C                   .dbline 706
+ 097C           ;  
+ 097C           ;  //word size = 8 bits
+ 097C           ;  data_array.ac3_dynrng2 = (*(data_buffer1+12) & (BIT5|BIT4|BIT3|BIT2|BIT1|BIT0)) << 2;
+ 097C FB01              movw R30,R22
+ 097E 8485              ldd R24,z+12
+ 0980 8F73              andi R24,63
+ 0982 880F              lsl R24
+ 0984 880F              lsl R24
+ 0986 FA01              movw R30,R20
+ 0988 838F              std z+27,R24
+ 098A                   .dbline 707
+ 098A           ;  temp = (*(data_buffer1+13) & (BIT7|BIT6)) >> 6;
+ 098A 26E0              ldi R18,6
+ 098C 30E0              ldi R19,0
+ 098E FB01              movw R30,R22
+ 0990 0585              ldd R16,z+13
+ 0992 1127              clr R17
+ 0994 007C              andi R16,192
+ 0996 1070              andi R17,0
+ 0998 0E940000          xcall asr16
+ 099C                   .dbline 708
+ 099C           ;  data_array.ac3_dynrng2 = data_array.ac3_dynrng2 | temp;
+ 099C CA01              movw R24,R20
+ 099E 4B96              adiw R24,27
+ 09A0 FC01              movw R30,R24
+ 09A2 2080              ldd R2,z+0
+ 09A4 3324              clr R3
+ 09A6 202A              or R2,R16
+ 09A8 312A              or R3,R17
+ 09AA 2082              std z+0,R2
+ 09AC                   .dbline 711
+ 09AC           ;  
+ 09AC           ;  //word size = 8 bits
+ 09AC           ;  data_array.ac3_dynrng3 = (*(data_buffer1+13) & (BIT5|BIT4|BIT3|BIT2|BIT1|BIT0)) << 2;
+ 09AC FB01              movw R30,R22
+ 09AE 8585              ldd R24,z+13
+ 09B0 8F73              andi R24,63
+ 09B2 880F              lsl R24
+ 09B4 880F              lsl R24
+ 09B6 FA01              movw R30,R20
+ 09B8 848F              std z+28,R24
+ 09BA                   .dbline 712
+ 09BA           ;  temp = (*(data_buffer1+14) & (BIT7|BIT6)) >> 6;
+ 09BA 26E0              ldi R18,6
+ 09BC 30E0              ldi R19,0
+ 09BE FB01              movw R30,R22
+ 09C0 0685              ldd R16,z+14
+ 09C2 1127              clr R17
+ 09C4 007C              andi R16,192
+ 09C6 1070              andi R17,0
+ 09C8 0E940000          xcall asr16
+ 09CC                   .dbline 713
+ 09CC           ;  data_array.ac3_dynrng3 = data_array.ac3_dynrng3 | temp;
+ 09CC CA01              movw R24,R20
+ 09CE 4C96              adiw R24,28
+ 09D0 FC01              movw R30,R24
+ 09D2 2080              ldd R2,z+0
+ 09D4 3324              clr R3
+ 09D6 202A              or R2,R16
+ 09D8 312A              or R3,R17
+ 09DA 2082              std z+0,R2
+ 09DC                   .dbline 716
+ 09DC           ;  
+ 09DC           ;  //word size = 8 bits
+ 09DC           ;  data_array.ac3_dynrng4 = (*(data_buffer1+14) & (BIT5|BIT4|BIT3|BIT2|BIT1|BIT0)) << 2;
+ 09DC FB01              movw R30,R22
+ 09DE 8685              ldd R24,z+14
+ 09E0 8F73              andi R24,63
+ 09E2 880F              lsl R24
+ 09E4 880F              lsl R24
+ 09E6 FA01              movw R30,R20
+ 09E8 858F              std z+29,R24
+ 09EA                   .dbline 717
+ 09EA           ;  temp = (*(data_buffer1+15) & (BIT7|BIT6)) >> 6;
+ 09EA 26E0              ldi R18,6
+ 09EC 30E0              ldi R19,0
+ 09EE FB01              movw R30,R22
+ 09F0 0785              ldd R16,z+15
+ 09F2 1127              clr R17
+ 09F4 007C              andi R16,192
+ 09F6 1070              andi R17,0
+ 09F8 0E940000          xcall asr16
+ 09FC 7801              movw R14,R16
+ 09FE                   .dbline 718
+ 09FE           ;  data_array.ac3_dynrng4 = data_array.ac3_dynrng4 | temp;
+ 09FE CA01              movw R24,R20
+ 0A00 4D96              adiw R24,29
+ 0A02 FC01              movw R30,R24
+ 0A04 2080              ldd R2,z+0
+ 0A06 3324              clr R3
+ 0A08 202A              or R2,R16
+ 0A0A 312A              or R3,R17
+ 0A0C 2082              std z+0,R2
+ 0A0E                   .dbline 721
+ 0A0E           ;  
+ 0A0E           ;  //reserved word size = 1 bit (ac3_addbsie)
+ 0A0E           ;  data_array.ac3_addbsie = (*(data_buffer1+15)  & (BIT5)) >> 5;
+ 0A0E FB01              movw R30,R22
+ 0A10 8785              ldd R24,z+15
+ 0A12 8072              andi R24,32
+ 0A14 8695              lsr R24
+ 0A16 8695              lsr R24
+ 0A18 8695              lsr R24
+ 0A1A 8695              lsr R24
+ 0A1C 8695              lsr R24
+ 0A1E FA01              movw R30,R20
+ 0A20 82A3              std z+34,R24
+ 0A22                   .dbline 723
+ 0A22           ;   
+ 0A22           ;  data_array.data_segment_checksum = *(data_buffer1+data_segment_size);
+ 0A22 E0910200          lds R30,_data_segment_size
+ 0A26 FF27              clr R31
+ 0A28 E60F              add R30,R22
+ 0A2A F71F              adc R31,R23
+ 0A2C 2080              ldd R2,z+0
+ 0A2E FA01              movw R30,R20
+ 0A30 25A2              std z+37,R2
+ 0A32                   .dbline 724
+ 0A32           ;  data_array.calculated_checksum = Data_Segment_Checksum(&data_buffer1[0]);
+ 0A32 8B01              movw R16,R22
+ 0A34 29D1              xcall _Data_Segment_Checksum
+ 0A36 C02E              mov R12,R16
+ 0A38 FA01              movw R30,R20
+ 0A3A C4A2              std z+36,R12
+ 0A3C                   .dbline 726
+ 0A3C           ;  
+ 0A3C           ;  return data_array;
+ 0A3C 06E2              ldi R16,38
+ 0A3E 10E0              ldi R17,0
+ 0A40 BA92              st -y,R11
+ 0A42 AA92              st -y,R10
+ 0A44 FA93              st -y,R31
+ 0A46 EA93              st -y,R30
+ 0A48 0E940000          xcall asgnblk
+ 0A4C                   .dbline -2
+ 0A4C           L30:
+ 0A4C                   .dbline 0 ; func end
+ 0A4C 0C940000          xjmp pop_xgsetF0FC
+ 0A50                   .dbsym r temp 14 I
+ 0A50                   .dbsym r data_array 20 pS[dolby_ac3_metadata_parameters]
+ 0A50                   .dbsym r data_buffer1 22 pc
+ 0A50                   .dbend
+ 0A50                   .dbfunc e Dolby_Digital_Essential_Program_Metadata _Dolby_Digital_Essential_Program_Metadata fS[dolby_ac3_metadata_parameters]
+ 0A50           ;           temp -> R14,R15
+ 0A50           ;     data_array -> R20,R21
+ 0A50           ;   data_buffer1 -> R22,R23
+                        .even
+ 0A50           _Dolby_Digital_Essential_Program_Metadata::
+ 0A50 0E940000          xcall push_xgsetF0FC
+ 0A54 B901              movw R22,R18
+ 0A56 5801              movw R10,R16
+ 0A58 4A85              ldd R20,y+10
+ 0A5A 5B85              ldd R21,y+11
+ 0A5C                   .dbline -1
+ 0A5C                   .dbline 731
+ 0A5C           ;  
+ 0A5C           ; }
+ 0A5C           ; /****************************************************************/
+ 0A5C           ; struct dolby_ac3_metadata_parameters Dolby_Digital_Essential_Program_Metadata(unsigned char *data_buffer1, struct dolby_ac3_metadata_parameters data_array)
+ 0A5C           ; {
+ 0A5C                   .dbline 735
+ 0A5C           ;  int temp;
+ 0A5C           ; 
+ 0A5C           ;  //word size = 5 bits
+ 0A5C           ;  data_array.ac3_program_id = ((*(data_buffer1)) & (BIT7|BIT6|BIT5|BIT4|BIT3));
+ 0A5C FB01              movw R30,R22
+ 0A5E 8081              ldd R24,z+0
+ 0A60 887F              andi R24,248
+ 0A62 FA01              movw R30,R20
+ 0A64 8083              std z+0,R24
+ 0A66                   .dbline 736
+ 0A66           ;  data_array.ac3_program_id = data_array.ac3_program_id >> 2;
+ 0A66 2080              ldd R2,z+0
+ 0A68 2694              lsr R2
+ 0A6A 2694              lsr R2
+ 0A6C 2082              std z+0,R2
+ 0A6E                   .dbline 739
+ 0A6E           ;  
+ 0A6E           ;  //word size = 5 bits
+ 0A6E           ;  data_array.ac3_datarate = ((*data_buffer1) & (BIT2|BIT1|BIT0)) << 2;
+ 0A6E FB01              movw R30,R22
+ 0A70 8081              ldd R24,z+0
+ 0A72 8770              andi R24,7
+ 0A74 880F              lsl R24
+ 0A76 880F              lsl R24
+ 0A78 FA01              movw R30,R20
+ 0A7A 8183              std z+1,R24
+ 0A7C                   .dbline 740
+ 0A7C           ;  temp = ((*(data_buffer1+1) & (BIT7|BIT6)) >> 6);
+ 0A7C 26E0              ldi R18,6
+ 0A7E 30E0              ldi R19,0
+ 0A80 FB01              movw R30,R22
+ 0A82 0181              ldd R16,z+1
+ 0A84 1127              clr R17
+ 0A86 007C              andi R16,192
+ 0A88 1070              andi R17,0
+ 0A8A 0E940000          xcall asr16
+ 0A8E                   .dbline 741
+ 0A8E           ;  data_array.ac3_datarate = data_array.ac3_datarate | temp;
+ 0A8E CA01              movw R24,R20
+ 0A90 0196              adiw R24,1
+ 0A92 FC01              movw R30,R24
+ 0A94 2080              ldd R2,z+0
+ 0A96 3324              clr R3
+ 0A98 202A              or R2,R16
+ 0A9A 312A              or R3,R17
+ 0A9C 2082              std z+0,R2
+ 0A9E                   .dbline 744
+ 0A9E           ;  
+ 0A9E           ;  //word size = 3 bits
+ 0A9E           ;  data_array.ac3_bsmod = (*(data_buffer1+1) & (BIT5|BIT4|BIT3)) >> 3;
+ 0A9E FB01              movw R30,R22
+ 0AA0 8181              ldd R24,z+1
+ 0AA2 8873              andi R24,56
+ 0AA4 8695              lsr R24
+ 0AA6 8695              lsr R24
+ 0AA8 8695              lsr R24
+ 0AAA FA01              movw R30,R20
+ 0AAC 8283              std z+2,R24
+ 0AAE                   .dbline 747
+ 0AAE           ;  
+ 0AAE           ;  //word size = 3 bits
+ 0AAE           ;  data_array.ac3_acmod = (*(data_buffer1+1) & (BIT2|BIT1|BIT0));
+ 0AAE FB01              movw R30,R22
+ 0AB0 8181              ldd R24,z+1
+ 0AB2 8770              andi R24,7
+ 0AB4 FA01              movw R30,R20
+ 0AB6 8383              std z+3,R24
+ 0AB8                   .dbline 750
+ 0AB8           ;  
+ 0AB8           ;  //word size = 1 bit
+ 0AB8           ;  data_array.ac3_lfeon = (*(data_buffer1+2) & (BIT1)) >> 1;
+ 0AB8 FB01              movw R30,R22
+ 0ABA 8281              ldd R24,z+2
+ 0ABC 8270              andi R24,2
+ 0ABE 8695              lsr R24
+ 0AC0 FA01              movw R30,R20
+ 0AC2 8783              std z+7,R24
+ 0AC4                   .dbline 753
+ 0AC4           ;  
+ 0AC4           ;  //word size = 5 bits
+ 0AC4           ;  data_array.ac3_dialnorm = (*(data_buffer1+2) & (BIT0)) << 4;
+ 0AC4 FB01              movw R30,R22
+ 0AC6 8281              ldd R24,z+2
+ 0AC8 8170              andi R24,1
+ 0ACA 8F70              andi R24,#0x0F
+ 0ACC 8295              swap R24
+ 0ACE FA01              movw R30,R20
+ 0AD0 8087              std z+8,R24
+ 0AD2                   .dbline 754
+ 0AD2           ;  temp = (*(data_buffer1+3) & (BIT7|BIT6|BIT5|BIT4)) >> 4;
+ 0AD2 FB01              movw R30,R22
+ 0AD4 8381              ldd R24,z+3
+ 0AD6 9927              clr R25
+ 0AD8 807F              andi R24,240
+ 0ADA 9070              andi R25,0
+ 0ADC 7C01              movw R14,R24
+ 0ADE F594              asr R15
+ 0AE0 E794              ror R14
+ 0AE2 F594              asr R15
+ 0AE4 E794              ror R14
+ 0AE6 F594              asr R15
+ 0AE8 E794              ror R14
+ 0AEA F594              asr R15
+ 0AEC E794              ror R14
+ 0AEE                   .dbline 755
+ 0AEE           ;  data_array.ac3_dialnorm = data_array.ac3_dialnorm | temp;
+ 0AEE CA01              movw R24,R20
+ 0AF0 0896              adiw R24,8
+ 0AF2 FC01              movw R30,R24
+ 0AF4 2080              ldd R2,z+0
+ 0AF6 3324              clr R3
+ 0AF8 2E28              or R2,R14
+ 0AFA 3F28              or R3,R15
+ 0AFC 2082              std z+0,R2
+ 0AFE                   .dbline 758
+ 0AFE           ;   
+ 0AFE           ;  //word size = 1 bit
+ 0AFE           ;  data_array.ac3_compre = (*(data_buffer1+10) & (BIT4)) >> 4;
+ 0AFE FB01              movw R30,R22
+ 0B00 8285              ldd R24,z+10
+ 0B02 8071              andi R24,16
+ 0B04 8295              swap R24
+ 0B06 8F70              andi R24,#0x0F
+ 0B08 FA01              movw R30,R20
+ 0B0A 868B              std z+22,R24
+ 0B0C                   .dbline 761
+ 0B0C           ;  
+ 0B0C           ;  //word size = 8 bits 
+ 0B0C           ;  data_array.ac3_compr2 = (*(data_buffer1+10) & (BIT3|BIT2|BIT1|BIT0)) << 4;
+ 0B0C FB01              movw R30,R22
+ 0B0E 8285              ldd R24,z+10
+ 0B10 8F70              andi R24,15
+ 0B12 8F70              andi R24,#0x0F
+ 0B14 8295              swap R24
+ 0B16 FA01              movw R30,R20
+ 0B18 808F              std z+24,R24
+ 0B1A                   .dbline 762
+ 0B1A           ;  temp = (*(data_buffer1+11) & (BIT7|BIT6|BIT5|BIT4)) >> 4;
+ 0B1A FB01              movw R30,R22
+ 0B1C 8385              ldd R24,z+11
+ 0B1E 9927              clr R25
+ 0B20 807F              andi R24,240
+ 0B22 9070              andi R25,0
+ 0B24 7C01              movw R14,R24
+ 0B26 F594              asr R15
+ 0B28 E794              ror R14
+ 0B2A F594              asr R15
+ 0B2C E794              ror R14
+ 0B2E F594              asr R15
+ 0B30 E794              ror R14
+ 0B32 F594              asr R15
+ 0B34 E794              ror R14
+ 0B36                   .dbline 763
+ 0B36           ;  data_array.ac3_compr2 = data_array.ac3_compr2 | temp;
+ 0B36 CA01              movw R24,R20
+ 0B38 4896              adiw R24,24
+ 0B3A FC01              movw R30,R24
+ 0B3C 2080              ldd R2,z+0
+ 0B3E 3324              clr R3
+ 0B40 2E28              or R2,R14
+ 0B42 3F28              or R3,R15
+ 0B44 2082              std z+0,R2
+ 0B46                   .dbline 766
+ 0B46           ;  
+ 0B46           ;  //word size = 1 bit
+ 0B46           ;  data_array.ac3_dynrnge = (*(data_buffer1+11) & (BIT3)) >> 6;
+ 0B46 FB01              movw R30,R22
+ 0B48 8385              ldd R24,z+11
+ 0B4A 8870              andi R24,8
+ 0B4C 8695              lsr R24
+ 0B4E 8695              lsr R24
+ 0B50 8695              lsr R24
+ 0B52 8695              lsr R24
+ 0B54 8695              lsr R24
+ 0B56 8695              lsr R24
+ 0B58 FA01              movw R30,R20
+ 0B5A 818F              std z+25,R24
+ 0B5C                   .dbline 769
+ 0B5C           ;  
+ 0B5C           ;  //word size = 8 bits
+ 0B5C           ;  data_array.ac3_dynrng5 = (*(data_buffer1+11) & (BIT2|BIT1|BIT0)) << 5;
+ 0B5C FB01              movw R30,R22
+ 0B5E 8385              ldd R24,z+11
+ 0B60 8770              andi R24,7
+ 0B62 880F              lsl R24
+ 0B64 880F              lsl R24
+ 0B66 880F              lsl R24
+ 0B68 880F              lsl R24
+ 0B6A 880F              lsl R24
+ 0B6C FA01              movw R30,R20
+ 0B6E 868F              std z+30,R24
+ 0B70                   .dbline 770
+ 0B70           ;  temp = (*(data_buffer1+12) & (BIT7|BIT6|BIT5|BIT4|BIT3)) >> 3;
+ 0B70 FB01              movw R30,R22
+ 0B72 8485              ldd R24,z+12
+ 0B74 9927              clr R25
+ 0B76 887F              andi R24,248
+ 0B78 9070              andi R25,0
+ 0B7A 7C01              movw R14,R24
+ 0B7C F594              asr R15
+ 0B7E E794              ror R14
+ 0B80 F594              asr R15
+ 0B82 E794              ror R14
+ 0B84 F594              asr R15
+ 0B86 E794              ror R14
+ 0B88                   .dbline 771
+ 0B88           ;  data_array.ac3_dynrng5 = data_array.ac3_dynrng5 | temp;
+ 0B88 CA01              movw R24,R20
+ 0B8A 4E96              adiw R24,30
+ 0B8C FC01              movw R30,R24
+ 0B8E 2080              ldd R2,z+0
+ 0B90 3324              clr R3
+ 0B92 2E28              or R2,R14
+ 0B94 3F28              or R3,R15
+ 0B96 2082              std z+0,R2
+ 0B98                   .dbline 774
+ 0B98           ;  
+ 0B98           ;  //word size = 8 bits
+ 0B98           ;  data_array.ac3_dynrng6 = (*(data_buffer1+12) & (BIT2|BIT1|BIT0)) << 5;
+ 0B98 FB01              movw R30,R22
+ 0B9A 8485              ldd R24,z+12
+ 0B9C 8770              andi R24,7
+ 0B9E 880F              lsl R24
+ 0BA0 880F              lsl R24
+ 0BA2 880F              lsl R24
+ 0BA4 880F              lsl R24
+ 0BA6 880F              lsl R24
+ 0BA8 FA01              movw R30,R20
+ 0BAA 878F              std z+31,R24
+ 0BAC                   .dbline 775
+ 0BAC           ;  temp = (*(data_buffer1+13) & (BIT7|BIT6|BIT5|BIT4|BIT3)) >> 3;
+ 0BAC FB01              movw R30,R22
+ 0BAE 8585              ldd R24,z+13
+ 0BB0 9927              clr R25
+ 0BB2 887F              andi R24,248
+ 0BB4 9070              andi R25,0
+ 0BB6 7C01              movw R14,R24
+ 0BB8 F594              asr R15
+ 0BBA E794              ror R14
+ 0BBC F594              asr R15
+ 0BBE E794              ror R14
+ 0BC0 F594              asr R15
+ 0BC2 E794              ror R14
+ 0BC4                   .dbline 776
+ 0BC4           ;  data_array.ac3_dynrng6 = data_array.ac3_dynrng6 | temp;
+ 0BC4 CA01              movw R24,R20
+ 0BC6 4F96              adiw R24,31
+ 0BC8 FC01              movw R30,R24
+ 0BCA 2080              ldd R2,z+0
+ 0BCC 3324              clr R3
+ 0BCE 2E28              or R2,R14
+ 0BD0 3F28              or R3,R15
+ 0BD2 2082              std z+0,R2
+ 0BD4                   .dbline 779
+ 0BD4           ;  
+ 0BD4           ;  //word size = 8 bits
+ 0BD4           ;  data_array.ac3_dynrng7 = (*(data_buffer1+13) & (BIT2|BIT1|BIT0)) << 5;
+ 0BD4 FB01              movw R30,R22
+ 0BD6 8585              ldd R24,z+13
+ 0BD8 8770              andi R24,7
+ 0BDA 880F              lsl R24
+ 0BDC 880F              lsl R24
+ 0BDE 880F              lsl R24
+ 0BE0 880F              lsl R24
+ 0BE2 880F              lsl R24
+ 0BE4 FA01              movw R30,R20
+ 0BE6 80A3              std z+32,R24
+ 0BE8                   .dbline 780
+ 0BE8           ;  temp = (*(data_buffer1+14) & (BIT7|BIT6|BIT5|BIT4|BIT3)) >> 3;
+ 0BE8 FB01              movw R30,R22
+ 0BEA 8685              ldd R24,z+14
+ 0BEC 9927              clr R25
+ 0BEE 887F              andi R24,248
+ 0BF0 9070              andi R25,0
+ 0BF2 7C01              movw R14,R24
+ 0BF4 F594              asr R15
+ 0BF6 E794              ror R14
+ 0BF8 F594              asr R15
+ 0BFA E794              ror R14
+ 0BFC F594              asr R15
+ 0BFE E794              ror R14
+ 0C00                   .dbline 781
+ 0C00           ;  data_array.ac3_dynrng7 = data_array.ac3_dynrng7 | temp;
+ 0C00 CA01              movw R24,R20
+ 0C02 8096              adiw R24,32
+ 0C04 FC01              movw R30,R24
+ 0C06 2080              ldd R2,z+0
+ 0C08 3324              clr R3
+ 0C0A 2E28              or R2,R14
+ 0C0C 3F28              or R3,R15
+ 0C0E 2082              std z+0,R2
+ 0C10                   .dbline 784
+ 0C10           ;  
+ 0C10           ;  //word size = 8 bits
+ 0C10           ;  data_array.ac3_dynrng8 = (*(data_buffer1+14) & (BIT2|BIT1|BIT0)) << 5;
+ 0C10 FB01              movw R30,R22
+ 0C12 8685              ldd R24,z+14
+ 0C14 8770              andi R24,7
+ 0C16 880F              lsl R24
+ 0C18 880F              lsl R24
+ 0C1A 880F              lsl R24
+ 0C1C 880F              lsl R24
+ 0C1E 880F              lsl R24
+ 0C20 FA01              movw R30,R20
+ 0C22 81A3              std z+33,R24
+ 0C24                   .dbline 785
+ 0C24           ;  temp = (*(data_buffer1+15) & (BIT7|BIT6|BIT5|BIT4|BIT3)) >> 3;
+ 0C24 FB01              movw R30,R22
+ 0C26 8785              ldd R24,z+15
+ 0C28 9927              clr R25
+ 0C2A 887F              andi R24,248
+ 0C2C 9070              andi R25,0
+ 0C2E 7C01              movw R14,R24
+ 0C30 F594              asr R15
+ 0C32 E794              ror R14
+ 0C34 F594              asr R15
+ 0C36 E794              ror R14
+ 0C38 F594              asr R15
+ 0C3A E794              ror R14
+ 0C3C                   .dbline 786
+ 0C3C           ;  data_array.ac3_dynrng8 = data_array.ac3_dynrng8 | temp;
+ 0C3C CA01              movw R24,R20
+ 0C3E 8196              adiw R24,33
+ 0C40 FC01              movw R30,R24
+ 0C42 2080              ldd R2,z+0
+ 0C44 3324              clr R3
+ 0C46 2E28              or R2,R14
+ 0C48 3F28              or R3,R15
+ 0C4A 2082              std z+0,R2
+ 0C4C                   .dbline 789
+ 0C4C           ;  
+ 0C4C           ;  //reserved word size = 1 bit (ac3_addbsie)
+ 0C4C           ;  data_array.ac3_addbsie = (*(data_buffer1+15)  & (BIT2)) >> 2;
+ 0C4C FB01              movw R30,R22
+ 0C4E 8785              ldd R24,z+15
+ 0C50 8470              andi R24,4
+ 0C52 8695              lsr R24
+ 0C54 8695              lsr R24
+ 0C56 FA01              movw R30,R20
+ 0C58 82A3              std z+34,R24
+ 0C5A                   .dbline 798
+ 0C5A           ; 
+ 0C5A           ; #ifdef ALL_DATA  
+ 0C5A           ;  data_array.ac3_timecod1e = 0;
+ 0C5A           ;  data_array.ac3_timecod1 = 0;
+ 0C5A           ;  data_array.ac3_timecod2e = 0;
+ 0C5A           ;  data_array.ac3_timecod2 = 0;
+ 0C5A           ; #endif
+ 0C5A           ;   
+ 0C5A           ;  data_array.data_segment_checksum = *(data_buffer1+data_segment_size);
+ 0C5A E0910200          lds R30,_data_segment_size
+ 0C5E FF27              clr R31
+ 0C60 E60F              add R30,R22
+ 0C62 F71F              adc R31,R23
+ 0C64 2080              ldd R2,z+0
+ 0C66 FA01              movw R30,R20
+ 0C68 25A2              std z+37,R2
+ 0C6A                   .dbline 799
+ 0C6A           ;  data_array.calculated_checksum = Data_Segment_Checksum(&data_buffer1[0]);
+ 0C6A 8B01              movw R16,R22
+ 0C6C 0DD0              xcall _Data_Segment_Checksum
+ 0C6E C02E              mov R12,R16
+ 0C70 FA01              movw R30,R20
+ 0C72 C4A2              std z+36,R12
+ 0C74                   .dbline 801
+ 0C74           ;  
+ 0C74           ;  return data_array;
+ 0C74 06E2              ldi R16,38
+ 0C76 10E0              ldi R17,0
+ 0C78 BA92              st -y,R11
+ 0C7A AA92              st -y,R10
+ 0C7C FA93              st -y,R31
+ 0C7E EA93              st -y,R30
+ 0C80 0E940000          xcall asgnblk
+ 0C84                   .dbline -2
+ 0C84           L32:
+ 0C84                   .dbline 0 ; func end
+ 0C84 0C940000          xjmp pop_xgsetF0FC
+ 0C88                   .dbsym r temp 14 I
+ 0C88                   .dbsym r data_array 20 pS[dolby_ac3_metadata_parameters]
+ 0C88                   .dbsym r data_buffer1 22 pc
+ 0C88                   .dbend
+ 0C88                   .dbfunc e Data_Segment_Checksum _Data_Segment_Checksum fc
+ 0C88           ;           data -> R12
+ 0C88           ;       checksum -> R20
+ 0C88           ;              j -> R10
+ 0C88           ;   data_buffer2 -> R16,R17
+                        .even
+ 0C88           _Data_Segment_Checksum::
+ 0C88 0E940000          xcall push_xgset303C
+ 0C8C                   .dbline -1
+ 0C8C                   .dbline 806
+ 0C8C           ;  
+ 0C8C           ; }
+ 0C8C           ; /*****************************************************************/
+ 0C8C           ; unsigned char Data_Segment_Checksum(unsigned char *data_buffer2)
+ 0C8C           ; {
+ 0C8C                   .dbline 807
+ 0C8C           ;  unsigned char checksum = 0;
+ 0C8C                   .dbline 808
+ 0C8C           ;  unsigned char j, data = 0;
+ 0C8C CC24              clr R12
+ 0C8E                   .dbline 811
+ 0C8E           ;  
+ 0C8E           ;  /* initialize the checksum to the data segment size */
+ 0C8E           ;  checksum = data_segment_size;
+ 0C8E 40910200          lds R20,_data_segment_size
+ 0C92                   .dbline 813
+ 0C92           ;  /* perform checksum on the data segment payload including unused bits */ 
+ 0C92           ;  for (j = 0; j < data_segment_size; j++){
+ 0C92 AA24              clr R10
+ 0C94 08C0              xjmp L38
+ 0C96           L35:
+ 0C96                   .dbline 813
+ 0C96                   .dbline 814
+ 0C96           ;   data = *(data_buffer2 + j);
+ 0C96 EA2D              mov R30,R10
+ 0C98 FF27              clr R31
+ 0C9A E00F              add R30,R16
+ 0C9C F11F              adc R31,R17
+ 0C9E C080              ldd R12,z+0
+ 0CA0                   .dbline 815
+ 0CA0           ;   checksum = (checksum + data) & 0xFF;
+ 0CA0 4C0D              add R20,R12
+ 0CA2 4F7F              andi R20,255
+ 0CA4                   .dbline 816
+ 0CA4           ;   }
+ 0CA4           L36:
+ 0CA4                   .dbline 813
+ 0CA4 A394              inc R10
+ 0CA6           L38:
+ 0CA6                   .dbline 813
+ 0CA6 20900200          lds R2,_data_segment_size
+ 0CAA A214              cp R10,R2
+ 0CAC A0F3              brlo L35
+ 0CAE           X11:
+ 0CAE                   .dbline 819
+ 0CAE           ;  
+ 0CAE           ;  /* take the 2s complement of the running checksum */
+ 0CAE           ;  checksum = ((~checksum) + 1) & 0xFF;
+ 0CAE 4095              com R20
+ 0CB0 4F5F              subi R20,255    ; addi 1
+ 0CB2 4F7F              andi R20,255
+ 0CB4                   .dbline 821
+ 0CB4           ;  
+ 0CB4           ;  return checksum;
+ 0CB4 042F              mov R16,R20
+ 0CB6                   .dbline -2
+ 0CB6           L34:
+ 0CB6                   .dbline 0 ; func end
+ 0CB6 0C940000          xjmp pop_xgset303C
+ 0CBA                   .dbsym r data 12 c
+ 0CBA                   .dbsym r checksum 20 c
+ 0CBA                   .dbsym r j 10 c
+ 0CBA                   .dbsym r data_buffer2 16 pc
+ 0CBA                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\RAWDAT~1\DolbyMetadataReader.c
+ 0000           _dolby_ac3_segments2::
+ 0000                   .blkb 342
+ 0156                   .dbsym e dolby_ac3_segments2 _dolby_ac3_segments2 A[342:9]S[dolby_ac3_metadata_parameters]
+ 0156           _dolby_ac3_segments1::
+ 0156                   .blkb 342
+ 02AC                   .dbsym e dolby_ac3_segments1 _dolby_ac3_segments1 A[342:9]S[dolby_ac3_metadata_parameters]
+ 02AC           _dolby_e_segments2::
+ 02AC                   .blkb 45
+ 02D9                   .dbsym e dolby_e_segments2 _dolby_e_segments2 A[45:9]S[dolby_e_metadata_parameters]
+ 02D9           _dolby_e_segments1::
+ 02D9                   .blkb 45
+ 0306                   .dbsym e dolby_e_segments1 _dolby_e_segments1 A[45:9]S[dolby_e_metadata_parameters]
+ 0306           _data_segment_id::
+ 0306                   .blkb 9
+ 030F                   .dbsym e data_segment_id _data_segment_id A[9:9]c
+ 030F           _revision_id::
+ 030F                   .blkb 1
+ 0310                   .dbsym e revision_id _revision_id c
+ 0310           _receive_in2::
+ 0310                   .blkb 2
+ 0312                   .dbsym e receive_in2 _receive_in2 i
+ 0312           _receive_in1::
+ 0312                   .blkb 2
+ 0314                   .dbsym e receive_in1 _receive_in1 i
+ 0314           _buffer2_full::
+ 0314                   .blkb 1
+ 0315                   .dbsym e buffer2_full _buffer2_full c
+ 0315           _buffer1_full::
+ 0315                   .blkb 1
+ 0316                   .dbsym e buffer1_full _buffer1_full c
+ 0316           _frame_sync2::
+ 0316                   .blkb 1
+ 0317                   .dbsym e frame_sync2 _frame_sync2 c
+ 0317           _frame_sync1::
+ 0317                   .blkb 1
+ 0318                   .dbsym e frame_sync1 _frame_sync1 c
+ 0318           ; }
+ 0318           ;  

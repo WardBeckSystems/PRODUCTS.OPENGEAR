@@ -1,0 +1,309 @@
+                        .module M6205A.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\IBC'08~1\M6205A.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\IBC'08~1\M6205A.c
+ 0000           _reset_enable::
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\IBC'08~1\M6205A.c
+ 0001                   .dbsym e reset_enable _reset_enable c
+ 0001           _board_revision::
+ 0001                   .blkb 1
+                        .area idata
+ 0001 20                .byte 32
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\IBC'08~1\M6205A.c
+ 0002                   .dbsym e board_revision _board_revision c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\IBC'08~1\M6205A.c
+ 0000                   .dbfunc e READ_DIP_SWITCHES _READ_DIP_SWITCHES fV
+                        .even
+ 0000           _READ_DIP_SWITCHES::
+ 0000                   .dbline -1
+ 0000                   .dbline 35
+ 0000           ; // M6205A.C
+ 0000           ; 
+ 0000           ; //#include <iom128v.h>
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; #include "common.h"
+ 0000           ; #include "CANmsg.h"
+ 0000           ; #include "common.h"
+ 0000           ; #include "paramdef.h"
+ 0000           ; #include "OpenGear.h"
+ 0000           ; #include "CAN.h"
+ 0000           ; #include "Dashboard1.h"
+ 0000           ; 
+ 0000           ; #define  SD_RESET_INACTIVE            PORTC |= BIT3
+ 0000           ; #define  SD_RESET_ACTIVE                      PORTC &= ~BIT3
+ 0000           ; #define  RESET_VECTOR_CONSTANT                1000
+ 0000           ; #define  DIP_SWITCHES_PIN                     PINA
+ 0000           ; 
+ 0000           ; unsigned char reset_enable = NO;
+ 0000           ; unsigned int reset_counter;
+ 0000           ; unsigned char dip_switches;
+ 0000           ; 
+ 0000           ; extern void wait(int time);
+ 0000           ; extern unsigned char INVERT_DATA(unsigned char data);
+ 0000           ; unsigned char board_revision = SPACE;
+ 0000           ; void SD_RESET(void);
+ 0000           ; unsigned char VOLUME_Table(unsigned char most_significant, unsigned char least_significant);
+ 0000           ; void PROCESS_DIP_SWITCHES(void);
+ 0000           ; void READ_DIP_SWITCHES(void);
+ 0000           ; 
+ 0000           ; /********************************************************/
+ 0000           ; void READ_DIP_SWITCHES(void)
+ 0000           ; //Because Dashboard can override these settings only acknowledge
+ 0000           ; //a state change in jumpers.
+ 0000           ; {
+ 0000                   .dbline 36
+ 0000           ;  dip_switches = DIP_SWITCHES_PIN;
+ 0000 20B0              in R2,0x0
+ 0002 20920000          sts _dip_switches,R2
+ 0006                   .dbline -2
+ 0006           L4:
+ 0006                   .dbline 0 ; func end
+ 0006 0895              ret
+ 0008                   .dbend
+ 0008                   .dbfunc e PROCESS_DIP_SWITCHES _PROCESS_DIP_SWITCHES fV
+                        .even
+ 0008           _PROCESS_DIP_SWITCHES::
+ 0008                   .dbline -1
+ 0008                   .dbline 42
+ 0008           ; }
+ 0008           ; 
+ 0008           ; /*****************************************************************/
+ 0008           ; // call this routine to write to the audio reciever
+ 0008           ; void PROCESS_DIP_SWITCHES(void)
+ 0008           ; {
+ 0008                   .dbline 43
+ 0008           ;    dip_switches = INVERT_DATA(dip_switches);
+ 0008 00910000          lds R16,_dip_switches
+ 000C 0E940000          xcall _INVERT_DATA
+ 0010 00930000          sts _dip_switches,R16
+ 0014                   .dbline 44
+ 0014           ;    if ((dip_switches & BIT0) == 0)
+ 0014 00FD              sbrc R16,0
+ 0016 04C0              rjmp L6
+ 0018           X0:
+ 0018                   .dbline 45
+ 0018           ;         max_programs = 4;
+ 0018 84E0              ldi R24,4
+ 001A 80930000          sts _max_programs,R24
+ 001E 03C0              xjmp L7
+ 0020           L6:
+ 0020                   .dbline 47
+ 0020           ;    else
+ 0020           ;         max_programs = 8;
+ 0020 88E0              ldi R24,8
+ 0022 80930000          sts _max_programs,R24
+ 0026           L7:
+ 0026                   .dbline -2
+ 0026           L5:
+ 0026                   .dbline 0 ; func end
+ 0026 0895              ret
+ 0028                   .dbend
+ 0028                   .dbfunc e SD_RESET _SD_RESET fV
+                        .even
+ 0028           _SD_RESET::
+ 0028                   .dbline -1
+ 0028                   .dbline 52
+ 0028           ;    
+ 0028           ; }
+ 0028           ; /*****************************************************************************/
+ 0028           ; void SD_RESET(void)
+ 0028           ; {
+ 0028                   .dbline 53
+ 0028           ;  if (smpte){
+ 0028 20900000          lds R2,_smpte
+ 002C 2220              tst R2
+ 002E E9F0              breq L9
+ 0030           X1:
+ 0030                   .dbline 53
+ 0030                   .dbline 54
+ 0030           ;    if ((reset_enable == YES) && (reset_counter != 0)){
+ 0030 80910000          lds R24,_reset_enable
+ 0034 8130              cpi R24,1
+ 0036 81F4              brne L11
+ 0038           X2:
+ 0038 20900100          lds R2,_reset_counter
+ 003C 30900200          lds R3,_reset_counter+1
+ 0040 2220              tst R2
+ 0042 11F4              brne X3
+ 0044 3320              tst R3
+ 0046 41F0              breq L11
+ 0048           X3:
+ 0048                   .dbline 54
+ 0048                   .dbline 55
+ 0048           ;         reset_counter--;
+ 0048 C101              movw R24,R2
+ 004A 0197              sbiw R24,1
+ 004C 90930200          sts _reset_counter+1,R25
+ 0050 80930100          sts _reset_counter,R24
+ 0054                   .dbline 56
+ 0054           ;         SD_RESET_ACTIVE;
+ 0054 4398              cbi 0x8,3
+ 0056                   .dbline 57
+ 0056           ;         }
+ 0056 0FC0              xjmp L10
+ 0058           L11:
+ 0058                   .dbline 58
+ 0058           ;    else{
+ 0058                   .dbline 59
+ 0058           ;       if (reset_enable == YES){
+ 0058 80910000          lds R24,_reset_enable
+ 005C 8130              cpi R24,1
+ 005E 01F4              brne L13
+ 0060           X4:
+ 0060                   .dbline 59
+ 0060                   .dbline 66
+ 0060           ;               //dolby_audio_cat_error_counter = 0;
+ 0060           ;               //dolby_audio_cat_not_error_counter = 0;
+ 0060           ;               //dolby_error_check_complete = NO;
+ 0060           ;               //dolby_audio_cat_error = NO;
+ 0060           ;               //dsp_sync_detected = NO;
+ 0060           ;               //dsp_sync_detector_disable = YES;
+ 0060           ;               }
+ 0060           L13:
+ 0060                   .dbline 68
+ 0060           ;         
+ 0060           ;         SD_RESET_INACTIVE;
+ 0060 439A              sbi 0x8,3
+ 0062                   .dbline 69
+ 0062           ;         reset_enable = NO;
+ 0062 2224              clr R2
+ 0064 20920000          sts _reset_enable,R2
+ 0068                   .dbline 78
+ 0068           ;           
+ 0068           ;         
+ 0068           ;         //if (dolby_audio_cat_error == NO)
+ 0068           ;         //     ERROR_LED_OFF;
+ 0068           ;         
+ 0068           ;         //reset_interrupt_enable = NO;
+ 0068           ;         //PORTF &= ~BIT3;
+ 0068           ;         
+ 0068           ;         }
+ 0068                   .dbline 79
+ 0068           ;    }
+ 0068 06C0              xjmp L10
+ 006A           L9:
+ 006A                   .dbline 80
+ 006A           ;    else{
+ 006A                   .dbline 81
+ 006A           ;       reset_counter = RESET_VECTOR_CONSTANT;
+ 006A 88EE              ldi R24,1000
+ 006C 93E0              ldi R25,3
+ 006E 90930200          sts _reset_counter+1,R25
+ 0072 80930100          sts _reset_counter,R24
+ 0076                   .dbline 82
+ 0076           ;               }
+ 0076           L10:
+ 0076                   .dbline -2
+ 0076           L8:
+ 0076                   .dbline 0 ; func end
+ 0076 0895              ret
+ 0078                   .dbend
+ 0078                   .dbfunc e VOLUME_Table _VOLUME_Table fc
+ 0078           ;         result -> R20
+ 0078           ;           data -> R10,R11
+ 0078           ; least_significant -> R22
+ 0078           ; most_significant -> R12
+                        .even
+ 0078           _VOLUME_Table::
+ 0078 0E940000          xcall push_xgsetF03C
+ 007C 622F              mov R22,R18
+ 007E C02E              mov R12,R16
+ 0080                   .dbline -1
+ 0080                   .dbline 86
+ 0080           ; }                                     
+ 0080           ; /******************************************************************/
+ 0080           ; unsigned char VOLUME_Table(unsigned char most_significant, unsigned char least_significant)
+ 0080           ; {
+ 0080                   .dbline 87
+ 0080           ;  unsigned char result=0;
+ 0080 4427              clr R20
+ 0082                   .dbline 88
+ 0082           ;  unsigned int data=0;
+ 0082                   .dbline 90
+ 0082           ;  
+ 0082           ;  data = most_significant << 8;
+ 0082 AC2C              mov R10,R12
+ 0084 BB24              clr R11
+ 0086 BA2C              mov R11,R10
+ 0088 AA24              clr R10
+ 008A                   .dbline 91
+ 008A           ;  data = data | least_significant;
+ 008A 262E              mov R2,R22
+ 008C 3324              clr R3
+ 008E A228              or R10,R2
+ 0090 B328              or R11,R3
+ 0092                   .dbline 93
+ 0092           ;  
+ 0092           ;  if (most_significant == 0xFF){
+ 0092 8C2D              mov R24,R12
+ 0094 8F3F              cpi R24,255
+ 0096 61F4              brne L16
+ 0098           X5:
+ 0098                   .dbline 93
+ 0098                   .dbline 94
+ 0098           ;       data = INVERT_DATA(data);
+ 0098 0A2D              mov R16,R10
+ 009A 0E940000          xcall _INVERT_DATA
+ 009E A02E              mov R10,R16
+ 00A0 BB24              clr R11
+ 00A2                   .dbline 95
+ 00A2           ;       data++;
+ 00A2 C501              movw R24,R10
+ 00A4 0196              adiw R24,1
+ 00A6 5C01              movw R10,R24
+ 00A8                   .dbline 96
+ 00A8           ;       result = 60 - data;
+ 00A8 4CE3              ldi R20,60
+ 00AA 481B              sub R20,R24
+ 00AC 590B              sbc R21,R25
+ 00AE                   .dbline 97
+ 00AE           ;       }
+ 00AE 06C0              xjmp L17
+ 00B0           L16:
+ 00B0                   .dbline 98
+ 00B0           ;  else if (least_significant == 0)
+ 00B0 6623              tst R22
+ 00B2 11F4              brne L18
+ 00B4           X6:
+ 00B4                   .dbline 99
+ 00B4           ;       result = 60;
+ 00B4 4CE3              ldi R20,60
+ 00B6 02C0              xjmp L19
+ 00B8           L18:
+ 00B8                   .dbline 101
+ 00B8           ;  else //if (data > 0)
+ 00B8           ;     result = least_significant + 60;
+ 00B8 462F              mov R20,R22
+ 00BA 445C              subi R20,196    ; addi 60
+ 00BC           L19:
+ 00BC           L17:
+ 00BC                   .dbline 103
+ 00BC           ; 
+ 00BC           ;  return result;
+ 00BC 042F              mov R16,R20
+ 00BE                   .dbline -2
+ 00BE           L15:
+ 00BE                   .dbline 0 ; func end
+ 00BE 0C940000          xjmp pop_xgsetF03C
+ 00C2                   .dbsym r result 20 c
+ 00C2                   .dbsym r data 10 i
+ 00C2                   .dbsym r least_significant 22 c
+ 00C2                   .dbsym r most_significant 12 c
+ 00C2                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\IBC'08~1\M6205A.c
+ 0000           _dip_switches::
+ 0000                   .blkb 1
+ 0001                   .dbsym e dip_switches _dip_switches c
+ 0001           _reset_counter::
+ 0001                   .blkb 2
+ 0003                   .dbsym e reset_counter _reset_counter i
+ 0003           ; }      

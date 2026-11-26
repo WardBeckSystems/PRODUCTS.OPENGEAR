@@ -1,0 +1,108 @@
+/*******************************************************************************
+ * FILENAME:
+ *    framework/cansetup.c
+ *
+ * PROJECT:
+ *    Zeus Common framework library
+ *
+ * FILE DESCRIPTION:
+ *    Setup the OGP communications via CAN bus.
+ *
+ * REVISION HISTORY:
+ *    Glenn Greig (12 Aug 2005)
+ *        Created.
+ *    Glenn Greig (25 Jan 2008)
+ *        Refactored to provide an abstract OGP comms layer.
+ ******************************************************************************/
+
+#include "common/adclib.h"
+#include "common/candrv.h"
+#include "common/ogp.h"
+#include "common/rxmsgproc.h"
+#include "common/upgrade.h"
+
+// standard framework components
+#include "framework/cansetup.h"
+#include "framework/parcomm.h"
+#include "framework/menucomm.h"
+#include "framework/snmpmap.h"
+#include "framework/extobjcomm.h"
+
+#ifdef FINC_AVR
+void rxOgpTrap(uint8 source, uint8 dest, uint8 msg, uint16 len,
+               unsigned char *data);
+#endif
+
+// this defines the messages understood by this module
+// for efficiency the most common messages should be first
+const RxMsgHandler msgHandlers[] =
+{
+   // command interface
+   { OGP_COMMAND,           cmdMsgHandler },
+   // parameter get/set messages
+   { OGP_GET_PARAM,         rxGetParam  },
+   { OGP_SET_PARAM,         rxSetParam  },
+   { OGP_GET_ARRAY_ELEMENT, rxGetArrayElement  },
+   { OGP_SET_ARRAY_ELEMENT, rxSetArrayElement  },
+   { OGP_SET_RELATIVE,      rxSetRelative  },
+   // param descriptor messages
+   { OGP_GET_NUMPARAMS,     rxGetNumParams  },
+   { OGP_GET_DESCRIPTOR,    rxGetDescriptor  },
+   { OGP_GET_PARAM_OIDS,    rxGetParamOids },
+   { OGP_GET_PARAM_NAME,    rxGetParamName },
+   // external object messages
+   { OGP_GET_EXTERNAL_OBJ,  rxGetExternalObj },
+   { OGP_REPORT_PARAM,      rxParamReport  },   
+   // messages from other cards (for FINC only)
+#ifdef FINC_AVR
+   { OGP_TRAP,              rxOgpTrap  },
+#else
+   { OGP_TIME,              rxOgpTime },   
+#endif
+   { OGP_PRINT,             debugMsgHandler },   
+   // software upgrade messages
+   { OGP_START_UPGRADE,     startUpgrade  },
+   { OGP_UPGRADE_PAGE,      upgradePage   },
+   { OGP_VERIFY_UPGRADE,    verifyUpgrade },
+   { OGP_REBOOT,            rebootApp     },
+   // menu system messages
+   { OGP_GET_MENUSET_NAME,  rxGetMenuSetName },
+   { OGP_GET_MENU_COUNT,    rxGetMenuCount  },
+   { OGP_GET_MENU_NAME,     rxGetMenuName  },
+   { OGP_GET_MENU_OIDS,     rxGetMenuOids  },
+   { OGP_GET_MENU_STATE,    rxGetMenuState },
+   // SNMP mapping messages
+   { OGP_GET_SNMP_BASE,     rxGetMibBaseOid },
+   { OGP_GET_SNMP_OID,      rxGetMibObject },
+   { OGP_GET_SNMP_TRAP,     rxGetTrapObject },
+};
+#define RXTABLESIZE (sizeof(msgHandlers)/sizeof(RxMsgHandler))
+
+/**
+ *  set up the CAN bus and configure the rx message dispatcher
+ */
+void setupCan(void)
+{
+   uint8 addr;
+qeqwe
+   // configure the receive dispatcher to use the table defined above
+   initRxMsgProc(msgHandlers, RXTABLESIZE);
+
+   // determine the OGP address for this card
+   getAdcValue(0);
+   addr = 16 + getSlotID();
+
+   // initialize OGP to send via CAN
+   ogpInit(addr, canSend);
+
+   // initialize CAN to listen on the given address
+   canInit(addr);
+   canSetRxHandler(rxMsgProc);
+
+   // configure the CAN driver to listen to extra addresses
+   canAddRxAddress(OGP_ADDR_BCAST);
+#ifdef FINC_AVR
+   canAddRxAddress(OGP_ADDR_TRAP);
+#endif
+}
+

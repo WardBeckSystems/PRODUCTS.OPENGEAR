@@ -1,0 +1,495 @@
+                        .module CAT552.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ward-Beck\Products\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\working\CAT552.c
+ 0000                   .dbfunc e cat552wait _cat552wait fV
+ 0000           ;           time -> R16,R17
+                        .even
+ 0000           _cat552wait::
+ 0000                   .dbline -1
+ 0000                   .dbline 26
+ 0000           ; #include "common.h"
+ 0000           ; #include "CAT552.h"
+ 0000           ; 
+ 0000           ; void cat552wait(int time);
+ 0000           ; 
+ 0000           ; struct CAT552DolbyDecoder {
+ 0000           ;          struct card{         //current state of the dolby decoder card
+ 0000           ;                         unsigned char state;
+ 0000           ;                         unsigned char statusChange;
+ 0000           ;                         } cardStatus;
+ 0000           ;                         
+ 0000           ;          struct mapErrorCheck{        //whether the card is function properly and able decoding a proper input
+ 0000           ;                         unsigned char status;
+ 0000           ;                         unsigned char errorCheckComplete;
+ 0000           ;                         unsigned int notErrorCounter;
+ 0000           ;                         unsigned int errorCounter;
+ 0000           ;                         } mapError;
+ 0000           ;                         
+ 0000           ;          struct audio{        //whether the card is processing a valid audio signal
+ 0000           ;                         unsigned char status;
+ 0000           ;                         unsigned int errorCounter;
+ 0000           ;                         } audioStatus;        
+ 0000           ; } CAT552;
+ 0000           ; 
+ 0000           ; void cat552wait(int time)
+ 0000           ; {
+ 0000 03C0              xjmp L4
+ 0002           L3:
+ 0002                   .dbline 27
+ 0002           ;  while(time){
+ 0002                   .dbline 28
+ 0002           ;       WDR();
+ 0002 A895              wdr
+ 0004                   .dbline 29
+ 0004           ;       time--;
+ 0004 0150              subi R16,1
+ 0006 1040              sbci R17,0
+ 0008                   .dbline 30
+ 0008           ;  }
+ 0008           L4:
+ 0008                   .dbline 27
+ 0008 0030              cpi R16,0
+ 000A 0107              cpc R16,R17
+ 000C D1F7              brne L3
+ 000E           X0:
+ 000E                   .dbline -2
+ 000E           L2:
+ 000E                   .dbline 0 ; func end
+ 000E 0895              ret
+ 0010                   .dbsym r time 16 I
+ 0010                   .dbend
+ 0010                   .dbfunc e CAT552init _CAT552init fV
+                        .even
+ 0010           _CAT552init::
+ 0010                   .dbline -1
+ 0010                   .dbline 34
+ 0010           ; }      
+ 0010           ; 
+ 0010           ; void CAT552init(void)
+ 0010           ; {
+ 0010                   .dbline 35
+ 0010           ;  (CAT552_RESET_PORT) |= (cat552_reset_pin);            // take the CAT552 out of reset
+ 0010 419A              sbi 0x8,1
+ 0012                   .dbline -2
+ 0012           L6:
+ 0012                   .dbline 0 ; func end
+ 0012 0895              ret
+ 0014                   .dbend
+ 0014                   .dbfunc e CAT552reset _CAT552reset fV
+ 0014           ;          delay -> R10,R11
+                        .even
+ 0014           _CAT552reset::
+ 0014 AA92              st -y,R10
+ 0016 BA92              st -y,R11
+ 0018 5801              movw R10,R16
+ 001A                   .dbline -1
+ 001A                   .dbline 39
+ 001A           ; }
+ 001A           ; 
+ 001A           ; void CAT552reset(unsigned int delay)
+ 001A           ; {
+ 001A                   .dbline 40
+ 001A           ;  (CAT552_RESET_PORT) &= ~(cat552_reset_pin);    // reset the CAT552
+ 001A 4198              cbi 0x8,1
+ 001C                   .dbline 41
+ 001C           ;  cat552wait(delay);
+ 001C 8501              movw R16,R10
+ 001E F0DF              xcall _cat552wait
+ 0020                   .dbline 42
+ 0020           ;  (CAT552_RESET_PORT) |= (cat552_reset_pin);             // take the CAT552 out of reset
+ 0020 419A              sbi 0x8,1
+ 0022                   .dbline -2
+ 0022           L7:
+ 0022                   .dbline 0 ; func end
+ 0022 B990              ld R11,y+
+ 0024 A990              ld R10,y+
+ 0026 0895              ret
+ 0028                   .dbsym r delay 10 i
+ 0028                   .dbend
+ 0028                   .dbfunc e setCAT552AudioStatus _setCAT552AudioStatus fV
+ 0028           ;           data -> R20
+                        .even
+ 0028           _setCAT552AudioStatus::
+ 0028 4A93              st -y,R20
+ 002A 402F              mov R20,R16
+ 002C                   .dbline -1
+ 002C                   .dbline 45
+ 002C           ; }
+ 002C           ; 
+ 002C           ; void setCAT552AudioStatus(unsigned char data){
+ 002C                   .dbline 46
+ 002C           ;       if (data == ERROR){ 
+ 002C 4423              tst R20
+ 002E 31F5              brne L9
+ 0030           X1:
+ 0030                   .dbline 46
+ 0030                   .dbline 47
+ 0030           ;        if (CAT552.audioStatus.errorCounter <= (DOLBY_ERROR_COUNTER))  //increment counter, the value that is important is that it is greater than LOCK_COUNTER
+ 0030 80ED              ldi R24,2000
+ 0032 97E0              ldi R25,7
+ 0034 20900900          lds R2,_CAT552+8+1
+ 0038 30900A00          lds R3,_CAT552+8+1+1
+ 003C 8215              cp R24,R2
+ 003E 9305              cpc R25,R3
+ 0040 38F0              brlo L11
+ 0042           X2:
+ 0042                   .dbline 48
+ 0042           ;                 CAT552.audioStatus.errorCounter++;                      // increment counter
+ 0042 C101              movw R24,R2
+ 0044 0196              adiw R24,1
+ 0046 90930A00          sts _CAT552+8+1+1,R25
+ 004A 80930900          sts _CAT552+8+1,R24
+ 004E 39C0              xjmp L10
+ 0050           L11:
+ 0050                   .dbline 49
+ 0050           ;          else{
+ 0050                   .dbline 50
+ 0050           ;               if (CAT552.cardStatus.state != 0) CAT552.cardStatus.statusChange = YES;
+ 0050 20900000          lds R2,_CAT552
+ 0054 2220              tst R2
+ 0056 19F0              breq L17
+ 0058           X3:
+ 0058                   .dbline 50
+ 0058 81E0              ldi R24,1
+ 005A 80930100          sts _CAT552+1,R24
+ 005E           L17:
+ 005E                   .dbline 51
+ 005E           ;                       CAT552.cardStatus.state = ERROR;                  // decoder error has occurred
+ 005E 2224              clr R2
+ 0060 20920000          sts _CAT552,R2
+ 0064                   .dbline 52
+ 0064           ;                       CAT552.audioStatus.errorCounter = 0;
+ 0064 3324              clr R3
+ 0066 30920A00          sts _CAT552+8+1+1,R3
+ 006A 20920900          sts _CAT552+8+1,R2
+ 006E                   .dbline 54
+ 006E           ;               
+ 006E           ;                       CAT552.audioStatus.status = OK;                   //reset counters and status
+ 006E 81E0              ldi R24,1
+ 0070 80930800          sts _CAT552+8,R24
+ 0074                   .dbline 55
+ 0074           ;                       CAT552reset(1000);
+ 0074 08EE              ldi R16,1000
+ 0076 13E0              ldi R17,3
+ 0078 CDDF              xcall _CAT552reset
+ 007A                   .dbline 56
+ 007A           ;                       }
+ 007A                   .dbline 57
+ 007A           ;               }
+ 007A 23C0              xjmp L10
+ 007C           L9:
+ 007C                   .dbline 59
+ 007C           ;  
+ 007C           ;       else if (data == OK){ 
+ 007C 4130              cpi R20,1
+ 007E 89F4              brne L23
+ 0080           X4:
+ 0080                   .dbline 59
+ 0080                   .dbline 60
+ 0080           ;         if (CAT552.cardStatus.state == 0) CAT552.cardStatus.statusChange = YES;
+ 0080 20900000          lds R2,_CAT552
+ 0084 2220              tst R2
+ 0086 19F4              brne L25
+ 0088           X5:
+ 0088                   .dbline 60
+ 0088 81E0              ldi R24,1
+ 008A 80930100          sts _CAT552+1,R24
+ 008E           L25:
+ 008E                   .dbline 61
+ 008E           ;         CAT552.cardStatus.state = YES;                 //decoder is functioning ok
+ 008E 81E0              ldi R24,1
+ 0090 80930000          sts _CAT552,R24
+ 0094                   .dbline 62
+ 0094           ;         CAT552.audioStatus.errorCounter = 0;
+ 0094 2224              clr R2
+ 0096 3324              clr R3
+ 0098 30920A00          sts _CAT552+8+1+1,R3
+ 009C 20920900          sts _CAT552+8+1,R2
+ 00A0                   .dbline 63
+ 00A0           ;         }
+ 00A0 10C0              xjmp L24
+ 00A2           L23:
+ 00A2                   .dbline 65
+ 00A2           ; 
+ 00A2           ;    else{ 
+ 00A2                   .dbline 66
+ 00A2           ;        if (CAT552.cardStatus.state == 0) CAT552.cardStatus.statusChange = YES;
+ 00A2 20900000          lds R2,_CAT552
+ 00A6 2220              tst R2
+ 00A8 19F4              brne L30
+ 00AA           X6:
+ 00AA                   .dbline 66
+ 00AA 81E0              ldi R24,1
+ 00AC 80930100          sts _CAT552+1,R24
+ 00B0           L30:
+ 00B0                   .dbline 67
+ 00B0           ;        CAT552.cardStatus.state = YES;         // decoder is functioning ok
+ 00B0 81E0              ldi R24,1
+ 00B2 80930000          sts _CAT552,R24
+ 00B6                   .dbline 68
+ 00B6           ;        CAT552.audioStatus.errorCounter = 0;                   //restart counter
+ 00B6 2224              clr R2
+ 00B8 3324              clr R3
+ 00BA 30920A00          sts _CAT552+8+1+1,R3
+ 00BE 20920900          sts _CAT552+8+1,R2
+ 00C2                   .dbline 69
+ 00C2           ;        }      
+ 00C2           L24:
+ 00C2           L10:
+ 00C2                   .dbline -2
+ 00C2           L8:
+ 00C2                   .dbline 0 ; func end
+ 00C2 4991              ld R20,y+
+ 00C4 0895              ret
+ 00C6                   .dbsym r data 20 c
+ 00C6                   .dbend
+ 00C6                   .dbfunc e setCAT552MapErrorStatus _setCAT552MapErrorStatus fV
+ 00C6           ;           data -> R16
+                        .even
+ 00C6           _setCAT552MapErrorStatus::
+ 00C6                   .dbline -1
+ 00C6                   .dbline 73
+ 00C6           ;        
+ 00C6           ; }
+ 00C6           ; 
+ 00C6           ; void setCAT552MapErrorStatus(unsigned char data){
+ 00C6                   .dbline 75
+ 00C6           ; 
+ 00C6           ;        if (CAT552.mapError.errorCheckComplete == NO){
+ 00C6 20900300          lds R2,_CAT552+2+1
+ 00CA 2220              tst R2
+ 00CC 09F0              breq X11
+ 00CE 45C0              xjmp L36
+ 00D0           X11:
+ 00D0           X7:
+ 00D0                   .dbline 75
+ 00D0                   .dbline 76
+ 00D0           ;               if ((data) != NO){
+ 00D0 0023              tst R16
+ 00D2 11F1              breq L40
+ 00D4           X8:
+ 00D4                   .dbline 76
+ 00D4                   .dbline 77
+ 00D4           ;                  CAT552.mapError.notErrorCounter = 0;
+ 00D4 2224              clr R2
+ 00D6 3324              clr R3
+ 00D8 30920500          sts _CAT552+2+2+1,R3
+ 00DC 20920400          sts _CAT552+2+2,R2
+ 00E0                   .dbline 78
+ 00E0           ;                  if (CAT552.mapError.errorCounter <= DOLBY_CAT_AUDIO_ERROR_COUNTER)
+ 00E0 80E1              ldi R24,10000
+ 00E2 97E2              ldi R25,39
+ 00E4 20900600          lds R2,_CAT552+2+4
+ 00E8 30900700          lds R3,_CAT552+2+4+1
+ 00EC 8215              cp R24,R2
+ 00EE 9305              cpc R25,R3
+ 00F0 38F0              brlo L44
+ 00F2           X9:
+ 00F2                   .dbline 79
+ 00F2           ;                         CAT552.mapError.errorCounter++;
+ 00F2 C101              movw R24,R2
+ 00F4 0196              adiw R24,1
+ 00F6 90930700          sts _CAT552+2+4+1,R25
+ 00FA 80930600          sts _CAT552+2+4,R24
+ 00FE 2DC0              xjmp L41
+ 0100           L44:
+ 0100                   .dbline 80
+ 0100           ;                  else{
+ 0100                   .dbline 81
+ 0100           ;                               CAT552.mapError.status = YES;
+ 0100 81E0              ldi R24,1
+ 0102 80930200          sts _CAT552+2,R24
+ 0106                   .dbline 82
+ 0106           ;                               CAT552.mapError.errorCounter = 0;
+ 0106 2224              clr R2
+ 0108 3324              clr R3
+ 010A 30920700          sts _CAT552+2+4+1,R3
+ 010E 20920600          sts _CAT552+2+4,R2
+ 0112                   .dbline 83
+ 0112           ;                               CAT552.mapError.errorCheckComplete = YES;
+ 0112 80930300          sts _CAT552+2+1,R24
+ 0116                   .dbline 85
+ 0116           ;                               //cat_error_counter = YES;
+ 0116           ;                  }
+ 0116                   .dbline 86
+ 0116           ;           } else{
+ 0116 21C0              xjmp L41
+ 0118           L40:
+ 0118                   .dbline 86
+ 0118                   .dbline 87
+ 0118           ;                 CAT552.mapError.errorCounter = 0;
+ 0118 2224              clr R2
+ 011A 3324              clr R3
+ 011C 30920700          sts _CAT552+2+4+1,R3
+ 0120 20920600          sts _CAT552+2+4,R2
+ 0124                   .dbline 88
+ 0124           ;                 if (CAT552.mapError.notErrorCounter <= DOLBY_CAT_AUDIO_ERROR_COUNTER)
+ 0124 80E1              ldi R24,10000
+ 0126 97E2              ldi R25,39
+ 0128 20900400          lds R2,_CAT552+2+2
+ 012C 30900500          lds R3,_CAT552+2+2+1
+ 0130 8215              cp R24,R2
+ 0132 9305              cpc R25,R3
+ 0134 38F0              brlo L57
+ 0136           X10:
+ 0136                   .dbline 89
+ 0136           ;                        CAT552.mapError.notErrorCounter++;
+ 0136 C101              movw R24,R2
+ 0138 0196              adiw R24,1
+ 013A 90930500          sts _CAT552+2+2+1,R25
+ 013E 80930400          sts _CAT552+2+2,R24
+ 0142 0BC0              xjmp L58
+ 0144           L57:
+ 0144                   .dbline 90
+ 0144           ;                 else{
+ 0144                   .dbline 91
+ 0144           ;                          CAT552.mapError.status = NO;
+ 0144 2224              clr R2
+ 0146 20920200          sts _CAT552+2,R2
+ 014A                   .dbline 92
+ 014A           ;                          CAT552.mapError.notErrorCounter = 0;
+ 014A 3324              clr R3
+ 014C 30920500          sts _CAT552+2+2+1,R3
+ 0150 20920400          sts _CAT552+2+2,R2
+ 0154                   .dbline 93
+ 0154           ;                          CAT552.mapError.errorCheckComplete = YES;
+ 0154 81E0              ldi R24,1
+ 0156 80930300          sts _CAT552+2+1,R24
+ 015A                   .dbline 94
+ 015A           ;                  }
+ 015A           L58:
+ 015A                   .dbline 95
+ 015A           ;            }
+ 015A           L41:
+ 015A                   .dbline 96
+ 015A           ;       }
+ 015A           L36:
+ 015A                   .dbline -2
+ 015A           L35:
+ 015A                   .dbline 0 ; func end
+ 015A 0895              ret
+ 015C                   .dbsym r data 16 c
+ 015C                   .dbend
+ 015C                   .dbfunc e getCAT552AudioStatus _getCAT552AudioStatus fc
+                        .even
+ 015C           _getCAT552AudioStatus::
+ 015C                   .dbline -1
+ 015C                   .dbline 99
+ 015C           ; }
+ 015C           ; 
+ 015C           ; unsigned char getCAT552AudioStatus(void){
+ 015C                   .dbline 100
+ 015C           ;        return CAT552.audioStatus.status;
+ 015C 00910800          lds R16,_CAT552+8
+ 0160                   .dbline -2
+ 0160           L68:
+ 0160                   .dbline 0 ; func end
+ 0160 0895              ret
+ 0162                   .dbend
+ 0162                   .dbfunc e getCAT552MapErrorStatus _getCAT552MapErrorStatus fc
+                        .even
+ 0162           _getCAT552MapErrorStatus::
+ 0162                   .dbline -1
+ 0162                   .dbline 103
+ 0162           ; }
+ 0162           ; 
+ 0162           ; unsigned char getCAT552MapErrorStatus(void){
+ 0162                   .dbline 104
+ 0162           ;        return CAT552.audioStatus.status;
+ 0162 00910800          lds R16,_CAT552+8
+ 0166                   .dbline -2
+ 0166           L70:
+ 0166                   .dbline 0 ; func end
+ 0166 0895              ret
+ 0168                   .dbend
+ 0168                   .dbfunc e ResetCAT552ErrorCheck _ResetCAT552ErrorCheck fV
+                        .even
+ 0168           _ResetCAT552ErrorCheck::
+ 0168                   .dbline -1
+ 0168                   .dbline 107
+ 0168           ; }
+ 0168           ; 
+ 0168           ; void ResetCAT552ErrorCheck(void){
+ 0168                   .dbline 108
+ 0168           ;        CAT552.mapError.errorCheckComplete = NO;
+ 0168 2224              clr R2
+ 016A 20920300          sts _CAT552+2+1,R2
+ 016E                   .dbline -2
+ 016E           L72:
+ 016E                   .dbline 0 ; func end
+ 016E 0895              ret
+ 0170                   .dbend
+ 0170                   .dbfunc e getCAT552StatusChange _getCAT552StatusChange fc
+                        .even
+ 0170           _getCAT552StatusChange::
+ 0170                   .dbline -1
+ 0170                   .dbline 111
+ 0170           ; }       
+ 0170           ; 
+ 0170           ; unsigned char getCAT552StatusChange(void){
+ 0170                   .dbline 112
+ 0170           ;        return CAT552.cardStatus.statusChange;
+ 0170 00910100          lds R16,_CAT552+1
+ 0174                   .dbline -2
+ 0174           L75:
+ 0174                   .dbline 0 ; func end
+ 0174 0895              ret
+ 0176                   .dbend
+ 0176                   .dbfunc e clearCAT552StatusChange _clearCAT552StatusChange fV
+                        .even
+ 0176           _clearCAT552StatusChange::
+ 0176                   .dbline -1
+ 0176                   .dbline 115
+ 0176           ; }
+ 0176           ; 
+ 0176           ; void clearCAT552StatusChange(void){
+ 0176                   .dbline 116
+ 0176           ;        CAT552.cardStatus.statusChange = 0;
+ 0176 2224              clr R2
+ 0178 20920100          sts _CAT552+1,R2
+ 017C                   .dbline -2
+ 017C           L77:
+ 017C                   .dbline 0 ; func end
+ 017C 0895              ret
+ 017E                   .dbend
+ 017E                   .dbfunc e getCAT552CardStatus _getCAT552CardStatus fc
+                        .even
+ 017E           _getCAT552CardStatus::
+ 017E                   .dbline -1
+ 017E                   .dbline 119
+ 017E           ; }
+ 017E           ; 
+ 017E           ; unsigned char getCAT552CardStatus(void){
+ 017E                   .dbline 120
+ 017E           ;        return CAT552.cardStatus.state;
+ 017E 00910000          lds R16,_CAT552
+ 0182                   .dbline -2
+ 0182           L79:
+ 0182                   .dbline 0 ; func end
+ 0182 0895              ret
+ 0184                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile C:\Ward-Beck\Products\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\working\CAT552.c
+ 0000           _CAT552::
+ 0000                   .blkb 11
+ 000B                   .dbstruct 0 2 card
+ 000B                   .dbfield 0 state c
+ 000B                   .dbfield 1 statusChange c
+ 000B                   .dbend
+ 000B                   .dbstruct 0 6 mapErrorCheck
+ 000B                   .dbfield 0 status c
+ 000B                   .dbfield 1 errorCheckComplete c
+ 000B                   .dbfield 2 notErrorCounter i
+ 000B                   .dbfield 4 errorCounter i
+ 000B                   .dbend
+ 000B                   .dbstruct 0 3 audio
+ 000B                   .dbfield 0 status c
+ 000B                   .dbfield 1 errorCounter i
+ 000B                   .dbend
+ 000B                   .dbstruct 0 11 CAT552DolbyDecoder
+ 000B                   .dbfield 0 cardStatus S[card]
+ 000B                   .dbfield 2 mapError S[mapErrorCheck]
+ 000B                   .dbfield 8 audioStatus S[audio]
+ 000B                   .dbend
+ 000B                   .dbsym e CAT552 _CAT552 S[CAT552DolbyDecoder]
+ 000B           ; }

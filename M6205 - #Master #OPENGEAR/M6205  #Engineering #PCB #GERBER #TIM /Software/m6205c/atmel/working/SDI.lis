@@ -1,0 +1,2834 @@
+                        .module SDI.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ward-Beck\Products\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\working\SDI.c
+ 0000                   .dbfunc e clearSDIErrors _clearSDIErrors fV
+                        .even
+ 0000           _clearSDIErrors::
+ 0000                   .dbline -1
+ 0000                   .dbline 96
+ 0000           ; #include "common.h"
+ 0000           ; #include "SDI.h"
+ 0000           ; 
+ 0000           ; /********************************************************************/
+ 0000           ; // this structure defines the SDI stream
+ 0000           ; //
+ 0000           ; // SDI.format has the following attributes:
+ 0000           ; //
+ 0000           ; // {15=HD 1080p/25,
+ 0000           ; //  14=HD 1080p/30,
+ 0000           ; //  13=HD 720p/24,
+ 0000           ; //  12=HD 720p/23.98,
+ 0000           ; //  11=HD 1080p/23.98,
+ 0000           ; //  10=HD 1080p/24,
+ 0000           ; //  9=HD 1080p/29.97,
+ 0000           ; //  8=Locked/Unknown format
+ 0000           ; //  7=HD 720p/60,
+ 0000           ; //  6=HD 720p/59.94,
+ 0000           ; //  5=HD 1080i/60,
+ 0000           ; //  4=HD 1080i/59.94,
+ 0000           ; //  3=HD 1080i/50,
+ 0000           ; //  2=SD 625,
+ 0000           ; //  1=SD 525,
+ 0000           ; //  0=Unlocked (0)}
+ 0000           ; //
+ 0000           ; // SDI.embeddedAESstatus has the following attributes:
+ 0000           ; //
+ 0000           ; // {audio_available (15), N/A (14), N/A (13), N/A (12), N/A (11), N/A (10), N/A (9),
+ 0000           ; // N/A (8), AES8 (7), AES7 (6), AES6 (5), AES5 (4), AES4 (3), AES3 (2), AES2 (1), AES1 (0)}
+ 0000           ; //
+ 0000           ; // SDI.status has the following attributes:
+ 0000           ; //
+ 0000           ; // {0=UNLOCKED, 1=SD, 2=HD}
+ 0000           ; //
+ 0000           ; // SDI.errors has the following attributes:
+ 0000           ; //
+ 0000           ; // {state (7), N/A (6), N/A (5), muxingError (4), groupDetectError (3), sdFifoError (2),
+ 0000           ; // formatChange (1), inReset(0)}
+ 0000           ; //
+ 0000           ; // SDI.embeddedAESformat[8] has the following attributes:
+ 0000           ; //
+ 0000           ; // {0= NO AUDIO,
+ 0000           ; //  1= PCM,
+ 0000           ; //  2= DOLBY AC3,
+ 0000           ; //  3= DOLBY E,
+ 0000           ; //  4= COMPRESSED }
+ 0000           ; //
+ 0000           ; // SDI.videoFlags has the following attributes
+ 0000           ; //
+ 0000           ; // {N/A (15), N/A(14), N/A (13), N/A (12), fr24 (11), fr25(10),
+ 0000           ; // fr30 (9), fr60 (8), fr50 (7), pd1001(6), lines625(5), lines525(4),
+ 0000           ; // lines720(3), lines1080(2), hd (1), sd (0)} 
+ 0000           ; 
+ 0000           ;                
+ 0000           ; struct SDI{
+ 0000           ; 
+ 0000           ;               unsigned char status;
+ 0000           ;               unsigned char format;                   
+ 0000           ;               struct SDIvideoFlags {
+ 0000           ;                       unsigned char videoStatusChange;
+ 0000           ;                       unsigned char frameRate24 ;
+ 0000           ;                       unsigned char frameRate25;
+ 0000           ;                       unsigned char frameRate30 ;
+ 0000           ;                       unsigned char frameRate60;
+ 0000           ;                       unsigned char frameRate50;
+ 0000           ;                       unsigned char pulldown1001;
+ 0000           ;                       unsigned char lines625;
+ 0000           ;                       unsigned char lines525;
+ 0000           ;                       unsigned char lines720;
+ 0000           ;                       unsigned char lines1080;
+ 0000           ;                       unsigned char hd; 
+ 0000           ;                       unsigned char sd;
+ 0000           ;               } videoFlags;
+ 0000           ;               struct errors {
+ 0000           ;                          unsigned char errorStatusChange;
+ 0000           ;                          unsigned char sdMuxingError;
+ 0000           ;                          unsigned char groupDetectError;
+ 0000           ;                          unsigned char sdFifoFullError;
+ 0000           ;                          unsigned char formatChange;
+ 0000           ;                          unsigned char ResetEnable;
+ 0000           ;                          unsigned int  ResetCount;
+ 0000           ;                          unsigned char sdResetOnly;
+ 0000           ;                          } errorStatus;
+ 0000           ;               struct EmbeddedAES{ 
+ 0000           ;                          unsigned char embeddedAESStatusChange;
+ 0000           ;                          unsigned char embeddedAESAvailable;
+ 0000           ;                          unsigned char audioStable;
+ 0000           ;                          unsigned int  audioStableCounter;
+ 0000           ;                          unsigned char aes[8];
+ 0000           ;               } embeddedAES;
+ 0000           ;               unsigned char embeddedAESformat[8];
+ 0000           ;               unsigned char embeddedAEScompressed[8];
+ 0000           ;               
+ 0000           ; } sdiInput;
+ 0000           ; 
+ 0000           ; void clearSDIErrors(void){
+ 0000                   .dbline 97
+ 0000           ;       sdiInput.errorStatus.errorStatusChange = 0;
+ 0000 2224              clr R2
+ 0002 20920F00          sts _sdiInput+15,R2
+ 0006                   .dbline 98
+ 0006           ;       sdiInput.errorStatus.sdMuxingError= 0;
+ 0006 20921000          sts _sdiInput+15+1,R2
+ 000A                   .dbline 99
+ 000A           ;       sdiInput.errorStatus.groupDetectError= 0;
+ 000A 20921100          sts _sdiInput+15+2,R2
+ 000E                   .dbline 100
+ 000E           ;       sdiInput.errorStatus.sdFifoFullError= 0;
+ 000E 20921200          sts _sdiInput+15+3,R2
+ 0012                   .dbline 101
+ 0012           ;       sdiInput.errorStatus.formatChange= 0;
+ 0012 20921300          sts _sdiInput+15+4,R2
+ 0016                   .dbline -2
+ 0016           L2:
+ 0016                   .dbline 0 ; func end
+ 0016 0895              ret
+ 0018                   .dbend
+ 0018                   .dbfunc e setSDIEmbeddedAESAvailable _setSDIEmbeddedAESAvailable fV
+                        .even
+ 0018           _setSDIEmbeddedAESAvailable::
+ 0018                   .dbline -1
+ 0018                   .dbline 103
+ 0018           ; }
+ 0018           ; void setSDIEmbeddedAESAvailable(void){
+ 0018                   .dbline 104
+ 0018           ;        sdiInput.embeddedAES.embeddedAESAvailable = 1;
+ 0018 81E0              ldi R24,1
+ 001A 80931900          sts _sdiInput+24+1,R24
+ 001E                   .dbline -2
+ 001E           L12:
+ 001E                   .dbline 0 ; func end
+ 001E 0895              ret
+ 0020                   .dbend
+ 0020                   .dbfunc e clearSDIEmbeddedAESAvailable _clearSDIEmbeddedAESAvailable fV
+                        .even
+ 0020           _clearSDIEmbeddedAESAvailable::
+ 0020                   .dbline -1
+ 0020                   .dbline 107
+ 0020           ; }
+ 0020           ; 
+ 0020           ; void clearSDIEmbeddedAESAvailable(void){
+ 0020                   .dbline 108
+ 0020           ;        sdiInput.embeddedAES.embeddedAESAvailable = 0;
+ 0020 2224              clr R2
+ 0022 20921900          sts _sdiInput+24+1,R2
+ 0026                   .dbline -2
+ 0026           L15:
+ 0026                   .dbline 0 ; func end
+ 0026 0895              ret
+ 0028                   .dbend
+ 0028                   .dbfunc e getSDIEmbeddedAESAvailable _getSDIEmbeddedAESAvailable fc
+ 0028           ;              i -> R16
+                        .even
+ 0028           _getSDIEmbeddedAESAvailable::
+ 0028                   .dbline -1
+ 0028                   .dbline 111
+ 0028           ; }
+ 0028           ; 
+ 0028           ; unsigned char getSDIEmbeddedAESAvailable(void){
+ 0028                   .dbline 112
+ 0028           ;       unsigned char i = 0;
+ 0028 0027              clr R16
+ 002A 11C0              xjmp L20
+ 002C           L19:
+ 002C                   .dbline 114
+ 002C           ;       
+ 002C           ;       while (i < 8){
+ 002C                   .dbline 115
+ 002C           ;                 if (sdiInput.embeddedAES.aes[i] == 0)
+ 002C 80E0              ldi R24,<_sdiInput+24+5
+ 002E 90E0              ldi R25,>_sdiInput+24+5
+ 0030 E02F              mov R30,R16
+ 0032 FF27              clr R31
+ 0034 E80F              add R30,R24
+ 0036 F91F              adc R31,R25
+ 0038 2080              ldd R2,z+0
+ 003A 2220              tst R2
+ 003C 11F4              brne L22
+ 003E           X0:
+ 003E                   .dbline 116
+ 003E           ;                        i++;
+ 003E 0395              inc R16
+ 0040 03C0              xjmp L23
+ 0042           L22:
+ 0042                   .dbline 118
+ 0042           ;                else
+ 0042           ;                        sdiInput.embeddedAES.embeddedAESAvailable = 1;
+ 0042 81E0              ldi R24,1
+ 0044 80931900          sts _sdiInput+24+1,R24
+ 0048           L23:
+ 0048                   .dbline 119
+ 0048           ;                        return sdiInput.embeddedAES.embeddedAESAvailable;
+ 0048 00911900          lds R16,_sdiInput+24+1
+ 004C 06C0              xjmp L18
+ 004E           L20:
+ 004E                   .dbline 114
+ 004E 0830              cpi R16,8
+ 0050 68F3              brlo L19
+ 0052           X1:
+ 0052                   .dbline 122
+ 0052           ;                }
+ 0052           ; 
+ 0052           ;        sdiInput.embeddedAES.embeddedAESAvailable = 0;
+ 0052 2224              clr R2
+ 0054 20921900          sts _sdiInput+24+1,R2
+ 0058                   .dbline 123
+ 0058           ;        return sdiInput.embeddedAES.embeddedAESAvailable;
+ 0058 022D              mov R16,R2
+ 005A                   .dbline -2
+ 005A           L18:
+ 005A                   .dbline 0 ; func end
+ 005A 0895              ret
+ 005C                   .dbsym r i 16 c
+ 005C                   .dbend
+ 005C                   .dbfunc e getSDIEmbeddedAES1 _getSDIEmbeddedAES1 fc
+                        .even
+ 005C           _getSDIEmbeddedAES1::
+ 005C                   .dbline -1
+ 005C                   .dbline 126
+ 005C           ; }
+ 005C           ;                
+ 005C           ; unsigned char getSDIEmbeddedAES1(void){
+ 005C                   .dbline 127
+ 005C           ;               return sdiInput.embeddedAES.aes[0];
+ 005C 00911D00          lds R16,_sdiInput+24+5
+ 0060                   .dbline -2
+ 0060           L34:
+ 0060                   .dbline 0 ; func end
+ 0060 0895              ret
+ 0062                   .dbend
+ 0062                   .dbfunc e setSDIEmbeddedAES1 _setSDIEmbeddedAES1 fV
+ 0062           ;           data -> R16
+                        .even
+ 0062           _setSDIEmbeddedAES1::
+ 0062                   .dbline -1
+ 0062                   .dbline 130
+ 0062           ; }
+ 0062           ;               
+ 0062           ; void setSDIEmbeddedAES1(unsigned char data){
+ 0062                   .dbline 131
+ 0062           ;        if (data != sdiInput.embeddedAES.aes[0])
+ 0062 20901D00          lds R2,_sdiInput+24+5
+ 0066 0215              cp R16,R2
+ 0068 19F0              breq L38
+ 006A           X2:
+ 006A                   .dbline 132
+ 006A           ;               sdiInput.embeddedAES.embeddedAESStatusChange = 1;
+ 006A 81E0              ldi R24,1
+ 006C 80931800          sts _sdiInput+24,R24
+ 0070           L38:
+ 0070                   .dbline 134
+ 0070           ;               
+ 0070           ;        sdiInput.embeddedAES.aes[0] = data;
+ 0070 00931D00          sts _sdiInput+24+5,R16
+ 0074                   .dbline -2
+ 0074           L37:
+ 0074                   .dbline 0 ; func end
+ 0074 0895              ret
+ 0076                   .dbsym r data 16 c
+ 0076                   .dbend
+ 0076                   .dbfunc e getSDIEmbeddedAES2 _getSDIEmbeddedAES2 fc
+                        .even
+ 0076           _getSDIEmbeddedAES2::
+ 0076                   .dbline -1
+ 0076                   .dbline 137
+ 0076           ; }     
+ 0076           ; 
+ 0076           ; unsigned char getSDIEmbeddedAES2(void){
+ 0076                   .dbline 138
+ 0076           ;               return sdiInput.embeddedAES.aes[1];
+ 0076 00911E00          lds R16,_sdiInput+24+5+1
+ 007A                   .dbline -2
+ 007A           L45:
+ 007A                   .dbline 0 ; func end
+ 007A 0895              ret
+ 007C                   .dbend
+ 007C                   .dbfunc e setSDIEmbeddedAES2 _setSDIEmbeddedAES2 fV
+ 007C           ;           data -> R16
+                        .even
+ 007C           _setSDIEmbeddedAES2::
+ 007C                   .dbline -1
+ 007C                   .dbline 141
+ 007C           ; }
+ 007C           ;               
+ 007C           ; void setSDIEmbeddedAES2(unsigned char data){
+ 007C                   .dbline 142
+ 007C           ;        if (data != sdiInput.embeddedAES.aes[1])
+ 007C 20901E00          lds R2,_sdiInput+24+5+1
+ 0080 0215              cp R16,R2
+ 0082 19F0              breq L50
+ 0084           X3:
+ 0084                   .dbline 143
+ 0084           ;               sdiInput.embeddedAES.embeddedAESStatusChange = 1;
+ 0084 81E0              ldi R24,1
+ 0086 80931800          sts _sdiInput+24,R24
+ 008A           L50:
+ 008A                   .dbline 145
+ 008A           ;               
+ 008A           ;        sdiInput.embeddedAES.aes[1] = data;
+ 008A 00931E00          sts _sdiInput+24+5+1,R16
+ 008E                   .dbline -2
+ 008E           L49:
+ 008E                   .dbline 0 ; func end
+ 008E 0895              ret
+ 0090                   .dbsym r data 16 c
+ 0090                   .dbend
+ 0090                   .dbfunc e getSDIEmbeddedAES3 _getSDIEmbeddedAES3 fc
+                        .even
+ 0090           _getSDIEmbeddedAES3::
+ 0090                   .dbline -1
+ 0090                   .dbline 148
+ 0090           ; }
+ 0090           ; 
+ 0090           ; unsigned char getSDIEmbeddedAES3(void){
+ 0090                   .dbline 149
+ 0090           ;               return sdiInput.embeddedAES.aes[2];
+ 0090 00911F00          lds R16,_sdiInput+24+5+2
+ 0094                   .dbline -2
+ 0094           L59:
+ 0094                   .dbline 0 ; func end
+ 0094 0895              ret
+ 0096                   .dbend
+ 0096                   .dbfunc e setSDIEmbeddedAES3 _setSDIEmbeddedAES3 fV
+ 0096           ;           data -> R16
+                        .even
+ 0096           _setSDIEmbeddedAES3::
+ 0096                   .dbline -1
+ 0096                   .dbline 152
+ 0096           ; }
+ 0096           ;               
+ 0096           ; void setSDIEmbeddedAES3(unsigned char data){
+ 0096                   .dbline 153
+ 0096           ;        if (data != sdiInput.embeddedAES.aes[2])
+ 0096 20901F00          lds R2,_sdiInput+24+5+2
+ 009A 0215              cp R16,R2
+ 009C 19F0              breq L64
+ 009E           X4:
+ 009E                   .dbline 154
+ 009E           ;               sdiInput.embeddedAES.embeddedAESStatusChange = 1;
+ 009E 81E0              ldi R24,1
+ 00A0 80931800          sts _sdiInput+24,R24
+ 00A4           L64:
+ 00A4                   .dbline 156
+ 00A4           ;               
+ 00A4           ;        sdiInput.embeddedAES.aes[2] = data;
+ 00A4 00931F00          sts _sdiInput+24+5+2,R16
+ 00A8                   .dbline -2
+ 00A8           L63:
+ 00A8                   .dbline 0 ; func end
+ 00A8 0895              ret
+ 00AA                   .dbsym r data 16 c
+ 00AA                   .dbend
+ 00AA                   .dbfunc e getSDIEmbeddedAES4 _getSDIEmbeddedAES4 fc
+                        .even
+ 00AA           _getSDIEmbeddedAES4::
+ 00AA                   .dbline -1
+ 00AA                   .dbline 159
+ 00AA           ; } 
+ 00AA           ; 
+ 00AA           ; unsigned char getSDIEmbeddedAES4(void){
+ 00AA                   .dbline 160
+ 00AA           ;               return sdiInput.embeddedAES.aes[3];
+ 00AA 00912000          lds R16,_sdiInput+24+5+3
+ 00AE                   .dbline -2
+ 00AE           L73:
+ 00AE                   .dbline 0 ; func end
+ 00AE 0895              ret
+ 00B0                   .dbend
+ 00B0                   .dbfunc e setSDIEmbeddedAES4 _setSDIEmbeddedAES4 fV
+ 00B0           ;           data -> R16
+                        .even
+ 00B0           _setSDIEmbeddedAES4::
+ 00B0                   .dbline -1
+ 00B0                   .dbline 163
+ 00B0           ; }
+ 00B0           ;               
+ 00B0           ; void setSDIEmbeddedAES4(unsigned char data){
+ 00B0                   .dbline 164
+ 00B0           ;        if (data != sdiInput.embeddedAES.aes[3])
+ 00B0 20902000          lds R2,_sdiInput+24+5+3
+ 00B4 0215              cp R16,R2
+ 00B6 19F0              breq L78
+ 00B8           X5:
+ 00B8                   .dbline 165
+ 00B8           ;               sdiInput.embeddedAES.embeddedAESStatusChange = 1;
+ 00B8 81E0              ldi R24,1
+ 00BA 80931800          sts _sdiInput+24,R24
+ 00BE           L78:
+ 00BE                   .dbline 167
+ 00BE           ;               
+ 00BE           ;        sdiInput.embeddedAES.aes[3] = data;
+ 00BE 00932000          sts _sdiInput+24+5+3,R16
+ 00C2                   .dbline -2
+ 00C2           L77:
+ 00C2                   .dbline 0 ; func end
+ 00C2 0895              ret
+ 00C4                   .dbsym r data 16 c
+ 00C4                   .dbend
+ 00C4                   .dbfunc e getSDIEmbeddedAES5 _getSDIEmbeddedAES5 fc
+                        .even
+ 00C4           _getSDIEmbeddedAES5::
+ 00C4                   .dbline -1
+ 00C4                   .dbline 170
+ 00C4           ; }
+ 00C4           ; 
+ 00C4           ; unsigned char getSDIEmbeddedAES5(void){
+ 00C4                   .dbline 171
+ 00C4           ;               return sdiInput.embeddedAES.aes[4];
+ 00C4 00912100          lds R16,_sdiInput+24+5+4
+ 00C8                   .dbline -2
+ 00C8           L87:
+ 00C8                   .dbline 0 ; func end
+ 00C8 0895              ret
+ 00CA                   .dbend
+ 00CA                   .dbfunc e setSDIEmbeddedAES5 _setSDIEmbeddedAES5 fV
+ 00CA           ;           data -> R16
+                        .even
+ 00CA           _setSDIEmbeddedAES5::
+ 00CA                   .dbline -1
+ 00CA                   .dbline 174
+ 00CA           ; }
+ 00CA           ;               
+ 00CA           ; void setSDIEmbeddedAES5(unsigned char data){
+ 00CA                   .dbline 175
+ 00CA           ;        if (data != sdiInput.embeddedAES.aes[4])
+ 00CA 20902100          lds R2,_sdiInput+24+5+4
+ 00CE 0215              cp R16,R2
+ 00D0 19F0              breq L92
+ 00D2           X6:
+ 00D2                   .dbline 176
+ 00D2           ;               sdiInput.embeddedAES.embeddedAESStatusChange = 1;
+ 00D2 81E0              ldi R24,1
+ 00D4 80931800          sts _sdiInput+24,R24
+ 00D8           L92:
+ 00D8                   .dbline 178
+ 00D8           ;               
+ 00D8           ;        sdiInput.embeddedAES.aes[4] = data;
+ 00D8 00932100          sts _sdiInput+24+5+4,R16
+ 00DC                   .dbline -2
+ 00DC           L91:
+ 00DC                   .dbline 0 ; func end
+ 00DC 0895              ret
+ 00DE                   .dbsym r data 16 c
+ 00DE                   .dbend
+ 00DE                   .dbfunc e getSDIEmbeddedAES6 _getSDIEmbeddedAES6 fc
+                        .even
+ 00DE           _getSDIEmbeddedAES6::
+ 00DE                   .dbline -1
+ 00DE                   .dbline 181
+ 00DE           ; }
+ 00DE           ; 
+ 00DE           ; unsigned char getSDIEmbeddedAES6(void){
+ 00DE                   .dbline 182
+ 00DE           ;               return sdiInput.embeddedAES.aes[5];
+ 00DE 00912200          lds R16,_sdiInput+24+5+5
+ 00E2                   .dbline -2
+ 00E2           L101:
+ 00E2                   .dbline 0 ; func end
+ 00E2 0895              ret
+ 00E4                   .dbend
+ 00E4                   .dbfunc e setSDIEmbeddedAES6 _setSDIEmbeddedAES6 fV
+ 00E4           ;           data -> R16
+                        .even
+ 00E4           _setSDIEmbeddedAES6::
+ 00E4                   .dbline -1
+ 00E4                   .dbline 185
+ 00E4           ; }
+ 00E4           ;               
+ 00E4           ; void setSDIEmbeddedAES6(unsigned char data){
+ 00E4                   .dbline 186
+ 00E4           ;        if (data != sdiInput.embeddedAES.aes[5])
+ 00E4 20902200          lds R2,_sdiInput+24+5+5
+ 00E8 0215              cp R16,R2
+ 00EA 19F0              breq L106
+ 00EC           X7:
+ 00EC                   .dbline 187
+ 00EC           ;               sdiInput.embeddedAES.embeddedAESStatusChange = 1;
+ 00EC 81E0              ldi R24,1
+ 00EE 80931800          sts _sdiInput+24,R24
+ 00F2           L106:
+ 00F2                   .dbline 189
+ 00F2           ;               
+ 00F2           ;        sdiInput.embeddedAES.aes[5] = data;
+ 00F2 00932200          sts _sdiInput+24+5+5,R16
+ 00F6                   .dbline -2
+ 00F6           L105:
+ 00F6                   .dbline 0 ; func end
+ 00F6 0895              ret
+ 00F8                   .dbsym r data 16 c
+ 00F8                   .dbend
+ 00F8                   .dbfunc e getSDIEmbeddedAES7 _getSDIEmbeddedAES7 fc
+                        .even
+ 00F8           _getSDIEmbeddedAES7::
+ 00F8                   .dbline -1
+ 00F8                   .dbline 192
+ 00F8           ; }
+ 00F8           ; 
+ 00F8           ; unsigned char getSDIEmbeddedAES7(void){
+ 00F8                   .dbline 193
+ 00F8           ;               return sdiInput.embeddedAES.aes[6];
+ 00F8 00912300          lds R16,_sdiInput+24+5+6
+ 00FC                   .dbline -2
+ 00FC           L115:
+ 00FC                   .dbline 0 ; func end
+ 00FC 0895              ret
+ 00FE                   .dbend
+ 00FE                   .dbfunc e setSDIEmbeddedAES7 _setSDIEmbeddedAES7 fV
+ 00FE           ;           data -> R16
+                        .even
+ 00FE           _setSDIEmbeddedAES7::
+ 00FE                   .dbline -1
+ 00FE                   .dbline 196
+ 00FE           ; }
+ 00FE           ;               
+ 00FE           ; void setSDIEmbeddedAES7(unsigned char data){
+ 00FE                   .dbline 197
+ 00FE           ;        if (data != sdiInput.embeddedAES.aes[6])
+ 00FE 20902300          lds R2,_sdiInput+24+5+6
+ 0102 0215              cp R16,R2
+ 0104 19F0              breq L120
+ 0106           X8:
+ 0106                   .dbline 198
+ 0106           ;               sdiInput.embeddedAES.embeddedAESStatusChange = 1;
+ 0106 81E0              ldi R24,1
+ 0108 80931800          sts _sdiInput+24,R24
+ 010C           L120:
+ 010C                   .dbline 200
+ 010C           ;               
+ 010C           ;        sdiInput.embeddedAES.aes[6] = data;
+ 010C 00932300          sts _sdiInput+24+5+6,R16
+ 0110                   .dbline -2
+ 0110           L119:
+ 0110                   .dbline 0 ; func end
+ 0110 0895              ret
+ 0112                   .dbsym r data 16 c
+ 0112                   .dbend
+ 0112                   .dbfunc e getSDIEmbeddedAES8 _getSDIEmbeddedAES8 fc
+                        .even
+ 0112           _getSDIEmbeddedAES8::
+ 0112                   .dbline -1
+ 0112                   .dbline 203
+ 0112           ; }
+ 0112           ; 
+ 0112           ; unsigned char getSDIEmbeddedAES8(void){
+ 0112                   .dbline 204
+ 0112           ;               return sdiInput.embeddedAES.aes[7];
+ 0112 00912400          lds R16,_sdiInput+24+5+7
+ 0116                   .dbline -2
+ 0116           L129:
+ 0116                   .dbline 0 ; func end
+ 0116 0895              ret
+ 0118                   .dbend
+ 0118                   .dbfunc e setSDIEmbeddedAES8 _setSDIEmbeddedAES8 fV
+ 0118           ;           data -> R16
+                        .even
+ 0118           _setSDIEmbeddedAES8::
+ 0118                   .dbline -1
+ 0118                   .dbline 207
+ 0118           ; }
+ 0118           ;               
+ 0118           ; void setSDIEmbeddedAES8(unsigned char data){
+ 0118                   .dbline 208
+ 0118           ;        if (data != sdiInput.embeddedAES.aes[7])
+ 0118 20902400          lds R2,_sdiInput+24+5+7
+ 011C 0215              cp R16,R2
+ 011E 19F0              breq L134
+ 0120           X9:
+ 0120                   .dbline 209
+ 0120           ;               sdiInput.embeddedAES.embeddedAESStatusChange = 1;
+ 0120 81E0              ldi R24,1
+ 0122 80931800          sts _sdiInput+24,R24
+ 0126           L134:
+ 0126                   .dbline 211
+ 0126           ;               
+ 0126           ;        sdiInput.embeddedAES.aes[7] = data;
+ 0126 00932400          sts _sdiInput+24+5+7,R16
+ 012A                   .dbline -2
+ 012A           L133:
+ 012A                   .dbline 0 ; func end
+ 012A 0895              ret
+ 012C                   .dbsym r data 16 c
+ 012C                   .dbend
+ 012C                   .dbfunc e clearSDIErrorSDOnlyReset _clearSDIErrorSDOnlyReset fV
+                        .even
+ 012C           _clearSDIErrorSDOnlyReset::
+ 012C                   .dbline -1
+ 012C                   .dbline 214
+ 012C           ; }
+ 012C           ; 
+ 012C           ; void clearSDIErrorSDOnlyReset(void){
+ 012C                   .dbline 215
+ 012C           ;               sdiInput.errorStatus.sdResetOnly = 0;
+ 012C 2224              clr R2
+ 012E 20921700          sts _sdiInput+15+8,R2
+ 0132                   .dbline -2
+ 0132           L143:
+ 0132                   .dbline 0 ; func end
+ 0132 0895              ret
+ 0134                   .dbend
+ 0134                   .dbfunc e setSDIErrorSDOnlyReset _setSDIErrorSDOnlyReset fV
+                        .even
+ 0134           _setSDIErrorSDOnlyReset::
+ 0134                   .dbline -1
+ 0134                   .dbline 218
+ 0134           ; }
+ 0134           ; 
+ 0134           ; void setSDIErrorSDOnlyReset(void){
+ 0134                   .dbline 219
+ 0134           ;               sdiInput.errorStatus.sdResetOnly = 1;
+ 0134 81E0              ldi R24,1
+ 0136 80931700          sts _sdiInput+15+8,R24
+ 013A                   .dbline -2
+ 013A           L146:
+ 013A                   .dbline 0 ; func end
+ 013A 0895              ret
+ 013C                   .dbend
+ 013C                   .dbfunc e setSDIEmbeddedAESStable _setSDIEmbeddedAESStable fV
+ 013C           ;           data -> R16
+                        .even
+ 013C           _setSDIEmbeddedAESStable::
+ 013C                   .dbline -1
+ 013C                   .dbline 222
+ 013C           ; }
+ 013C           ; 
+ 013C           ; void setSDIEmbeddedAESStable(unsigned char data){
+ 013C                   .dbline 223
+ 013C           ;               sdiInput.embeddedAES.audioStable = data;
+ 013C 00931A00          sts _sdiInput+24+2,R16
+ 0140                   .dbline -2
+ 0140           L149:
+ 0140                   .dbline 0 ; func end
+ 0140 0895              ret
+ 0142                   .dbsym r data 16 c
+ 0142                   .dbend
+ 0142                   .dbfunc e resetSDIEmbeddedAESStableCount _resetSDIEmbeddedAESStableCount fV
+                        .even
+ 0142           _resetSDIEmbeddedAESStableCount::
+ 0142                   .dbline -1
+ 0142                   .dbline 226
+ 0142           ; }
+ 0142           ; 
+ 0142           ; void resetSDIEmbeddedAESStableCount(void){
+ 0142                   .dbline 227
+ 0142           ;        sdiInput.embeddedAES.audioStableCounter = SD_AUDIO_STABLE_COUNTER_CONSTANT;
+ 0142 83E2              ldi R24,35
+ 0144 90E0              ldi R25,0
+ 0146 90931C00          sts _sdiInput+24+3+1,R25
+ 014A 80931B00          sts _sdiInput+24+3,R24
+ 014E                   .dbline -2
+ 014E           L152:
+ 014E                   .dbline 0 ; func end
+ 014E 0895              ret
+ 0150                   .dbend
+ 0150                   .dbfunc e clearSDIEmbeddedAESStableCount _clearSDIEmbeddedAESStableCount fV
+                        .even
+ 0150           _clearSDIEmbeddedAESStableCount::
+ 0150                   .dbline -1
+ 0150                   .dbline 230
+ 0150           ; }
+ 0150           ; 
+ 0150           ; void clearSDIEmbeddedAESStableCount(void){
+ 0150                   .dbline 231
+ 0150           ;        sdiInput.embeddedAES.audioStableCounter = 0;
+ 0150 2224              clr R2
+ 0152 3324              clr R3
+ 0154 30921C00          sts _sdiInput+24+3+1,R3
+ 0158 20921B00          sts _sdiInput+24+3,R2
+ 015C                   .dbline -2
+ 015C           L155:
+ 015C                   .dbline 0 ; func end
+ 015C 0895              ret
+ 015E                   .dbend
+ 015E                   .dbfunc e checkSDIEmbeddedAudioStability _checkSDIEmbeddedAudioStability fV
+                        .even
+ 015E           _checkSDIEmbeddedAudioStability::
+ 015E                   .dbline -1
+ 015E                   .dbline 234
+ 015E           ; }
+ 015E           ; 
+ 015E           ; void checkSDIEmbeddedAudioStability(void){
+ 015E                   .dbline 235
+ 015E           ;        if ((getSDIstatus() != NO_LOCK) && (sdiInput.embeddedAES.audioStableCounter == 0))
+ 015E 32D0              xcall _getSDIstatus
+ 0160 0023              tst R16
+ 0162 61F0              breq L159
+ 0164           X10:
+ 0164 20901B00          lds R2,_sdiInput+24+3
+ 0168 30901C00          lds R3,_sdiInput+24+3+1
+ 016C 2220              tst R2
+ 016E 31F4              brne L159
+ 0170 3320              tst R3
+ 0172 21F4              brne L159
+ 0174           X11:
+ 0174                   .dbline 236
+ 0174           ;               sdiInput.embeddedAES.audioStable = YES;
+ 0174 81E0              ldi R24,1
+ 0176 80931A00          sts _sdiInput+24+2,R24
+ 017A 0CC0              xjmp L160
+ 017C           L159:
+ 017C                   .dbline 237
+ 017C           ;        else{
+ 017C                   .dbline 238
+ 017C           ;               sdiInput.embeddedAES.audioStableCounter--;
+ 017C 80911B00          lds R24,_sdiInput+24+3
+ 0180 90911C00          lds R25,_sdiInput+24+3+1
+ 0184 0197              sbiw R24,1
+ 0186 90931C00          sts _sdiInput+24+3+1,R25
+ 018A 80931B00          sts _sdiInput+24+3,R24
+ 018E                   .dbline 239
+ 018E           ;               sdiInput.embeddedAES.audioStable = NO;
+ 018E 2224              clr R2
+ 0190 20921A00          sts _sdiInput+24+2,R2
+ 0194                   .dbline 240
+ 0194           ;       }
+ 0194           L160:
+ 0194                   .dbline -2
+ 0194           L158:
+ 0194                   .dbline 0 ; func end
+ 0194 0895              ret
+ 0196                   .dbend
+ 0196                   .dbfunc e getSDIEmbeddedAESStable _getSDIEmbeddedAESStable fc
+                        .even
+ 0196           _getSDIEmbeddedAESStable::
+ 0196                   .dbline -1
+ 0196                   .dbline 243
+ 0196           ; 
+ 0196           ; }
+ 0196           ; unsigned char getSDIEmbeddedAESStable(void){
+ 0196                   .dbline 244
+ 0196           ;               return sdiInput.embeddedAES.audioStable;
+ 0196 00911A00          lds R16,_sdiInput+24+2
+ 019A                   .dbline -2
+ 019A           L169:
+ 019A                   .dbline 0 ; func end
+ 019A 0895              ret
+ 019C                   .dbend
+ 019C                   .dbfunc e getSDIErrorResetStatus _getSDIErrorResetStatus fc
+                        .even
+ 019C           _getSDIErrorResetStatus::
+ 019C                   .dbline -1
+ 019C                   .dbline 248
+ 019C           ; }
+ 019C           ; 
+ 019C           ; 
+ 019C           ; unsigned char getSDIErrorResetStatus(void){
+ 019C                   .dbline 249
+ 019C           ;               return sdiInput.errorStatus.ResetEnable;
+ 019C 00911400          lds R16,_sdiInput+15+5
+ 01A0                   .dbline -2
+ 01A0           L172:
+ 01A0                   .dbline 0 ; func end
+ 01A0 0895              ret
+ 01A2                   .dbend
+ 01A2                   .dbfunc e setSDIErrorResetStatus _setSDIErrorResetStatus fV
+                        .even
+ 01A2           _setSDIErrorResetStatus::
+ 01A2                   .dbline -1
+ 01A2                   .dbline 252
+ 01A2           ; }
+ 01A2           ; 
+ 01A2           ; void setSDIErrorResetStatus(void){
+ 01A2                   .dbline 253
+ 01A2           ;               sdiInput.errorStatus.ResetEnable = 1;
+ 01A2 81E0              ldi R24,1
+ 01A4 80931400          sts _sdiInput+15+5,R24
+ 01A8                   .dbline -2
+ 01A8           L175:
+ 01A8                   .dbline 0 ; func end
+ 01A8 0895              ret
+ 01AA                   .dbend
+ 01AA                   .dbfunc e clearSDIErrorResetStatus _clearSDIErrorResetStatus fV
+                        .even
+ 01AA           _clearSDIErrorResetStatus::
+ 01AA                   .dbline -1
+ 01AA                   .dbline 256
+ 01AA           ; }
+ 01AA           ; 
+ 01AA           ; void clearSDIErrorResetStatus(void){
+ 01AA                   .dbline 257
+ 01AA           ;               sdiInput.errorStatus.ResetEnable = 0;
+ 01AA 2224              clr R2
+ 01AC 20921400          sts _sdiInput+15+5,R2
+ 01B0                   .dbline 258
+ 01B0           ;               sdiInput.errorStatus.ResetCount = RESET_VECTOR_CONSTANT;
+ 01B0 82E0              ldi R24,2
+ 01B2 90E0              ldi R25,0
+ 01B4 90931600          sts _sdiInput+15+6+1,R25
+ 01B8 80931500          sts _sdiInput+15+6,R24
+ 01BC                   .dbline -2
+ 01BC           L178:
+ 01BC                   .dbline 0 ; func end
+ 01BC 0895              ret
+ 01BE                   .dbend
+ 01BE                   .dbfunc e getSDIErrorSDOnlyResetStatus _getSDIErrorSDOnlyResetStatus fc
+                        .even
+ 01BE           _getSDIErrorSDOnlyResetStatus::
+ 01BE                   .dbline -1
+ 01BE                   .dbline 261
+ 01BE           ; }
+ 01BE           ; 
+ 01BE           ; unsigned char getSDIErrorSDOnlyResetStatus(void){
+ 01BE                   .dbline 262
+ 01BE           ;               return sdiInput.errorStatus.sdResetOnly;
+ 01BE 00911700          lds R16,_sdiInput+15+8
+ 01C2                   .dbline -2
+ 01C2           L183:
+ 01C2                   .dbline 0 ; func end
+ 01C2 0895              ret
+ 01C4                   .dbend
+ 01C4                   .dbfunc e getSDIstatus _getSDIstatus fc
+                        .even
+ 01C4           _getSDIstatus::
+ 01C4                   .dbline -1
+ 01C4                   .dbline 266
+ 01C4           ; }
+ 01C4           ; 
+ 01C4           ; 
+ 01C4           ; unsigned char getSDIstatus(void){
+ 01C4                   .dbline 267
+ 01C4           ;                return sdiInput.status;
+ 01C4 00910000          lds R16,_sdiInput
+ 01C8                   .dbline -2
+ 01C8           L186:
+ 01C8                   .dbline 0 ; func end
+ 01C8 0895              ret
+ 01CA                   .dbend
+ 01CA                   .dbfunc e getSDIformat _getSDIformat fc
+                        .even
+ 01CA           _getSDIformat::
+ 01CA                   .dbline -1
+ 01CA                   .dbline 270
+ 01CA           ; }
+ 01CA           ; 
+ 01CA           ; unsigned char getSDIformat(void){
+ 01CA                   .dbline 271
+ 01CA           ;                return sdiInput.format;
+ 01CA 00910100          lds R16,_sdiInput+1
+ 01CE                   .dbline -2
+ 01CE           L187:
+ 01CE                   .dbline 0 ; func end
+ 01CE 0895              ret
+ 01D0                   .dbend
+ 01D0                   .dbfunc e getSDIvideoFlags _getSDIvideoFlags fi
+                        .even
+ 01D0           _getSDIvideoFlags::
+ 01D0                   .dbline -1
+ 01D0                   .dbline 274
+ 01D0           ; }
+ 01D0           ; 
+ 01D0           ; unsigned int getSDIvideoFlags(void){
+ 01D0                   .dbline 275
+ 01D0           ;                return 1;
+ 01D0 01E0              ldi R16,1
+ 01D2 10E0              ldi R17,0
+ 01D4                   .dbline -2
+ 01D4           L189:
+ 01D4                   .dbline 0 ; func end
+ 01D4 0895              ret
+ 01D6                   .dbend
+ 01D6                   .dbfunc e getSDIvideoFlagsFrameRate24 _getSDIvideoFlagsFrameRate24 fc
+                        .even
+ 01D6           _getSDIvideoFlagsFrameRate24::
+ 01D6                   .dbline -1
+ 01D6                   .dbline 278
+ 01D6           ; }
+ 01D6           ; 
+ 01D6           ; unsigned char getSDIvideoFlagsFrameRate24(void){
+ 01D6                   .dbline 279
+ 01D6           ;                return (sdiInput.videoFlags.frameRate24);
+ 01D6 00910300          lds R16,_sdiInput+2+1
+ 01DA                   .dbline -2
+ 01DA           L190:
+ 01DA                   .dbline 0 ; func end
+ 01DA 0895              ret
+ 01DC                   .dbend
+ 01DC                   .dbfunc e getSDIvideoFlagsFrameRate25 _getSDIvideoFlagsFrameRate25 fc
+                        .even
+ 01DC           _getSDIvideoFlagsFrameRate25::
+ 01DC                   .dbline -1
+ 01DC                   .dbline 282
+ 01DC           ; }
+ 01DC           ; 
+ 01DC           ; unsigned char getSDIvideoFlagsFrameRate25(void){
+ 01DC                   .dbline 283
+ 01DC           ;                return (sdiInput.videoFlags.frameRate25);
+ 01DC 00910400          lds R16,_sdiInput+2+2
+ 01E0                   .dbline -2
+ 01E0           L193:
+ 01E0                   .dbline 0 ; func end
+ 01E0 0895              ret
+ 01E2                   .dbend
+ 01E2                   .dbfunc e getSDIvideoFlagsFrameRate30 _getSDIvideoFlagsFrameRate30 fc
+                        .even
+ 01E2           _getSDIvideoFlagsFrameRate30::
+ 01E2                   .dbline -1
+ 01E2                   .dbline 286
+ 01E2           ; }
+ 01E2           ; 
+ 01E2           ; unsigned char getSDIvideoFlagsFrameRate30(void){
+ 01E2                   .dbline 287
+ 01E2           ;                return (sdiInput.videoFlags.frameRate30);
+ 01E2 00910500          lds R16,_sdiInput+2+3
+ 01E6                   .dbline -2
+ 01E6           L196:
+ 01E6                   .dbline 0 ; func end
+ 01E6 0895              ret
+ 01E8                   .dbend
+ 01E8                   .dbfunc e getSDIvideoFlagsFrameRate60 _getSDIvideoFlagsFrameRate60 fc
+                        .even
+ 01E8           _getSDIvideoFlagsFrameRate60::
+ 01E8                   .dbline -1
+ 01E8                   .dbline 290
+ 01E8           ; }
+ 01E8           ; 
+ 01E8           ; unsigned char getSDIvideoFlagsFrameRate60(void){
+ 01E8                   .dbline 291
+ 01E8           ;                return (sdiInput.videoFlags.frameRate60);
+ 01E8 00910600          lds R16,_sdiInput+2+4
+ 01EC                   .dbline -2
+ 01EC           L199:
+ 01EC                   .dbline 0 ; func end
+ 01EC 0895              ret
+ 01EE                   .dbend
+ 01EE                   .dbfunc e getSDIvideoFlagsFrameRate50 _getSDIvideoFlagsFrameRate50 fc
+                        .even
+ 01EE           _getSDIvideoFlagsFrameRate50::
+ 01EE                   .dbline -1
+ 01EE                   .dbline 294
+ 01EE           ; }
+ 01EE           ; 
+ 01EE           ; unsigned char getSDIvideoFlagsFrameRate50(void){
+ 01EE                   .dbline 295
+ 01EE           ;                return (sdiInput.videoFlags.frameRate50);
+ 01EE 00910700          lds R16,_sdiInput+2+5
+ 01F2                   .dbline -2
+ 01F2           L202:
+ 01F2                   .dbline 0 ; func end
+ 01F2 0895              ret
+ 01F4                   .dbend
+ 01F4                   .dbfunc e getSDIvideoFlagsPullDown1001 _getSDIvideoFlagsPullDown1001 fc
+                        .even
+ 01F4           _getSDIvideoFlagsPullDown1001::
+ 01F4                   .dbline -1
+ 01F4                   .dbline 298
+ 01F4           ; }
+ 01F4           ; 
+ 01F4           ; unsigned char getSDIvideoFlagsPullDown1001(void){
+ 01F4                   .dbline 299
+ 01F4           ;                return (sdiInput.videoFlags.pulldown1001);
+ 01F4 00910800          lds R16,_sdiInput+2+6
+ 01F8                   .dbline -2
+ 01F8           L205:
+ 01F8                   .dbline 0 ; func end
+ 01F8 0895              ret
+ 01FA                   .dbend
+ 01FA                   .dbfunc e getSDIvideoFlagsLines625 _getSDIvideoFlagsLines625 fc
+                        .even
+ 01FA           _getSDIvideoFlagsLines625::
+ 01FA                   .dbline -1
+ 01FA                   .dbline 302
+ 01FA           ; }
+ 01FA           ; 
+ 01FA           ; unsigned char getSDIvideoFlagsLines625(void){
+ 01FA                   .dbline 303
+ 01FA           ;                return (sdiInput.videoFlags.lines625);
+ 01FA 00910900          lds R16,_sdiInput+2+7
+ 01FE                   .dbline -2
+ 01FE           L208:
+ 01FE                   .dbline 0 ; func end
+ 01FE 0895              ret
+ 0200                   .dbend
+ 0200                   .dbfunc e getSDIvideoFlagsLines525 _getSDIvideoFlagsLines525 fc
+                        .even
+ 0200           _getSDIvideoFlagsLines525::
+ 0200                   .dbline -1
+ 0200                   .dbline 306
+ 0200           ; }
+ 0200           ; 
+ 0200           ; unsigned char getSDIvideoFlagsLines525(void){
+ 0200                   .dbline 307
+ 0200           ;                return (sdiInput.videoFlags.lines525);
+ 0200 00910A00          lds R16,_sdiInput+2+8
+ 0204                   .dbline -2
+ 0204           L211:
+ 0204                   .dbline 0 ; func end
+ 0204 0895              ret
+ 0206                   .dbend
+ 0206                   .dbfunc e getSDIvideoFlagsLines720 _getSDIvideoFlagsLines720 fc
+                        .even
+ 0206           _getSDIvideoFlagsLines720::
+ 0206                   .dbline -1
+ 0206                   .dbline 310
+ 0206           ; }
+ 0206           ; 
+ 0206           ; unsigned char getSDIvideoFlagsLines720(void){
+ 0206                   .dbline 311
+ 0206           ;                return (sdiInput.videoFlags.lines720);
+ 0206 00910B00          lds R16,_sdiInput+2+9
+ 020A                   .dbline -2
+ 020A           L214:
+ 020A                   .dbline 0 ; func end
+ 020A 0895              ret
+ 020C                   .dbend
+ 020C                   .dbfunc e getSDIvideoFlagsLines1080 _getSDIvideoFlagsLines1080 fc
+                        .even
+ 020C           _getSDIvideoFlagsLines1080::
+ 020C                   .dbline -1
+ 020C                   .dbline 314
+ 020C           ; }
+ 020C           ; 
+ 020C           ; unsigned char getSDIvideoFlagsLines1080(void){
+ 020C                   .dbline 315
+ 020C           ;                return (sdiInput.videoFlags.lines1080);
+ 020C 00910C00          lds R16,_sdiInput+2+10
+ 0210                   .dbline -2
+ 0210           L217:
+ 0210                   .dbline 0 ; func end
+ 0210 0895              ret
+ 0212                   .dbend
+ 0212                   .dbfunc e getSDIvideoFlagsHD _getSDIvideoFlagsHD fc
+                        .even
+ 0212           _getSDIvideoFlagsHD::
+ 0212                   .dbline -1
+ 0212                   .dbline 318
+ 0212           ; }
+ 0212           ; 
+ 0212           ; unsigned char getSDIvideoFlagsHD(void){
+ 0212                   .dbline 319
+ 0212           ;                return (sdiInput.videoFlags.hd);
+ 0212 00910D00          lds R16,_sdiInput+2+11
+ 0216                   .dbline -2
+ 0216           L220:
+ 0216                   .dbline 0 ; func end
+ 0216 0895              ret
+ 0218                   .dbend
+ 0218                   .dbfunc e getSDIvideoFlagsSD _getSDIvideoFlagsSD fc
+                        .even
+ 0218           _getSDIvideoFlagsSD::
+ 0218                   .dbline -1
+ 0218                   .dbline 322
+ 0218           ; }
+ 0218           ; 
+ 0218           ; unsigned char getSDIvideoFlagsSD(void){
+ 0218                   .dbline 323
+ 0218           ;                return (sdiInput.videoFlags.sd);
+ 0218 00910E00          lds R16,_sdiInput+2+12
+ 021C                   .dbline -2
+ 021C           L223:
+ 021C                   .dbline 0 ; func end
+ 021C 0895              ret
+ 021E                   .dbend
+ 021E                   .dbfunc e getSDIEmbeddedAESStatusChange _getSDIEmbeddedAESStatusChange fc
+                        .even
+ 021E           _getSDIEmbeddedAESStatusChange::
+ 021E                   .dbline -1
+ 021E                   .dbline 326
+ 021E           ; }
+ 021E           ; 
+ 021E           ; unsigned char getSDIEmbeddedAESStatusChange(void){
+ 021E                   .dbline 327
+ 021E           ;                return (sdiInput.embeddedAES.embeddedAESStatusChange);
+ 021E 00911800          lds R16,_sdiInput+24
+ 0222                   .dbline -2
+ 0222           L226:
+ 0222                   .dbline 0 ; func end
+ 0222 0895              ret
+ 0224                   .dbend
+ 0224                   .dbfunc e getSDIEmbeddedAES1format _getSDIEmbeddedAES1format fc
+                        .even
+ 0224           _getSDIEmbeddedAES1format::
+ 0224                   .dbline -1
+ 0224                   .dbline 330
+ 0224           ; }                      
+ 0224           ;                
+ 0224           ; unsigned char getSDIEmbeddedAES1format(void){
+ 0224                   .dbline 331
+ 0224           ;                return (sdiInput.embeddedAESformat[0]);
+ 0224 00912500          lds R16,_sdiInput+37
+ 0228                   .dbline -2
+ 0228           L228:
+ 0228                   .dbline 0 ; func end
+ 0228 0895              ret
+ 022A                   .dbend
+ 022A                   .dbfunc e getSDIEmbeddedAES1compressed _getSDIEmbeddedAES1compressed fc
+                        .even
+ 022A           _getSDIEmbeddedAES1compressed::
+ 022A                   .dbline -1
+ 022A                   .dbline 334
+ 022A           ; }
+ 022A           ; 
+ 022A           ; unsigned char getSDIEmbeddedAES1compressed(void){
+ 022A                   .dbline 335
+ 022A           ;                return (sdiInput.embeddedAEScompressed[0]);
+ 022A 00912D00          lds R16,_sdiInput+45
+ 022E                   .dbline -2
+ 022E           L230:
+ 022E                   .dbline 0 ; func end
+ 022E 0895              ret
+ 0230                   .dbend
+ 0230                   .dbfunc e getSDIEmbeddedAES2format _getSDIEmbeddedAES2format fc
+                        .even
+ 0230           _getSDIEmbeddedAES2format::
+ 0230                   .dbline -1
+ 0230                   .dbline 338
+ 0230           ; }
+ 0230           ; 
+ 0230           ; unsigned char getSDIEmbeddedAES2format(void){
+ 0230                   .dbline 339
+ 0230           ;                return (sdiInput.embeddedAESformat[1]);
+ 0230 00912600          lds R16,_sdiInput+37+1
+ 0234                   .dbline -2
+ 0234           L232:
+ 0234                   .dbline 0 ; func end
+ 0234 0895              ret
+ 0236                   .dbend
+ 0236                   .dbfunc e getSDIEmbeddedAES2compressed _getSDIEmbeddedAES2compressed fc
+                        .even
+ 0236           _getSDIEmbeddedAES2compressed::
+ 0236                   .dbline -1
+ 0236                   .dbline 342
+ 0236           ; }                              
+ 0236           ; 
+ 0236           ; unsigned char getSDIEmbeddedAES2compressed(void){
+ 0236                   .dbline 343
+ 0236           ;                return (sdiInput.embeddedAEScompressed[1]);
+ 0236 00912E00          lds R16,_sdiInput+45+1
+ 023A                   .dbline -2
+ 023A           L235:
+ 023A                   .dbline 0 ; func end
+ 023A 0895              ret
+ 023C                   .dbend
+ 023C                   .dbfunc e getSDIEmbeddedAES3format _getSDIEmbeddedAES3format fc
+                        .even
+ 023C           _getSDIEmbeddedAES3format::
+ 023C                   .dbline -1
+ 023C                   .dbline 346
+ 023C           ; }
+ 023C           ; 
+ 023C           ; unsigned char getSDIEmbeddedAES3format(void){
+ 023C                   .dbline 347
+ 023C           ;                return (sdiInput.embeddedAESformat[2]);
+ 023C 00912700          lds R16,_sdiInput+37+2
+ 0240                   .dbline -2
+ 0240           L238:
+ 0240                   .dbline 0 ; func end
+ 0240 0895              ret
+ 0242                   .dbend
+ 0242                   .dbfunc e getSDIEmbeddedAES3compressed _getSDIEmbeddedAES3compressed fc
+                        .even
+ 0242           _getSDIEmbeddedAES3compressed::
+ 0242                   .dbline -1
+ 0242                   .dbline 350
+ 0242           ; }                              
+ 0242           ; 
+ 0242           ; unsigned char getSDIEmbeddedAES3compressed(void){
+ 0242                   .dbline 351
+ 0242           ;                return (sdiInput.embeddedAEScompressed[2]);
+ 0242 00912F00          lds R16,_sdiInput+45+2
+ 0246                   .dbline -2
+ 0246           L241:
+ 0246                   .dbline 0 ; func end
+ 0246 0895              ret
+ 0248                   .dbend
+ 0248                   .dbfunc e getSDIEmbeddedAES4format _getSDIEmbeddedAES4format fc
+                        .even
+ 0248           _getSDIEmbeddedAES4format::
+ 0248                   .dbline -1
+ 0248                   .dbline 354
+ 0248           ; }
+ 0248           ; 
+ 0248           ; unsigned char getSDIEmbeddedAES4format(void){
+ 0248                   .dbline 355
+ 0248           ;                return (sdiInput.embeddedAESformat[3]);
+ 0248 00912800          lds R16,_sdiInput+37+3
+ 024C                   .dbline -2
+ 024C           L244:
+ 024C                   .dbline 0 ; func end
+ 024C 0895              ret
+ 024E                   .dbend
+ 024E                   .dbfunc e getSDIEmbeddedAES4compressed _getSDIEmbeddedAES4compressed fc
+                        .even
+ 024E           _getSDIEmbeddedAES4compressed::
+ 024E                   .dbline -1
+ 024E                   .dbline 358
+ 024E           ; }                              
+ 024E           ; 
+ 024E           ; unsigned char getSDIEmbeddedAES4compressed(void){
+ 024E                   .dbline 359
+ 024E           ;                return (sdiInput.embeddedAEScompressed[3]);
+ 024E 00913000          lds R16,_sdiInput+45+3
+ 0252                   .dbline -2
+ 0252           L247:
+ 0252                   .dbline 0 ; func end
+ 0252 0895              ret
+ 0254                   .dbend
+ 0254                   .dbfunc e getSDIEmbeddedAES5format _getSDIEmbeddedAES5format fc
+                        .even
+ 0254           _getSDIEmbeddedAES5format::
+ 0254                   .dbline -1
+ 0254                   .dbline 362
+ 0254           ; }
+ 0254           ; 
+ 0254           ; unsigned char getSDIEmbeddedAES5format(void){
+ 0254                   .dbline 363
+ 0254           ;                return (sdiInput.embeddedAESformat[4]);
+ 0254 00912900          lds R16,_sdiInput+37+4
+ 0258                   .dbline -2
+ 0258           L250:
+ 0258                   .dbline 0 ; func end
+ 0258 0895              ret
+ 025A                   .dbend
+ 025A                   .dbfunc e getSDIEmbeddedAES5compressed _getSDIEmbeddedAES5compressed fc
+                        .even
+ 025A           _getSDIEmbeddedAES5compressed::
+ 025A                   .dbline -1
+ 025A                   .dbline 366
+ 025A           ; }                              
+ 025A           ; 
+ 025A           ; unsigned char getSDIEmbeddedAES5compressed(void){
+ 025A                   .dbline 367
+ 025A           ;                return (sdiInput.embeddedAEScompressed[4]);
+ 025A 00913100          lds R16,_sdiInput+45+4
+ 025E                   .dbline -2
+ 025E           L253:
+ 025E                   .dbline 0 ; func end
+ 025E 0895              ret
+ 0260                   .dbend
+ 0260                   .dbfunc e getSDIEmbeddedAES6format _getSDIEmbeddedAES6format fc
+                        .even
+ 0260           _getSDIEmbeddedAES6format::
+ 0260                   .dbline -1
+ 0260                   .dbline 370
+ 0260           ; }
+ 0260           ; 
+ 0260           ; unsigned char getSDIEmbeddedAES6format(void){
+ 0260                   .dbline 371
+ 0260           ;                return (sdiInput.embeddedAESformat[5]);
+ 0260 00912A00          lds R16,_sdiInput+37+5
+ 0264                   .dbline -2
+ 0264           L256:
+ 0264                   .dbline 0 ; func end
+ 0264 0895              ret
+ 0266                   .dbend
+ 0266                   .dbfunc e getSDIEmbeddedAES6compressed _getSDIEmbeddedAES6compressed fc
+                        .even
+ 0266           _getSDIEmbeddedAES6compressed::
+ 0266                   .dbline -1
+ 0266                   .dbline 374
+ 0266           ; }                              
+ 0266           ; 
+ 0266           ; unsigned char getSDIEmbeddedAES6compressed(void){
+ 0266                   .dbline 375
+ 0266           ;                return (sdiInput.embeddedAEScompressed[5]);
+ 0266 00913200          lds R16,_sdiInput+45+5
+ 026A                   .dbline -2
+ 026A           L259:
+ 026A                   .dbline 0 ; func end
+ 026A 0895              ret
+ 026C                   .dbend
+ 026C                   .dbfunc e getSDIEmbeddedAES7format _getSDIEmbeddedAES7format fc
+                        .even
+ 026C           _getSDIEmbeddedAES7format::
+ 026C                   .dbline -1
+ 026C                   .dbline 378
+ 026C           ; }
+ 026C           ; 
+ 026C           ; unsigned char getSDIEmbeddedAES7format(void){
+ 026C                   .dbline 379
+ 026C           ;                return (sdiInput.embeddedAESformat[6]);
+ 026C 00912B00          lds R16,_sdiInput+37+6
+ 0270                   .dbline -2
+ 0270           L262:
+ 0270                   .dbline 0 ; func end
+ 0270 0895              ret
+ 0272                   .dbend
+ 0272                   .dbfunc e getSDIEmbeddedAES7compressed _getSDIEmbeddedAES7compressed fc
+                        .even
+ 0272           _getSDIEmbeddedAES7compressed::
+ 0272                   .dbline -1
+ 0272                   .dbline 382
+ 0272           ; }                              
+ 0272           ; 
+ 0272           ; unsigned char getSDIEmbeddedAES7compressed(void){
+ 0272                   .dbline 383
+ 0272           ;                return (sdiInput.embeddedAEScompressed[6]);
+ 0272 00913300          lds R16,_sdiInput+45+6
+ 0276                   .dbline -2
+ 0276           L265:
+ 0276                   .dbline 0 ; func end
+ 0276 0895              ret
+ 0278                   .dbend
+ 0278                   .dbfunc e getSDIEmbeddedAES8format _getSDIEmbeddedAES8format fc
+                        .even
+ 0278           _getSDIEmbeddedAES8format::
+ 0278                   .dbline -1
+ 0278                   .dbline 386
+ 0278           ; }
+ 0278           ; 
+ 0278           ; unsigned char getSDIEmbeddedAES8format(void){
+ 0278                   .dbline 387
+ 0278           ;                return (sdiInput.embeddedAESformat[7]);
+ 0278 00912C00          lds R16,_sdiInput+37+7
+ 027C                   .dbline -2
+ 027C           L268:
+ 027C                   .dbline 0 ; func end
+ 027C 0895              ret
+ 027E                   .dbend
+ 027E                   .dbfunc e getSDIEmbeddedAES8compressed _getSDIEmbeddedAES8compressed fc
+                        .even
+ 027E           _getSDIEmbeddedAES8compressed::
+ 027E                   .dbline -1
+ 027E                   .dbline 390
+ 027E           ; }                              
+ 027E           ; 
+ 027E           ; unsigned char getSDIEmbeddedAES8compressed(void){
+ 027E                   .dbline 391
+ 027E           ;                return (sdiInput.embeddedAEScompressed[7]);
+ 027E 00913400          lds R16,_sdiInput+45+7
+ 0282                   .dbline -2
+ 0282           L271:
+ 0282                   .dbline 0 ; func end
+ 0282 0895              ret
+ 0284                   .dbend
+ 0284                   .dbfunc e setSDIformat _setSDIformat fV
+ 0284           ;           data -> R16
+                        .even
+ 0284           _setSDIformat::
+ 0284                   .dbline -1
+ 0284                   .dbline 394
+ 0284           ; }
+ 0284           ; 
+ 0284           ; void setSDIformat(unsigned char data){
+ 0284                   .dbline 395
+ 0284           ;        sdiInput.format = data;
+ 0284 00930100          sts _sdiInput+1,R16
+ 0288                   .dbline -2
+ 0288           L274:
+ 0288                   .dbline 0 ; func end
+ 0288 0895              ret
+ 028A                   .dbsym r data 16 c
+ 028A                   .dbend
+ 028A                   .dbfunc e setSDIstatus _setSDIstatus fV
+ 028A           ;           data -> R16
+                        .even
+ 028A           _setSDIstatus::
+ 028A                   .dbline -1
+ 028A                   .dbline 398
+ 028A           ; }
+ 028A           ; 
+ 028A           ; void setSDIstatus(unsigned char data){
+ 028A                   .dbline 399
+ 028A           ;       sdiInput.status = data;
+ 028A 00930000          sts _sdiInput,R16
+ 028E                   .dbline -2
+ 028E           L276:
+ 028E                   .dbline 0 ; func end
+ 028E 0895              ret
+ 0290                   .dbsym r data 16 c
+ 0290                   .dbend
+ 0290                   .dbfunc e getSDIvideoFlagsVideoStatusChange _getSDIvideoFlagsVideoStatusChange fc
+                        .even
+ 0290           _getSDIvideoFlagsVideoStatusChange::
+ 0290                   .dbline -1
+ 0290                   .dbline 402
+ 0290           ; }
+ 0290           ; 
+ 0290           ; unsigned char getSDIvideoFlagsVideoStatusChange(void){
+ 0290                   .dbline 403
+ 0290           ;       return sdiInput.videoFlags.videoStatusChange;
+ 0290 00910200          lds R16,_sdiInput+2
+ 0294                   .dbline -2
+ 0294           L277:
+ 0294                   .dbline 0 ; func end
+ 0294 0895              ret
+ 0296                   .dbend
+ 0296                   .dbfunc e setSDIvideoFlagsVideoStatusChange _setSDIvideoFlagsVideoStatusChange fV
+                        .even
+ 0296           _setSDIvideoFlagsVideoStatusChange::
+ 0296                   .dbline -1
+ 0296                   .dbline 406
+ 0296           ; }             
+ 0296           ;  
+ 0296           ; void setSDIvideoFlagsVideoStatusChange(void){
+ 0296                   .dbline 407
+ 0296           ;        sdiInput.videoFlags.videoStatusChange = 1;
+ 0296 81E0              ldi R24,1
+ 0298 80930200          sts _sdiInput+2,R24
+ 029C                   .dbline 408
+ 029C           ;        setSDIerrorsFormatChange();
+ 029C 2FD0              xcall _setSDIerrorsFormatChange
+ 029E                   .dbline -2
+ 029E           L279:
+ 029E                   .dbline 0 ; func end
+ 029E 0895              ret
+ 02A0                   .dbend
+ 02A0                   .dbfunc e clearSDIvideoFlagsVideoStatusChange _clearSDIvideoFlagsVideoStatusChange fV
+                        .even
+ 02A0           _clearSDIvideoFlagsVideoStatusChange::
+ 02A0                   .dbline -1
+ 02A0                   .dbline 411
+ 02A0           ; }
+ 02A0           ; 
+ 02A0           ; void clearSDIvideoFlagsVideoStatusChange(void){
+ 02A0                   .dbline 412
+ 02A0           ;        sdiInput.videoFlags.videoStatusChange = 0;
+ 02A0 2224              clr R2
+ 02A2 20920200          sts _sdiInput+2,R2
+ 02A6                   .dbline -2
+ 02A6           L281:
+ 02A6                   .dbline 0 ; func end
+ 02A6 0895              ret
+ 02A8                   .dbend
+ 02A8                   .dbfunc e getSDIerrorsStatusChange _getSDIerrorsStatusChange fc
+                        .even
+ 02A8           _getSDIerrorsStatusChange::
+ 02A8                   .dbline -1
+ 02A8                   .dbline 416
+ 02A8           ; }
+ 02A8           ; 
+ 02A8           ; 
+ 02A8           ; unsigned char getSDIerrorsStatusChange(void){
+ 02A8                   .dbline 417
+ 02A8           ;        return sdiInput.errorStatus.errorStatusChange;
+ 02A8 00910F00          lds R16,_sdiInput+15
+ 02AC                   .dbline -2
+ 02AC           L283:
+ 02AC                   .dbline 0 ; func end
+ 02AC 0895              ret
+ 02AE                   .dbend
+ 02AE                   .dbfunc e setSDIerrorsStatusChange _setSDIerrorsStatusChange fV
+                        .even
+ 02AE           _setSDIerrorsStatusChange::
+ 02AE                   .dbline -1
+ 02AE                   .dbline 420
+ 02AE           ; }      
+ 02AE           ; 
+ 02AE           ; void setSDIerrorsStatusChange(void){
+ 02AE                   .dbline 421
+ 02AE           ;        sdiInput.errorStatus.errorStatusChange = 1;
+ 02AE 81E0              ldi R24,1
+ 02B0 80930F00          sts _sdiInput+15,R24
+ 02B4                   .dbline -2
+ 02B4           L285:
+ 02B4                   .dbline 0 ; func end
+ 02B4 0895              ret
+ 02B6                   .dbend
+ 02B6                   .dbfunc e clearSDIerrorsStatusChange _clearSDIerrorsStatusChange fV
+                        .even
+ 02B6           _clearSDIerrorsStatusChange::
+ 02B6                   .dbline -1
+ 02B6                   .dbline 424
+ 02B6           ; }
+ 02B6           ; 
+ 02B6           ; void clearSDIerrorsStatusChange(void){
+ 02B6                   .dbline 425
+ 02B6           ;        sdiInput.errorStatus.errorStatusChange = 0;
+ 02B6 2224              clr R2
+ 02B8 20920F00          sts _sdiInput+15,R2
+ 02BC                   .dbline -2
+ 02BC           L287:
+ 02BC                   .dbline 0 ; func end
+ 02BC 0895              ret
+ 02BE                   .dbend
+ 02BE                   .dbfunc e getSDIerrorsSDFifoFullError _getSDIerrorsSDFifoFullError fc
+                        .even
+ 02BE           _getSDIerrorsSDFifoFullError::
+ 02BE                   .dbline -1
+ 02BE                   .dbline 428
+ 02BE           ; }
+ 02BE           ;       
+ 02BE           ; unsigned char getSDIerrorsSDFifoFullError(void){
+ 02BE                   .dbline 429
+ 02BE           ;        return sdiInput.errorStatus.sdFifoFullError;
+ 02BE 00911200          lds R16,_sdiInput+15+3
+ 02C2                   .dbline -2
+ 02C2           L289:
+ 02C2                   .dbline 0 ; func end
+ 02C2 0895              ret
+ 02C4                   .dbend
+ 02C4                   .dbfunc e setSDIerrorsSDFifoFullError _setSDIerrorsSDFifoFullError fV
+ 02C4           ;           data -> R10
+                        .even
+ 02C4           _setSDIerrorsSDFifoFullError::
+ 02C4 AA92              st -y,R10
+ 02C6 A02E              mov R10,R16
+ 02C8                   .dbline -1
+ 02C8                   .dbline 432
+ 02C8           ; }      
+ 02C8           ; 
+ 02C8           ; void setSDIerrorsSDFifoFullError(unsigned char data){
+ 02C8                   .dbline 433
+ 02C8           ;        sdiInput.errorStatus.sdFifoFullError = data;
+ 02C8 A0921200          sts _sdiInput+15+3,R10
+ 02CC                   .dbline 434
+ 02CC           ;        setSDIerrorsStatusChange();
+ 02CC F0DF              xcall _setSDIerrorsStatusChange
+ 02CE                   .dbline -2
+ 02CE           L292:
+ 02CE                   .dbline 0 ; func end
+ 02CE A990              ld R10,y+
+ 02D0 0895              ret
+ 02D2                   .dbsym r data 10 c
+ 02D2                   .dbend
+ 02D2                   .dbfunc e clearSDIerrorsSDFifoFullError _clearSDIerrorsSDFifoFullError fV
+                        .even
+ 02D2           _clearSDIerrorsSDFifoFullError::
+ 02D2                   .dbline -1
+ 02D2                   .dbline 437
+ 02D2           ; }
+ 02D2           ; 
+ 02D2           ; void clearSDIerrorsSDFifoFullError(void){
+ 02D2                   .dbline 438
+ 02D2           ;        sdiInput.errorStatus.sdFifoFullError = 0;
+ 02D2 2224              clr R2
+ 02D4 20921200          sts _sdiInput+15+3,R2
+ 02D8                   .dbline -2
+ 02D8           L295:
+ 02D8                   .dbline 0 ; func end
+ 02D8 0895              ret
+ 02DA                   .dbend
+ 02DA                   .dbfunc e getSDIerrorsSDMuxingError _getSDIerrorsSDMuxingError fc
+                        .even
+ 02DA           _getSDIerrorsSDMuxingError::
+ 02DA                   .dbline -1
+ 02DA                   .dbline 441
+ 02DA           ; }
+ 02DA           ; 
+ 02DA           ; unsigned char getSDIerrorsSDMuxingError(void){
+ 02DA                   .dbline 442
+ 02DA           ;        return sdiInput.errorStatus.sdMuxingError;
+ 02DA 00911000          lds R16,_sdiInput+15+1
+ 02DE                   .dbline -2
+ 02DE           L298:
+ 02DE                   .dbline 0 ; func end
+ 02DE 0895              ret
+ 02E0                   .dbend
+ 02E0                   .dbfunc e setSDIerrorsSDMuxingError _setSDIerrorsSDMuxingError fV
+ 02E0           ;           data -> R10
+                        .even
+ 02E0           _setSDIerrorsSDMuxingError::
+ 02E0 AA92              st -y,R10
+ 02E2 A02E              mov R10,R16
+ 02E4                   .dbline -1
+ 02E4                   .dbline 445
+ 02E4           ; }      
+ 02E4           ; 
+ 02E4           ; void setSDIerrorsSDMuxingError(unsigned char data){
+ 02E4                   .dbline 446
+ 02E4           ;        sdiInput.errorStatus.sdMuxingError = data;
+ 02E4 A0921000          sts _sdiInput+15+1,R10
+ 02E8                   .dbline 447
+ 02E8           ;        setSDIerrorsStatusChange();
+ 02E8 E2DF              xcall _setSDIerrorsStatusChange
+ 02EA                   .dbline -2
+ 02EA           L301:
+ 02EA                   .dbline 0 ; func end
+ 02EA A990              ld R10,y+
+ 02EC 0895              ret
+ 02EE                   .dbsym r data 10 c
+ 02EE                   .dbend
+ 02EE                   .dbfunc e clearSDIerrorsSDMuxingError _clearSDIerrorsSDMuxingError fV
+                        .even
+ 02EE           _clearSDIerrorsSDMuxingError::
+ 02EE                   .dbline -1
+ 02EE                   .dbline 450
+ 02EE           ; }
+ 02EE           ; 
+ 02EE           ; void clearSDIerrorsSDMuxingError(void){
+ 02EE                   .dbline 451
+ 02EE           ;        sdiInput.errorStatus.sdMuxingError = 0;
+ 02EE 2224              clr R2
+ 02F0 20921000          sts _sdiInput+15+1,R2
+ 02F4                   .dbline -2
+ 02F4           L304:
+ 02F4                   .dbline 0 ; func end
+ 02F4 0895              ret
+ 02F6                   .dbend
+ 02F6                   .dbfunc e getSDIerrorsFormatChange _getSDIerrorsFormatChange fc
+                        .even
+ 02F6           _getSDIerrorsFormatChange::
+ 02F6                   .dbline -1
+ 02F6                   .dbline 454
+ 02F6           ; }
+ 02F6           ; 
+ 02F6           ; unsigned char getSDIerrorsFormatChange(void){
+ 02F6                   .dbline 455
+ 02F6           ;        return sdiInput.errorStatus.formatChange;
+ 02F6 00911300          lds R16,_sdiInput+15+4
+ 02FA                   .dbline -2
+ 02FA           L307:
+ 02FA                   .dbline 0 ; func end
+ 02FA 0895              ret
+ 02FC                   .dbend
+ 02FC                   .dbfunc e setSDIerrorsFormatChange _setSDIerrorsFormatChange fV
+                        .even
+ 02FC           _setSDIerrorsFormatChange::
+ 02FC                   .dbline -1
+ 02FC                   .dbline 458
+ 02FC           ; }      
+ 02FC           ; 
+ 02FC           ; void setSDIerrorsFormatChange(void){
+ 02FC                   .dbline 459
+ 02FC           ;        sdiInput.errorStatus.formatChange = 1;
+ 02FC 81E0              ldi R24,1
+ 02FE 80931300          sts _sdiInput+15+4,R24
+ 0302                   .dbline 460
+ 0302           ;        setSDIerrorsStatusChange();
+ 0302 D5DF              xcall _setSDIerrorsStatusChange
+ 0304                   .dbline -2
+ 0304           L310:
+ 0304                   .dbline 0 ; func end
+ 0304 0895              ret
+ 0306                   .dbend
+ 0306                   .dbfunc e clearSDIerrorsFormatChange _clearSDIerrorsFormatChange fV
+                        .even
+ 0306           _clearSDIerrorsFormatChange::
+ 0306                   .dbline -1
+ 0306                   .dbline 463
+ 0306           ; }
+ 0306           ; 
+ 0306           ; void clearSDIerrorsFormatChange(void){
+ 0306                   .dbline 464
+ 0306           ;        sdiInput.errorStatus.formatChange = 0;
+ 0306 2224              clr R2
+ 0308 20921300          sts _sdiInput+15+4,R2
+ 030C                   .dbline -2
+ 030C           L313:
+ 030C                   .dbline 0 ; func end
+ 030C 0895              ret
+ 030E                   .dbend
+ 030E                   .dbfunc e setSDIvideoFlagsFrameRate24 _setSDIvideoFlagsFrameRate24 fV
+ 030E           ;           data -> R10
+                        .even
+ 030E           _setSDIvideoFlagsFrameRate24::
+ 030E AA92              st -y,R10
+ 0310 A02E              mov R10,R16
+ 0312                   .dbline -1
+ 0312                   .dbline 467
+ 0312           ; }
+ 0312           ;        
+ 0312           ; void setSDIvideoFlagsFrameRate24(unsigned char data){
+ 0312                   .dbline 468
+ 0312           ;       if (data != sdiInput.videoFlags.frameRate24)
+ 0312 20900300          lds R2,_sdiInput+2+1
+ 0316 A214              cp R10,R2
+ 0318 09F0              breq L317
+ 031A           X12:
+ 031A                   .dbline 469
+ 031A           ;          setSDIvideoFlagsVideoStatusChange();
+ 031A BDDF              xcall _setSDIvideoFlagsVideoStatusChange
+ 031C           L317:
+ 031C                   .dbline 471
+ 031C           ;       
+ 031C           ;       if (data)
+ 031C AA20              tst R10
+ 031E 21F0              breq L321
+ 0320           X13:
+ 0320                   .dbline 472
+ 0320           ;               sdiInput.videoFlags.frameRate24 = 1;
+ 0320 81E0              ldi R24,1
+ 0322 80930300          sts _sdiInput+2+1,R24
+ 0326 03C0              xjmp L322
+ 0328           L321:
+ 0328                   .dbline 474
+ 0328           ;       else
+ 0328           ;               sdiInput.videoFlags.frameRate24 = 0;
+ 0328 2224              clr R2
+ 032A 20920300          sts _sdiInput+2+1,R2
+ 032E           L322:
+ 032E                   .dbline -2
+ 032E           L316:
+ 032E                   .dbline 0 ; func end
+ 032E A990              ld R10,y+
+ 0330 0895              ret
+ 0332                   .dbsym r data 10 c
+ 0332                   .dbend
+ 0332                   .dbfunc e setSDIvideoFlagsFrameRate25 _setSDIvideoFlagsFrameRate25 fV
+ 0332           ;           data -> R10
+                        .even
+ 0332           _setSDIvideoFlagsFrameRate25::
+ 0332 AA92              st -y,R10
+ 0334 A02E              mov R10,R16
+ 0336                   .dbline -1
+ 0336                   .dbline 477
+ 0336           ; }
+ 0336           ; 
+ 0336           ; void setSDIvideoFlagsFrameRate25(unsigned char data){
+ 0336                   .dbline 478
+ 0336           ;       if (data != sdiInput.videoFlags.frameRate25)
+ 0336 20900400          lds R2,_sdiInput+2+2
+ 033A A214              cp R10,R2
+ 033C 09F0              breq L328
+ 033E           X14:
+ 033E                   .dbline 479
+ 033E           ;          setSDIvideoFlagsVideoStatusChange();
+ 033E ABDF              xcall _setSDIvideoFlagsVideoStatusChange
+ 0340           L328:
+ 0340                   .dbline 481
+ 0340           ;       
+ 0340           ;       if (data)
+ 0340 AA20              tst R10
+ 0342 21F0              breq L332
+ 0344           X15:
+ 0344                   .dbline 482
+ 0344           ;               sdiInput.videoFlags.frameRate25 = 1;
+ 0344 81E0              ldi R24,1
+ 0346 80930400          sts _sdiInput+2+2,R24
+ 034A 03C0              xjmp L333
+ 034C           L332:
+ 034C                   .dbline 484
+ 034C           ;       else
+ 034C           ;               sdiInput.videoFlags.frameRate25 = 0;
+ 034C 2224              clr R2
+ 034E 20920400          sts _sdiInput+2+2,R2
+ 0352           L333:
+ 0352                   .dbline -2
+ 0352           L327:
+ 0352                   .dbline 0 ; func end
+ 0352 A990              ld R10,y+
+ 0354 0895              ret
+ 0356                   .dbsym r data 10 c
+ 0356                   .dbend
+ 0356                   .dbfunc e setSDIvideoFlagsFrameRate30 _setSDIvideoFlagsFrameRate30 fV
+ 0356           ;           data -> R10
+                        .even
+ 0356           _setSDIvideoFlagsFrameRate30::
+ 0356 AA92              st -y,R10
+ 0358 A02E              mov R10,R16
+ 035A                   .dbline -1
+ 035A                   .dbline 487
+ 035A           ; }
+ 035A           ; 
+ 035A           ; void setSDIvideoFlagsFrameRate30(unsigned char data){
+ 035A                   .dbline 488
+ 035A           ;       if (data != sdiInput.videoFlags.frameRate30)
+ 035A 20900500          lds R2,_sdiInput+2+3
+ 035E A214              cp R10,R2
+ 0360 09F0              breq L339
+ 0362           X16:
+ 0362                   .dbline 489
+ 0362           ;          setSDIvideoFlagsVideoStatusChange();
+ 0362 99DF              xcall _setSDIvideoFlagsVideoStatusChange
+ 0364           L339:
+ 0364                   .dbline 491
+ 0364           ;       
+ 0364           ;       if (data)
+ 0364 AA20              tst R10
+ 0366 21F0              breq L343
+ 0368           X17:
+ 0368                   .dbline 492
+ 0368           ;               sdiInput.videoFlags.frameRate30 = 1;
+ 0368 81E0              ldi R24,1
+ 036A 80930500          sts _sdiInput+2+3,R24
+ 036E 03C0              xjmp L344
+ 0370           L343:
+ 0370                   .dbline 494
+ 0370           ;       else
+ 0370           ;               sdiInput.videoFlags.frameRate30 = 0;
+ 0370 2224              clr R2
+ 0372 20920500          sts _sdiInput+2+3,R2
+ 0376           L344:
+ 0376                   .dbline -2
+ 0376           L338:
+ 0376                   .dbline 0 ; func end
+ 0376 A990              ld R10,y+
+ 0378 0895              ret
+ 037A                   .dbsym r data 10 c
+ 037A                   .dbend
+ 037A                   .dbfunc e setSDIvideoFlagsFrameRate60 _setSDIvideoFlagsFrameRate60 fV
+ 037A           ;           data -> R10
+                        .even
+ 037A           _setSDIvideoFlagsFrameRate60::
+ 037A AA92              st -y,R10
+ 037C A02E              mov R10,R16
+ 037E                   .dbline -1
+ 037E                   .dbline 497
+ 037E           ; }
+ 037E           ; 
+ 037E           ; void setSDIvideoFlagsFrameRate60(unsigned char data){
+ 037E                   .dbline 498
+ 037E           ;       if (data != sdiInput.videoFlags.frameRate60)
+ 037E 20900600          lds R2,_sdiInput+2+4
+ 0382 A214              cp R10,R2
+ 0384 09F0              breq L350
+ 0386           X18:
+ 0386                   .dbline 499
+ 0386           ;          setSDIvideoFlagsVideoStatusChange();
+ 0386 87DF              xcall _setSDIvideoFlagsVideoStatusChange
+ 0388           L350:
+ 0388                   .dbline 501
+ 0388           ;       
+ 0388           ;       if (data)
+ 0388 AA20              tst R10
+ 038A 21F0              breq L354
+ 038C           X19:
+ 038C                   .dbline 502
+ 038C           ;               sdiInput.videoFlags.frameRate60 = 1;
+ 038C 81E0              ldi R24,1
+ 038E 80930600          sts _sdiInput+2+4,R24
+ 0392 03C0              xjmp L355
+ 0394           L354:
+ 0394                   .dbline 504
+ 0394           ;       else
+ 0394           ;               sdiInput.videoFlags.frameRate60 = 0;
+ 0394 2224              clr R2
+ 0396 20920600          sts _sdiInput+2+4,R2
+ 039A           L355:
+ 039A                   .dbline -2
+ 039A           L349:
+ 039A                   .dbline 0 ; func end
+ 039A A990              ld R10,y+
+ 039C 0895              ret
+ 039E                   .dbsym r data 10 c
+ 039E                   .dbend
+ 039E                   .dbfunc e setSDIvideoFlagsFrameRate50 _setSDIvideoFlagsFrameRate50 fV
+ 039E           ;           data -> R10
+                        .even
+ 039E           _setSDIvideoFlagsFrameRate50::
+ 039E AA92              st -y,R10
+ 03A0 A02E              mov R10,R16
+ 03A2                   .dbline -1
+ 03A2                   .dbline 507
+ 03A2           ; }
+ 03A2           ; 
+ 03A2           ; void setSDIvideoFlagsFrameRate50(unsigned char data){
+ 03A2                   .dbline 508
+ 03A2           ;       if (data != sdiInput.videoFlags.frameRate50)
+ 03A2 20900700          lds R2,_sdiInput+2+5
+ 03A6 A214              cp R10,R2
+ 03A8 09F0              breq L361
+ 03AA           X20:
+ 03AA                   .dbline 509
+ 03AA           ;          setSDIvideoFlagsVideoStatusChange();
+ 03AA 75DF              xcall _setSDIvideoFlagsVideoStatusChange
+ 03AC           L361:
+ 03AC                   .dbline 511
+ 03AC           ;       
+ 03AC           ;       if (data)
+ 03AC AA20              tst R10
+ 03AE 21F0              breq L365
+ 03B0           X21:
+ 03B0                   .dbline 512
+ 03B0           ;               sdiInput.videoFlags.frameRate50 = 1;
+ 03B0 81E0              ldi R24,1
+ 03B2 80930700          sts _sdiInput+2+5,R24
+ 03B6 03C0              xjmp L366
+ 03B8           L365:
+ 03B8                   .dbline 514
+ 03B8           ;       else
+ 03B8           ;               sdiInput.videoFlags.frameRate50 = 0;
+ 03B8 2224              clr R2
+ 03BA 20920700          sts _sdiInput+2+5,R2
+ 03BE           L366:
+ 03BE                   .dbline -2
+ 03BE           L360:
+ 03BE                   .dbline 0 ; func end
+ 03BE A990              ld R10,y+
+ 03C0 0895              ret
+ 03C2                   .dbsym r data 10 c
+ 03C2                   .dbend
+ 03C2                   .dbfunc e setSDIvideoFlagsPullDown1001 _setSDIvideoFlagsPullDown1001 fV
+ 03C2           ;           data -> R10
+                        .even
+ 03C2           _setSDIvideoFlagsPullDown1001::
+ 03C2 AA92              st -y,R10
+ 03C4 A02E              mov R10,R16
+ 03C6                   .dbline -1
+ 03C6                   .dbline 518
+ 03C6           ;               
+ 03C6           ; }
+ 03C6           ; 
+ 03C6           ; void setSDIvideoFlagsPullDown1001(unsigned char data){
+ 03C6                   .dbline 519
+ 03C6           ;       if (data != sdiInput.videoFlags.pulldown1001)
+ 03C6 20900800          lds R2,_sdiInput+2+6
+ 03CA A214              cp R10,R2
+ 03CC 09F0              breq L372
+ 03CE           X22:
+ 03CE                   .dbline 520
+ 03CE           ;          setSDIvideoFlagsVideoStatusChange();
+ 03CE 63DF              xcall _setSDIvideoFlagsVideoStatusChange
+ 03D0           L372:
+ 03D0                   .dbline 522
+ 03D0           ;       
+ 03D0           ;       if (data)
+ 03D0 AA20              tst R10
+ 03D2 21F0              breq L376
+ 03D4           X23:
+ 03D4                   .dbline 523
+ 03D4           ;               sdiInput.videoFlags.pulldown1001 = 1;
+ 03D4 81E0              ldi R24,1
+ 03D6 80930800          sts _sdiInput+2+6,R24
+ 03DA 03C0              xjmp L377
+ 03DC           L376:
+ 03DC                   .dbline 525
+ 03DC           ;       else
+ 03DC           ;               sdiInput.videoFlags.pulldown1001 = 0;
+ 03DC 2224              clr R2
+ 03DE 20920800          sts _sdiInput+2+6,R2
+ 03E2           L377:
+ 03E2                   .dbline -2
+ 03E2           L371:
+ 03E2                   .dbline 0 ; func end
+ 03E2 A990              ld R10,y+
+ 03E4 0895              ret
+ 03E6                   .dbsym r data 10 c
+ 03E6                   .dbend
+ 03E6                   .dbfunc e setSDIvideoFlagsLines625 _setSDIvideoFlagsLines625 fV
+ 03E6           ;           data -> R10
+                        .even
+ 03E6           _setSDIvideoFlagsLines625::
+ 03E6 AA92              st -y,R10
+ 03E8 A02E              mov R10,R16
+ 03EA                   .dbline -1
+ 03EA                   .dbline 529
+ 03EA           ;               
+ 03EA           ; }
+ 03EA           ; 
+ 03EA           ; void setSDIvideoFlagsLines625(unsigned char data){
+ 03EA                   .dbline 530
+ 03EA           ;       if (data != sdiInput.videoFlags.lines625)
+ 03EA 20900900          lds R2,_sdiInput+2+7
+ 03EE A214              cp R10,R2
+ 03F0 09F0              breq L383
+ 03F2           X24:
+ 03F2                   .dbline 531
+ 03F2           ;          setSDIvideoFlagsVideoStatusChange();
+ 03F2 51DF              xcall _setSDIvideoFlagsVideoStatusChange
+ 03F4           L383:
+ 03F4                   .dbline 533
+ 03F4           ;       
+ 03F4           ;       if (data)
+ 03F4 AA20              tst R10
+ 03F6 21F0              breq L387
+ 03F8           X25:
+ 03F8                   .dbline 534
+ 03F8           ;               sdiInput.videoFlags.lines625 = 1;
+ 03F8 81E0              ldi R24,1
+ 03FA 80930900          sts _sdiInput+2+7,R24
+ 03FE 03C0              xjmp L388
+ 0400           L387:
+ 0400                   .dbline 536
+ 0400           ;       else
+ 0400           ;               sdiInput.videoFlags.lines625 = 0;
+ 0400 2224              clr R2
+ 0402 20920900          sts _sdiInput+2+7,R2
+ 0406           L388:
+ 0406                   .dbline -2
+ 0406           L382:
+ 0406                   .dbline 0 ; func end
+ 0406 A990              ld R10,y+
+ 0408 0895              ret
+ 040A                   .dbsym r data 10 c
+ 040A                   .dbend
+ 040A                   .dbfunc e setSDIvideoFlagsLines525 _setSDIvideoFlagsLines525 fV
+ 040A           ;           data -> R10
+                        .even
+ 040A           _setSDIvideoFlagsLines525::
+ 040A AA92              st -y,R10
+ 040C A02E              mov R10,R16
+ 040E                   .dbline -1
+ 040E                   .dbline 540
+ 040E           ;               
+ 040E           ; }
+ 040E           ; 
+ 040E           ; void setSDIvideoFlagsLines525(unsigned char data){
+ 040E                   .dbline 541
+ 040E           ;       if (data != sdiInput.videoFlags.lines525)
+ 040E 20900A00          lds R2,_sdiInput+2+8
+ 0412 A214              cp R10,R2
+ 0414 09F0              breq L394
+ 0416           X26:
+ 0416                   .dbline 542
+ 0416           ;          setSDIvideoFlagsVideoStatusChange();
+ 0416 3FDF              xcall _setSDIvideoFlagsVideoStatusChange
+ 0418           L394:
+ 0418                   .dbline 544
+ 0418           ;       
+ 0418           ;       if (data)
+ 0418 AA20              tst R10
+ 041A 21F0              breq L398
+ 041C           X27:
+ 041C                   .dbline 545
+ 041C           ;               sdiInput.videoFlags.lines525 = 1;
+ 041C 81E0              ldi R24,1
+ 041E 80930A00          sts _sdiInput+2+8,R24
+ 0422 03C0              xjmp L399
+ 0424           L398:
+ 0424                   .dbline 547
+ 0424           ;       else
+ 0424           ;               sdiInput.videoFlags.lines525 = 0;
+ 0424 2224              clr R2
+ 0426 20920A00          sts _sdiInput+2+8,R2
+ 042A           L399:
+ 042A                   .dbline -2
+ 042A           L393:
+ 042A                   .dbline 0 ; func end
+ 042A A990              ld R10,y+
+ 042C 0895              ret
+ 042E                   .dbsym r data 10 c
+ 042E                   .dbend
+ 042E                   .dbfunc e setSDIvideoFlagsLines720 _setSDIvideoFlagsLines720 fV
+ 042E           ;           data -> R10
+                        .even
+ 042E           _setSDIvideoFlagsLines720::
+ 042E AA92              st -y,R10
+ 0430 A02E              mov R10,R16
+ 0432                   .dbline -1
+ 0432                   .dbline 551
+ 0432           ;               
+ 0432           ; }
+ 0432           ; 
+ 0432           ; void setSDIvideoFlagsLines720(unsigned char data){
+ 0432                   .dbline 552
+ 0432           ;       if (data != sdiInput.videoFlags.lines720)
+ 0432 20900B00          lds R2,_sdiInput+2+9
+ 0436 A214              cp R10,R2
+ 0438 09F0              breq L405
+ 043A           X28:
+ 043A                   .dbline 553
+ 043A           ;          setSDIvideoFlagsVideoStatusChange();
+ 043A 2DDF              xcall _setSDIvideoFlagsVideoStatusChange
+ 043C           L405:
+ 043C                   .dbline 555
+ 043C           ;       
+ 043C           ;       if (data)
+ 043C AA20              tst R10
+ 043E 21F0              breq L409
+ 0440           X29:
+ 0440                   .dbline 556
+ 0440           ;               sdiInput.videoFlags.lines720 = 1;
+ 0440 81E0              ldi R24,1
+ 0442 80930B00          sts _sdiInput+2+9,R24
+ 0446 03C0              xjmp L410
+ 0448           L409:
+ 0448                   .dbline 558
+ 0448           ;       else
+ 0448           ;               sdiInput.videoFlags.lines720 = 0;
+ 0448 2224              clr R2
+ 044A 20920B00          sts _sdiInput+2+9,R2
+ 044E           L410:
+ 044E                   .dbline -2
+ 044E           L404:
+ 044E                   .dbline 0 ; func end
+ 044E A990              ld R10,y+
+ 0450 0895              ret
+ 0452                   .dbsym r data 10 c
+ 0452                   .dbend
+ 0452                   .dbfunc e setSDIvideoFlagsLines1080 _setSDIvideoFlagsLines1080 fV
+ 0452           ;           data -> R10
+                        .even
+ 0452           _setSDIvideoFlagsLines1080::
+ 0452 AA92              st -y,R10
+ 0454 A02E              mov R10,R16
+ 0456                   .dbline -1
+ 0456                   .dbline 562
+ 0456           ;               
+ 0456           ; }
+ 0456           ; 
+ 0456           ; void setSDIvideoFlagsLines1080(unsigned char data){
+ 0456                   .dbline 563
+ 0456           ;       if (data != sdiInput.videoFlags.lines1080)
+ 0456 20900C00          lds R2,_sdiInput+2+10
+ 045A A214              cp R10,R2
+ 045C 09F0              breq L416
+ 045E           X30:
+ 045E                   .dbline 564
+ 045E           ;          setSDIvideoFlagsVideoStatusChange();
+ 045E 1BDF              xcall _setSDIvideoFlagsVideoStatusChange
+ 0460           L416:
+ 0460                   .dbline 566
+ 0460           ;       
+ 0460           ;       if (data)
+ 0460 AA20              tst R10
+ 0462 21F0              breq L420
+ 0464           X31:
+ 0464                   .dbline 567
+ 0464           ;               sdiInput.videoFlags.lines1080 = 1;
+ 0464 81E0              ldi R24,1
+ 0466 80930C00          sts _sdiInput+2+10,R24
+ 046A 03C0              xjmp L421
+ 046C           L420:
+ 046C                   .dbline 569
+ 046C           ;       else
+ 046C           ;               sdiInput.videoFlags.lines1080 = 0;
+ 046C 2224              clr R2
+ 046E 20920C00          sts _sdiInput+2+10,R2
+ 0472           L421:
+ 0472                   .dbline -2
+ 0472           L415:
+ 0472                   .dbline 0 ; func end
+ 0472 A990              ld R10,y+
+ 0474 0895              ret
+ 0476                   .dbsym r data 10 c
+ 0476                   .dbend
+ 0476                   .dbfunc e setSDIvideoFlagsHD _setSDIvideoFlagsHD fV
+ 0476           ;           data -> R10
+                        .even
+ 0476           _setSDIvideoFlagsHD::
+ 0476 AA92              st -y,R10
+ 0478 A02E              mov R10,R16
+ 047A                   .dbline -1
+ 047A                   .dbline 573
+ 047A           ;               
+ 047A           ; }
+ 047A           ; 
+ 047A           ; void setSDIvideoFlagsHD(unsigned char data){
+ 047A                   .dbline 574
+ 047A           ;       if (data != sdiInput.videoFlags.hd)
+ 047A 20900D00          lds R2,_sdiInput+2+11
+ 047E A214              cp R10,R2
+ 0480 09F0              breq L427
+ 0482           X32:
+ 0482                   .dbline 575
+ 0482           ;          setSDIvideoFlagsVideoStatusChange();
+ 0482 09DF              xcall _setSDIvideoFlagsVideoStatusChange
+ 0484           L427:
+ 0484                   .dbline 577
+ 0484           ;       
+ 0484           ;       if (data)
+ 0484 AA20              tst R10
+ 0486 21F0              breq L431
+ 0488           X33:
+ 0488                   .dbline 578
+ 0488           ;               sdiInput.videoFlags.hd = 1;
+ 0488 81E0              ldi R24,1
+ 048A 80930D00          sts _sdiInput+2+11,R24
+ 048E 03C0              xjmp L432
+ 0490           L431:
+ 0490                   .dbline 580
+ 0490           ;       else
+ 0490           ;               sdiInput.videoFlags.hd = 0;
+ 0490 2224              clr R2
+ 0492 20920D00          sts _sdiInput+2+11,R2
+ 0496           L432:
+ 0496                   .dbline -2
+ 0496           L426:
+ 0496                   .dbline 0 ; func end
+ 0496 A990              ld R10,y+
+ 0498 0895              ret
+ 049A                   .dbsym r data 10 c
+ 049A                   .dbend
+ 049A                   .dbfunc e setSDIvideoFlagsSD _setSDIvideoFlagsSD fV
+ 049A           ;           data -> R10
+                        .even
+ 049A           _setSDIvideoFlagsSD::
+ 049A AA92              st -y,R10
+ 049C A02E              mov R10,R16
+ 049E                   .dbline -1
+ 049E                   .dbline 584
+ 049E           ;               
+ 049E           ; }
+ 049E           ; 
+ 049E           ; void setSDIvideoFlagsSD(unsigned char data){
+ 049E                   .dbline 585
+ 049E           ;       if (data != sdiInput.videoFlags.sd)
+ 049E 20900E00          lds R2,_sdiInput+2+12
+ 04A2 A214              cp R10,R2
+ 04A4 09F0              breq L438
+ 04A6           X34:
+ 04A6                   .dbline 586
+ 04A6           ;          setSDIvideoFlagsVideoStatusChange();
+ 04A6 F7DE              xcall _setSDIvideoFlagsVideoStatusChange
+ 04A8           L438:
+ 04A8                   .dbline 588
+ 04A8           ;       
+ 04A8           ;       if (data)
+ 04A8 AA20              tst R10
+ 04AA 21F0              breq L442
+ 04AC           X35:
+ 04AC                   .dbline 589
+ 04AC           ;               sdiInput.videoFlags.sd = 1;
+ 04AC 81E0              ldi R24,1
+ 04AE 80930E00          sts _sdiInput+2+12,R24
+ 04B2 03C0              xjmp L443
+ 04B4           L442:
+ 04B4                   .dbline 591
+ 04B4           ;       else
+ 04B4           ;               sdiInput.videoFlags.sd = 0;
+ 04B4 2224              clr R2
+ 04B6 20920E00          sts _sdiInput+2+12,R2
+ 04BA           L443:
+ 04BA                   .dbline -2
+ 04BA           L437:
+ 04BA                   .dbline 0 ; func end
+ 04BA A990              ld R10,y+
+ 04BC 0895              ret
+ 04BE                   .dbsym r data 10 c
+ 04BE                   .dbend
+ 04BE                   .dbfunc e setSDIEmbeddedAESStatusChange _setSDIEmbeddedAESStatusChange fV
+                        .even
+ 04BE           _setSDIEmbeddedAESStatusChange::
+ 04BE                   .dbline -1
+ 04BE                   .dbline 595
+ 04BE           ;               
+ 04BE           ; }
+ 04BE           ; 
+ 04BE           ; void setSDIEmbeddedAESStatusChange(void){
+ 04BE                   .dbline 596
+ 04BE           ;               sdiInput.embeddedAES.embeddedAESStatusChange = 1;
+ 04BE 81E0              ldi R24,1
+ 04C0 80931800          sts _sdiInput+24,R24
+ 04C4                   .dbline -2
+ 04C4           L448:
+ 04C4                   .dbline 0 ; func end
+ 04C4 0895              ret
+ 04C6                   .dbend
+ 04C6                   .dbfunc e clearSDIEmbeddedAESStatusChange _clearSDIEmbeddedAESStatusChange fV
+                        .even
+ 04C6           _clearSDIEmbeddedAESStatusChange::
+ 04C6                   .dbline -1
+ 04C6                   .dbline 599
+ 04C6           ; }                      
+ 04C6           ; 
+ 04C6           ; void clearSDIEmbeddedAESStatusChange(void){
+ 04C6                   .dbline 600
+ 04C6           ;               sdiInput.embeddedAES.embeddedAESStatusChange = 0;
+ 04C6 2224              clr R2
+ 04C8 20921800          sts _sdiInput+24,R2
+ 04CC                   .dbline -2
+ 04CC           L450:
+ 04CC                   .dbline 0 ; func end
+ 04CC 0895              ret
+ 04CE                   .dbend
+ 04CE                   .dbfunc e setSDIEmbeddedAES1format _setSDIEmbeddedAES1format fV
+ 04CE           ;           data -> R10
+                        .even
+ 04CE           _setSDIEmbeddedAES1format::
+ 04CE AA92              st -y,R10
+ 04D0 A02E              mov R10,R16
+ 04D2                   .dbline -1
+ 04D2                   .dbline 603
+ 04D2           ; }
+ 04D2           ;                                
+ 04D2           ; void setSDIEmbeddedAES1format(unsigned char data){
+ 04D2                   .dbline 604
+ 04D2           ;        if (data != sdiInput.embeddedAESformat[0])
+ 04D2 20902500          lds R2,_sdiInput+37
+ 04D6 A214              cp R10,R2
+ 04D8 09F0              breq L453
+ 04DA           X36:
+ 04DA                   .dbline 605
+ 04DA           ;               setSDIEmbeddedAESStatusChange();
+ 04DA F1DF              xcall _setSDIEmbeddedAESStatusChange
+ 04DC           L453:
+ 04DC                   .dbline 607
+ 04DC           ;       
+ 04DC           ;       sdiInput.embeddedAESformat[0] = data;
+ 04DC A0922500          sts _sdiInput+37,R10
+ 04E0                   .dbline -2
+ 04E0           L452:
+ 04E0                   .dbline 0 ; func end
+ 04E0 A990              ld R10,y+
+ 04E2 0895              ret
+ 04E4                   .dbsym r data 10 c
+ 04E4                   .dbend
+ 04E4                   .dbfunc e setSDIEmbeddedAES1compressed _setSDIEmbeddedAES1compressed fV
+ 04E4           ;           data -> R10
+                        .even
+ 04E4           _setSDIEmbeddedAES1compressed::
+ 04E4 AA92              st -y,R10
+ 04E6 A02E              mov R10,R16
+ 04E8                   .dbline -1
+ 04E8                   .dbline 610
+ 04E8           ;  }
+ 04E8           ; 
+ 04E8           ; void setSDIEmbeddedAES1compressed(unsigned char data){
+ 04E8                   .dbline 611
+ 04E8           ;       if (data != sdiInput.embeddedAEScompressed[0])
+ 04E8 20902D00          lds R2,_sdiInput+45
+ 04EC A214              cp R10,R2
+ 04EE 09F0              breq L458
+ 04F0           X37:
+ 04F0                   .dbline 612
+ 04F0           ;               setSDIEmbeddedAESStatusChange();
+ 04F0 E6DF              xcall _setSDIEmbeddedAESStatusChange
+ 04F2           L458:
+ 04F2                   .dbline 614
+ 04F2           ;               
+ 04F2           ;       sdiInput.embeddedAEScompressed[0] = data;
+ 04F2 A0922D00          sts _sdiInput+45,R10
+ 04F6                   .dbline -2
+ 04F6           L457:
+ 04F6                   .dbline 0 ; func end
+ 04F6 A990              ld R10,y+
+ 04F8 0895              ret
+ 04FA                   .dbsym r data 10 c
+ 04FA                   .dbend
+ 04FA                   .dbfunc e setSDIEmbeddedAES2format _setSDIEmbeddedAES2format fV
+ 04FA           ;           data -> R10
+                        .even
+ 04FA           _setSDIEmbeddedAES2format::
+ 04FA AA92              st -y,R10
+ 04FC A02E              mov R10,R16
+ 04FE                   .dbline -1
+ 04FE                   .dbline 617
+ 04FE           ; }
+ 04FE           ;                
+ 04FE           ; void setSDIEmbeddedAES2format(unsigned char data){
+ 04FE                   .dbline 618
+ 04FE           ;       if (data != sdiInput.embeddedAESformat[1])
+ 04FE 20902600          lds R2,_sdiInput+37+1
+ 0502 A214              cp R10,R2
+ 0504 09F0              breq L463
+ 0506           X38:
+ 0506                   .dbline 619
+ 0506           ;               setSDIEmbeddedAESStatusChange();
+ 0506 DBDF              xcall _setSDIEmbeddedAESStatusChange
+ 0508           L463:
+ 0508                   .dbline 621
+ 0508           ; 
+ 0508           ;       sdiInput.embeddedAESformat[1] = data;
+ 0508 A0922600          sts _sdiInput+37+1,R10
+ 050C                   .dbline -2
+ 050C           L462:
+ 050C                   .dbline 0 ; func end
+ 050C A990              ld R10,y+
+ 050E 0895              ret
+ 0510                   .dbsym r data 10 c
+ 0510                   .dbend
+ 0510                   .dbfunc e setSDIEmbeddedAES2compressed _setSDIEmbeddedAES2compressed fV
+ 0510           ;           data -> R10
+                        .even
+ 0510           _setSDIEmbeddedAES2compressed::
+ 0510 AA92              st -y,R10
+ 0512 A02E              mov R10,R16
+ 0514                   .dbline -1
+ 0514                   .dbline 624
+ 0514           ; }
+ 0514           ; 
+ 0514           ; void setSDIEmbeddedAES2compressed(unsigned char data){
+ 0514                   .dbline 625
+ 0514           ;       if (data != sdiInput.embeddedAEScompressed[1])
+ 0514 20902E00          lds R2,_sdiInput+45+1
+ 0518 A214              cp R10,R2
+ 051A 09F0              breq L470
+ 051C           X39:
+ 051C                   .dbline 626
+ 051C           ;               setSDIEmbeddedAESStatusChange();
+ 051C D0DF              xcall _setSDIEmbeddedAESStatusChange
+ 051E           L470:
+ 051E                   .dbline 628
+ 051E           ; 
+ 051E           ;        sdiInput.embeddedAEScompressed[1] = data;
+ 051E A0922E00          sts _sdiInput+45+1,R10
+ 0522                   .dbline -2
+ 0522           L469:
+ 0522                   .dbline 0 ; func end
+ 0522 A990              ld R10,y+
+ 0524 0895              ret
+ 0526                   .dbsym r data 10 c
+ 0526                   .dbend
+ 0526                   .dbfunc e setSDIEmbeddedAES3format _setSDIEmbeddedAES3format fV
+ 0526           ;           data -> R10
+                        .even
+ 0526           _setSDIEmbeddedAES3format::
+ 0526 AA92              st -y,R10
+ 0528 A02E              mov R10,R16
+ 052A                   .dbline -1
+ 052A                   .dbline 631
+ 052A           ; }
+ 052A           ; 
+ 052A           ; void setSDIEmbeddedAES3format(unsigned char data){
+ 052A                   .dbline 632
+ 052A           ;       if (data != sdiInput.embeddedAESformat[2])
+ 052A 20902700          lds R2,_sdiInput+37+2
+ 052E A214              cp R10,R2
+ 0530 09F0              breq L477
+ 0532           X40:
+ 0532                   .dbline 633
+ 0532           ;               setSDIEmbeddedAESStatusChange();
+ 0532 C5DF              xcall _setSDIEmbeddedAESStatusChange
+ 0534           L477:
+ 0534                   .dbline 635
+ 0534           ; 
+ 0534           ;       sdiInput.embeddedAESformat[2] = data;
+ 0534 A0922700          sts _sdiInput+37+2,R10
+ 0538                   .dbline -2
+ 0538           L476:
+ 0538                   .dbline 0 ; func end
+ 0538 A990              ld R10,y+
+ 053A 0895              ret
+ 053C                   .dbsym r data 10 c
+ 053C                   .dbend
+ 053C                   .dbfunc e setSDIEmbeddedAES3compressed _setSDIEmbeddedAES3compressed fV
+ 053C           ;           data -> R10
+                        .even
+ 053C           _setSDIEmbeddedAES3compressed::
+ 053C AA92              st -y,R10
+ 053E A02E              mov R10,R16
+ 0540                   .dbline -1
+ 0540                   .dbline 638
+ 0540           ; }
+ 0540           ; 
+ 0540           ; void setSDIEmbeddedAES3compressed(unsigned char data){
+ 0540                   .dbline 639
+ 0540           ;       if (data != sdiInput.embeddedAEScompressed[2])
+ 0540 20902F00          lds R2,_sdiInput+45+2
+ 0544 A214              cp R10,R2
+ 0546 09F0              breq L484
+ 0548           X41:
+ 0548                   .dbline 640
+ 0548           ;               setSDIEmbeddedAESStatusChange();
+ 0548 BADF              xcall _setSDIEmbeddedAESStatusChange
+ 054A           L484:
+ 054A                   .dbline 642
+ 054A           ; 
+ 054A           ;     sdiInput.embeddedAEScompressed[2] = data;
+ 054A A0922F00          sts _sdiInput+45+2,R10
+ 054E                   .dbline -2
+ 054E           L483:
+ 054E                   .dbline 0 ; func end
+ 054E A990              ld R10,y+
+ 0550 0895              ret
+ 0552                   .dbsym r data 10 c
+ 0552                   .dbend
+ 0552                   .dbfunc e setSDIEmbeddedAES4format _setSDIEmbeddedAES4format fV
+ 0552           ;           data -> R10
+                        .even
+ 0552           _setSDIEmbeddedAES4format::
+ 0552 AA92              st -y,R10
+ 0554 A02E              mov R10,R16
+ 0556                   .dbline -1
+ 0556                   .dbline 645
+ 0556           ; }
+ 0556           ; 
+ 0556           ; void setSDIEmbeddedAES4format(unsigned char data){
+ 0556                   .dbline 646
+ 0556           ;       if (data != sdiInput.embeddedAESformat[3])
+ 0556 20902800          lds R2,_sdiInput+37+3
+ 055A A214              cp R10,R2
+ 055C 09F0              breq L491
+ 055E           X42:
+ 055E                   .dbline 647
+ 055E           ;               setSDIEmbeddedAESStatusChange();
+ 055E AFDF              xcall _setSDIEmbeddedAESStatusChange
+ 0560           L491:
+ 0560                   .dbline 649
+ 0560           ; 
+ 0560           ;       sdiInput.embeddedAESformat[3] = data;
+ 0560 A0922800          sts _sdiInput+37+3,R10
+ 0564                   .dbline -2
+ 0564           L490:
+ 0564                   .dbline 0 ; func end
+ 0564 A990              ld R10,y+
+ 0566 0895              ret
+ 0568                   .dbsym r data 10 c
+ 0568                   .dbend
+ 0568                   .dbfunc e setSDIEmbeddedAES4compressed _setSDIEmbeddedAES4compressed fV
+ 0568           ;           data -> R10
+                        .even
+ 0568           _setSDIEmbeddedAES4compressed::
+ 0568 AA92              st -y,R10
+ 056A A02E              mov R10,R16
+ 056C                   .dbline -1
+ 056C                   .dbline 652
+ 056C           ; }
+ 056C           ; 
+ 056C           ; void setSDIEmbeddedAES4compressed(unsigned char data){
+ 056C                   .dbline 653
+ 056C           ;       if (data != sdiInput.embeddedAEScompressed[3])
+ 056C 20903000          lds R2,_sdiInput+45+3
+ 0570 A214              cp R10,R2
+ 0572 09F0              breq L498
+ 0574           X43:
+ 0574                   .dbline 654
+ 0574           ;               setSDIEmbeddedAESStatusChange();
+ 0574 A4DF              xcall _setSDIEmbeddedAESStatusChange
+ 0576           L498:
+ 0576                   .dbline 656
+ 0576           ; 
+ 0576           ;       sdiInput.embeddedAEScompressed[3] = data;
+ 0576 A0923000          sts _sdiInput+45+3,R10
+ 057A                   .dbline -2
+ 057A           L497:
+ 057A                   .dbline 0 ; func end
+ 057A A990              ld R10,y+
+ 057C 0895              ret
+ 057E                   .dbsym r data 10 c
+ 057E                   .dbend
+ 057E                   .dbfunc e setSDIEmbeddedAES5format _setSDIEmbeddedAES5format fV
+ 057E           ;           data -> R10
+                        .even
+ 057E           _setSDIEmbeddedAES5format::
+ 057E AA92              st -y,R10
+ 0580 A02E              mov R10,R16
+ 0582                   .dbline -1
+ 0582                   .dbline 659
+ 0582           ; }
+ 0582           ; 
+ 0582           ; void setSDIEmbeddedAES5format(unsigned char data){
+ 0582                   .dbline 660
+ 0582           ;       if (data != sdiInput.embeddedAESformat[4])
+ 0582 20902900          lds R2,_sdiInput+37+4
+ 0586 A214              cp R10,R2
+ 0588 09F0              breq L505
+ 058A           X44:
+ 058A                   .dbline 661
+ 058A           ;               setSDIEmbeddedAESStatusChange();
+ 058A 99DF              xcall _setSDIEmbeddedAESStatusChange
+ 058C           L505:
+ 058C                   .dbline 663
+ 058C           ; 
+ 058C           ;       sdiInput.embeddedAESformat[4] = data;
+ 058C A0922900          sts _sdiInput+37+4,R10
+ 0590                   .dbline -2
+ 0590           L504:
+ 0590                   .dbline 0 ; func end
+ 0590 A990              ld R10,y+
+ 0592 0895              ret
+ 0594                   .dbsym r data 10 c
+ 0594                   .dbend
+ 0594                   .dbfunc e setSDIEmbeddedAES5compressed _setSDIEmbeddedAES5compressed fV
+ 0594           ;           data -> R10
+                        .even
+ 0594           _setSDIEmbeddedAES5compressed::
+ 0594 AA92              st -y,R10
+ 0596 A02E              mov R10,R16
+ 0598                   .dbline -1
+ 0598                   .dbline 666
+ 0598           ; }
+ 0598           ; 
+ 0598           ; void setSDIEmbeddedAES5compressed(unsigned char data){
+ 0598                   .dbline 667
+ 0598           ;       if (data != sdiInput.embeddedAEScompressed[4])
+ 0598 20903100          lds R2,_sdiInput+45+4
+ 059C A214              cp R10,R2
+ 059E 09F0              breq L512
+ 05A0           X45:
+ 05A0                   .dbline 668
+ 05A0           ;               setSDIEmbeddedAESStatusChange();
+ 05A0 8EDF              xcall _setSDIEmbeddedAESStatusChange
+ 05A2           L512:
+ 05A2                   .dbline 670
+ 05A2           ; 
+ 05A2           ;       sdiInput.embeddedAEScompressed[4] = data;
+ 05A2 A0923100          sts _sdiInput+45+4,R10
+ 05A6                   .dbline -2
+ 05A6           L511:
+ 05A6                   .dbline 0 ; func end
+ 05A6 A990              ld R10,y+
+ 05A8 0895              ret
+ 05AA                   .dbsym r data 10 c
+ 05AA                   .dbend
+ 05AA                   .dbfunc e setSDIEmbeddedAES6format _setSDIEmbeddedAES6format fV
+ 05AA           ;           data -> R10
+                        .even
+ 05AA           _setSDIEmbeddedAES6format::
+ 05AA AA92              st -y,R10
+ 05AC A02E              mov R10,R16
+ 05AE                   .dbline -1
+ 05AE                   .dbline 673
+ 05AE           ; }
+ 05AE           ; 
+ 05AE           ; void setSDIEmbeddedAES6format(unsigned char data){
+ 05AE                   .dbline 674
+ 05AE           ;       if (data != sdiInput.embeddedAESformat[5])
+ 05AE 20902A00          lds R2,_sdiInput+37+5
+ 05B2 A214              cp R10,R2
+ 05B4 09F0              breq L519
+ 05B6           X46:
+ 05B6                   .dbline 675
+ 05B6           ;               setSDIEmbeddedAESStatusChange();
+ 05B6 83DF              xcall _setSDIEmbeddedAESStatusChange
+ 05B8           L519:
+ 05B8                   .dbline 677
+ 05B8           ; 
+ 05B8           ;     sdiInput.embeddedAESformat[5] = data;
+ 05B8 A0922A00          sts _sdiInput+37+5,R10
+ 05BC                   .dbline -2
+ 05BC           L518:
+ 05BC                   .dbline 0 ; func end
+ 05BC A990              ld R10,y+
+ 05BE 0895              ret
+ 05C0                   .dbsym r data 10 c
+ 05C0                   .dbend
+ 05C0                   .dbfunc e setSDIEmbeddedAES6compressed _setSDIEmbeddedAES6compressed fV
+ 05C0           ;           data -> R10
+                        .even
+ 05C0           _setSDIEmbeddedAES6compressed::
+ 05C0 AA92              st -y,R10
+ 05C2 A02E              mov R10,R16
+ 05C4                   .dbline -1
+ 05C4                   .dbline 680
+ 05C4           ; }
+ 05C4           ; 
+ 05C4           ; void setSDIEmbeddedAES6compressed(unsigned char data){
+ 05C4                   .dbline 681
+ 05C4           ;       if (data != sdiInput.embeddedAEScompressed[5])
+ 05C4 20903200          lds R2,_sdiInput+45+5
+ 05C8 A214              cp R10,R2
+ 05CA 09F0              breq L526
+ 05CC           X47:
+ 05CC                   .dbline 682
+ 05CC           ;               setSDIEmbeddedAESStatusChange();
+ 05CC 78DF              xcall _setSDIEmbeddedAESStatusChange
+ 05CE           L526:
+ 05CE                   .dbline 684
+ 05CE           ; 
+ 05CE           ;       sdiInput.embeddedAEScompressed[5] = data;
+ 05CE A0923200          sts _sdiInput+45+5,R10
+ 05D2                   .dbline -2
+ 05D2           L525:
+ 05D2                   .dbline 0 ; func end
+ 05D2 A990              ld R10,y+
+ 05D4 0895              ret
+ 05D6                   .dbsym r data 10 c
+ 05D6                   .dbend
+ 05D6                   .dbfunc e setSDIEmbeddedAES7format _setSDIEmbeddedAES7format fV
+ 05D6           ;           data -> R10
+                        .even
+ 05D6           _setSDIEmbeddedAES7format::
+ 05D6 AA92              st -y,R10
+ 05D8 A02E              mov R10,R16
+ 05DA                   .dbline -1
+ 05DA                   .dbline 687
+ 05DA           ; }
+ 05DA           ; 
+ 05DA           ; void setSDIEmbeddedAES7format(unsigned char data){
+ 05DA                   .dbline 688
+ 05DA           ;       if (data != sdiInput.embeddedAESformat[6])
+ 05DA 20902B00          lds R2,_sdiInput+37+6
+ 05DE A214              cp R10,R2
+ 05E0 09F0              breq L533
+ 05E2           X48:
+ 05E2                   .dbline 689
+ 05E2           ;               setSDIEmbeddedAESStatusChange();
+ 05E2 6DDF              xcall _setSDIEmbeddedAESStatusChange
+ 05E4           L533:
+ 05E4                   .dbline 691
+ 05E4           ; 
+ 05E4           ;       sdiInput.embeddedAESformat[6] = data;
+ 05E4 A0922B00          sts _sdiInput+37+6,R10
+ 05E8                   .dbline -2
+ 05E8           L532:
+ 05E8                   .dbline 0 ; func end
+ 05E8 A990              ld R10,y+
+ 05EA 0895              ret
+ 05EC                   .dbsym r data 10 c
+ 05EC                   .dbend
+ 05EC                   .dbfunc e setSDIEmbeddedAES7compressed _setSDIEmbeddedAES7compressed fV
+ 05EC           ;           data -> R10
+                        .even
+ 05EC           _setSDIEmbeddedAES7compressed::
+ 05EC AA92              st -y,R10
+ 05EE A02E              mov R10,R16
+ 05F0                   .dbline -1
+ 05F0                   .dbline 694
+ 05F0           ; }
+ 05F0           ; 
+ 05F0           ; void setSDIEmbeddedAES7compressed(unsigned char data){
+ 05F0                   .dbline 695
+ 05F0           ;       if (data != sdiInput.embeddedAEScompressed[6])
+ 05F0 20903300          lds R2,_sdiInput+45+6
+ 05F4 A214              cp R10,R2
+ 05F6 09F0              breq L540
+ 05F8           X49:
+ 05F8                   .dbline 696
+ 05F8           ;               setSDIEmbeddedAESStatusChange();
+ 05F8 62DF              xcall _setSDIEmbeddedAESStatusChange
+ 05FA           L540:
+ 05FA                   .dbline 698
+ 05FA           ; 
+ 05FA           ;        sdiInput.embeddedAEScompressed[6] = data;
+ 05FA A0923300          sts _sdiInput+45+6,R10
+ 05FE                   .dbline -2
+ 05FE           L539:
+ 05FE                   .dbline 0 ; func end
+ 05FE A990              ld R10,y+
+ 0600 0895              ret
+ 0602                   .dbsym r data 10 c
+ 0602                   .dbend
+ 0602                   .dbfunc e setSDIEmbeddedAES8format _setSDIEmbeddedAES8format fV
+ 0602           ;           data -> R10
+                        .even
+ 0602           _setSDIEmbeddedAES8format::
+ 0602 AA92              st -y,R10
+ 0604 A02E              mov R10,R16
+ 0606                   .dbline -1
+ 0606                   .dbline 701
+ 0606           ; }
+ 0606           ; 
+ 0606           ; void setSDIEmbeddedAES8format(unsigned char data){
+ 0606                   .dbline 702
+ 0606           ;       if (data != sdiInput.embeddedAESformat[7])
+ 0606 20902C00          lds R2,_sdiInput+37+7
+ 060A A214              cp R10,R2
+ 060C 09F0              breq L547
+ 060E           X50:
+ 060E                   .dbline 703
+ 060E           ;               setSDIEmbeddedAESStatusChange();
+ 060E 57DF              xcall _setSDIEmbeddedAESStatusChange
+ 0610           L547:
+ 0610                   .dbline 705
+ 0610           ; 
+ 0610           ;       sdiInput.embeddedAESformat[7] = data;
+ 0610 A0922C00          sts _sdiInput+37+7,R10
+ 0614                   .dbline -2
+ 0614           L546:
+ 0614                   .dbline 0 ; func end
+ 0614 A990              ld R10,y+
+ 0616 0895              ret
+ 0618                   .dbsym r data 10 c
+ 0618                   .dbend
+ 0618                   .dbfunc e setSDIEmbeddedAES8compressed _setSDIEmbeddedAES8compressed fV
+ 0618           ;           data -> R10
+                        .even
+ 0618           _setSDIEmbeddedAES8compressed::
+ 0618 AA92              st -y,R10
+ 061A A02E              mov R10,R16
+ 061C                   .dbline -1
+ 061C                   .dbline 708
+ 061C           ; }
+ 061C           ; 
+ 061C           ; void setSDIEmbeddedAES8compressed(unsigned char data){
+ 061C                   .dbline 709
+ 061C           ;       if (data != sdiInput.embeddedAEScompressed[7])
+ 061C 20903400          lds R2,_sdiInput+45+7
+ 0620 A214              cp R10,R2
+ 0622 09F0              breq L554
+ 0624           X51:
+ 0624                   .dbline 710
+ 0624           ;               setSDIEmbeddedAESStatusChange();
+ 0624 4CDF              xcall _setSDIEmbeddedAESStatusChange
+ 0626           L554:
+ 0626                   .dbline 712
+ 0626           ; 
+ 0626           ;        sdiInput.embeddedAEScompressed[7] = data;
+ 0626 A0923400          sts _sdiInput+45+7,R10
+ 062A                   .dbline -2
+ 062A           L553:
+ 062A                   .dbline 0 ; func end
+ 062A A990              ld R10,y+
+ 062C 0895              ret
+ 062E                   .dbsym r data 10 c
+ 062E                   .dbend
+ 062E                   .dbfunc e checkSDIInReset _checkSDIInReset fc
+                        .even
+ 062E           _checkSDIInReset::
+ 062E                   .dbline -1
+ 062E                   .dbline 715
+ 062E           ; }
+ 062E           ; 
+ 062E           ; unsigned char checkSDIInReset(void){
+ 062E                   .dbline 716
+ 062E           ;        if ((sdiInput.errorStatus.ResetEnable) && (sdiInput.errorStatus.ResetCount != 0)){
+ 062E 20901400          lds R2,_sdiInput+15+5
+ 0632 2220              tst R2
+ 0634 81F0              breq L561
+ 0636           X52:
+ 0636 20901500          lds R2,_sdiInput+15+6
+ 063A 30901600          lds R3,_sdiInput+15+6+1
+ 063E 2220              tst R2
+ 0640 11F4              brne X53
+ 0642 3320              tst R3
+ 0644 41F0              breq L561
+ 0646           X53:
+ 0646                   .dbline 716
+ 0646                   .dbline 717
+ 0646           ;               sdiInput.errorStatus.ResetCount--;
+ 0646 C101              movw R24,R2
+ 0648 0197              sbiw R24,1
+ 064A 90931600          sts _sdiInput+15+6+1,R25
+ 064E 80931500          sts _sdiInput+15+6,R24
+ 0652                   .dbline 718
+ 0652           ;               return YES;
+ 0652 01E0              ldi R16,1
+ 0654 01C0              xjmp L560
+ 0656           L561:
+ 0656                   .dbline 720
+ 0656           ;       } else
+ 0656           ;                return NO;
+ 0656 0027              clr R16
+ 0658                   .dbline -2
+ 0658           L560:
+ 0658                   .dbline 0 ; func end
+ 0658 0895              ret
+ 065A                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile C:\Ward-Beck\Products\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\working\SDI.c
+ 0000           _sdiInput::
+ 0000                   .blkb 53
+ 0035                   .dbstruct 0 13 SDIvideoFlags
+ 0035                   .dbfield 0 videoStatusChange c
+ 0035                   .dbfield 1 frameRate24 c
+ 0035                   .dbfield 2 frameRate25 c
+ 0035                   .dbfield 3 frameRate30 c
+ 0035                   .dbfield 4 frameRate60 c
+ 0035                   .dbfield 5 frameRate50 c
+ 0035                   .dbfield 6 pulldown1001 c
+ 0035                   .dbfield 7 lines625 c
+ 0035                   .dbfield 8 lines525 c
+ 0035                   .dbfield 9 lines720 c
+ 0035                   .dbfield 10 lines1080 c
+ 0035                   .dbfield 11 hd c
+ 0035                   .dbfield 12 sd c
+ 0035                   .dbend
+ 0035                   .dbstruct 0 9 errors
+ 0035                   .dbfield 0 errorStatusChange c
+ 0035                   .dbfield 1 sdMuxingError c
+ 0035                   .dbfield 2 groupDetectError c
+ 0035                   .dbfield 3 sdFifoFullError c
+ 0035                   .dbfield 4 formatChange c
+ 0035                   .dbfield 5 ResetEnable c
+ 0035                   .dbfield 6 ResetCount i
+ 0035                   .dbfield 8 sdResetOnly c
+ 0035                   .dbend
+ 0035                   .dbstruct 0 13 EmbeddedAES
+ 0035                   .dbfield 0 embeddedAESStatusChange c
+ 0035                   .dbfield 1 embeddedAESAvailable c
+ 0035                   .dbfield 2 audioStable c
+ 0035                   .dbfield 3 audioStableCounter i
+ 0035                   .dbfield 5 aes A[8:8]c
+ 0035                   .dbend
+ 0035                   .dbstruct 0 53 SDI
+ 0035                   .dbfield 0 status c
+ 0035                   .dbfield 1 format c
+ 0035                   .dbfield 2 videoFlags S[SDIvideoFlags]
+ 0035                   .dbfield 15 errorStatus S[errors]
+ 0035                   .dbfield 24 embeddedAES S[EmbeddedAES]
+ 0035                   .dbfield 37 embeddedAESformat A[8:8]c
+ 0035                   .dbfield 45 embeddedAEScompressed A[8:8]c
+ 0035                   .dbend
+ 0035                   .dbsym e sdiInput _sdiInput S[SDI]
+ 0035           ;                
+ 0035           ; }

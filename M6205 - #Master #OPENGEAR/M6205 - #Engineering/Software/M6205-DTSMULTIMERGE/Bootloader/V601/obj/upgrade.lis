@@ -1,0 +1,1493 @@
+                        .module upgrade.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-DTSMULTIMERGE\ATMEL\Bootloader\V601\common\upgrade.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-DTSMULTIMERGE\ATMEL\Bootloader\V601\common\upgrade.c
+ 0000           _upgradeState:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-DTSMULTIMERGE\ATMEL\Bootloader\V601\common\upgrade.c
+ 0001                   .dbsym s upgradeState _upgradeState c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-DTSMULTIMERGE\ATMEL\Bootloader\V601\common\upgrade.c
+ 0000                   .dbfunc s canReply _canReply fV
+ 0000           ;             rc -> y+14
+ 0000           ;           data -> R12,R13
+ 0000           ;            len -> y+10
+ 0000           ;            msg -> R20
+ 0000           ;           dest -> R10
+                        .even
+ 0000           _canReply:
+ 0000 0E940000          xcall push_xgset303C
+ 0004 422F              mov R20,R18
+ 0006 A02E              mov R10,R16
+ 0008 2497              sbiw R28,4
+ 000A CC84              ldd R12,y+12
+ 000C DD84              ldd R13,y+13
+ 000E                   .dbline -1
+ 000E                   .dbline 148
+ 000E           ; // Filename: upgrade.c
+ 000E           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the Bootloader
+ 000E           ; //                                                                          
+ 000E           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 000E           ; //                                                                          
+ 000E           ; // This file is distributed under the terms of the License Agreement made   
+ 000E           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 000E           ; // this file by you constitutes your agreement to be bound by the License.  
+ 000E           ; // If you do not intend to be bound by the License, then you must immediately
+ 000E           ; // cease to use this file and delete all copies of it from your system and/or
+ 000E           ; // equipment. In the event of any conflict or inconsistency between the      
+ 000E           ; // License and the statements made herein, the provisions of the License shall
+ 000E           ; // govern.                                                                  
+ 000E           ; //                                                                          
+ 000E           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 000E           ; // and may be reproduced by you solely for design, simulation, implementation
+ 000E           ; // and creation of design files limited to openGear devices or technologies. 
+ 000E           ; // Any unauthorized use, including use with non-openGear devices or          
+ 000E           ; // technologies is expressly prohibited and immediately terminates your     
+ 000E           ; // license. You are prohibited from reverse engineering this file and from  
+ 000E           ; // modifying it in any way without the express prior written consent of     
+ 000E           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 000E           ; // you of this file must acknowledge in writing that it is the property of  
+ 000E           ; // Ross Video Ltd and used under license.                                   
+ 000E           ; //                                                                          
+ 000E           ; // This file is provided without any express or implied warranties, including,
+ 000E           ; // but not limited to, the implied warranties of merchantability and fitness
+ 000E           ; // for a particular purpose. It is not intended for use in life support     
+ 000E           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 000E           ; // prohibited.                                                              
+ 000E           ; //                                                                          
+ 000E           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 000E           ; // of, or the results of the use of, the software and documentation in terms 
+ 000E           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 000E           ; // rely on the software, documentation and results solely at your own risk. 
+ 000E           ; //                                                                          
+ 000E           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 000E           ; //                                                                          
+ 000E           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:41 $                            
+ 000E           ; //                                                                          
+ 000E           ; // Description:
+ 000E           ; //      Functions to handle the software upgrade process via CAN bus.
+ 000E           ; //      This version is for the bootloader - upgrades the AVR application. 
+ 000E           ; 
+ 000E           ; #include <ioCAN128v.h>
+ 000E           ; 
+ 000E           ; #include <macros.h>
+ 000E           ; #include <string.h>
+ 000E           ;  
+ 000E           ; #include "common/types.h"
+ 000E           ; #include "common/avrflash.h"
+ 000E           ; #include "common/binio.h"
+ 000E           ; #include "common/candrv.h"
+ 000E           ; #include "common/canmsg.h"
+ 000E           ; #include "common/crc16.h"
+ 000E           ; #include "common/process.h"
+ 000E           ; #include "common/prodkey.h"
+ 000E           ; #include "common/product.h"
+ 000E           ; #include "common/pstring.h"
+ 000E           ; #include "common/smallio.h"
+ 000E           ; 
+ 000E           ; #define UPG_PAGE_SIZE     ((unsigned long) FLASH_PAGE)
+ 000E           ;  
+ 000E           ; #define USTATE_NORMAL     0x00
+ 000E           ; #define USTATE_ERASING    0x01
+ 000E           ; #define USTATE_ERASED     0x02
+ 000E           ; #define USTATE_UPGRADING  0x04
+ 000E           ; #define USTATE_VERIFIED   0x08
+ 000E           ; 
+ 000E           ; #define UTYPE_MAIN_SW        0
+ 000E           ; #define UTYPE_MAIN_FW        1
+ 000E           ; #define UTYPE_DAUG_SW        2
+ 000E           ; #define UTYPE_DAUG_FW        3
+ 000E           ; 
+ 000E           ; // time in milliseconds to erase FPGA and prepare for upload
+ 000E           ; #define FPGA_WAIT_TIME   12000
+ 000E           ; 
+ 000E           ; // time in milliseconds to reboot AVR and prepare for upload 
+ 000E           ; #define AVR_WAIT_TIME      500
+ 000E           ; 
+ 000E           ; // the start upload header structure
+ 000E           ; typedef struct uphdr
+ 000E           ; {
+ 000E           ;    char name[16];    // product code
+ 000E           ;    char partnum;     // partition number
+ 000E           ;    char spare;       // spare byte
+ 000E           ;    char version[2];  // version major.minor
+ 000E           ;    char compat[4];   // compatibility
+ 000E           ;    char date[4];     // date in seconds since 1970
+ 000E           ;    char length[4];   // number of bytes to be uploaded
+ 000E           ;    char target[4];   // target address (ignored)
+ 000E           ;    char dcrc[2];     // crc16 for content
+ 000E           ;    char hcrc[2];     // crc16 for header
+ 000E           ; } UploadHeader;
+ 000E           ; 
+ 000E           ; #define UPLOAD_HEADER_LEN  sizeof(UploadHeader)
+ 000E           ; 
+ 000E           ; // the header for each uploaded page
+ 000E           ; typedef struct pghdr
+ 000E           ; {
+ 000E           ;    char rc;
+ 000E           ;    char partnum;
+ 000E           ;    char pagenum[2];
+ 000E           ; } PageHeader;
+ 000E           ; 
+ 000E           ; #define PAGE_HEADER_LEN  sizeof(PageHeader)
+ 000E           ; 
+ 000E           ; // the header for the verify command
+ 000E           ; typedef struct vhdr
+ 000E           ; {
+ 000E           ;    char rc;
+ 000E           ;    char partnum;
+ 000E           ; } VerifyHeader;
+ 000E           ; 
+ 000E           ; #define VERIFY_HEADER_LEN  sizeof(VerifyHeader)
+ 000E           ; 
+ 000E           ; // structure for holding the important info about the upgrade
+ 000E           ; typedef struct
+ 000E           ; {
+ 000E           ;    unsigned long length;
+ 000E           ;    unsigned long start;
+ 000E           ;    unsigned int  pages;
+ 000E           ;    unsigned int  crc;
+ 000E           ; } UpgradeInfo;
+ 000E           ; 
+ 000E           ; // structure for holding the important info about the upgrade
+ 000E           ; typedef struct
+ 000E           ; {
+ 000E           ;    unsigned int partNum;
+ 000E           ;    unsigned int firstPage;
+ 000E           ;    unsigned int pageCount;
+ 000E           ; } PartitionInfo;
+ 000E           ; 
+ 000E           ; // file scope variable keeps track of upgrade state
+ 000E           ; static unsigned char upgradeState = USTATE_NORMAL;
+ 000E           ; 
+ 000E           ; // file scope variables keep track of upgrade details
+ 000E           ; static char uploadHeader[UPLOAD_HEADER_LEN];
+ 000E           ; static UpgradeInfo upgradeInfo;
+ 000E           ; static PartitionInfo partitionInfo;
+ 000E           ; 
+ 000E           ; /**
+ 000E           ;  *  write the value to string, LSB first
+ 000E           ;  */
+ 000E           ; static void canReply(unsigned char dest, unsigned char msg,
+ 000E           ;                      unsigned char len, unsigned char* data,
+ 000E           ;                      unsigned char rc)
+ 000E           ; {
+ 000E                   .dbline 149
+ 000E           ;    data[CANMSG_RC_LOC] = rc;
+ 000E F601              movw R30,R12
+ 0010 0E84              ldd R0,y+14
+ 0012 0082              std z+0,R0
+ 0014                   .dbline 150
+ 0014           ;    canSend(dest, msg | CANMSG_RESPONSE, len, data);
+ 0014 DB82              std y+3,R13
+ 0016 CA82              std y+2,R12
+ 0018 2A84              ldd R2,y+10
+ 001A 3324              clr R3
+ 001C 3982              std y+1,R3
+ 001E 2882              std y+0,R2
+ 0020 242F              mov R18,R20
+ 0022 2068              ori R18,128
+ 0024 0A2D              mov R16,R10
+ 0026 0E940000          xcall _canSend
+ 002A                   .dbline -2
+ 002A           L3:
+ 002A                   .dbline 0 ; func end
+ 002A 2496              adiw R28,4
+ 002C 0C940000          xjmp pop_xgset303C
+ 0030                   .dbsym l rc 14 c
+ 0030                   .dbsym r data 12 pc
+ 0030                   .dbsym l len 10 c
+ 0030                   .dbsym r msg 20 c
+ 0030                   .dbsym r dest 10 c
+ 0030                   .dbend
+ 0030                   .dbfunc s isCompatibleProduct _isCompatibleProduct fc
+ 0030           ;    productCode -> R10,R11
+ 0030           ;           part -> R20
+ 0030           ;           name -> R12,R13
+                        .even
+ 0030           _isCompatibleProduct:
+ 0030 0E940000          xcall push_xgset303C
+ 0034 422F              mov R20,R18
+ 0036 6801              movw R12,R16
+ 0038                   .dbline -1
+ 0038                   .dbline 157
+ 0038           ; }
+ 0038           ; 
+ 0038           ; /**
+ 0038           ;  *  return true if the name matches this product name
+ 0038           ;  */
+ 0038           ; static boolean isCompatibleProduct(char* name, uint8 part)
+ 0038           ; {
+ 0038                   .dbline 158
+ 0038           ;    const char* productCode = getProductCode();
+ 0038 0E940000          xcall _getProductCode
+ 003C 5801              movw R10,R16
+ 003E                   .dbline 161
+ 003E           ;    
+ 003E           ;    // product upgrades are stamped by hardware
+ 003E           ;    if (part == PRODUCT_PARTITION)
+ 003E 4A30              cpi R20,10
+ 0040 19F4              brne L5
+ 0042           X0:
+ 0042                   .dbline 162
+ 0042           ;       productCode = getHardwareCode();
+ 0042 0E940000          xcall _getHardwareCode
+ 0046 5801              movw R10,R16
+ 0048           L5:
+ 0048                   .dbline 164
+ 0048           ;    
+ 0048           ;    if (name != NULL && cstrcmpx(productCode, name) == 0)
+ 0048 CC20              tst R12
+ 004A 11F4              brne X1
+ 004C DD20              tst R13
+ 004E 51F0              breq L7
+ 0050           X1:
+ 0050 9601              movw R18,R12
+ 0052 8501              movw R16,R10
+ 0054 0E940000          xcall _cstrcmpx
+ 0058 5801              movw R10,R16
+ 005A 0030              cpi R16,0
+ 005C 0107              cpc R16,R17
+ 005E 11F4              brne L7
+ 0060           X2:
+ 0060                   .dbline 166
+ 0060           ;    //if (name != NULL && strcmp(productCode, name) == 0)
+ 0060           ;       return TRUE;
+ 0060 01E0              ldi R16,1
+ 0062 01C0              xjmp L4
+ 0064           L7:
+ 0064                   .dbline 168
+ 0064           ;    else
+ 0064           ;       return FALSE;
+ 0064 0027              clr R16
+ 0066                   .dbline -2
+ 0066           L4:
+ 0066                   .dbline 0 ; func end
+ 0066 0C940000          xjmp pop_xgset303C
+ 006A                   .dbsym r productCode 10 pkc
+ 006A                   .dbsym r part 20 c
+ 006A                   .dbsym r name 12 pc
+ 006A                   .dbend
+ 006A                   .dbfunc e startUpgrade _startUpgrade fV
+ 006A                   .dbstruct 0 40 uphdr
+ 006A                   .dbfield 0 name A[16:16]c
+ 006A                   .dbfield 16 partnum c
+ 006A                   .dbfield 17 spare c
+ 006A                   .dbfield 18 version A[2:2]c
+ 006A                   .dbfield 20 compat A[4:4]c
+ 006A                   .dbfield 24 date A[4:4]c
+ 006A                   .dbfield 28 length A[4:4]c
+ 006A                   .dbfield 32 target A[4:4]c
+ 006A                   .dbfield 36 dcrc A[2:2]c
+ 006A                   .dbfield 38 hcrc A[2:2]c
+ 006A                   .dbend
+ 006A           ;         partix -> R12
+ 006A           ;         header -> R10,R11
+ 006A           ;    requestType -> R14
+ 006A           ;           data -> y+20
+ 006A           ;            len -> y+18
+ 006A           ;            msg -> y+16
+ 006A           ;           dest -> <dead>
+ 006A           ;         source -> y+12
+                        .even
+ 006A           _startUpgrade::
+ 006A 0E940000          xcall push_arg4
+ 006E 0E940000          xcall push_xgsetF0FC
+ 0072 2297              sbiw R28,2
+ 0074                   .dbline -1
+ 0074                   .dbline 176
+ 0074           ; }
+ 0074           ; 
+ 0074           ; /**
+ 0074           ;  *  verify software upgrade
+ 0074           ;  */
+ 0074           ; void startUpgrade(unsigned char source, unsigned char dest, unsigned char msg,
+ 0074           ;                   unsigned int len, unsigned char *data)
+ 0074           ; {
+ 0074                   .dbline 182
+ 0074           ;    // what type of upgrade is being requested?
+ 0074           ;    unsigned char requestType;
+ 0074           ;    // partition index
+ 0074           ;    unsigned char partix;
+ 0074           ;    // structure to interpret the data
+ 0074           ;    UploadHeader *header = (UploadHeader *) data; 
+ 0074 AC88              ldd R10,y+20
+ 0076 BD88              ldd R11,y+21
+ 0078                   .dbline 185
+ 0078           ;    
+ 0078           ;    // verify that this is the correct message
+ 0078           ;    if (msg != CANMSG_START_UPGRADE)
+ 0078 8889              ldd R24,y+16
+ 007A 8034              cpi R24,64
+ 007C 09F0              breq L10
+ 007E           X3:
+ 007E                   .dbline 186
+ 007E           ;       return;
+ 007E C5C0              xjmp L9
+ 0080           L10:
+ 0080                   .dbline 189
+ 0080           ;       
+ 0080           ;    // make sure the message is the right length
+ 0080           ;    if (len != UPLOAD_HEADER_LEN)
+ 0080 8A89              ldd R24,y+18
+ 0082 9B89              ldd R25,y+19
+ 0084 8832              cpi R24,40
+ 0086 E0E0              ldi R30,0
+ 0088 9E07              cpc R25,R30
+ 008A 41F0              breq L12
+ 008C           X4:
+ 008C                   .dbline 190
+ 008C           ;    {
+ 008C                   .dbline 191
+ 008C           ;       sendCanErrorMessage(source, msg | CANMSG_RESPONSE, CAN_INVALID_LENGTH);
+ 008C 82E0              ldi R24,2
+ 008E 8883              std y+0,R24
+ 0090 2889              ldd R18,y+16
+ 0092 2068              ori R18,128
+ 0094 0C85              ldd R16,y+12
+ 0096 0E940000          xcall _sendCanErrorMessage
+ 009A                   .dbline 192
+ 009A           ;       return;
+ 009A B7C0              xjmp L9
+ 009C           L12:
+ 009C                   .dbline 196
+ 009C           ;    }
+ 009C           ;    
+ 009C           ;    // extract the upgrade type from the message 
+ 009C           ;    requestType = header->partnum;
+ 009C F501              movw R30,R10
+ 009E E088              ldd R14,z+16
+ 00A0                   .dbline 197
+ 00A0           ;    partix = findPartition(requestType);
+ 00A0 0E2D              mov R16,R14
+ 00A2 1127              clr R17
+ 00A4 0E940000          xcall _findPartition
+ 00A8 C02E              mov R12,R16
+ 00AA                   .dbline 200
+ 00AA           ;    
+ 00AA           ;    // record the relevant partition info if found
+ 00AA           ;    if (partix < PARTABLE_SIZE)
+ 00AA 0830              cpi R16,8
+ 00AC A8F4              brsh L14
+ 00AE           X5:
+ 00AE                   .dbline 201
+ 00AE           ;    {
+ 00AE                   .dbline 202
+ 00AE           ;       partitionInfo.partNum   = requestType;
+ 00AE 2E2C              mov R2,R14
+ 00B0 3324              clr R3
+ 00B2 30920100          sts _partitionInfo+1,R3
+ 00B6 20920000          sts _partitionInfo,R2
+ 00BA                   .dbline 203
+ 00BA           ;       partitionInfo.firstPage = getPartitionStart(partix);
+ 00BA 0E940000          xcall _getPartitionStart
+ 00BE 10930300          sts _partitionInfo+2+1,R17
+ 00C2 00930200          sts _partitionInfo+2,R16
+ 00C6                   .dbline 204
+ 00C6           ;       partitionInfo.pageCount = getPartitionSize(partix);
+ 00C6 0C2D              mov R16,R12
+ 00C8 0E940000          xcall _getPartitionSize
+ 00CC 6801              movw R12,R16
+ 00CE D0920500          sts _partitionInfo+4+1,R13
+ 00D2 C0920400          sts _partitionInfo+4,R12
+ 00D6                   .dbline 205
+ 00D6           ;    }
+ 00D6 08C0              xjmp L15
+ 00D8           L14:
+ 00D8                   .dbline 209
+ 00D8           ;       
+ 00D8           ;    // otherwise boot loader does not support this upgrade type
+ 00D8           ;    else
+ 00D8           ;    {
+ 00D8                   .dbline 210
+ 00D8           ;       sendCanErrorMessage(source, msg | CANMSG_RESPONSE, CAN_INVALID_UPGRADE);
+ 00D8 82E1              ldi R24,18
+ 00DA 8883              std y+0,R24
+ 00DC 2889              ldd R18,y+16
+ 00DE 2068              ori R18,128
+ 00E0 0C85              ldd R16,y+12
+ 00E2 0E940000          xcall _sendCanErrorMessage
+ 00E6                   .dbline 211
+ 00E6           ;       return;
+ 00E6 91C0              xjmp L9
+ 00E8           L15:
+ 00E8                   .dbline 215
+ 00E8           ;    }
+ 00E8           ;    
+ 00E8           ;    // make sure the product type is correct
+ 00E8           ;    if (!isCompatibleProduct(data, requestType))
+ 00E8 2E2D              mov R18,R14
+ 00EA 0C89              ldd R16,y+20
+ 00EC 1D89              ldd R17,y+21
+ 00EE A0DF              xcall _isCompatibleProduct
+ 00F0 C02E              mov R12,R16
+ 00F2 0023              tst R16
+ 00F4 41F4              brne L18
+ 00F6           X6:
+ 00F6                   .dbline 216
+ 00F6           ;    {
+ 00F6                   .dbline 217
+ 00F6           ;       sendCanErrorMessage(source, msg | CANMSG_RESPONSE, CAN_INVALID_PRODUCT);
+ 00F6 81E1              ldi R24,17
+ 00F8 8883              std y+0,R24
+ 00FA 2889              ldd R18,y+16
+ 00FC 2068              ori R18,128
+ 00FE 0C85              ldd R16,y+12
+ 0100 0E940000          xcall _sendCanErrorMessage
+ 0104                   .dbline 218
+ 0104           ;       return;
+ 0104 82C0              xjmp L9
+ 0106           L18:
+ 0106                   .dbline 222
+ 0106           ;    }
+ 0106           ;       
+ 0106           ;    // save the info about this upgrade
+ 0106           ;    memcpy(&uploadHeader, data, UPLOAD_HEADER_LEN);
+ 0106 88E2              ldi R24,40
+ 0108 90E0              ldi R25,0
+ 010A 9983              std y+1,R25
+ 010C 8883              std y+0,R24
+ 010E 2C89              ldd R18,y+20
+ 0110 3D89              ldd R19,y+21
+ 0112 00E0              ldi R16,<_uploadHeader
+ 0114 10E0              ldi R17,>_uploadHeader
+ 0116 0E940000          xcall _memcpy
+ 011A                   .dbline 223
+ 011A           ;    upgradeInfo.length   = readUlong(header->length);
+ 011A 8501              movw R16,R10
+ 011C 045E              subi R16,228  ; offset = 28
+ 011E 1F4F              sbci R17,255
+ 0120 0E940000          xcall _readUlong
+ 0124 10930700          sts _upgradeInfo+1,R17
+ 0128 00930600          sts _upgradeInfo,R16
+ 012C 30930900          sts _upgradeInfo+2+1,R19
+ 0130 20930800          sts _upgradeInfo+2,R18
+ 0134                   .dbline 224
+ 0134           ;    upgradeInfo.start    = partitionInfo.firstPage * UPG_PAGE_SIZE;
+ 0134 20900200          lds R2,_partitionInfo+2
+ 0138 30900300          lds R3,_partitionInfo+2+1
+ 013C 4424              clr R4
+ 013E 5524              clr R5
+ 0140 40E0              ldi R20,0
+ 0142 51E0              ldi R21,1
+ 0144 60E0              ldi R22,0
+ 0146 70E0              ldi R23,0
+ 0148 5A92              st -y,R5
+ 014A 4A92              st -y,R4
+ 014C 3A92              st -y,R3
+ 014E 2A92              st -y,R2
+ 0150 8A01              movw R16,R20
+ 0152 9B01              movw R18,R22
+ 0154 0E940000          xcall empy32u
+ 0158 10930B00          sts _upgradeInfo+4+1,R17
+ 015C 00930A00          sts _upgradeInfo+4,R16
+ 0160 30930D00          sts _upgradeInfo+4+2+1,R19
+ 0164 20930C00          sts _upgradeInfo+4+2,R18
+ 0168                   .dbline 225
+ 0168           ;    upgradeInfo.pages    = (upgradeInfo.length + UPG_PAGE_SIZE - 1) / UPG_PAGE_SIZE;   
+ 0168 40E0              ldi R20,0
+ 016A 51E0              ldi R21,1
+ 016C 60E0              ldi R22,0
+ 016E 70E0              ldi R23,0
+ 0170 20910800          lds R18,_upgradeInfo+2
+ 0174 30910900          lds R19,_upgradeInfo+2+1
+ 0178 00910600          lds R16,_upgradeInfo
+ 017C 10910700          lds R17,_upgradeInfo+1
+ 0180 040F              add R16,R20
+ 0182 151F              adc R17,R21
+ 0184 261F              adc R18,R22
+ 0186 371F              adc R19,R23
+ 0188 41E0              ldi R20,1
+ 018A 50E0              ldi R21,0
+ 018C 60E0              ldi R22,0
+ 018E 70E0              ldi R23,0
+ 0190 041B              sub R16,R20
+ 0192 150B              sbc R17,R21
+ 0194 260B              sbc R18,R22
+ 0196 370B              sbc R19,R23
+ 0198 88E0              ldi R24,8
+ 019A 90E0              ldi R25,0
+ 019C 8A93              st -y,R24
+ 019E 0E940000          xcall lsr32
+ 01A2 10930F00          sts _upgradeInfo+8+1,R17
+ 01A6 00930E00          sts _upgradeInfo+8,R16
+ 01AA                   .dbline 226
+ 01AA           ;    upgradeInfo.crc      = readUint(header->dcrc);
+ 01AA 8501              movw R16,R10
+ 01AC 0C5D              subi R16,220  ; offset = 36
+ 01AE 1F4F              sbci R17,255
+ 01B0 0E940000          xcall _readUint
+ 01B4 5801              movw R10,R16
+ 01B6 B0921100          sts _upgradeInfo+10+1,R11
+ 01BA A0921000          sts _upgradeInfo+10,R10
+ 01BE                   .dbline 229
+ 01BE           ; 
+ 01BE           ;    // make sure the upgrade can fit in the partition
+ 01BE           ;    if (upgradeInfo.pages > partitionInfo.pageCount)
+ 01BE 20900400          lds R2,_partitionInfo+4
+ 01C2 30900500          lds R3,_partitionInfo+4+1
+ 01C6 40900E00          lds R4,_upgradeInfo+8
+ 01CA 50900F00          lds R5,_upgradeInfo+8+1
+ 01CE 2414              cp R2,R4
+ 01D0 3504              cpc R3,R5
+ 01D2 40F4              brsh L24
+ 01D4           X7:
+ 01D4                   .dbline 230
+ 01D4           ;    {
+ 01D4                   .dbline 231
+ 01D4           ;       sendCanErrorMessage(source, msg | CANMSG_RESPONSE, CAN_INVALID_FILESIZE);
+ 01D4 87E1              ldi R24,23
+ 01D6 8883              std y+0,R24
+ 01D8 2889              ldd R18,y+16
+ 01DA 2068              ori R18,128
+ 01DC 0C85              ldd R16,y+12
+ 01DE 0E940000          xcall _sendCanErrorMessage
+ 01E2                   .dbline 232
+ 01E2           ;       return;
+ 01E2 13C0              xjmp L9
+ 01E4           L24:
+ 01E4                   .dbline 236
+ 01E4           ;    } 
+ 01E4           ;    
+ 01E4           ;    // for software load, start a new upgrade by erasing the last flash page
+ 01E4           ;    if (requestType == PROGRAM_PARTITION)
+ 01E4 EE20              tst R14
+ 01E6 21F4              brne L28
+ 01E8           X8:
+ 01E8                   .dbline 237
+ 01E8           ;    {
+ 01E8                   .dbline 238
+ 01E8           ;       flashErasePage(PROGRAM_SIGNATURE);
+ 01E8 0AED              ldi R16,474
+ 01EA 11E0              ldi R17,1
+ 01EC 0E940000          xcall _flashErasePage
+ 01F0                   .dbline 239
+ 01F0           ;    }
+ 01F0           L28:
+ 01F0                   .dbline 241
+ 01F0           ; 
+ 01F0           ;    upgradeState = USTATE_UPGRADING;
+ 01F0 84E0              ldi R24,4
+ 01F2 80930000          sts _upgradeState,R24
+ 01F6                   .dbline 242
+ 01F6           ;    canAddRxAddress(CAN_UPGRADE_ADDR);
+ 01F6 0EE3              ldi R16,62
+ 01F8 0E940000          xcall _canAddRxAddress
+ 01FC                   .dbline 243
+ 01FC           ;    sendCanErrorMessage(source, msg | CANMSG_RESPONSE, CANRESP_OK);
+ 01FC 2224              clr R2
+ 01FE 2882              std y+0,R2
+ 0200 2889              ldd R18,y+16
+ 0202 2068              ori R18,128
+ 0204 0C85              ldd R16,y+12
+ 0206 0E940000          xcall _sendCanErrorMessage
+ 020A                   .dbline -2
+ 020A           L9:
+ 020A                   .dbline 0 ; func end
+ 020A 2296              adiw R28,2
+ 020C 0E940000          xcall pop_xgsetF0FC
+ 0210 2496              adiw R28,4
+ 0212 0895              ret
+ 0214                   .dbsym r partix 12 c
+ 0214                   .dbsym r header 10 pS[uphdr]
+ 0214                   .dbsym r requestType 14 c
+ 0214                   .dbsym l data 20 pc
+ 0214                   .dbsym l len 18 i
+ 0214                   .dbsym l msg 16 c
+ 0214                   .dbsym l dest 14 c
+ 0214                   .dbsym l source 12 c
+ 0214                   .dbend
+ 0214                   .dbfunc e upgradePage _upgradePage fV
+ 0214                   .dbstruct 0 4 pghdr
+ 0214                   .dbfield 0 rc c
+ 0214                   .dbfield 1 partnum c
+ 0214                   .dbfield 2 pagenum A[2:2]c
+ 0214                   .dbend
+ 0214                   .dbstruct 0 192 pkey
+ 0214                   .dbfield 0 hardwareCode A[32:32]c
+ 0214                   .dbfield 32 serialNumber A[32:32]c
+ 0214                   .dbfield 64 productCode A[32:32]c
+ 0214                   .dbfield 96 productInfo A[32:32]c
+ 0214                   .dbfield 128 issueDate A[32:32]c
+ 0214                   .dbfield 160 installKey A[32:32]c
+ 0214                   .dbend
+ 0214           ;     productKey -> R10,R11
+ 0214           ;    requestType -> R10
+ 0214           ;         header -> R20,R21
+ 0214           ;           page -> R12,R13
+ 0214           ;           data -> R22,R23
+ 0214           ;            len -> R14,R15
+ 0214           ;            msg -> y+19
+ 0214           ;           dest -> <dead>
+ 0214           ;         source -> y+15
+                        .even
+ 0214           _upgradePage::
+ 0214 0E940000          xcall push_arg4
+ 0218 0E940000          xcall push_xgsetF0FC
+ 021C 2597              sbiw R28,5
+ 021E ED88              ldd R14,y+21
+ 0220 FE88              ldd R15,y+22
+ 0222 6F89              ldd R22,y+23
+ 0224 788D              ldd R23,y+24
+ 0226                   .dbline -1
+ 0226                   .dbline 251
+ 0226           ; }
+ 0226           ; 
+ 0226           ; /**
+ 0226           ;  *  upgrade a page of software
+ 0226           ;  */
+ 0226           ; void upgradePage(unsigned char source, unsigned char dest, unsigned char msg,
+ 0226           ;                  unsigned int len, unsigned char *data)
+ 0226           ; {
+ 0226                   .dbline 257
+ 0226           ;    // what page to write
+ 0226           ;    unsigned int page;
+ 0226           ;    // what code we are updating
+ 0226           ;    unsigned char requestType;
+ 0226           ;    // structure to interpret the data
+ 0226           ;    PageHeader *header = (PageHeader *) data; 
+ 0226 AB01              movw R20,R22
+ 0228                   .dbline 260
+ 0228           ;    
+ 0228           ;    // verify that this is the correct message
+ 0228           ;    if (msg != CANMSG_UPGRADE_PAGE)
+ 0228 8B89              ldd R24,y+19
+ 022A 8134              cpi R24,65
+ 022C 09F0              breq L31
+ 022E           X9:
+ 022E                   .dbline 261
+ 022E           ;       return;
+ 022E 90C0              xjmp L30
+ 0230           L31:
+ 0230                   .dbline 264
+ 0230           ; 
+ 0230           ;    // make sure the message is long enough
+ 0230           ;    if (len <= PAGE_HEADER_LEN)
+ 0230 84E0              ldi R24,4
+ 0232 90E0              ldi R25,0
+ 0234 8E15              cp R24,R14
+ 0236 9F05              cpc R25,R15
+ 0238 40F0              brlo L33
+ 023A           X10:
+ 023A                   .dbline 265
+ 023A           ;    {
+ 023A                   .dbline 266
+ 023A           ;       sendCanErrorMessage(source, msg | CANMSG_RESPONSE, CAN_INVALID_LENGTH);
+ 023A 82E0              ldi R24,2
+ 023C 8883              std y+0,R24
+ 023E 2B89              ldd R18,y+19
+ 0240 2068              ori R18,128
+ 0242 0F85              ldd R16,y+15
+ 0244 0E940000          xcall _sendCanErrorMessage
+ 0248                   .dbline 267
+ 0248           ;       return;
+ 0248 83C0              xjmp L30
+ 024A           L33:
+ 024A                   .dbline 271
+ 024A           ;    }
+ 024A           ;    
+ 024A           ;    // get the info from the message
+ 024A           ;    requestType = header->partnum;
+ 024A FA01              movw R30,R20
+ 024C A180              ldd R10,z+1
+ 024E                   .dbline 272
+ 024E           ;    page = readUint(header->pagenum);
+ 024E 8F01              movw R16,R30
+ 0250 0E5F              subi R16,254  ; offset = 2
+ 0252 1F4F              sbci R17,255
+ 0254 0E940000          xcall _readUint
+ 0258 6801              movw R12,R16
+ 025A                   .dbline 274
+ 025A           ;    
+ 025A           ;    if ((requestType  != partitionInfo.partNum) ||
+ 025A 20900000          lds R2,_partitionInfo
+ 025E 30900100          lds R3,_partitionInfo+1
+ 0262 4A2C              mov R4,R10
+ 0264 5524              clr R5
+ 0266 4214              cp R4,R2
+ 0268 5304              cpc R5,R3
+ 026A 21F4              brne L37
+ 026C           X11:
+ 026C 80910000          lds R24,_upgradeState
+ 0270 8430              cpi R24,4
+ 0272 51F0              breq L35
+ 0274           X12:
+ 0274           L37:
+ 0274                   .dbline 276
+ 0274           ;        (upgradeState != USTATE_UPGRADING))
+ 0274           ;    { 
+ 0274                   .dbline 277
+ 0274           ;       canReply(source, msg, PAGE_HEADER_LEN, data, CAN_INVALID_STATE);
+ 0274 83E1              ldi R24,19
+ 0276 8C83              std y+4,R24
+ 0278 7B83              std y+3,R23
+ 027A 6A83              std y+2,R22
+ 027C 84E0              ldi R24,4
+ 027E 8883              std y+0,R24
+ 0280 2B89              ldd R18,y+19
+ 0282 0F85              ldd R16,y+15
+ 0284 BDDE              xcall _canReply
+ 0286                   .dbline 278
+ 0286           ;       return;
+ 0286 64C0              xjmp L30
+ 0288           L35:
+ 0288                   .dbline 282
+ 0288           ;    }
+ 0288           ; 
+ 0288           ;    // make sure the page is in range
+ 0288           ;    if (page > upgradeInfo.pages)
+ 0288 20900E00          lds R2,_upgradeInfo+8
+ 028C 30900F00          lds R3,_upgradeInfo+8+1
+ 0290 2C14              cp R2,R12
+ 0292 3D04              cpc R3,R13
+ 0294 50F4              brsh L38
+ 0296           X13:
+ 0296                   .dbline 283
+ 0296           ;    {
+ 0296                   .dbline 284
+ 0296           ;       canReply(source, msg, PAGE_HEADER_LEN, data, CAN_INVALID_PAGE);
+ 0296 85E1              ldi R24,21
+ 0298 8C83              std y+4,R24
+ 029A 7B83              std y+3,R23
+ 029C 6A83              std y+2,R22
+ 029E 84E0              ldi R24,4
+ 02A0 8883              std y+0,R24
+ 02A2 2B89              ldd R18,y+19
+ 02A4 0F85              ldd R16,y+15
+ 02A6 ACDE              xcall _canReply
+ 02A8                   .dbline 285
+ 02A8           ;       return;
+ 02A8 53C0              xjmp L30
+ 02AA           L38:
+ 02AA                   .dbline 289
+ 02AA           ;    }
+ 02AA           ;    
+ 02AA           ;    // do security check on key upload
+ 02AA           ;    if (partitionInfo.partNum == PRODUCT_PARTITION)
+ 02AA 80910000          lds R24,_partitionInfo
+ 02AE 90910100          lds R25,_partitionInfo+1
+ 02B2 8A30              cpi R24,10
+ 02B4 E0E0              ldi R30,0
+ 02B6 9E07              cpc R25,R30
+ 02B8 09F0              breq X19
+ 02BA 32C0              xjmp L41
+ 02BC           X19:
+ 02BC           X14:
+ 02BC                   .dbline 290
+ 02BC           ;    {
+ 02BC                   .dbline 291
+ 02BC           ;       ProductKey *productKey = (ProductKey *) &data[PAGE_HEADER_LEN];
+ 02BC CB01              movw R24,R22
+ 02BE 0496              adiw R24,4
+ 02C0 5C01              movw R10,R24
+ 02C2                   .dbline 295
+ 02C2           ;       
+ 02C2           ;       // only check if there is a product code or signature provided
+ 02C2           ;       // otherwise, we are just removing the key (no need for check)  
+ 02C2           ;       if (isprint(productKey->productCode[0]) ||
+ 02C2 FC01              movw R30,R24
+ 02C4 E05C              subi R30,192  ; addi 64
+ 02C6 FF4F              sbci R31,255
+ 02C8 0081              ldd R16,z+0
+ 02CA 0E940000          xcall _isprint
+ 02CE 0023              tst R16
+ 02D0 49F4              brne L45
+ 02D2           X15:
+ 02D2 F501              movw R30,R10
+ 02D4 E056              subi R30,96  ; addi 160
+ 02D6 FF4F              sbci R31,255
+ 02D8 0081              ldd R16,z+0
+ 02DA 0E940000          xcall _isprint
+ 02DE 402F              mov R20,R16
+ 02E0 0023              tst R16
+ 02E2 F1F0              breq L43
+ 02E4           X16:
+ 02E4           L45:
+ 02E4                   .dbline 297
+ 02E4           ;           isprint(productKey->installKey[0]))
+ 02E4           ;       {
+ 02E4                   .dbline 300
+ 02E4           ;          // reject the upgrade if serial number and key don't match
+ 02E4           ;          // but always accept if productCode field is empty 
+ 02E4           ;          if (cstrcmpx(getSerialNumber(), productKey->serialNumber) ||
+ 02E4 0E940000          xcall _getSerialNumber
+ 02E8 9501              movw R18,R10
+ 02EA 205E              subi R18,224  ; offset = 32
+ 02EC 3F4F              sbci R19,255
+ 02EE 0E940000          xcall _cstrcmpx
+ 02F2 A801              movw R20,R16
+ 02F4 0030              cpi R16,0
+ 02F6 0107              cpc R16,R17
+ 02F8 31F4              brne L48
+ 02FA           X17:
+ 02FA 8501              movw R16,R10
+ 02FC 0E940000          xcall _verifyInstallationKey
+ 0300 A02E              mov R10,R16
+ 0302 0023              tst R16
+ 0304 69F4              brne L46
+ 0306           X18:
+ 0306           L48:
+ 0306                   .dbline 303
+ 0306           ;                //if (strcmp(getSerialNumber(), productKey->serialNumber) ||
+ 0306           ;              !verifyInstallationKey(productKey))
+ 0306           ;          {
+ 0306                   .dbline 304
+ 0306           ;             canReply(source, msg, PAGE_HEADER_LEN, data, CAN_INVALID_KEY);
+ 0306 88E1              ldi R24,24
+ 0308 8C83              std y+4,R24
+ 030A 7B83              std y+3,R23
+ 030C 6A83              std y+2,R22
+ 030E 84E0              ldi R24,4
+ 0310 8883              std y+0,R24
+ 0312 2B89              ldd R18,y+19
+ 0314 0F85              ldd R16,y+15
+ 0316 74DE              xcall _canReply
+ 0318                   .dbline 305
+ 0318           ;             reboot(FALSE);
+ 0318 0027              clr R16
+ 031A 0E940000          xcall _reboot
+ 031E                   .dbline 306
+ 031E           ;             return;
+ 031E 18C0              xjmp L30
+ 0320           L46:
+ 0320                   .dbline 308
+ 0320           ;          }
+ 0320           ;       }
+ 0320           L43:
+ 0320                   .dbline 309
+ 0320           ;    }
+ 0320           L41:
+ 0320                   .dbline 312
+ 0320           ;    
+ 0320           ;    // now just write the page
+ 0320           ;    flashWritePage(partitionInfo.firstPage + page,
+ 0320 C701              movw R24,R14
+ 0322 0497              sbiw R24,4
+ 0324 9983              std y+1,R25
+ 0326 8883              std y+0,R24
+ 0328 9B01              movw R18,R22
+ 032A 2C5F              subi R18,252  ; offset = 4
+ 032C 3F4F              sbci R19,255
+ 032E 00910200          lds R16,_partitionInfo+2
+ 0332 10910300          lds R17,_partitionInfo+2+1
+ 0336 0C0D              add R16,R12
+ 0338 1D1D              adc R17,R13
+ 033A 0E940000          xcall _flashWritePage
+ 033E                   .dbline 314
+ 033E           ;                   &data[PAGE_HEADER_LEN], len - PAGE_HEADER_LEN);
+ 033E           ;    canReply(source, msg, PAGE_HEADER_LEN, data, CANRESP_OK);
+ 033E 2224              clr R2
+ 0340 2C82              std y+4,R2
+ 0342 7B83              std y+3,R23
+ 0344 6A83              std y+2,R22
+ 0346 84E0              ldi R24,4
+ 0348 8883              std y+0,R24
+ 034A 2B89              ldd R18,y+19
+ 034C 0F85              ldd R16,y+15
+ 034E 58DE              xcall _canReply
+ 0350                   .dbline -2
+ 0350           L30:
+ 0350                   .dbline 0 ; func end
+ 0350 2596              adiw R28,5
+ 0352 0E940000          xcall pop_xgsetF0FC
+ 0356 2496              adiw R28,4
+ 0358 0895              ret
+ 035A                   .dbsym r productKey 10 pS[pkey]
+ 035A                   .dbsym r requestType 10 c
+ 035A                   .dbsym r header 20 pS[pghdr]
+ 035A                   .dbsym r page 12 i
+ 035A                   .dbsym r data 22 pc
+ 035A                   .dbsym r len 14 i
+ 035A                   .dbsym l msg 19 c
+ 035A                   .dbsym l dest 17 c
+ 035A                   .dbsym l source 15 c
+ 035A                   .dbend
+ 035A                   .dbfunc e getLoadCrc _getLoadCrc fi
+ 035A           ;           page -> R12,R13
+ 035A           ;         buffer -> y+6
+ 035A           ;            crc -> R10,R11
+ 035A           ;             ix -> y+2
+ 035A           ;         length -> y+274
+ 035A           ;          start -> y+270
+                        .even
+ 035A           _getLoadCrc::
+ 035A 0E940000          xcall push_arg4
+ 035E 0E940000          xcall push_xgsetF03C
+ 0362 EF97              sbiw R28,63
+ 0364 EF97              sbiw R28,63
+ 0366 EF97              sbiw R28,63
+ 0368 EF97              sbiw R28,63
+ 036A 2A97              sbiw R28,10  ; offset = 262
+ 036C                   .dbline -1
+ 036C                   .dbline 321
+ 036C           ; }
+ 036C           ; 
+ 036C           ; /**
+ 036C           ;  *  read back the load and compute the crc
+ 036C           ;  */
+ 036C           ; unsigned int getLoadCrc(unsigned long start, unsigned long length)
+ 036C           ; {
+ 036C                   .dbline 323
+ 036C           ;    char buffer[FLASH_PAGE];
+ 036C           ;    unsigned int crc = 0;
+ 036C AA24              clr R10
+ 036E BB24              clr R11
+ 0370                   .dbline 326
+ 0370           ;    unsigned long ix;
+ 0370           ;    
+ 0370           ;    for (ix = 0; ix < length; ix += FLASH_PAGE)
+ 0370 40E0              ldi R20,0
+ 0372 50E0              ldi R21,0
+ 0374 60E0              ldi R22,0
+ 0376 70E0              ldi R23,0
+ 0378 4A83              std y+2,R20
+ 037A 5B83              std y+3,R21
+ 037C 6C83              std y+4,R22
+ 037E 7D83              std y+5,R23
+ 0380 5FC0              xjmp L54
+ 0382           L51:
+ 0382                   .dbline 327
+ 0382           ;    {
+ 0382                   .dbline 328
+ 0382           ;       unsigned int page = (start + ix) >> 8;
+ 0382 2A80              ldd R2,y+2
+ 0384 3B80              ldd R3,y+3
+ 0386 4C80              ldd R4,y+4
+ 0388 5D80              ldd R5,y+5
+ 038A FE01              movw R30,R28
+ 038C E25F              subi R30,242  ; addi 270
+ 038E FE4F              sbci R31,254
+ 0390 0081              ldd R16,z+0
+ 0392 1181              ldd R17,z+1
+ 0394 2281              ldd R18,z+2
+ 0396 3381              ldd R19,z+3
+ 0398 020D              add R16,R2
+ 039A 131D              adc R17,R3
+ 039C 241D              adc R18,R4
+ 039E 351D              adc R19,R5
+ 03A0 88E0              ldi R24,8
+ 03A2 90E0              ldi R25,0
+ 03A4 8A93              st -y,R24
+ 03A6 0E940000          xcall lsr32
+ 03AA 6801              movw R12,R16
+ 03AC                   .dbline 329
+ 03AC           ;       flashReadPage(page, buffer);
+ 03AC 9E01              movw R18,R28
+ 03AE 2A5F              subi R18,250  ; offset = 6
+ 03B0 3F4F              sbci R19,255
+ 03B2 0E940000          xcall _flashReadPage
+ 03B6                   .dbline 331
+ 03B6           ;          
+ 03B6           ;       if (ix + FLASH_PAGE <= length)
+ 03B6 40E0              ldi R20,0
+ 03B8 51E0              ldi R21,1
+ 03BA 60E0              ldi R22,0
+ 03BC 70E0              ldi R23,0
+ 03BE 2A80              ldd R2,y+2
+ 03C0 3B80              ldd R3,y+3
+ 03C2 4C80              ldd R4,y+4
+ 03C4 5D80              ldd R5,y+5
+ 03C6 240E              add R2,R20
+ 03C8 351E              adc R3,R21
+ 03CA 461E              adc R4,R22
+ 03CC 571E              adc R5,R23
+ 03CE FE01              movw R30,R28
+ 03D0 EE5E              subi R30,238  ; addi 274
+ 03D2 FE4F              sbci R31,254
+ 03D4 6080              ldd R6,z+0
+ 03D6 7180              ldd R7,z+1
+ 03D8 8280              ldd R8,z+2
+ 03DA 9380              ldd R9,z+3
+ 03DC 6214              cp R6,R2
+ 03DE 7304              cpc R7,R3
+ 03E0 8404              cpc R8,R4
+ 03E2 9504              cpc R9,R5
+ 03E4 58F0              brlo L55
+ 03E6           X20:
+ 03E6                   .dbline 332
+ 03E6           ;          crc = getMessageCrc(buffer, FLASH_PAGE, crc);
+ 03E6 B982              std y+1,R11
+ 03E8 A882              std y+0,R10
+ 03EA 20E0              ldi R18,256
+ 03EC 31E0              ldi R19,1
+ 03EE 8E01              movw R16,R28
+ 03F0 0A5F              subi R16,250  ; offset = 6
+ 03F2 1F4F              sbci R17,255
+ 03F4 0E940000          xcall _getMessageCrc
+ 03F8 5801              movw R10,R16
+ 03FA 11C0              xjmp L56
+ 03FC           L55:
+ 03FC                   .dbline 334
+ 03FC           ;       else
+ 03FC           ;          crc = getMessageCrc(buffer, length - ix, crc);
+ 03FC B982              std y+1,R11
+ 03FE A882              std y+0,R10
+ 0400 2A80              ldd R2,y+2
+ 0402 3B80              ldd R3,y+3
+ 0404 FE01              movw R30,R28
+ 0406 EE5E              subi R30,238  ; addi 274
+ 0408 FE4F              sbci R31,254
+ 040A 2081              ldd R18,z+0
+ 040C 3181              ldd R19,z+1
+ 040E 2219              sub R18,R2
+ 0410 3309              sbc R19,R3
+ 0412 8E01              movw R16,R28
+ 0414 0A5F              subi R16,250  ; offset = 6
+ 0416 1F4F              sbci R17,255
+ 0418 0E940000          xcall _getMessageCrc
+ 041C 5801              movw R10,R16
+ 041E           L56:
+ 041E                   .dbline 336
+ 041E           ;          
+ 041E           ;       WDR();
+ 041E A895              wdr
+ 0420                   .dbline 337
+ 0420           ;    }
+ 0420           L52:
+ 0420                   .dbline 326
+ 0420 40E0              ldi R20,0
+ 0422 51E0              ldi R21,1
+ 0424 60E0              ldi R22,0
+ 0426 70E0              ldi R23,0
+ 0428 2A80              ldd R2,y+2
+ 042A 3B80              ldd R3,y+3
+ 042C 4C80              ldd R4,y+4
+ 042E 5D80              ldd R5,y+5
+ 0430 240E              add R2,R20
+ 0432 351E              adc R3,R21
+ 0434 461E              adc R4,R22
+ 0436 571E              adc R5,R23
+ 0438 2A82              std y+2,R2
+ 043A 3B82              std y+3,R3
+ 043C 4C82              std y+4,R4
+ 043E 5D82              std y+5,R5
+ 0440           L54:
+ 0440                   .dbline 326
+ 0440 DE01              movw R26,R28
+ 0442 AE5E              subi R26,238  ; addi 274
+ 0444 BE4F              sbci R27,254
+ 0446 2D90              ld R2,x+
+ 0448 3D90              ld R3,x+
+ 044A 4D90              ld R4,x+
+ 044C 5C90              ld R5,x
+ 044E 6A80              ldd R6,y+2
+ 0450 7B80              ldd R7,y+3
+ 0452 8C80              ldd R8,y+4
+ 0454 9D80              ldd R9,y+5
+ 0456 6214              cp R6,R2
+ 0458 7304              cpc R7,R3
+ 045A 8404              cpc R8,R4
+ 045C 9504              cpc R9,R5
+ 045E 08F4              brsh X22
+ 0460 90CF              xjmp L51
+ 0462           X22:
+ 0462           X21:
+ 0462                   .dbline 339
+ 0462           ;    
+ 0462           ;    return crc;
+ 0462 8501              movw R16,R10
+ 0464                   .dbline -2
+ 0464           L50:
+ 0464                   .dbline 0 ; func end
+ 0464 EF96              adiw R28,63
+ 0466 EF96              adiw R28,63
+ 0468 EF96              adiw R28,63
+ 046A EF96              adiw R28,63
+ 046C 2A96              adiw R28,10  ; offset = 262
+ 046E 0E940000          xcall pop_xgsetF03C
+ 0472 2496              adiw R28,4
+ 0474 0895              ret
+ 0476                   .dbsym r page 12 i
+ 0476                   .dbsym l buffer 6 A[256:256]c
+ 0476                   .dbsym r crc 10 i
+ 0476                   .dbsym l ix 2 l
+ 0476                   .dbsym l length 274 l
+ 0476                   .dbsym l start 270 l
+ 0476                   .dbend
+ 0476                   .dbfunc e verifyUpgrade _verifyUpgrade fV
+ 0476                   .dbstruct 0 2 vhdr
+ 0476                   .dbfield 0 rc c
+ 0476                   .dbfield 1 partnum c
+ 0476                   .dbend
+ 0476           ;             ix -> y+5
+ 0476           ;         header -> R14,R15
+ 0476           ;            crc -> R22,R23
+ 0476           ;    requestType -> R14
+ 0476           ;           data -> R12,R13
+ 0476           ;            len -> y+23
+ 0476           ;            msg -> R20
+ 0476           ;           dest -> <dead>
+ 0476           ;         source -> R10
+                        .even
+ 0476           _verifyUpgrade::
+ 0476 3A93              st -y,r19
+ 0478 2A93              st -y,r18
+ 047A 0E940000          xcall push_xgsetF0FC
+ 047E A02E              mov R10,R16
+ 0480 2997              sbiw R28,9
+ 0482 4D89              ldd R20,y+21
+ 0484 C98C              ldd R12,y+25
+ 0486 DA8C              ldd R13,y+26
+ 0488                   .dbline -1
+ 0488                   .dbline 347
+ 0488           ; }
+ 0488           ; 
+ 0488           ; /**
+ 0488           ;  *  verify software upgrade
+ 0488           ;  */
+ 0488           ; void verifyUpgrade(unsigned char source, unsigned char dest, unsigned char msg,
+ 0488           ;                    unsigned int len, unsigned char *data)
+ 0488           ; {
+ 0488                   .dbline 352
+ 0488           ;    // the upgrade type from the message
+ 0488           ;    unsigned char requestType;
+ 0488           ; 
+ 0488           ;    // crc for the code in flash
+ 0488           ;    unsigned int crc = 0;
+ 0488 6627              clr R22
+ 048A 7727              clr R23
+ 048C                   .dbline 355
+ 048C           ;    
+ 048C           ;    // loop counter for address
+ 048C           ;    unsigned long ix = 0;
+ 048C 80E0              ldi R24,0
+ 048E 90E0              ldi R25,0
+ 0490 A0E0              ldi R26,0
+ 0492 B0E0              ldi R27,0
+ 0494 8D83              std y+5,R24
+ 0496 9E83              std y+6,R25
+ 0498 AF83              std y+7,R26
+ 049A B887              std y+8,R27
+ 049C                   .dbline 358
+ 049C           ; 
+ 049C           ;    // structure to interpret the data
+ 049C           ;    VerifyHeader *header = (VerifyHeader *) data; 
+ 049C 7601              movw R14,R12
+ 049E                   .dbline 361
+ 049E           ; 
+ 049E           ;    // verify that this is the correct message
+ 049E           ;    if (msg != CANMSG_VERIFY_UPGRADE)
+ 049E 4234              cpi R20,66
+ 04A0 09F0              breq L58
+ 04A2           X23:
+ 04A2                   .dbline 362
+ 04A2           ;       return;
+ 04A2 69C0              xjmp L57
+ 04A4           L58:
+ 04A4                   .dbline 365
+ 04A4           ; 
+ 04A4           ;    // make sure the message is long enough
+ 04A4           ;    if (len < VERIFY_HEADER_LEN)
+ 04A4 8F89              ldd R24,y+23
+ 04A6 988D              ldd R25,y+24
+ 04A8 8230              cpi R24,2
+ 04AA E0E0              ldi R30,0
+ 04AC 9E07              cpc R25,R30
+ 04AE 40F4              brsh L60
+ 04B0           X24:
+ 04B0                   .dbline 366
+ 04B0           ;    {
+ 04B0                   .dbline 367
+ 04B0           ;       sendCanErrorMessage(source, msg | CANMSG_RESPONSE, CAN_INVALID_LENGTH);
+ 04B0 82E0              ldi R24,2
+ 04B2 8883              std y+0,R24
+ 04B4 242F              mov R18,R20
+ 04B6 2068              ori R18,128
+ 04B8 0A2D              mov R16,R10
+ 04BA 0E940000          xcall _sendCanErrorMessage
+ 04BE                   .dbline 368
+ 04BE           ;       return;
+ 04BE 5BC0              xjmp L57
+ 04C0           L60:
+ 04C0                   .dbline 372
+ 04C0           ;    }
+ 04C0           ; 
+ 04C0           ;    // get the info from the message
+ 04C0           ;    requestType = header->partnum;
+ 04C0 F701              movw R30,R14
+ 04C2 E180              ldd R14,z+1
+ 04C4                   .dbline 375
+ 04C4           ;   
+ 04C4           ;    // make sure we are actually upgrading this code
+ 04C4           ;    if ((requestType != partitionInfo.partNum) ||
+ 04C4 20900000          lds R2,_partitionInfo
+ 04C8 30900100          lds R3,_partitionInfo+1
+ 04CC 4E2C              mov R4,R14
+ 04CE 5524              clr R5
+ 04D0 4214              cp R4,R2
+ 04D2 5304              cpc R5,R3
+ 04D4 21F4              brne L64
+ 04D6           X25:
+ 04D6 80910000          lds R24,_upgradeState
+ 04DA 8430              cpi R24,4
+ 04DC 51F0              breq L62
+ 04DE           X26:
+ 04DE           L64:
+ 04DE                   .dbline 377
+ 04DE           ;        (upgradeState != USTATE_UPGRADING))
+ 04DE           ;    { 
+ 04DE                   .dbline 378
+ 04DE           ;       canReply(source, msg, VERIFY_HEADER_LEN, data, CAN_INVALID_STATE);
+ 04DE 83E1              ldi R24,19
+ 04E0 8C83              std y+4,R24
+ 04E2 DB82              std y+3,R13
+ 04E4 CA82              std y+2,R12
+ 04E6 82E0              ldi R24,2
+ 04E8 8883              std y+0,R24
+ 04EA 242F              mov R18,R20
+ 04EC 0A2D              mov R16,R10
+ 04EE 88DD              xcall _canReply
+ 04F0                   .dbline 379
+ 04F0           ;       return;
+ 04F0 42C0              xjmp L57
+ 04F2           L62:
+ 04F2                   .dbline 383
+ 04F2           ;    }
+ 04F2           ;    
+ 04F2           ;    // read back the flash and compute the CRC
+ 04F2           ;    crc = getLoadCrc(upgradeInfo.start, upgradeInfo.length);
+ 04F2 40900800          lds R4,_upgradeInfo+2
+ 04F6 50900900          lds R5,_upgradeInfo+2+1
+ 04FA 20900600          lds R2,_upgradeInfo
+ 04FE 30900700          lds R3,_upgradeInfo+1
+ 0502 2882              std y+0,R2
+ 0504 3982              std y+1,R3
+ 0506 4A82              std y+2,R4
+ 0508 5B82              std y+3,R5
+ 050A 20910C00          lds R18,_upgradeInfo+4+2
+ 050E 30910D00          lds R19,_upgradeInfo+4+2+1
+ 0512 00910A00          lds R16,_upgradeInfo+4
+ 0516 10910B00          lds R17,_upgradeInfo+4+1
+ 051A 1FDF              xcall _getLoadCrc
+ 051C B801              movw R22,R16
+ 051E                   .dbline 386
+ 051E           ;    
+ 051E           ;    // if crc is bad, notify the sender
+ 051E           ;    if (crc != upgradeInfo.crc)
+ 051E 20901000          lds R2,_upgradeInfo+10
+ 0522 30901100          lds R3,_upgradeInfo+10+1
+ 0526 0215              cp R16,R2
+ 0528 1305              cpc R17,R3
+ 052A 51F0              breq L66
+ 052C           X27:
+ 052C                   .dbline 387
+ 052C           ;    {
+ 052C                   .dbline 388
+ 052C           ;       canReply(source, msg, VERIFY_HEADER_LEN, data, CAN_INVALID_CRC);
+ 052C 86E1              ldi R24,22
+ 052E 8C83              std y+4,R24
+ 0530 DB82              std y+3,R13
+ 0532 CA82              std y+2,R12
+ 0534 82E0              ldi R24,2
+ 0536 8883              std y+0,R24
+ 0538 242F              mov R18,R20
+ 053A 0A2D              mov R16,R10
+ 053C 61DD              xcall _canReply
+ 053E                   .dbline 389
+ 053E           ;       return;
+ 053E 1BC0              xjmp L57
+ 0540           L66:
+ 0540                   .dbline 393
+ 0540           ;    }
+ 0540           ;    
+ 0540           ;    // for the program partition, write the header to flash
+ 0540           ;    if (requestType == UTYPE_MAIN_SW)
+ 0540 EE20              tst R14
+ 0542 51F4              brne L69
+ 0544           X28:
+ 0544                   .dbline 394
+ 0544           ;    {
+ 0544                   .dbline 396
+ 0544           ;       // write the upload header to flash so we know we have a good load
+ 0544           ;       flashWritePage(PROGRAM_SIGNATURE, uploadHeader, UPLOAD_HEADER_LEN);
+ 0544 88E2              ldi R24,40
+ 0546 90E0              ldi R25,0
+ 0548 9983              std y+1,R25
+ 054A 8883              std y+0,R24
+ 054C 20E0              ldi R18,<_uploadHeader
+ 054E 30E0              ldi R19,>_uploadHeader
+ 0550 0AED              ldi R16,474
+ 0552 11E0              ldi R17,1
+ 0554 0E940000          xcall _flashWritePage
+ 0558                   .dbline 397
+ 0558           ;    }
+ 0558           L69:
+ 0558                   .dbline 399
+ 0558           ;    
+ 0558           ;    upgradeState = USTATE_VERIFIED;
+ 0558 88E0              ldi R24,8
+ 055A 80930000          sts _upgradeState,R24
+ 055E                   .dbline 400
+ 055E           ;    canRemoveRxAddress(CAN_UPGRADE_ADDR);
+ 055E 0EE3              ldi R16,62
+ 0560 0E940000          xcall _canRemoveRxAddress
+ 0564                   .dbline 401
+ 0564           ;    canReply(source, msg, VERIFY_HEADER_LEN, data, CANRESP_OK);
+ 0564 2224              clr R2
+ 0566 2C82              std y+4,R2
+ 0568 DB82              std y+3,R13
+ 056A CA82              std y+2,R12
+ 056C 82E0              ldi R24,2
+ 056E 8883              std y+0,R24
+ 0570 242F              mov R18,R20
+ 0572 0A2D              mov R16,R10
+ 0574 45DD              xcall _canReply
+ 0576                   .dbline -2
+ 0576           L57:
+ 0576                   .dbline 0 ; func end
+ 0576 2996              adiw R28,9
+ 0578 0E940000          xcall pop_xgsetF0FC
+ 057C 2296              adiw R28,2
+ 057E 0895              ret
+ 0580                   .dbsym l ix 5 l
+ 0580                   .dbsym r header 14 pS[vhdr]
+ 0580                   .dbsym r crc 22 i
+ 0580                   .dbsym r requestType 14 c
+ 0580                   .dbsym r data 12 pc
+ 0580                   .dbsym l len 23 i
+ 0580                   .dbsym r msg 20 c
+ 0580                   .dbsym l dest 19 c
+ 0580                   .dbsym r source 10 c
+ 0580                   .dbend
+ 0580                   .dbfunc e rebootApp _rebootApp fV
+ 0580           ;           data -> y+13
+ 0580           ;            len -> <dead>
+ 0580           ;            msg -> R20
+ 0580           ;           dest -> <dead>
+ 0580           ;         source -> R10
+                        .even
+ 0580           _rebootApp::
+ 0580 3A93              st -y,r19
+ 0582 2A93              st -y,r18
+ 0584 AA92              st -y,R10
+ 0586 4A93              st -y,R20
+ 0588 A02E              mov R10,R16
+ 058A 2597              sbiw R28,5
+ 058C 4985              ldd R20,y+9
+ 058E                   .dbline -1
+ 058E                   .dbline 409
+ 058E           ; }
+ 058E           ; 
+ 058E           ; /**
+ 058E           ;  *  reboot the application
+ 058E           ;  */
+ 058E           ; void rebootApp(unsigned char source, unsigned char dest, unsigned char msg,
+ 058E           ;                unsigned int len, unsigned char *data)
+ 058E           ; {
+ 058E                   .dbline 411
+ 058E           ;    // verify that this is the correct message
+ 058E           ;    if (msg != CANMSG_REBOOT)
+ 058E 4334              cpi R20,67
+ 0590 09F0              breq L72
+ 0592           X29:
+ 0592                   .dbline 412
+ 0592           ;       return;
+ 0592 0EC0              xjmp L71
+ 0594           L72:
+ 0594                   .dbline 415
+ 0594           ;       
+ 0594           ;    // just send an acknowledgement and reboot   
+ 0594           ;    canReply(source, msg, 1, data, CANRESP_OK);
+ 0594 2224              clr R2
+ 0596 2C82              std y+4,R2
+ 0598 0D84              ldd R0,y+13
+ 059A 1E84              ldd R1,y+14
+ 059C 1B82              std y+3,R1
+ 059E 0A82              std y+2,R0
+ 05A0 81E0              ldi R24,1
+ 05A2 8883              std y+0,R24
+ 05A4 242F              mov R18,R20
+ 05A6 0A2D              mov R16,R10
+ 05A8 2BDD              xcall _canReply
+ 05AA                   .dbline 421
+ 05AA           ; 
+ 05AA           ; //Ali-Rem   PORTB |= 0x08;
+ 05AA           ; //Ali-Rem   PORTB &= ~0x02;
+ 05AA           ; //Ali-Rem   PORTB &= ~0x04;
+ 05AA           ;    
+ 05AA           ;    reboot(FALSE);
+ 05AA 0027              clr R16
+ 05AC 0E940000          xcall _reboot
+ 05B0                   .dbline -2
+ 05B0           L71:
+ 05B0                   .dbline 0 ; func end
+ 05B0 2596              adiw R28,5
+ 05B2 4991              ld R20,y+
+ 05B4 A990              ld R10,y+
+ 05B6 2296              adiw R28,2
+ 05B8 0895              ret
+ 05BA                   .dbsym l data 13 pc
+ 05BA                   .dbsym l len 11 i
+ 05BA                   .dbsym r msg 20 c
+ 05BA                   .dbsym l dest 7 c
+ 05BA                   .dbsym r source 10 c
+ 05BA                   .dbend
+ 05BA                   .dbfunc e isCurrentLoadValid _isCurrentLoadValid fc
+ 05BA           ;         buffer -> y+0
+                        .even
+ 05BA           _isCurrentLoadValid::
+ 05BA EF97              sbiw R28,63
+ 05BC EF97              sbiw R28,63
+ 05BE EF97              sbiw R28,63
+ 05C0 EF97              sbiw R28,63
+ 05C2 2497              sbiw R28,4  ; offset = 256
+ 05C4                   .dbline -1
+ 05C4                   .dbline 428
+ 05C4           ; }
+ 05C4           ; 
+ 05C4           ; /**
+ 05C4           ;  *  return TRUE if current load is valid
+ 05C4           ;  */
+ 05C4           ; boolean isCurrentLoadValid(void)
+ 05C4           ; {
+ 05C4                   .dbline 430
+ 05C4           ;    char buffer[FLASH_PAGE];
+ 05C4           ;    flashReadPage(PROGRAM_SIGNATURE, buffer);
+ 05C4 9E01              movw R18,R28
+ 05C6 0AED              ldi R16,474
+ 05C8 11E0              ldi R17,1
+ 05CA 0E940000          xcall _flashReadPage
+ 05CE                   .dbline 431
+ 05CE           ;    return isCompatibleProduct(buffer, PROGRAM_PARTITION);
+ 05CE 2227              clr R18
+ 05D0 8E01              movw R16,R28
+ 05D2 2EDD              xcall _isCompatibleProduct
+ 05D4                   .dbline -2
+ 05D4           L74:
+ 05D4                   .dbline 0 ; func end
+ 05D4 EF96              adiw R28,63
+ 05D6 EF96              adiw R28,63
+ 05D8 EF96              adiw R28,63
+ 05DA EF96              adiw R28,63
+ 05DC 2496              adiw R28,4  ; offset = 256
+ 05DE 0895              ret
+ 05E0                   .dbsym l buffer 0 A[256:256]c
+ 05E0                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-DTSMULTIMERGE\ATMEL\Bootloader\V601\common\upgrade.c
+ 0000           _partitionInfo:
+ 0000                   .blkb 6
+ 0006                   .dbstruct 0 6 .2
+ 0006                   .dbfield 0 partNum i
+ 0006                   .dbfield 2 firstPage i
+ 0006                   .dbfield 4 pageCount i
+ 0006                   .dbend
+ 0006                   .dbsym s partitionInfo _partitionInfo S[.2]
+ 0006           _upgradeInfo:
+ 0006                   .blkb 12
+ 0012                   .dbstruct 0 12 .1
+ 0012                   .dbfield 0 length l
+ 0012                   .dbfield 4 start l
+ 0012                   .dbfield 8 pages i
+ 0012                   .dbfield 10 crc i
+ 0012                   .dbend
+ 0012                   .dbsym s upgradeInfo _upgradeInfo S[.1]
+ 0012           _uploadHeader:
+ 0012                   .blkb 40
+ 003A                   .dbsym s uploadHeader _uploadHeader A[40:40]c
+ 003A           ; } 
+ 003A           ; 

@@ -1,0 +1,479 @@
+                        .module gennum.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ward-Beck\Products\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\working\gennum.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ward-Beck\Products\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\working\gennum.c
+ 0000           _CD::
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile C:\Ward-Beck\Products\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\working\gennum.c
+ 0001                   .dbsym e CD _CD c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ward-Beck\Products\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\working\gennum.c
+ 0000                   .dbfunc e READ_GS1559_STATUS _READ_GS1559_STATUS fV
+                        .even
+ 0000           _READ_GS1559_STATUS::
+ 0000                   .dbline -1
+ 0000                   .dbline 94
+ 0000           ; #include "common.h"
+ 0000           ; #include "Dashboard1.h"
+ 0000           ; 
+ 0000           ; unsigned char lock59, sd_hd, rc_byp, smpte, dvb_asi, psmpte;
+ 0000           ; //unsigned int gs1531_video_standard;
+ 0000           ; //unsigned char gs1559_video_standard;
+ 0000           ; //unsigned char gs1559_interlace_progressive;
+ 0000           ; unsigned char gs1559_locked;
+ 0000           ; unsigned char CD = NO;
+ 0000           ;  
+ 0000           ; void READ_GS1560_STATUS(void);
+ 0000           ; void PROCESS_SDI_LOCK_STATUS(void);
+ 0000           ; void PROCESS_HD_SD_CONTROL(void);
+ 0000           ; void READ_GS1559_STATUS(void);
+ 0000           ; void PROCESS_SDI_LOCK_STATUS(void);
+ 0000           ; void PROCESS_HD_SD_CONTROL(void);
+ 0000           ; void GS1531_WRITE(unsigned int address, unsigned int data);
+ 0000           ; void GS1559_WRITE(unsigned int address, unsigned int data);
+ 0000           ; unsigned char GS1559_READ(unsigned int address);
+ 0000           ; unsigned char GS1531_READ(unsigned int address);
+ 0000           ; void GS1531_READ_REGISTER(void);
+ 0000           ; void GS1559_READ_REGISTER(void);
+ 0000           ; void GS1559_WRITE_REGISTER(void);
+ 0000           ; 
+ 0000           ; #ifdef GS1560
+ 0000           ; /******************************************************************/
+ 0000           ; void READ_GS1560_STATUS(void)
+ 0000           ; {
+ 0000           ;  rc_byp = RC_BYP_mask & PINE;         
+ 0000           ;  lock60 = lock60_mask & PIND;         
+ 0000           ;  smpte =  SMPTE_mask & PING;          
+ 0000           ;  sd_hd =  SD_HD_mask & PIND;          
+ 0000           ; }
+ 0000           ; /******************************************************************/
+ 0000           ; void PROCESS_SDI_LOCK_STATUS(void)
+ 0000           ; {
+ 0000           ;  if ((rc_byp != 0) && (lock60 != 0) && (smpte != 0)){
+ 0000           ;       //PORTA |= LED_Y_mask;   //the signal is valid yellow is on
+ 0000           ;       //PORTA &= ~LED_R_mask;  //red is off
+ 0000           ;       //ERROR_LED_OFF;
+ 0000           ;       CD = 1;
+ 0000           ;       //SD_LED_ON;
+ 0000           ;       if (sd_hd != 0){
+ 0000           ;               //HD_LED_OFF;
+ 0000           ;               //sdi_format = SD_FORMAT;
+ 0000           ;               setSDIstatus(SD_FORMAT);
+ 0000           ;               }
+ 0000           ;       else{
+ 0000           ;               //HD_LED_ON;
+ 0000           ;               //sdi_format = HD_FORMAT;
+ 0000           ;               setSDIstatus(HD_FORMAT);
+ 0000           ;               }
+ 0000           ;       }                                                 
+ 0000           ;  else{
+ 0000           ;       //PORTA |= LED_R_mask;   //the signal is not valid red is on
+ 0000           ;       //PORTA &= ~LED_Y_mask;  //yellow is off
+ 0000           ;       //ERROR_LED_ON;
+ 0000           ;       //SD_LED_OFF;
+ 0000           ;       //HD_LED_OFF;
+ 0000           ;       CD = 0;
+ 0000           ;       //sdi_format = NO_LOCK;
+ 0000           ;       setSDIstatus(NO_LOCK);
+ 0000           ;       }        
+ 0000           ; }
+ 0000           ; /******************************************************************/
+ 0000           ; void PROCESS_HD_SD_CONTROL(void)
+ 0000           ; {
+ 0000           ;  //Is it SD(1) or HD(0) from GS1559    
+ 0000           ;  if (sd_hd != HD){
+ 0000           ;       PORTC |= BIT0;                                  //SET ALTERA15 TO SELECT SD
+ 0000           ;       PORTG &= ~BIT20_10_mask;                //10 bit mode
+ 0000           ;       }
+ 0000           ;  else{
+ 0000           ;       PORTC &= ~BIT0;                                 //CLEAR ALTERA15 TO SELECT HD
+ 0000           ;       PORTG |= BIT20_10_mask;         //20 bit mode
+ 0000           ;       }       
+ 0000           ; }
+ 0000           ; /******************************************************************/
+ 0000           ; #endif
+ 0000           ; 
+ 0000           ; #ifdef GS1559
+ 0000           ; /******************************************************************
+ 0000           ; void READ_GS1559_STATUS(void)
+ 0000           ; {
+ 0000           ;  //rc_byp = (PINC & BIT3) >> 3;               
+ 0000           ;  //lock59 = PINC & BIT0;              
+ 0000           ;  //smpte =  (PINC & BIT4) >> 4;
+ 0000           ;  smpte = (PINB & BIT7) >> 7;
+ 0000           ;  sd_hd =  (PINB & BIT6) >> 1; 
+ 0000           ;  //dvb_asi = (PINC & BIT5) >> 5;
+ 0000           ; }
+ 0000           ; /******************************************************************/
+ 0000           ; void READ_GS1559_STATUS(void)
+ 0000           ; {
+ 0000                   .dbline 98
+ 0000           ;  //rc_byp = (PINC & BIT3) >> 3;               
+ 0000           ;  //lock59 = PINC & BIT0;              
+ 0000           ;  //smpte =  (PINC & BIT4) >> 4;
+ 0000           ;  smpte = (PINB & BIT7) >> 7;
+ 0000 83B1              in R24,0x3
+ 0002 8078              andi R24,128
+ 0004 8695              lsr R24
+ 0006 8695              lsr R24
+ 0008 8695              lsr R24
+ 000A 8695              lsr R24
+ 000C 8695              lsr R24
+ 000E 8695              lsr R24
+ 0010 8695              lsr R24
+ 0012 80930500          sts _smpte,R24
+ 0016                   .dbline -2
+ 0016           L2:
+ 0016                   .dbline 0 ; func end
+ 0016 0895              ret
+ 0018                   .dbend
+ 0018                   .dbfunc e PROCESS_SDI_LOCK_STATUS _PROCESS_SDI_LOCK_STATUS fV
+                        .even
+ 0018           _PROCESS_SDI_LOCK_STATUS::
+ 0018                   .dbline -1
+ 0018                   .dbline 106
+ 0018           ;  //smpte = (ALTERA_BUFFER_in[24] & BIT6) >> 6;
+ 0018           ;  //sd_hd =  (PINC & BIT1) >> 1;
+ 0018           ;  //sd_hd = (ALTERA_BUFFER_in[24] & BIT7) >> 7;
+ 0018           ;  //dvb_asi = (PINC & BIT5) >> 5;
+ 0018           ; }
+ 0018           ; /******************************************************************/
+ 0018           ; void PROCESS_SDI_LOCK_STATUS(void)
+ 0018           ; {
+ 0018                   .dbline 108
+ 0018           ;  //if ((rc_byp != 0) && (lock59 != 0) && (smpte != 0)){
+ 0018           ;  if (smpte != NO_LOCK){
+ 0018 20900500          lds R2,_smpte
+ 001C 2220              tst R2
+ 001E 99F0              breq L4
+ 0020           X0:
+ 0020                   .dbline 108
+ 0020                   .dbline 112
+ 0020           ;       //PORTA |= LED_Y_mask;   //the signal is valid yellow is on
+ 0020           ;       //PORTA &= ~LED_R_mask;  //red is off
+ 0020           ;       //ERROR_LED_OFF;
+ 0020           ;       CD = 1;
+ 0020 81E0              ldi R24,1
+ 0022 80930000          sts _CD,R24
+ 0026                   .dbline 114
+ 0026           ;       //SD_LED_ON;
+ 0026           ;       if (getSDIvideoFlagsSD() == YES){
+ 0026 0E940000          xcall _getSDIvideoFlagsSD
+ 002A 0130              cpi R16,1
+ 002C 21F4              brne L6
+ 002E           X1:
+ 002E                   .dbline 114
+ 002E                   .dbline 117
+ 002E           ;               //HD_LED_OFF;
+ 002E           ;               //sdi_format = SD_FORMAT;
+ 002E           ;               setSDIstatus(SD_FORMAT);
+ 002E 01E0              ldi R16,1
+ 0030 0E940000          xcall _setSDIstatus
+ 0034                   .dbline 118
+ 0034           ;               }
+ 0034 0EC0              xjmp L5
+ 0036           L6:
+ 0036                   .dbline 119
+ 0036           ;       else if (getSDIvideoFlagsHD() == YES){
+ 0036 0E940000          xcall _getSDIvideoFlagsHD
+ 003A 0130              cpi R16,1
+ 003C 51F4              brne L5
+ 003E           X2:
+ 003E                   .dbline 119
+ 003E                   .dbline 122
+ 003E           ;               //HD_LED_ON;
+ 003E           ;               //sdi_format = HD_FORMAT;
+ 003E           ;               setSDIstatus(HD_FORMAT);
+ 003E 02E0              ldi R16,2
+ 0040 0E940000          xcall _setSDIstatus
+ 0044                   .dbline 123
+ 0044           ;               }
+ 0044                   .dbline 129
+ 0044           ; /*    else{
+ 0044           ;           //SD_LED_OFF;
+ 0044           ;               //HD_LED_OFF;
+ 0044           ;               sdi_format = NO_LOCK;
+ 0044           ;               }*/
+ 0044           ;       }                                                 
+ 0044 06C0              xjmp L5
+ 0046           L4:
+ 0046                   .dbline 130
+ 0046           ;  else{
+ 0046                   .dbline 136
+ 0046           ;       //PORTA |= LED_R_mask;   //the signal is not valid red is on
+ 0046           ;       //PORTA &= ~LED_Y_mask;  //yellow is off
+ 0046           ;       //ERROR_LED_ON;
+ 0046           ;       //SD_LED_OFF;
+ 0046           ;       //HD_LED_OFF;
+ 0046           ;       CD = 0;
+ 0046 2224              clr R2
+ 0048 20920000          sts _CD,R2
+ 004C                   .dbline 138
+ 004C           ;       //sdi_format = NO_LOCK;
+ 004C           ;       setSDIstatus(NO_LOCK);
+ 004C 0027              clr R16
+ 004E 0E940000          xcall _setSDIstatus
+ 0052                   .dbline 139
+ 0052           ;       }        
+ 0052           L5:
+ 0052                   .dbline -2
+ 0052           L3:
+ 0052                   .dbline 0 ; func end
+ 0052 0895              ret
+ 0054                   .dbend
+ 0054                   .dbfunc e PROCESS_HD_SD_CONTROL _PROCESS_HD_SD_CONTROL fV
+                        .even
+ 0054           _PROCESS_HD_SD_CONTROL::
+ 0054                   .dbline -1
+ 0054                   .dbline 143
+ 0054           ; }
+ 0054           ; /******************************************************************/
+ 0054           ; void PROCESS_HD_SD_CONTROL(void)
+ 0054           ; {
+ 0054                   .dbline 145
+ 0054           ;  //Is it SD(1) or HD(0) from GS1559    
+ 0054           ;  if (sd_hd != HD){
+ 0054 20900400          lds R2,_sd_hd
+ 0058 2220              tst R2
+ 005A 11F0              breq L11
+ 005C           X3:
+ 005C                   .dbline 145
+ 005C                   .dbline 148
+ 005C           ;       //PORTC |= BIT0;                                        //SET ALTERA15 TO SELECT SD
+ 005C           ;       //PORTG &= ~BIT20_10_mask;                      //10 bit mode
+ 005C           ;       NOP();
+ 005C 0000              nop
+ 005E                   .dbline 149
+ 005E           ;       }
+ 005E 01C0              xjmp L12
+ 0060           L11:
+ 0060                   .dbline 150
+ 0060           ;  else{
+ 0060                   .dbline 153
+ 0060           ;       //PORTC &= ~BIT0;                                       //CLEAR ALTERA15 TO SELECT HD
+ 0060           ;       //PORTG |= BIT20_10_mask;               //20 bit mode
+ 0060           ;       NOP();
+ 0060 0000              nop
+ 0062                   .dbline 154
+ 0062           ;       }       
+ 0062           L12:
+ 0062                   .dbline -2
+ 0062           L10:
+ 0062                   .dbline 0 ; func end
+ 0062 0895              ret
+ 0064                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile C:\Ward-Beck\Products\OPENGE~1\M62XX\M6205\Software\m6205c\atmel\working\gennum.c
+ 0000           _dvb_asi::
+ 0000                   .blkb 1
+ 0001                   .dbsym e dvb_asi _dvb_asi c
+ 0001           _gs1559_locked::
+ 0001                   .blkb 1
+ 0002                   .dbsym e gs1559_locked _gs1559_locked c
+ 0002           _lock59::
+ 0002                   .blkb 1
+ 0003                   .dbsym e lock59 _lock59 c
+ 0003           _psmpte::
+ 0003                   .blkb 1
+ 0004                   .dbsym e psmpte _psmpte c
+ 0004           _sd_hd::
+ 0004                   .blkb 1
+ 0005                   .dbsym e sd_hd _sd_hd c
+ 0005           _smpte::
+ 0005                   .blkb 1
+ 0006                   .dbsym e smpte _smpte c
+ 0006           _rc_byp::
+ 0006                   .blkb 1
+ 0007                   .dbsym e rc_byp _rc_byp c
+ 0007           ; }
+ 0007           ; /*******************************************************************
+ 0007           ; void GS1559_WRITE(unsigned int address, unsigned int data_out)
+ 0007           ; {
+ 0007           ;  unsigned char i;
+ 0007           ;  
+ 0007           ;  GS1559_CLOCK_LOW;                                // have clock low
+ 0007           ;  
+ 0007           ;  for (i=0;i<16;i++){                            
+ 0007           ;        if ((address & BIT15) == 0)
+ 0007           ;               GS1559_DATA_WRITE_LOW;          // send 0 for data
+ 0007           ;      else
+ 0007           ;               GS1559_DATA_WRITE_HIGH;         // send 1 for data
+ 0007           ;   
+ 0007           ;        address = address << 1;                // left shift 1 place
+ 0007           ; 
+ 0007           ;        GS1559_CLOCK_HIGH;
+ 0007           ;        GS1559_CLOCK_LOW;
+ 0007           ;        }
+ 0007           ;   
+ 0007           ;   for (i=0;i<16;i++){                                   
+ 0007           ;        if ((data_out & BIT15) == 0)
+ 0007           ;               GS1559_DATA_WRITE_LOW;          // send 0 for data
+ 0007           ;      else
+ 0007           ;               GS1559_DATA_WRITE_HIGH;         // send 1 for data
+ 0007           ;   
+ 0007           ;        data_out = data_out << 1;              // left shift 1 place
+ 0007           ; 
+ 0007           ;        GS1559_CLOCK_HIGH;
+ 0007           ;        GS1559_CLOCK_LOW;
+ 0007           ;        }
+ 0007           ; }      
+ 0007           ; /*****************************************************************
+ 0007           ; unsigned char GS1559_READ(unsigned int address)
+ 0007           ; {
+ 0007           ;  unsigned char i,data_in;
+ 0007           ; 
+ 0007           ;  data_in = 0;                          // reset the data register
+ 0007           ;  
+ 0007           ;  address |= BIT15;                     // read bit = 1
+ 0007           ; 
+ 0007           ;  GS1559_CLOCK_LOW;                                // have clock low
+ 0007           ;  
+ 0007           ;  for (i=0;i<16;i++){                            
+ 0007           ;        if ((address & BIT15) == 0)
+ 0007           ;               GS1559_DATA_WRITE_LOW;          // send 0 for data
+ 0007           ;      else
+ 0007           ;               GS1559_DATA_WRITE_HIGH;         // send 1 for data
+ 0007           ;   
+ 0007           ;        address = address << 1;                // left shift 1 place
+ 0007           ; 
+ 0007           ;        GS1559_CLOCK_HIGH;
+ 0007           ;        GS1559_CLOCK_LOW;
+ 0007           ;        }
+ 0007           ; 
+ 0007           ;  for (i=0;i<16;i++){
+ 0007           ;        GS1559_CLOCK_HIGH;             // CLOCK HIGH
+ 0007           ;        
+ 0007           ;        data_in = data_in << 1;         // left shift 1 place
+ 0007           ;   
+ 0007           ;        if ((GS1559_DATA_READ) == 0) 
+ 0007           ;               data_in &= ~BIT0;                // read 0 for data
+ 0007           ;        else
+ 0007           ;                data_in |= BIT0;                // read 1 for data
+ 0007           ;        
+ 0007           ;        GS1559_CLOCK_LOW;                      // CLOCK LOW
+ 0007           ;   
+ 0007           ;        }
+ 0007           ;        
+ 0007           ;  return data_in;
+ 0007           ; }
+ 0007           ; /******************************************************************
+ 0007           ; void GS1559_READ_REGISTER(void)
+ 0007           ; {
+ 0007           ;  unsigned int temp;
+ 0007           ;  
+ 0007           ;  GS1559_CS_LOW;
+ 0007           ;  
+ 0007           ;  temp = GS1559_READ(1);
+ 0007           ;  
+ 0007           ;  GS1559_CS_HIGH;
+ 0007           ;  
+ 0007           ;  GS1559_CS_LOW;
+ 0007           ;  
+ 0007           ;  temp = GS1559_READ(4);
+ 0007           ;  gs1559_video_standard = (temp & (BIT14|BIT13|BIT12|BIT11|BIT10)) >> 10;
+ 0007           ;  gs1559_interlace_progressive = (temp & BIT9) >> 9;
+ 0007           ;  gs1559_locked = (temp & BIT8) >> 8;
+ 0007           ;  
+ 0007           ;  GS1559_CS_HIGH;
+ 0007           ;   
+ 0007           ; }
+ 0007           ; /******************************************************************
+ 0007           ; void GS1559_WRITE_REGISTER(void)
+ 0007           ; {
+ 0007           ;  GS1559_CS_LOW;
+ 0007           ;  
+ 0007           ;  GS1559_WRITE(0x001A, 0x0000);
+ 0007           ;  
+ 0007           ;  GS1559_CS_HIGH;
+ 0007           ;  
+ 0007           ; }
+ 0007           ; /******************************************************************/
+ 0007           ; #endif
+ 0007           ; #ifdef GS1531
+ 0007           ; /*******************************************************************
+ 0007           ; void GS1531_WRITE(unsigned int address, unsigned int data_out)
+ 0007           ; {
+ 0007           ;  unsigned char i;
+ 0007           ;  
+ 0007           ;  GS1531_CLOCK_LOW;                                // have clock low
+ 0007           ;  
+ 0007           ;  for (i=0;i<16;i++){                            
+ 0007           ;        if ((address & BIT15) == 0)
+ 0007           ;               GS1531_DATA_WRITE_LOW;          // send 0 for data
+ 0007           ;      else
+ 0007           ;               GS1531_DATA_WRITE_HIGH;         // send 1 for data
+ 0007           ;   
+ 0007           ;        address = address << 1;                // left shift 1 place
+ 0007           ; 
+ 0007           ;        GS1531_CLOCK_HIGH;
+ 0007           ;        GS1531_CLOCK_LOW;
+ 0007           ;        }
+ 0007           ;   
+ 0007           ;   for (i=0;i<16;i++){                                   
+ 0007           ;        if ((data_out & BIT15) == 0)
+ 0007           ;               GS1531_DATA_WRITE_LOW;          // send 0 for data
+ 0007           ;      else
+ 0007           ;               GS1531_DATA_WRITE_HIGH;         // send 1 for data
+ 0007           ;   
+ 0007           ;        data_out = data_out << 1;              // left shift 1 place
+ 0007           ; 
+ 0007           ;        GS1531_CLOCK_HIGH;
+ 0007           ;        GS1531_CLOCK_LOW;
+ 0007           ;        }
+ 0007           ; }      
+ 0007           ; /*****************************************************************
+ 0007           ; unsigned char GS1531_READ(unsigned int address)
+ 0007           ; {
+ 0007           ;  unsigned char i,data_in;
+ 0007           ; 
+ 0007           ;  data_in = 0;                          // reset the data register
+ 0007           ;  
+ 0007           ;  address |= BIT15;                     // read bit = 1
+ 0007           ;  
+ 0007           ;  GS1531_CLOCK_LOW;                                // have clock low
+ 0007           ;  
+ 0007           ;  for (i=0;i<16;i++){                            
+ 0007           ;        if ((address & BIT15) == 0)
+ 0007           ;               GS1531_DATA_WRITE_LOW;          // send 0 for data
+ 0007           ;      else
+ 0007           ;               GS1531_DATA_WRITE_HIGH;         // send 1 for data
+ 0007           ;   
+ 0007           ;        address = address << 1;                // left shift 1 place
+ 0007           ; 
+ 0007           ;        GS1531_CLOCK_HIGH;
+ 0007           ;        GS1531_CLOCK_LOW;
+ 0007           ;        }
+ 0007           ; 
+ 0007           ;  for (i=0;i<16;i++){
+ 0007           ;        GS1531_CLOCK_HIGH;             // CLOCK HIGH
+ 0007           ;        
+ 0007           ;        data_in = data_in << 1;         // left shift 1 place
+ 0007           ;   
+ 0007           ;        if ((GS1531_DATA_READ) == 0) 
+ 0007           ;               data_in &= ~BIT0;                // read 0 for data
+ 0007           ;        else
+ 0007           ;                data_in |= BIT0;                // read 1 for data
+ 0007           ;        
+ 0007           ;        GS1531_CLOCK_LOW;                      // CLOCK LOW
+ 0007           ;   
+ 0007           ;        }
+ 0007           ;        
+ 0007           ;  return data_in;
+ 0007           ; }
+ 0007           ; 
+ 0007           ; /******************************************************************
+ 0007           ; void GS1531_READ_REGISTER(void)
+ 0007           ; {
+ 0007           ;  GS1531_CS_LOW;
+ 0007           ;  
+ 0007           ;  gs1531_video_standard = (GS1531_READ(4) & (BIT14|BIT13|BIT12|BIT11|BIT10)) >> 10;
+ 0007           ;  
+ 0007           ;  GS1531_CS_HIGH;
+ 0007           ; }
+ 0007           ; */
+ 0007           ; #endif
+ 0007           ;  

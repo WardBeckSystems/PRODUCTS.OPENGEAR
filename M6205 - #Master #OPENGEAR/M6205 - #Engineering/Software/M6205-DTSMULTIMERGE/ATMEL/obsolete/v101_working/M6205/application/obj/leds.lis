@@ -1,0 +1,478 @@
+                        .module leds.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053Gmm\ATMEL\M6205\application\leds.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053Gmm\ATMEL\M6205\application\leds.c
+ 0000           _ledReg1:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile C:\Ali\Projects\M62053Gmm\ATMEL\M6205\application\leds.c
+ 0001                   .dbsym s ledReg1 _ledReg1 c
+ 0001           _ledReg2:
+ 0001                   .blkb 1
+                        .area idata
+ 0001 00                .byte 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\M62053Gmm\ATMEL\M6205\application\leds.c
+ 0002                   .dbsym s ledReg2 _ledReg2 c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053Gmm\ATMEL\M6205\application\leds.c
+ 0000                   .dbfunc s setLedReg _setLedReg fV
+ 0000           ;        bitmask -> R10
+ 0000           ;        bitmask -> R10
+ 0000           ;         turnOn -> R12
+ 0000           ;          index -> R20
+                        .even
+ 0000           _setLedReg:
+ 0000 0E940000          xcall push_xgset303C
+ 0004 C22E              mov R12,R18
+ 0006 402F              mov R20,R16
+ 0008                   .dbline -1
+ 0008                   .dbline 46
+ 0008           ; /*******************************************************************************
+ 0008           ;  * FILENAME:
+ 0008           ;  *    leds.c
+ 0008           ;  *
+ 0008           ;  * PROJECT:
+ 0008           ;  *    M6205
+ 0008           ;  *
+ 0008           ;  * FILE DESCRIPTION:
+ 0008           ;  *    LED interface for M6205 v3.0.
+ 0008           ;  *    LEDs are controlled through the fpga registers 0x0e and 0x0f.
+ 0008           ;  *
+ 0008           ;  * REVISION HISTORY:
+ 0008           ;  *    Glenn Greig (23 August 2010)
+ 0008           ;  *       Created.
+ 0008           ;  ******************************************************************************/
+ 0008           ; 
+ 0008           ; #include "leds.h"
+ 0008           ; #include "altspi.h"
+ 0008           ; #include "bits.h"
+ 0008           ; 
+ 0008           ; static uint8 ledReg1 = 0;
+ 0008           ; static uint8 ledReg2 = 0;
+ 0008           ; 
+ 0008           ; // these define the bit position of each LED register
+ 0008           ; #define SDI_LED_HD   0
+ 0008           ; #define SDI_LED_SD   1
+ 0008           ; #define SDI_LED_ERR  2
+ 0008           ; #define SDI_LED_3G  10
+ 0008           ; 
+ 0008           ; #define AUDIO1_LED   3
+ 0008           ; #define AES1_LED     7
+ 0008           ; #define META_LED     9
+ 0008           ; 
+ 0008           ; #define REG2_START   8
+ 0008           ; #define LED_COUNT   12 
+ 0008           ; 
+ 0008           ; // these define the number of audio, AES, or spare leds
+ 0008           ; #define NUM_AUDIO_LEDS  4
+ 0008           ; #define NUM_AES_LEDS    2
+ 0008           ; #define NUM_SPARE_LEDS  2
+ 0008           ;  
+ 0008           ; /**
+ 0008           ;  *  turn the specified led register on or off
+ 0008           ;  */
+ 0008           ; static void setLedReg(uint8 index, boolean turnOn)
+ 0008           ; {
+ 0008                   .dbline 47
+ 0008           ;    if (index < REG2_START)
+ 0008 4830              cpi R20,8
+ 000A A8F4              brsh L2
+ 000C           X0:
+ 000C                   .dbline 48
+ 000C           ;    {
+ 000C                   .dbline 49
+ 000C           ;       uint8 bitmask = 1 << index;
+ 000C 01E0              ldi R16,1
+ 000E 142F              mov R17,R20
+ 0010 0E940000          xcall lsl8
+ 0014 A02E              mov R10,R16
+ 0016                   .dbline 50
+ 0016           ;       if (turnOn)
+ 0016 CC20              tst R12
+ 0018 41F0              breq L4
+ 001A           X1:
+ 001A                   .dbline 51
+ 001A           ;          ledReg1 &= ~bitmask;
+ 001A 2A2C              mov R2,R10
+ 001C 2094              com R2
+ 001E 30900000          lds R3,_ledReg1
+ 0022 3220              and R3,R2
+ 0024 30920000          sts _ledReg1,R3
+ 0028 1DC0              xjmp L3
+ 002A           L4:
+ 002A                   .dbline 53
+ 002A           ;       else
+ 002A           ;          ledReg1 |= bitmask;
+ 002A 20900000          lds R2,_ledReg1
+ 002E 2A28              or R2,R10
+ 0030 20920000          sts _ledReg1,R2
+ 0034                   .dbline 54
+ 0034           ;    }
+ 0034 17C0              xjmp L3
+ 0036           L2:
+ 0036                   .dbline 55
+ 0036           ;    else if (index < LED_COUNT)
+ 0036 4C30              cpi R20,12
+ 0038 A8F4              brsh L6
+ 003A           X2:
+ 003A                   .dbline 56
+ 003A           ;    {
+ 003A                   .dbline 57
+ 003A           ;       uint8 bitmask = 1 << (index - REG2_START);
+ 003A 142F              mov R17,R20
+ 003C 1850              subi R17,8
+ 003E 01E0              ldi R16,1
+ 0040 0E940000          xcall lsl8
+ 0044 A02E              mov R10,R16
+ 0046                   .dbline 58
+ 0046           ;       if (turnOn)
+ 0046 CC20              tst R12
+ 0048 41F0              breq L8
+ 004A           X3:
+ 004A                   .dbline 59
+ 004A           ;          ledReg2 &= ~bitmask;
+ 004A 2A2C              mov R2,R10
+ 004C 2094              com R2
+ 004E 30900100          lds R3,_ledReg2
+ 0052 3220              and R3,R2
+ 0054 30920100          sts _ledReg2,R3
+ 0058 05C0              xjmp L9
+ 005A           L8:
+ 005A                   .dbline 61
+ 005A           ;       else
+ 005A           ;          ledReg2 |= bitmask;
+ 005A 20900100          lds R2,_ledReg2
+ 005E 2A28              or R2,R10
+ 0060 20920100          sts _ledReg2,R2
+ 0064           L9:
+ 0064                   .dbline 62
+ 0064           ;    }
+ 0064           L6:
+ 0064           L3:
+ 0064                   .dbline -2
+ 0064           L1:
+ 0064                   .dbline 0 ; func end
+ 0064 0C940000          xjmp pop_xgset303C
+ 0068                   .dbsym r bitmask 10 c
+ 0068                   .dbsym r bitmask 10 c
+ 0068                   .dbsym r turnOn 12 c
+ 0068                   .dbsym r index 20 c
+ 0068                   .dbend
+ 0068                   .dbfunc e initLeds _initLeds fV
+                        .even
+ 0068           _initLeds::
+ 0068                   .dbline -1
+ 0068                   .dbline 67
+ 0068           ; }  
+ 0068           ;  
+ 0068           ; /** initialize the led register  */ 
+ 0068           ; void initLeds(void)
+ 0068           ; {
+ 0068                   .dbline 70
+ 0068           ; //   ledReg1 = alteraRead(ALTERA_REG_LED_1);
+ 0068           ; //   ledReg2 = alteraRead(ALTERA_REG_LED_2);
+ 0068           ;    setAllLeds(0);
+ 0068 0027              clr R16
+ 006A 01D0              xcall _setAllLeds
+ 006C                   .dbline -2
+ 006C           L10:
+ 006C                   .dbline 0 ; func end
+ 006C 0895              ret
+ 006E                   .dbend
+ 006E                   .dbfunc e setAllLeds _setAllLeds fV
+ 006E           ;         turnOn -> R16
+                        .even
+ 006E           _setAllLeds::
+ 006E                   .dbline -1
+ 006E                   .dbline 75
+ 006E           ; }
+ 006E           ; 
+ 006E           ; /** turn all the leds off or on */ 
+ 006E           ; void setAllLeds(boolean turnOn)
+ 006E           ; {
+ 006E                   .dbline 76
+ 006E           ;    if (turnOn)
+ 006E 0023              tst R16
+ 0070 31F0              breq L12
+ 0072           X4:
+ 0072                   .dbline 77
+ 0072           ;    {
+ 0072                   .dbline 78
+ 0072           ;       ledReg1 = 0x00;
+ 0072 2224              clr R2
+ 0074 20920000          sts _ledReg1,R2
+ 0078                   .dbline 79
+ 0078           ;       ledReg2 = 0x00;
+ 0078 20920100          sts _ledReg2,R2
+ 007C                   .dbline 80
+ 007C           ;    }
+ 007C 06C0              xjmp L13
+ 007E           L12:
+ 007E                   .dbline 82
+ 007E           ;    else
+ 007E           ;    {
+ 007E                   .dbline 83
+ 007E           ;       ledReg1 = 0xff;
+ 007E 8FEF              ldi R24,255
+ 0080 80930000          sts _ledReg1,R24
+ 0084                   .dbline 84
+ 0084           ;       ledReg2 = 0x0f;
+ 0084 8FE0              ldi R24,15
+ 0086 80930100          sts _ledReg2,R24
+ 008A                   .dbline 85
+ 008A           ;    }
+ 008A           L13:
+ 008A                   .dbline -2
+ 008A           L11:
+ 008A                   .dbline 0 ; func end
+ 008A 0895              ret
+ 008C                   .dbsym r turnOn 16 c
+ 008C                   .dbend
+ 008C                   .dbfunc e setSDLed _setSDLed fV
+ 008C           ;         turnOn -> R10
+                        .even
+ 008C           _setSDLed::
+ 008C AA92              st -y,R10
+ 008E A02E              mov R10,R16
+ 0090                   .dbline -1
+ 0090                   .dbline 90
+ 0090           ; }
+ 0090           ; 
+ 0090           ; /** turn the SD led on or off */ 
+ 0090           ; void setSDLed(boolean turnOn)
+ 0090           ; {
+ 0090                   .dbline 91
+ 0090           ;    setLedReg(SDI_LED_SD, turnOn);
+ 0090 2A2D              mov R18,R10
+ 0092 01E0              ldi R16,1
+ 0094 B5DF              xcall _setLedReg
+ 0096                   .dbline -2
+ 0096           L14:
+ 0096                   .dbline 0 ; func end
+ 0096 A990              ld R10,y+
+ 0098 0895              ret
+ 009A                   .dbsym r turnOn 10 c
+ 009A                   .dbend
+ 009A                   .dbfunc e setHDLed _setHDLed fV
+ 009A           ;         turnOn -> R10
+                        .even
+ 009A           _setHDLed::
+ 009A AA92              st -y,R10
+ 009C A02E              mov R10,R16
+ 009E                   .dbline -1
+ 009E                   .dbline 96
+ 009E           ; }
+ 009E           ; 
+ 009E           ; /** turn the HD led on or off */ 
+ 009E           ; void setHDLed(boolean turnOn)
+ 009E           ; {
+ 009E                   .dbline 97
+ 009E           ;    setLedReg(SDI_LED_HD, turnOn);
+ 009E 2A2D              mov R18,R10
+ 00A0 0027              clr R16
+ 00A2 AEDF              xcall _setLedReg
+ 00A4                   .dbline -2
+ 00A4           L15:
+ 00A4                   .dbline 0 ; func end
+ 00A4 A990              ld R10,y+
+ 00A6 0895              ret
+ 00A8                   .dbsym r turnOn 10 c
+ 00A8                   .dbend
+ 00A8                   .dbfunc e set3GLed _set3GLed fV
+ 00A8           ;         turnOn -> R10
+                        .even
+ 00A8           _set3GLed::
+ 00A8 AA92              st -y,R10
+ 00AA A02E              mov R10,R16
+ 00AC                   .dbline -1
+ 00AC                   .dbline 102
+ 00AC           ; }
+ 00AC           ; 
+ 00AC           ; /** turn the 3G led on or off */ 
+ 00AC           ; void set3GLed(boolean turnOn)
+ 00AC           ; {
+ 00AC                   .dbline 103
+ 00AC           ;    setLedReg(SDI_LED_3G, turnOn);
+ 00AC 2A2D              mov R18,R10
+ 00AE 0AE0              ldi R16,10
+ 00B0 A7DF              xcall _setLedReg
+ 00B2                   .dbline -2
+ 00B2           L16:
+ 00B2                   .dbline 0 ; func end
+ 00B2 A990              ld R10,y+
+ 00B4 0895              ret
+ 00B6                   .dbsym r turnOn 10 c
+ 00B6                   .dbend
+ 00B6                   .dbfunc e setErrLed _setErrLed fV
+ 00B6           ;         turnOn -> R10
+                        .even
+ 00B6           _setErrLed::
+ 00B6 AA92              st -y,R10
+ 00B8 A02E              mov R10,R16
+ 00BA                   .dbline -1
+ 00BA                   .dbline 108
+ 00BA           ; }
+ 00BA           ; 
+ 00BA           ; /** turn the ERR led on or off */ 
+ 00BA           ; void setErrLed(boolean turnOn)
+ 00BA           ; {
+ 00BA                   .dbline 109
+ 00BA           ;    setLedReg(SDI_LED_ERR, turnOn);
+ 00BA 2A2D              mov R18,R10
+ 00BC 02E0              ldi R16,2
+ 00BE A0DF              xcall _setLedReg
+ 00C0                   .dbline -2
+ 00C0           L17:
+ 00C0                   .dbline 0 ; func end
+ 00C0 A990              ld R10,y+
+ 00C2 0895              ret
+ 00C4                   .dbsym r turnOn 10 c
+ 00C4                   .dbend
+ 00C4                   .dbfunc e setVidLed _setVidLed fV
+ 00C4           ;    vidStandard -> R0
+                        .even
+ 00C4           _setVidLed::
+ 00C4                   .dbline -1
+ 00C4                   .dbline 114
+ 00C4           ; }
+ 00C4           ; 
+ 00C4           ; /** set the SD, HD and ERR leds to indicate video standard */ 
+ 00C4           ; void setVidLed(uint8 vidStandard)
+ 00C4           ; {
+ 00C4                   .dbline -2
+ 00C4           L18:
+ 00C4                   .dbline 0 ; func end
+ 00C4 0895              ret
+ 00C6                   .dbsym l vidStandard 0 c
+ 00C6                   .dbend
+ 00C6                   .dbfunc e setAudioLed _setAudioLed fV
+ 00C6           ;         turnOn -> R10
+ 00C6           ;        channel -> R20
+                        .even
+ 00C6           _setAudioLed::
+ 00C6 AA92              st -y,R10
+ 00C8 4A93              st -y,R20
+ 00CA A22E              mov R10,R18
+ 00CC 402F              mov R20,R16
+ 00CE                   .dbline -1
+ 00CE                   .dbline 119
+ 00CE           ; }
+ 00CE           ;  
+ 00CE           ; /** turn the specified audio led on or off */ 
+ 00CE           ; void setAudioLed(uint8 channel, boolean turnOn)
+ 00CE           ; {
+ 00CE                   .dbline 120
+ 00CE           ;    if (channel < NUM_AUDIO_LEDS)
+ 00CE 4430              cpi R20,4
+ 00D0 20F4              brsh L20
+ 00D2           X5:
+ 00D2                   .dbline 121
+ 00D2           ;       setLedReg(AUDIO1_LED + channel, turnOn);
+ 00D2 2A2D              mov R18,R10
+ 00D4 042F              mov R16,R20
+ 00D6 0D5F              subi R16,253    ; addi 3
+ 00D8 93DF              xcall _setLedReg
+ 00DA           L20:
+ 00DA                   .dbline -2
+ 00DA           L19:
+ 00DA                   .dbline 0 ; func end
+ 00DA 4991              ld R20,y+
+ 00DC A990              ld R10,y+
+ 00DE 0895              ret
+ 00E0                   .dbsym r turnOn 10 c
+ 00E0                   .dbsym r channel 20 c
+ 00E0                   .dbend
+ 00E0                   .dbfunc e setAesLed _setAesLed fV
+ 00E0           ;         turnOn -> R10
+ 00E0           ;        channel -> R20
+                        .even
+ 00E0           _setAesLed::
+ 00E0 AA92              st -y,R10
+ 00E2 4A93              st -y,R20
+ 00E4 A22E              mov R10,R18
+ 00E6 402F              mov R20,R16
+ 00E8                   .dbline -1
+ 00E8                   .dbline 126
+ 00E8           ; }
+ 00E8           ; 
+ 00E8           ; /** turn the specified aes led on or off */ 
+ 00E8           ; void setAesLed(uint8 channel, boolean turnOn)
+ 00E8           ; {
+ 00E8                   .dbline 127
+ 00E8           ;    if (channel < NUM_AES_LEDS)
+ 00E8 4230              cpi R20,2
+ 00EA 20F4              brsh L23
+ 00EC           X6:
+ 00EC                   .dbline 128
+ 00EC           ;       setLedReg(AES1_LED + channel, turnOn);
+ 00EC 2A2D              mov R18,R10
+ 00EE 042F              mov R16,R20
+ 00F0 095F              subi R16,249    ; addi 7
+ 00F2 86DF              xcall _setLedReg
+ 00F4           L23:
+ 00F4                   .dbline -2
+ 00F4           L22:
+ 00F4                   .dbline 0 ; func end
+ 00F4 4991              ld R20,y+
+ 00F6 A990              ld R10,y+
+ 00F8 0895              ret
+ 00FA                   .dbsym r turnOn 10 c
+ 00FA                   .dbsym r channel 20 c
+ 00FA                   .dbend
+ 00FA                   .dbfunc e setMetaLed _setMetaLed fV
+ 00FA           ;         turnOn -> R10
+                        .even
+ 00FA           _setMetaLed::
+ 00FA AA92              st -y,R10
+ 00FC A02E              mov R10,R16
+ 00FE                   .dbline -1
+ 00FE                   .dbline 133
+ 00FE           ; }
+ 00FE           ; 
+ 00FE           ; /** turn the metadata led on or off */ 
+ 00FE           ; void setMetaLed(boolean turnOn)
+ 00FE           ; {
+ 00FE                   .dbline 134
+ 00FE           ;    setLedReg(META_LED, turnOn);
+ 00FE 2A2D              mov R18,R10
+ 0100 09E0              ldi R16,9
+ 0102 7EDF              xcall _setLedReg
+ 0104                   .dbline -2
+ 0104           L25:
+ 0104                   .dbline 0 ; func end
+ 0104 A990              ld R10,y+
+ 0106 0895              ret
+ 0108                   .dbsym r turnOn 10 c
+ 0108                   .dbend
+ 0108                   .dbfunc e writeLedReg _writeLedReg fV
+                        .even
+ 0108           _writeLedReg::
+ 0108                   .dbline -1
+ 0108                   .dbline 139
+ 0108           ; }
+ 0108           ; 
+ 0108           ; /** write the LED settings to the fpga */ 
+ 0108           ; void writeLedReg(void)
+ 0108           ; {
+ 0108                   .dbline 140
+ 0108           ;    alteraWrite(ALTERA_REG_LED_1, ledReg1);
+ 0108 20910000          lds R18,_ledReg1
+ 010C 0FE0              ldi R16,15
+ 010E 0E940000          xcall _alteraWrite
+ 0112                   .dbline 141
+ 0112           ;    alteraWrite(ALTERA_REG_LED_2, ledReg2);
+ 0112 20910100          lds R18,_ledReg2
+ 0116 0EE0              ldi R16,14
+ 0118 0E940000          xcall _alteraWrite
+ 011C                   .dbline -2
+ 011C           L26:
+ 011C                   .dbline 0 ; func end
+ 011C 0895              ret
+ 011E                   .dbend
+ 011E           ; }
+ 011E           ; 
+ 011E           ; 
