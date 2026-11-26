@@ -1,0 +1,769 @@
+                        .module ztcOgpMsgHandler.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\ztcOgpMsgHandler.c
+ 0000                   .dbfunc e rxParamReport _rxParamReport fV
+ 0000           ;           size -> R10
+ 0000           ;            oid -> R12,R13
+ 0000           ;      doorState -> R20,R21
+ 0000           ;           data -> R22,R23
+ 0000           ;            len -> y+10
+ 0000           ;            msg -> y+8
+ 0000           ;           dest -> R20
+ 0000           ;         source -> R10
+                        .even
+ 0000           _rxParamReport::
+ 0000 0E940000          xcall push_xgsetF03C
+ 0004 422F              mov R20,R18
+ 0006 A02E              mov R10,R16
+ 0008 6C85              ldd R22,y+12
+ 000A 7D85              ldd R23,y+13
+ 000C                   .dbline -1
+ 000C                   .dbline 61
+ 000C           ; // Filename: ztcOgpMsgHandler.c
+ 000C           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 000C           ; //                                                                          
+ 000C           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 000C           ; //                                                                          
+ 000C           ; // This file is distributed under the terms of the License Agreement made   
+ 000C           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 000C           ; // this file by you constitutes your agreement to be bound by the License.  
+ 000C           ; // If you do not intend to be bound by the License, then you must immediately
+ 000C           ; // cease to use this file and delete all copies of it from your system and/or
+ 000C           ; // equipment. In the event of any conflict or inconsistency between the      
+ 000C           ; // License and the statements made herein, the provisions of the License shall
+ 000C           ; // govern.                                                                  
+ 000C           ; //                                                                          
+ 000C           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 000C           ; // and may be reproduced by you solely for design, simulation, implementation
+ 000C           ; // and creation of design files limited to openGear devices or technologies. 
+ 000C           ; // Any unauthorized use, including use with non-openGear devices or          
+ 000C           ; // technologies is expressly prohibited and immediately terminates your     
+ 000C           ; // license. You are prohibited from reverse engineering this file and from  
+ 000C           ; // modifying it in any way without the express prior written consent of     
+ 000C           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 000C           ; // you of this file must acknowledge in writing that it is the property of  
+ 000C           ; // Ross Video Ltd and used under license.                                   
+ 000C           ; //                                                                          
+ 000C           ; // This file is provided without any express or implied warranties, including,
+ 000C           ; // but not limited to, the implied warranties of merchantability and fitness
+ 000C           ; // for a particular purpose. It is not intended for use in life support     
+ 000C           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 000C           ; // prohibited.                                                              
+ 000C           ; //                                                                          
+ 000C           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 000C           ; // of, or the results of the use of, the software and documentation in terms 
+ 000C           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 000C           ; // rely on the software, documentation and results solely at your own risk. 
+ 000C           ; //                                                                          
+ 000C           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 000C           ; //                                                                          
+ 000C           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:42 $                            
+ 000C           ; //                                                                          
+ 000C           ; // Description:
+ 000C           ; //      Handles OGP__PARAM_REPORT
+ 000C           ; 
+ 000C           ; 
+ 000C           ; #include <stdio.h>
+ 000C           ; #include <string.h>
+ 000C           ; 
+ 000C           ; #include "common/binio.h"
+ 000C           ; #include "common/checkarg.h"
+ 000C           ; #include "common/ogpdef.h"
+ 000C           ; #include "params/oids.h"
+ 000C           ; #include "framework/cansetup.h"
+ 000C           ; #include "testparams.h"
+ 000C           ; 
+ 000C           ; 
+ 000C           ; /**
+ 000C           ;  *  handle the OGP_REPORT_PARAM message
+ 000C           ;  */
+ 000C           ; void rxParamReport(uint8 source, uint8 dest, uint8 msg,
+ 000C           ;                    unsigned int len, unsigned char *data)
+ 000C           ; {
+ 000C                   .dbline 62
+ 000C           ;    flagUnusedArgument(source);
+ 000C 0A2D              mov R16,R10
+ 000E 1127              clr R17
+ 0010 0E940000          xcall _flagUnusedArgument
+ 0014                   .dbline 63
+ 0014           ;    flagUnusedArgument(msg);
+ 0014 0885              ldd R16,y+8
+ 0016 1127              clr R17
+ 0018 0E940000          xcall _flagUnusedArgument
+ 001C                   .dbline 65
+ 001C           ;    
+ 001C           ;    if (dest == OGP_ADDR_BCAST && len >= 5)
+ 001C 4F33              cpi R20,63
+ 001E 09F0              breq X7
+ 0020 37C0              xjmp L2
+ 0022           X7:
+ 0022           X0:
+ 0022 8A85              ldd R24,y+10
+ 0024 9B85              ldd R25,y+11
+ 0026 8530              cpi R24,5
+ 0028 E0E0              ldi R30,0
+ 002A 9E07              cpc R25,R30
+ 002C 08F4              brsh X8
+ 002E 30C0              xjmp L2
+ 0030           X8:
+ 0030           X1:
+ 0030                   .dbline 66
+ 0030           ;    {
+ 0030                   .dbline 67
+ 0030           ;       uint16 oid = readUint(&data[1]);
+ 0030 8B01              movw R16,R22
+ 0032 0F5F              subi R16,255  ; offset = 1
+ 0034 1F4F              sbci R17,255
+ 0036 0E940000          xcall _readUint
+ 003A 6801              movw R12,R16
+ 003C                   .dbline 68
+ 003C           ;       uint8 size = data[3];
+ 003C FB01              movw R30,R22
+ 003E A380              ldd R10,z+3
+ 0040                   .dbline 69
+ 0040           ;         uint16 doorState = 0;  
+ 0040 4427              clr R20
+ 0042 5527              clr R21
+ 0044                   .dbline 71
+ 0044           ;       
+ 0044           ;       if (oid == OID_FAN_DOOR_STATE)
+ 0044 0930              cpi R16,9
+ 0046 A7E0              ldi R26,7
+ 0048 1A07              cpc R17,R26
+ 004A 11F5              brne L4
+ 004C           X2:
+ 004C                   .dbline 72
+ 004C           ;       {            
+ 004C                   .dbline 73
+ 004C           ;            if (size == sizeof(uint8))
+ 004C 8A2D              mov R24,R10
+ 004E 8130              cpi R24,1
+ 0050 19F4              brne L6
+ 0052           X3:
+ 0052                   .dbline 74
+ 0052           ;                {
+ 0052                   .dbline 75
+ 0052           ;                   doorState = data[4];
+ 0052 4481              ldd R20,z+4
+ 0054 5527              clr R21
+ 0056                   .dbline 76
+ 0056           ;                }
+ 0056 09C0              xjmp L7
+ 0058           L6:
+ 0058                   .dbline 77
+ 0058           ;                else if (size == sizeof(uint16))
+ 0058 8A2D              mov R24,R10
+ 005A 8230              cpi R24,2
+ 005C 31F4              brne L8
+ 005E           X4:
+ 005E                   .dbline 78
+ 005E           ;                {
+ 005E                   .dbline 79
+ 005E           ;                   doorState = readUint(&data[4]);              
+ 005E 8B01              movw R16,R22
+ 0060 0C5F              subi R16,252  ; offset = 4
+ 0062 1F4F              sbci R17,255
+ 0064 0E940000          xcall _readUint
+ 0068 A801              movw R20,R16
+ 006A                   .dbline 80
+ 006A           ;                }
+ 006A           L8:
+ 006A           L7:
+ 006A                   .dbline 81
+ 006A           ;                if (doorState != 0)
+ 006A 4030              cpi R20,0
+ 006C 4507              cpc R20,R21
+ 006E 81F0              breq L10
+ 0070           X5:
+ 0070                   .dbline 82
+ 0070           ;                {
+ 0070                   .dbline 83
+ 0070           ;                       setFanDoorState (doorState);
+ 0070 8A01              movw R16,R20
+ 0072 0E940000          xcall _setFanDoorState
+ 0076                   .dbline 84
+ 0076           ;                       if (doorState == 2)
+ 0076 4230              cpi R20,2
+ 0078 E0E0              ldi R30,0
+ 007A 5E07              cpc R21,R30
+ 007C 29F4              brne L12
+ 007E           X6:
+ 007E                   .dbline 85
+ 007E           ;                       {
+ 007E                   .dbline 86
+ 007E           ;                      cprintf ("Rx Door state: Open\n");
+ 007E 00E0              ldi R16,<L14
+ 0080 10E0              ldi R17,>L14
+ 0082 0E940000          xcall _cprintf
+ 0086                   .dbline 87
+ 0086           ;                       }
+ 0086 04C0              xjmp L13
+ 0088           L12:
+ 0088                   .dbline 89
+ 0088           ;                       else
+ 0088           ;                       { 
+ 0088                   .dbline 90
+ 0088           ;                      cprintf ("Rx Door state: Closed\n");
+ 0088 00E0              ldi R16,<L15
+ 008A 10E0              ldi R17,>L15
+ 008C 0E940000          xcall _cprintf
+ 0090                   .dbline 91
+ 0090           ;                       }
+ 0090           L13:
+ 0090                   .dbline 92
+ 0090           ;                }
+ 0090           L10:
+ 0090                   .dbline 93
+ 0090           ;       }
+ 0090           L4:
+ 0090                   .dbline 94
+ 0090           ;    }  
+ 0090           L2:
+ 0090                   .dbline -2
+ 0090           L1:
+ 0090                   .dbline 0 ; func end
+ 0090 0C940000          xjmp pop_xgsetF03C
+ 0094                   .dbsym r size 10 c
+ 0094                   .dbsym r oid 12 i
+ 0094                   .dbsym r doorState 20 i
+ 0094                   .dbsym r data 22 pc
+ 0094                   .dbsym l len 10 i
+ 0094                   .dbsym l msg 8 c
+ 0094                   .dbsym r dest 20 c
+ 0094                   .dbsym r source 10 c
+ 0094                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           _mon_lengths:
+ 0000 1F1C              .byte 31,28
+ 0002 1F1E              .byte 31,30
+ 0004 1F1E              .byte 31,30
+ 0006 1F1F              .byte 31,31
+ 0008 1E1F              .byte 30,31
+ 000A 1E1F              .byte 30,31
+ 000C 1F1D              .byte 31,29
+ 000E 1F1E              .byte 31,30
+ 0010 1F1E              .byte 31,30
+ 0012 1F1F              .byte 31,31
+ 0014 1E1F              .byte 30,31
+ 0016 1E1F              .byte 30,31
+ 0018                   .dbsym s mon_lengths _mon_lengths A[24:2:12]kc
+ 0018           _year_lengths:
+ 0018 6D01              .word 365
+ 001A 6E01              .word 366
+ 001C                   .dbsym s year_lengths _year_lengths A[4:2]ki
+                        .area text(rom, con, rel)
+ 0094                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\ztcOgpMsgHandler.c
+ 0094                   .dbfunc s printLongSecs _printLongSecs fV
+ 0094           ;            sec -> y+22
+ 0094           ;            min -> y+21
+ 0094           ;           hour -> y+20
+ 0094           ;            day -> R14
+ 0094           ;            rem -> y+16
+ 0094           ;            mon -> R12
+ 0094           ;              y -> R10,R11
+ 0094           ;           days -> y+12
+ 0094           ;          yleap -> R14,R15
+ 0094           ;      millisecs -> y+37
+ 0094           ;       longsecs -> y+33
+                        .even
+ 0094           _printLongSecs:
+ 0094 0E940000          xcall push_arg4
+ 0098 0E940000          xcall push_xgsetF0FC
+ 009C 6797              sbiw R28,23
+ 009E                   .dbline -1
+ 009E                   .dbline 125
+ 009E           ; }
+ 009E           ; 
+ 009E           ; #define SECSPERMIN    60L
+ 009E           ; #define MINSPERHOUR   60L
+ 009E           ; #define HOURSPERDAY   24L
+ 009E           ; #define SECSPERHOUR   (SECSPERMIN * MINSPERHOUR)
+ 009E           ; #define SECSPERDAY    (SECSPERHOUR * HOURSPERDAY)
+ 009E           ; #define DAYSPERWEEK   7
+ 009E           ; #define MONSPERYEAR   12
+ 009E           ; 
+ 009E           ; #define YEAR_BASE     1900
+ 009E           ; #define EPOCH_YEAR      1970
+ 009E           ; #define EPOCH_WDAY      4
+ 009E           ; #define EPOCH_YEARS_SINCE_LEAP 2
+ 009E           ; #define EPOCH_YEARS_SINCE_CENTURY 70
+ 009E           ; #define EPOCH_YEARS_SINCE_LEAP_CENTURY 370
+ 009E           ; 
+ 009E           ; #define isleap(y) ((((y) % 4) == 0 && ((y) % 100) != 0) || ((y) % 400) == 0)
+ 009E           ; 
+ 009E           ; static const uint8 mon_lengths[2][MONSPERYEAR] = {
+ 009E           ;   {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31},
+ 009E           ;   {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
+ 009E           ; } ;
+ 009E           ; 
+ 009E           ; static const uint16 year_lengths[2] = {
+ 009E           ;   365,
+ 009E           ;   366
+ 009E           ; };
+ 009E           ; 
+ 009E           ; static void printLongSecs (uint32 longsecs, uint16 millisecs)
+ 009E           ; {
+ 009E                   .dbline 130
+ 009E           ;    uint32 days, rem;
+ 009E           ;    uint16 y, yleap;
+ 009E           ;    uint8 mon, day, hour, min, sec;
+ 009E           ;    
+ 009E           ;    days = longsecs / SECSPERDAY;
+ 009E 40E8              ldi R20,128
+ 00A0 51E5              ldi R21,81
+ 00A2 61E0              ldi R22,1
+ 00A4 70E0              ldi R23,0
+ 00A6 09A1              ldd R16,y+33
+ 00A8 1AA1              ldd R17,y+34
+ 00AA 2BA1              ldd R18,y+35
+ 00AC 3CA1              ldd R19,y+36
+ 00AE 7A93              st -y,R23
+ 00B0 6A93              st -y,R22
+ 00B2 5A93              st -y,R21
+ 00B4 4A93              st -y,R20
+ 00B6 0E940000          xcall div32u
+ 00BA 0C87              std y+12,R16
+ 00BC 1D87              std y+13,R17
+ 00BE 2E87              std y+14,R18
+ 00C0 3F87              std y+15,R19
+ 00C2                   .dbline 131
+ 00C2           ;    rem  = longsecs % SECSPERDAY;
+ 00C2 40E8              ldi R20,128
+ 00C4 51E5              ldi R21,81
+ 00C6 61E0              ldi R22,1
+ 00C8 70E0              ldi R23,0
+ 00CA 09A1              ldd R16,y+33
+ 00CC 1AA1              ldd R17,y+34
+ 00CE 2BA1              ldd R18,y+35
+ 00D0 3CA1              ldd R19,y+36
+ 00D2 7A93              st -y,R23
+ 00D4 6A93              st -y,R22
+ 00D6 5A93              st -y,R21
+ 00D8 4A93              st -y,R20
+ 00DA 0E940000          xcall mod32u
+ 00DE 088B              std y+16,R16
+ 00E0 198B              std y+17,R17
+ 00E2 2A8B              std y+18,R18
+ 00E4 3B8B              std y+19,R19
+ 00E6                   .dbline 133
+ 00E6           ;    
+ 00E6           ;    hour = (uint8)(rem / SECSPERHOUR);
+ 00E6 40E1              ldi R20,16
+ 00E8 5EE0              ldi R21,14
+ 00EA 60E0              ldi R22,0
+ 00EC 70E0              ldi R23,0
+ 00EE 0889              ldd R16,y+16
+ 00F0 1989              ldd R17,y+17
+ 00F2 2A89              ldd R18,y+18
+ 00F4 3B89              ldd R19,y+19
+ 00F6 7A93              st -y,R23
+ 00F8 6A93              st -y,R22
+ 00FA 5A93              st -y,R21
+ 00FC 4A93              st -y,R20
+ 00FE 0E940000          xcall div32u
+ 0102 0C8B              std y+20,R16
+ 0104                   .dbline 134
+ 0104           ;    rem  %= SECSPERHOUR;
+ 0104 40E1              ldi R20,16
+ 0106 5EE0              ldi R21,14
+ 0108 60E0              ldi R22,0
+ 010A 70E0              ldi R23,0
+ 010C 0889              ldd R16,y+16
+ 010E 1989              ldd R17,y+17
+ 0110 2A89              ldd R18,y+18
+ 0112 3B89              ldd R19,y+19
+ 0114 7A93              st -y,R23
+ 0116 6A93              st -y,R22
+ 0118 5A93              st -y,R21
+ 011A 4A93              st -y,R20
+ 011C 0E940000          xcall mod32u
+ 0120 088B              std y+16,R16
+ 0122 198B              std y+17,R17
+ 0124 2A8B              std y+18,R18
+ 0126 3B8B              std y+19,R19
+ 0128                   .dbline 135
+ 0128           ;    min = (uint8)(rem / SECSPERMIN);
+ 0128 4CE3              ldi R20,60
+ 012A 50E0              ldi R21,0
+ 012C 60E0              ldi R22,0
+ 012E 70E0              ldi R23,0
+ 0130 0889              ldd R16,y+16
+ 0132 1989              ldd R17,y+17
+ 0134 2A89              ldd R18,y+18
+ 0136 3B89              ldd R19,y+19
+ 0138 7A93              st -y,R23
+ 013A 6A93              st -y,R22
+ 013C 5A93              st -y,R21
+ 013E 4A93              st -y,R20
+ 0140 0E940000          xcall div32u
+ 0144 0D8B              std y+21,R16
+ 0146                   .dbline 136
+ 0146           ;    sec = (uint8)(rem % SECSPERMIN);
+ 0146 4CE3              ldi R20,60
+ 0148 50E0              ldi R21,0
+ 014A 60E0              ldi R22,0
+ 014C 70E0              ldi R23,0
+ 014E 0889              ldd R16,y+16
+ 0150 1989              ldd R17,y+17
+ 0152 2A89              ldd R18,y+18
+ 0154 3B89              ldd R19,y+19
+ 0156 7A93              st -y,R23
+ 0158 6A93              st -y,R22
+ 015A 5A93              st -y,R21
+ 015C 4A93              st -y,R20
+ 015E 0E940000          xcall mod32u
+ 0162 0E8B              std y+22,R16
+ 0164                   .dbline 138
+ 0164           ;    
+ 0164           ;    y = EPOCH_YEAR;
+ 0164 82EB              ldi R24,1970
+ 0166 97E0              ldi R25,7
+ 0168 5C01              movw R10,R24
+ 016A                   .dbline 139
+ 016A           ;    {
+ 016A                   .dbline 140
+ 016A           ;       for (;;)
+ 016A           L17:
+ 016A                   .dbline 141
+ 016A           ;         {
+ 016A                   .dbline 142
+ 016A           ;            yleap = isleap(y);
+ 016A C501              movw R24,R10
+ 016C 8370              andi R24,3
+ 016E 9070              andi R25,0
+ 0170 8030              cpi R24,0
+ 0172 8907              cpc R24,R25
+ 0174 41F4              brne L24
+ 0176           X9:
+ 0176 24E6              ldi R18,100
+ 0178 30E0              ldi R19,0
+ 017A 8501              movw R16,R10
+ 017C 0E940000          xcall mod16u
+ 0180 0030              cpi R16,0
+ 0182 0107              cpc R16,R17
+ 0184 41F4              brne L23
+ 0186           X10:
+ 0186           L24:
+ 0186 20E9              ldi R18,400
+ 0188 31E0              ldi R19,1
+ 018A 8501              movw R16,R10
+ 018C 0E940000          xcall mod16u
+ 0190 0030              cpi R16,0
+ 0192 0107              cpc R16,R17
+ 0194 21F4              brne L21
+ 0196           X11:
+ 0196           L23:
+ 0196 81E0              ldi R24,1
+ 0198 90E0              ldi R25,0
+ 019A 6C01              movw R12,R24
+ 019C 02C0              xjmp L22
+ 019E           L21:
+ 019E CC24              clr R12
+ 01A0 DD24              clr R13
+ 01A2           L22:
+ 01A2 7601              movw R14,R12
+ 01A4                   .dbline 143
+ 01A4           ;            if (days < year_lengths[yleap])
+ 01A4 80E0              ldi R24,<_year_lengths
+ 01A6 90E0              ldi R25,>_year_lengths
+ 01A8 F701              movw R30,R14
+ 01AA EE0F              lsl R30
+ 01AC FF1F              rol R31
+ 01AE E80F              add R30,R24
+ 01B0 F91F              adc R31,R25
+ 01B2 2790              elpm R2,Z+
+ 01B4 3690              elpm R3,Z
+ 01B6 4424              clr R4
+ 01B8 5524              clr R5
+ 01BA 6C84              ldd R6,y+12
+ 01BC 7D84              ldd R7,y+13
+ 01BE 8E84              ldd R8,y+14
+ 01C0 9F84              ldd R9,y+15
+ 01C2 6214              cp R6,R2
+ 01C4 7304              cpc R7,R3
+ 01C6 8404              cpc R8,R4
+ 01C8 9504              cpc R9,R5
+ 01CA 08F4              brsh L25
+ 01CC           X12:
+ 01CC                   .dbline 144
+ 01CC           ;              break;
+ 01CC 1BC0              xjmp L19
+ 01CE           L25:
+ 01CE                   .dbline 145
+ 01CE           ;            y++;
+ 01CE C501              movw R24,R10
+ 01D0 0196              adiw R24,1
+ 01D2 5C01              movw R10,R24
+ 01D4                   .dbline 146
+ 01D4           ;            days -= year_lengths[yleap];
+ 01D4 80E0              ldi R24,<_year_lengths
+ 01D6 90E0              ldi R25,>_year_lengths
+ 01D8 F701              movw R30,R14
+ 01DA EE0F              lsl R30
+ 01DC FF1F              rol R31
+ 01DE E80F              add R30,R24
+ 01E0 F91F              adc R31,R25
+ 01E2 2790              elpm R2,Z+
+ 01E4 3690              elpm R3,Z
+ 01E6 4424              clr R4
+ 01E8 5524              clr R5
+ 01EA 6C84              ldd R6,y+12
+ 01EC 7D84              ldd R7,y+13
+ 01EE 8E84              ldd R8,y+14
+ 01F0 9F84              ldd R9,y+15
+ 01F2 6218              sub R6,R2
+ 01F4 7308              sbc R7,R3
+ 01F6 8408              sbc R8,R4
+ 01F8 9508              sbc R9,R5
+ 01FA 6C86              std y+12,R6
+ 01FC 7D86              std y+13,R7
+ 01FE 8E86              std y+14,R8
+ 0200 9F86              std y+15,R9
+ 0202                   .dbline 147
+ 0202           ;         }
+ 0202                   .dbline 140
+ 0202                   .dbline 140
+ 0202 B3CF              xjmp L17
+ 0204           L19:
+ 0204                   .dbline 148
+ 0204           ;    }
+ 0204                   .dbline 150
+ 0204           ;    
+ 0204           ;    for (mon = 0; days >= mon_lengths[yleap][mon]; ++mon)
+ 0204 CC24              clr R12
+ 0206 1FC0              xjmp L30
+ 0208           L27:
+ 0208                   .dbline 151
+ 0208           ;      days -= mon_lengths[yleap][mon];
+ 0208 0CE0              ldi R16,12
+ 020A 10E0              ldi R17,0
+ 020C 9701              movw R18,R14
+ 020E 0E940000          xcall empy16s
+ 0212 1801              movw R2,R16
+ 0214 80E0              ldi R24,<_mon_lengths
+ 0216 90E0              ldi R25,>_mon_lengths
+ 0218 280E              add R2,R24
+ 021A 391E              adc R3,R25
+ 021C EC2D              mov R30,R12
+ 021E FF27              clr R31
+ 0220 E20D              add R30,R2
+ 0222 F31D              adc R31,R3
+ 0224 2690              elpm R2,Z
+ 0226 3324              clr R3
+ 0228 4424              clr R4
+ 022A 5524              clr R5
+ 022C 6C84              ldd R6,y+12
+ 022E 7D84              ldd R7,y+13
+ 0230 8E84              ldd R8,y+14
+ 0232 9F84              ldd R9,y+15
+ 0234 6218              sub R6,R2
+ 0236 7308              sbc R7,R3
+ 0238 8408              sbc R8,R4
+ 023A 9508              sbc R9,R5
+ 023C 6C86              std y+12,R6
+ 023E 7D86              std y+13,R7
+ 0240 8E86              std y+14,R8
+ 0242 9F86              std y+15,R9
+ 0244           L28:
+ 0244                   .dbline 150
+ 0244 C394              inc R12
+ 0246           L30:
+ 0246                   .dbline 150
+ 0246 0CE0              ldi R16,12
+ 0248 10E0              ldi R17,0
+ 024A 9701              movw R18,R14
+ 024C 0E940000          xcall empy16s
+ 0250 1801              movw R2,R16
+ 0252 80E0              ldi R24,<_mon_lengths
+ 0254 90E0              ldi R25,>_mon_lengths
+ 0256 280E              add R2,R24
+ 0258 391E              adc R3,R25
+ 025A EC2D              mov R30,R12
+ 025C FF27              clr R31
+ 025E E20D              add R30,R2
+ 0260 F31D              adc R31,R3
+ 0262 2690              elpm R2,Z
+ 0264 3324              clr R3
+ 0266 4424              clr R4
+ 0268 5524              clr R5
+ 026A 6C84              ldd R6,y+12
+ 026C 7D84              ldd R7,y+13
+ 026E 8E84              ldd R8,y+14
+ 0270 9F84              ldd R9,y+15
+ 0272 6214              cp R6,R2
+ 0274 7304              cpc R7,R3
+ 0276 8404              cpc R8,R4
+ 0278 9504              cpc R9,R5
+ 027A 08F0              brlo X14
+ 027C C5CF              xjmp L27
+ 027E           X14:
+ 027E           X13:
+ 027E                   .dbline 152
+ 027E           ;    mon ++;             
+ 027E C394              inc R12
+ 0280                   .dbline 153
+ 0280           ;    day = days + 1;
+ 0280 41E0              ldi R20,1
+ 0282 50E0              ldi R21,0
+ 0284 60E0              ldi R22,0
+ 0286 70E0              ldi R23,0
+ 0288 1301              movw R2,R6
+ 028A 2401              movw R4,R8
+ 028C 240E              add R2,R20
+ 028E 351E              adc R3,R21
+ 0290 461E              adc R4,R22
+ 0292 571E              adc R5,R23
+ 0294 E22C              mov R14,R2
+ 0296                   .dbline 154
+ 0296           ;    cprintf ("OGP Time: %04u-%02u-%02u %02u:%02u:%02u.%03u\n", 
+ 0296 0DA0              ldd R0,y+37
+ 0298 1EA0              ldd R1,y+38
+ 029A 1B86              std y+11,R1
+ 029C 0A86              std y+10,R0
+ 029E 2E88              ldd R2,y+22
+ 02A0 3324              clr R3
+ 02A2 3986              std y+9,R3
+ 02A4 2886              std y+8,R2
+ 02A6 2D88              ldd R2,y+21
+ 02A8 3324              clr R3
+ 02AA 3F82              std y+7,R3
+ 02AC 2E82              std y+6,R2
+ 02AE 2C88              ldd R2,y+20
+ 02B0 3324              clr R3
+ 02B2 3D82              std y+5,R3
+ 02B4 2C82              std y+4,R2
+ 02B6 2E2C              mov R2,R14
+ 02B8 3324              clr R3
+ 02BA 3B82              std y+3,R3
+ 02BC 2A82              std y+2,R2
+ 02BE 2C2C              mov R2,R12
+ 02C0 3324              clr R3
+ 02C2 3982              std y+1,R3
+ 02C4 2882              std y+0,R2
+ 02C6 9501              movw R18,R10
+ 02C8 00E0              ldi R16,<L31
+ 02CA 10E0              ldi R17,>L31
+ 02CC 0E940000          xcall _cprintf
+ 02D0                   .dbline -2
+ 02D0           L16:
+ 02D0                   .dbline 0 ; func end
+ 02D0 6796              adiw R28,23
+ 02D2 0E940000          xcall pop_xgsetF0FC
+ 02D6 2496              adiw R28,4
+ 02D8 0895              ret
+ 02DA                   .dbsym l sec 22 c
+ 02DA                   .dbsym l min 21 c
+ 02DA                   .dbsym l hour 20 c
+ 02DA                   .dbsym r day 14 c
+ 02DA                   .dbsym l rem 16 l
+ 02DA                   .dbsym r mon 12 c
+ 02DA                   .dbsym r y 10 i
+ 02DA                   .dbsym l days 12 l
+ 02DA                   .dbsym r yleap 14 i
+ 02DA                   .dbsym l millisecs 37 i
+ 02DA                   .dbsym l longsecs 33 l
+ 02DA                   .dbend
+ 02DA                   .dbfunc e rxOgpTime _rxOgpTime fV
+ 02DA           ;      millisecs -> R10,R11
+ 02DA           ;       longsecs -> y+2
+ 02DA           ;           data -> R20,R21
+ 02DA           ;            len -> y+14
+ 02DA           ;            msg -> y+12
+ 02DA           ;           dest -> R22
+ 02DA           ;         source -> R10
+                        .even
+ 02DA           _rxOgpTime::
+ 02DA 0E940000          xcall push_xgsetF00C
+ 02DE 622F              mov R22,R18
+ 02E0 A02E              mov R10,R16
+ 02E2 2697              sbiw R28,6
+ 02E4 4889              ldd R20,y+16
+ 02E6 5989              ldd R21,y+17
+ 02E8                   .dbline -1
+ 02E8                   .dbline 160
+ 02E8           ;             y, mon, day, hour, min, sec, millisecs);   
+ 02E8           ; }
+ 02E8           ; 
+ 02E8           ; void rxOgpTime (uint8 source, uint8 dest, uint8 msg, uint16 len,
+ 02E8           ;                 unsigned char *data)
+ 02E8           ; {
+ 02E8                   .dbline 161
+ 02E8           ;    flagUnusedArgument(source);
+ 02E8 0A2D              mov R16,R10
+ 02EA 1127              clr R17
+ 02EC 0E940000          xcall _flagUnusedArgument
+ 02F0                   .dbline 162
+ 02F0           ;    flagUnusedArgument(msg);
+ 02F0 0C85              ldd R16,y+12
+ 02F2 1127              clr R17
+ 02F4 0E940000          xcall _flagUnusedArgument
+ 02F8                   .dbline 164
+ 02F8           ;    
+ 02F8           ;    if (dest == OGP_ADDR_BCAST && len == 8)
+ 02F8 6F33              cpi R22,63
+ 02FA D1F4              brne L33
+ 02FC           X15:
+ 02FC 8E85              ldd R24,y+14
+ 02FE 9F85              ldd R25,y+15
+ 0300 8830              cpi R24,8
+ 0302 E0E0              ldi R30,0
+ 0304 9E07              cpc R25,R30
+ 0306 A1F4              brne L33
+ 0308           X16:
+ 0308                   .dbline 165
+ 0308           ;    {
+ 0308                   .dbline 168
+ 0308           ;       uint32 longsecs;
+ 0308           ;         uint16 millisecs;
+ 0308           ;         longsecs = readUlong(&data[0]);
+ 0308 8A01              movw R16,R20
+ 030A 0E940000          xcall _readUlong
+ 030E 0A83              std y+2,R16
+ 0310 1B83              std y+3,R17
+ 0312 2C83              std y+4,R18
+ 0314 3D83              std y+5,R19
+ 0316                   .dbline 169
+ 0316           ;         millisecs = readUint (&data[4]);
+ 0316 8A01              movw R16,R20
+ 0318 0C5F              subi R16,252  ; offset = 4
+ 031A 1F4F              sbci R17,255
+ 031C 0E940000          xcall _readUint
+ 0320 5801              movw R10,R16
+ 0322                   .dbline 170
+ 0322           ;         printLongSecs(longsecs, millisecs); 
+ 0322 B982              std y+1,R11
+ 0324 A882              std y+0,R10
+ 0326 0A81              ldd R16,y+2
+ 0328 1B81              ldd R17,y+3
+ 032A 2C81              ldd R18,y+4
+ 032C 3D81              ldd R19,y+5
+ 032E B2DE              xcall _printLongSecs
+ 0330                   .dbline 171
+ 0330           ;    }
+ 0330           L33:
+ 0330                   .dbline -2
+ 0330           L32:
+ 0330                   .dbline 0 ; func end
+ 0330 2696              adiw R28,6
+ 0332 0C940000          xjmp pop_xgsetF00C
+ 0336                   .dbsym r millisecs 10 i
+ 0336                   .dbsym l longsecs 2 l
+ 0336                   .dbsym r data 20 pc
+ 0336                   .dbsym l len 14 i
+ 0336                   .dbsym l msg 12 c
+ 0336                   .dbsym r dest 22 c
+ 0336                   .dbsym r source 10 c
+ 0336                   .dbend
+                        .area lit(rom, con, rel)
+ 001C           L31:
+ 001C 4F47502054696D653A20253034752D25  .byte 'O,'G,'P,32,'T,'i,'m,'e,58,32,37,48,52,'u,45,37
+ 002C 3032752D2530327520253032753A2530  .byte 48,50,'u,45,37,48,50,'u,32,37,48,50,'u,58,37,48
+ 003C 32753A253032752E253033750A00      .byte 50,'u,58,37,48,50,'u,46,37,48,51,'u,10,0
+ 004A           L15:
+ 004A 527820446F6F722073746174653A2043  .byte 'R,'x,32,'D,'o,'o,'r,32,'s,'t,'a,'t,'e,58,32,'C
+ 005A 6C6F7365640A00    .byte 'l,'o,'s,'e,'d,10,0
+ 0061           L14:
+ 0061 527820446F6F722073746174653A204F  .byte 'R,'x,32,'D,'o,'o,'r,32,'s,'t,'a,'t,'e,58,32,'O
+ 0071 70656E0A00        .byte 'p,'e,'n,10,0
+ 0076           ; }
+ 0076           ; 

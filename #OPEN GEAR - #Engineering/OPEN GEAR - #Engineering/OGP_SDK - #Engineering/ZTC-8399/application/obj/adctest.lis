@@ -1,0 +1,686 @@
+                        .module adctest.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+ 0000           _lastUpdate:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+ 0001                   .dbsym s lastUpdate _lastUpdate c
+ 0001           L3:
+ 0001                   .blkb 1
+                        .area idata
+ 0001 00                .byte 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+ 0000                   .dbfunc e showSlotAndCurrent _showSlotAndCurrent fV
+ 0000                   .dbsym s stage L3 c
+ 0000           ;            val -> R12,R13
+ 0000           ;        display -> y+4
+ 0000           ;            now -> R10
+                        .even
+ 0000           _showSlotAndCurrent::
+ 0000 0E940000          xcall push_xgset30FC
+ 0004 6097              sbiw R28,16
+ 0006                   .dbline -1
+ 0006                   .dbline 61
+ 0006           ; // Filename: adctest.c
+ 0006           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0006           ; //                                                                          
+ 0006           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0006           ; //                                                                          
+ 0006           ; // This file is distributed under the terms of the License Agreement made   
+ 0006           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0006           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0006           ; // If you do not intend to be bound by the License, then you must immediately
+ 0006           ; // cease to use this file and delete all copies of it from your system and/or
+ 0006           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0006           ; // License and the statements made herein, the provisions of the License shall
+ 0006           ; // govern.                                                                  
+ 0006           ; //                                                                          
+ 0006           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0006           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0006           ; // and creation of design files limited to openGear devices or technologies. 
+ 0006           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0006           ; // technologies is expressly prohibited and immediately terminates your     
+ 0006           ; // license. You are prohibited from reverse engineering this file and from  
+ 0006           ; // modifying it in any way without the express prior written consent of     
+ 0006           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0006           ; // you of this file must acknowledge in writing that it is the property of  
+ 0006           ; // Ross Video Ltd and used under license.                                   
+ 0006           ; //                                                                          
+ 0006           ; // This file is provided without any express or implied warranties, including,
+ 0006           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0006           ; // for a particular purpose. It is not intended for use in life support     
+ 0006           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0006           ; // prohibited.                                                              
+ 0006           ; //                                                                          
+ 0006           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0006           ; // of, or the results of the use of, the software and documentation in terms 
+ 0006           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0006           ; // rely on the software, documentation and results solely at your own risk. 
+ 0006           ; //                                                                          
+ 0006           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0006           ; //                                                                          
+ 0006           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:42 $                            
+ 0006           ; //                                                                          
+ 0006           ; // Description:
+ 0006           ; //      Functions to display ADC values on the front LED display.
+ 0006           ; 
+ 0006           ; 
+ 0006           ; #include <stdio.h>
+ 0006           ; 
+ 0006           ; #include "common/clock.h"
+ 0006           ; #include "common/adclib.h"
+ 0006           ; 
+ 0006           ; #include "adctest.h"
+ 0006           ; #include "display.h"
+ 0006           ; #include "ztcboard.h"
+ 0006           ; 
+ 0006           ; // this is the last time we printed something
+ 0006           ; static unsigned char lastUpdate = 0;
+ 0006           ; 
+ 0006           ; /**
+ 0006           ;  *  Cycle through slot number, load current, logic current.
+ 0006           ;  */
+ 0006           ; void showSlotAndCurrent(void)
+ 0006           ; {
+ 0006                   .dbline 64
+ 0006           ;    static unsigned char stage = 0;   // what are we showing
+ 0006           ; 
+ 0006           ;    unsigned char now = getSecond();  // current time in seconds
+ 0006 0E940000          xcall _getSecond
+ 000A A02E              mov R10,R16
+ 000C                   .dbline 68
+ 000C           ;    unsigned int val;                 // temp variable for power & voltage
+ 000C           ;    char display[12];                 // where to format display
+ 000C           ; 
+ 000C           ;    if (now != lastUpdate)
+ 000C 20900000          lds R2,_lastUpdate
+ 0010 0215              cp R16,R2
+ 0012 09F4              brne X6
+ 0014 87C0              xjmp L4
+ 0016           X6:
+ 0016           X0:
+ 0016                   .dbline 69
+ 0016           ;    {
+ 0016                   .dbline 70
+ 0016           ;       switch (stage)
+ 0016 40910100          lds R20,L3
+ 001A 5527              clr R21
+ 001C 4030              cpi R20,0
+ 001E 4507              cpc R20,R21
+ 0020 91F0              breq L9
+ 0022           X1:
+ 0022 4130              cpi R20,1
+ 0024 E0E0              ldi R30,0
+ 0026 5E07              cpc R21,R30
+ 0028 E1F0              breq L11
+ 002A           X2:
+ 002A 4230              cpi R20,2
+ 002C E0E0              ldi R30,0
+ 002E 5E07              cpc R21,R30
+ 0030 29F1              breq L13
+ 0032           X3:
+ 0032 4330              cpi R20,3
+ 0034 E0E0              ldi R30,0
+ 0036 5E07              cpc R21,R30
+ 0038 71F1              breq L15
+ 003A           X4:
+ 003A 4430              cpi R20,4
+ 003C E0E0              ldi R30,0
+ 003E 5E07              cpc R21,R30
+ 0040 09F4              brne X7
+ 0042 45C0              xjmp L17
+ 0044           X7:
+ 0044           X5:
+ 0044 44C0              xjmp L6
+ 0046           L9:
+ 0046                   .dbline 73
+ 0046           ;       {
+ 0046           ;          case 0:
+ 0046           ;             csprintf(display, "Slot %2d ", getSlotID());
+ 0046 0E940000          xcall _getSlotID
+ 004A 202E              mov R2,R16
+ 004C 3324              clr R3
+ 004E 3982              std y+1,R3
+ 0050 2882              std y+0,R2
+ 0052 20E0              ldi R18,<L10
+ 0054 30E0              ldi R19,>L10
+ 0056 8E01              movw R16,R28
+ 0058 0C5F              subi R16,252  ; offset = 4
+ 005A 1F4F              sbci R17,255
+ 005C 0E940000          xcall _csprintf
+ 0060                   .dbline 74
+ 0060           ;             break;
+ 0060 52C0              xjmp L7
+ 0062           L11:
+ 0062                   .dbline 76
+ 0062           ;          case 1:
+ 0062           ;             csprintf(display, "Load%4d", getLoadCurrent());
+ 0062 0E940000          xcall _getLoadCurrent
+ 0066 6801              movw R12,R16
+ 0068 D982              std y+1,R13
+ 006A C882              std y+0,R12
+ 006C 20E0              ldi R18,<L12
+ 006E 30E0              ldi R19,>L12
+ 0070 8E01              movw R16,R28
+ 0072 0C5F              subi R16,252  ; offset = 4
+ 0074 1F4F              sbci R17,255
+ 0076 0E940000          xcall _csprintf
+ 007A                   .dbline 77
+ 007A           ;             break;
+ 007A 45C0              xjmp L7
+ 007C           L13:
+ 007C                   .dbline 79
+ 007C           ;          case 2:
+ 007C           ;             csprintf(display, "LDV %4d", getLogicCurrent());
+ 007C 0E940000          xcall _getLogicCurrent
+ 0080 6801              movw R12,R16
+ 0082 D982              std y+1,R13
+ 0084 C882              std y+0,R12
+ 0086 20E0              ldi R18,<L14
+ 0088 30E0              ldi R19,>L14
+ 008A 8E01              movw R16,R28
+ 008C 0C5F              subi R16,252  ; offset = 4
+ 008E 1F4F              sbci R17,255
+ 0090 0E940000          xcall _csprintf
+ 0094                   .dbline 80
+ 0094           ;             break;
+ 0094 38C0              xjmp L7
+ 0096           L15:
+ 0096                   .dbline 82
+ 0096           ;          case 3:
+ 0096           ;             val = getSupplyVoltage();
+ 0096 0E940000          xcall _getSupplyVoltage
+ 009A 6801              movw R12,R16
+ 009C                   .dbline 83
+ 009C           ;             csprintf(display, "RAIL%2d.%d", val / 1000, (val / 100) % 10);
+ 009C 24E6              ldi R18,100
+ 009E 30E0              ldi R19,0
+ 00A0 0E940000          xcall div16u
+ 00A4 2AE0              ldi R18,10
+ 00A6 30E0              ldi R19,0
+ 00A8 0E940000          xcall mod16u
+ 00AC 1B83              std y+3,R17
+ 00AE 0A83              std y+2,R16
+ 00B0 28EE              ldi R18,1000
+ 00B2 33E0              ldi R19,3
+ 00B4 8601              movw R16,R12
+ 00B6 0E940000          xcall div16u
+ 00BA 1983              std y+1,R17
+ 00BC 0883              std y+0,R16
+ 00BE 20E0              ldi R18,<L16
+ 00C0 30E0              ldi R19,>L16
+ 00C2 8E01              movw R16,R28
+ 00C4 0C5F              subi R16,252  ; offset = 4
+ 00C6 1F4F              sbci R17,255
+ 00C8 0E940000          xcall _csprintf
+ 00CC                   .dbline 84
+ 00CC           ;             break;
+ 00CC 1CC0              xjmp L7
+ 00CE           L17:
+ 00CE           L6:
+ 00CE                   .dbline 87
+ 00CE           ;          case 4:
+ 00CE           ;          default:
+ 00CE           ;             val = getPowerConsumption();
+ 00CE 0E940000          xcall _getPowerConsumption
+ 00D2 7801              movw R14,R16
+ 00D4 6701              movw R12,R14
+ 00D6                   .dbline 88
+ 00D6           ;             csprintf(display, "PWR %2d.%d", val / 1000, (val / 100) % 10);
+ 00D6 24E6              ldi R18,100
+ 00D8 30E0              ldi R19,0
+ 00DA 0E940000          xcall div16u
+ 00DE 2AE0              ldi R18,10
+ 00E0 30E0              ldi R19,0
+ 00E2 0E940000          xcall mod16u
+ 00E6 1B83              std y+3,R17
+ 00E8 0A83              std y+2,R16
+ 00EA 28EE              ldi R18,1000
+ 00EC 33E0              ldi R19,3
+ 00EE 8601              movw R16,R12
+ 00F0 0E940000          xcall div16u
+ 00F4 1983              std y+1,R17
+ 00F6 0883              std y+0,R16
+ 00F8 20E0              ldi R18,<L18
+ 00FA 30E0              ldi R19,>L18
+ 00FC 8E01              movw R16,R28
+ 00FE 0C5F              subi R16,252  ; offset = 4
+ 0100 1F4F              sbci R17,255
+ 0102 0E940000          xcall _csprintf
+ 0106                   .dbline 89
+ 0106           ;             break;
+ 0106           L7:
+ 0106                   .dbline 91
+ 0106           ;       }
+ 0106           ;       writeDisplay(display);
+ 0106 8E01              movw R16,R28
+ 0108 0C5F              subi R16,252  ; offset = 4
+ 010A 1F4F              sbci R17,255
+ 010C 0E940000          xcall _writeDisplay
+ 0110                   .dbline 93
+ 0110           ; 
+ 0110           ;       lastUpdate = now;
+ 0110 A0920000          sts _lastUpdate,R10
+ 0114                   .dbline 94
+ 0114           ;       stage = (stage + 1) % 5;
+ 0114 15E0              ldi R17,5
+ 0116 00910100          lds R16,L3
+ 011A 0F5F              subi R16,255    ; addi 1
+ 011C 0E940000          xcall mod8u
+ 0120 00930100          sts L3,R16
+ 0124                   .dbline 95
+ 0124           ;    }
+ 0124           L4:
+ 0124                   .dbline -2
+ 0124           L2:
+ 0124                   .dbline 0 ; func end
+ 0124 6096              adiw R28,16
+ 0126 0C940000          xjmp pop_xgset30FC
+ 012A                   .dbsym r val 12 i
+ 012A                   .dbsym l display 4 A[12:12]c
+ 012A                   .dbsym r now 10 c
+ 012A                   .dbend
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+ 0002           L20:
+ 0002                   .blkb 1
+                        .area idata
+ 0002 00                .byte 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+                        .area text(rom, con, rel)
+ 012A                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+ 012A                   .dbfunc e showRawAdc _showRawAdc fV
+ 012A                   .dbsym s channel L20 c
+ 012A           ;        display -> y+4
+ 012A           ;            now -> R10
+                        .even
+ 012A           _showRawAdc::
+ 012A AA92              st -y,R10
+ 012C 6097              sbiw R28,16
+ 012E                   .dbline -1
+ 012E                   .dbline 102
+ 012E           ; }
+ 012E           ; 
+ 012E           ; /**
+ 012E           ;  *  Cycle through raw ADC values.
+ 012E           ;  */
+ 012E           ; void showRawAdc(void)
+ 012E           ; {
+ 012E                   .dbline 105
+ 012E           ;    static unsigned char channel = 0; // channel to display
+ 012E           ; 
+ 012E           ;    unsigned char now = getSecond();  // current time in seconds
+ 012E 0E940000          xcall _getSecond
+ 0132 A02E              mov R10,R16
+ 0134                   .dbline 108
+ 0134           ;    char display[12];                 // where to format display
+ 0134           ; 
+ 0134           ;    if (now != lastUpdate)
+ 0134 20900000          lds R2,_lastUpdate
+ 0138 0215              cp R16,R2
+ 013A 09F1              breq L21
+ 013C           X8:
+ 013C                   .dbline 109
+ 013C           ;    {
+ 013C                   .dbline 110
+ 013C           ;       csprintf(display, "ADC%d%4d", channel, getAdcValue(channel));
+ 013C 00910200          lds R16,L20
+ 0140 0E940000          xcall _getAdcValue
+ 0144 1B83              std y+3,R17
+ 0146 0A83              std y+2,R16
+ 0148 20900200          lds R2,L20
+ 014C 3324              clr R3
+ 014E 3982              std y+1,R3
+ 0150 2882              std y+0,R2
+ 0152 20E0              ldi R18,<L23
+ 0154 30E0              ldi R19,>L23
+ 0156 8E01              movw R16,R28
+ 0158 0C5F              subi R16,252  ; offset = 4
+ 015A 1F4F              sbci R17,255
+ 015C 0E940000          xcall _csprintf
+ 0160                   .dbline 111
+ 0160           ;       writeDisplay(display);
+ 0160 8E01              movw R16,R28
+ 0162 0C5F              subi R16,252  ; offset = 4
+ 0164 1F4F              sbci R17,255
+ 0166 0E940000          xcall _writeDisplay
+ 016A                   .dbline 113
+ 016A           ; 
+ 016A           ;       lastUpdate = now;
+ 016A A0920000          sts _lastUpdate,R10
+ 016E                   .dbline 114
+ 016E           ;       channel = (channel + 1) % ADC_CHANNELS;
+ 016E 18E0              ldi R17,8
+ 0170 00910200          lds R16,L20
+ 0174 0F5F              subi R16,255    ; addi 1
+ 0176 0E940000          xcall mod8u
+ 017A 00930200          sts L20,R16
+ 017E                   .dbline 115
+ 017E           ;    }
+ 017E           L21:
+ 017E                   .dbline -2
+ 017E           L19:
+ 017E                   .dbline 0 ; func end
+ 017E 6096              adiw R28,16
+ 0180 A990              ld R10,y+
+ 0182 0895              ret
+ 0184                   .dbsym l display 4 A[12:12]c
+ 0184                   .dbsym r now 10 c
+ 0184                   .dbend
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+ 0003           L25:
+ 0003                   .blkb 1
+                        .area idata
+ 0003 00                .byte 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+ 0004           L26:
+ 0004                   .blkb 4
+                        .area idata
+ 0004 00000000          .word 0,0
+                        .area data(ram, con, rel)
+ 0008                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+                        .area text(rom, con, rel)
+ 0184                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\adctest.c
+ 0184                   .dbfunc e showAvgPower _showAvgPower fV
+ 0184                   .dbsym s total L26 l
+ 0184                   .dbsym s count L25 c
+ 0184           ;          power -> R12,R13
+ 0184           ;        display -> y+4
+ 0184           ;            now -> R10
+                        .even
+ 0184           _showAvgPower::
+ 0184 0E940000          xcall push_xgsetF03C
+ 0188 6097              sbiw R28,16
+ 018A                   .dbline -1
+ 018A                   .dbline 122
+ 018A           ; }
+ 018A           ; 
+ 018A           ; /**
+ 018A           ;  *  Display the average power consumption
+ 018A           ;  */
+ 018A           ; void showAvgPower(void)
+ 018A           ; {
+ 018A                   .dbline 126
+ 018A           ;    static unsigned char count = 0;   // number of samples
+ 018A           ;    static unsigned long total = 0;   // sum of readings
+ 018A           ; 
+ 018A           ;    unsigned char now = getSecond();  // current time in seconds
+ 018A 0E940000          xcall _getSecond
+ 018E A02E              mov R10,R16
+ 0190                   .dbline 130
+ 0190           ;    char display[12];                 // where to format display
+ 0190           ; 
+ 0190           ;    // take a sample and add it to the total
+ 0190           ;    count++;
+ 0190 80910300          lds R24,L25
+ 0194 8F5F              subi R24,255    ; addi 1
+ 0196 80930300          sts L25,R24
+ 019A                   .dbline 131
+ 019A           ;    total += getPowerConsumption();
+ 019A 0E940000          xcall _getPowerConsumption
+ 019E 1801              movw R2,R16
+ 01A0 4424              clr R4
+ 01A2 37FC              sbrc R3,7
+ 01A4 4094              com R4
+ 01A6 5524              clr R5
+ 01A8 47FC              sbrc R4,7
+ 01AA 5094              com R5
+ 01AC 80900600          lds R8,L26+2
+ 01B0 90900700          lds R9,L26+2+1
+ 01B4 60900400          lds R6,L26
+ 01B8 70900500          lds R7,L26+1
+ 01BC 620C              add R6,R2
+ 01BE 731C              adc R7,R3
+ 01C0 841C              adc R8,R4
+ 01C2 951C              adc R9,R5
+ 01C4 70920500          sts L26+1,R7
+ 01C8 60920400          sts L26,R6
+ 01CC 90920700          sts L26+2+1,R9
+ 01D0 80920600          sts L26+2,R8
+ 01D4                   .dbline 134
+ 01D4           ; 
+ 01D4           ;    // on update, compute and print the average power
+ 01D4           ;    if (now != lastUpdate)
+ 01D4 20900000          lds R2,_lastUpdate
+ 01D8 A214              cp R10,R2
+ 01DA 09F4              brne X11
+ 01DC 41C0              xjmp L27
+ 01DE           X11:
+ 01DE           X9:
+ 01DE                   .dbline 135
+ 01DE           ;    {
+ 01DE                   .dbline 136
+ 01DE           ;       unsigned int power = 0;
+ 01DE CC24              clr R12
+ 01E0 DD24              clr R13
+ 01E2                   .dbline 137
+ 01E2           ;       if (count != 0)
+ 01E2 20900300          lds R2,L25
+ 01E6 2220              tst R2
+ 01E8 61F0              breq L29
+ 01EA           X10:
+ 01EA                   .dbline 138
+ 01EA           ;          power = (unsigned int) (total / count);
+ 01EA 3324              clr R3
+ 01EC 4424              clr R4
+ 01EE 5524              clr R5
+ 01F0 8301              movw R16,R6
+ 01F2 9401              movw R18,R8
+ 01F4 5A92              st -y,R5
+ 01F6 4A92              st -y,R4
+ 01F8 3A92              st -y,R3
+ 01FA 2A92              st -y,R2
+ 01FC 0E940000          xcall div32u
+ 0200 6801              movw R12,R16
+ 0202           L29:
+ 0202                   .dbline 140
+ 0202           ; 
+ 0202           ;       csprintf(display, "PWR %2d.%d", power / 1000, (power / 100) % 10);
+ 0202 24E6              ldi R18,100
+ 0204 30E0              ldi R19,0
+ 0206 8601              movw R16,R12
+ 0208 0E940000          xcall div16u
+ 020C 2AE0              ldi R18,10
+ 020E 30E0              ldi R19,0
+ 0210 0E940000          xcall mod16u
+ 0214 1B83              std y+3,R17
+ 0216 0A83              std y+2,R16
+ 0218 28EE              ldi R18,1000
+ 021A 33E0              ldi R19,3
+ 021C 8601              movw R16,R12
+ 021E 0E940000          xcall div16u
+ 0222 1983              std y+1,R17
+ 0224 0883              std y+0,R16
+ 0226 20E0              ldi R18,<L18
+ 0228 30E0              ldi R19,>L18
+ 022A 8E01              movw R16,R28
+ 022C 0C5F              subi R16,252  ; offset = 4
+ 022E 1F4F              sbci R17,255
+ 0230 0E940000          xcall _csprintf
+ 0234                   .dbline 141
+ 0234           ;       writeDisplay(display);
+ 0234 8E01              movw R16,R28
+ 0236 0C5F              subi R16,252  ; offset = 4
+ 0238 1F4F              sbci R17,255
+ 023A 0E940000          xcall _writeDisplay
+ 023E                   .dbline 144
+ 023E           ; 
+ 023E           ;       // reset the sum to start another reading
+ 023E           ;       lastUpdate = now;
+ 023E A0920000          sts _lastUpdate,R10
+ 0242                   .dbline 145
+ 0242           ;       total = 0;
+ 0242 40E0              ldi R20,0
+ 0244 50E0              ldi R21,0
+ 0246 60E0              ldi R22,0
+ 0248 70E0              ldi R23,0
+ 024A 50930500          sts L26+1,R21
+ 024E 40930400          sts L26,R20
+ 0252 70930700          sts L26+2+1,R23
+ 0256 60930600          sts L26+2,R22
+ 025A                   .dbline 146
+ 025A           ;       count = 0;
+ 025A 2224              clr R2
+ 025C 20920300          sts L25,R2
+ 0260                   .dbline 147
+ 0260           ;    }
+ 0260           L27:
+ 0260                   .dbline -2
+ 0260           L24:
+ 0260                   .dbline 0 ; func end
+ 0260 6096              adiw R28,16
+ 0262 0C940000          xjmp pop_xgsetF03C
+ 0266                   .dbsym r power 12 i
+ 0266                   .dbsym l display 4 A[12:12]c
+ 0266                   .dbsym r now 10 c
+ 0266                   .dbend
+ 0266                   .dbfunc e showSlotID _showSlotID fV
+ 0266           ;        display -> y+2
+                        .even
+ 0266           _showSlotID::
+ 0266 2E97              sbiw R28,14
+ 0268                   .dbline -1
+ 0268                   .dbline 154
+ 0268           ; }
+ 0268           ; 
+ 0268           ; /**
+ 0268           ;  *  Display the slot ID
+ 0268           ;  */
+ 0268           ; void showSlotID(void)
+ 0268           ; {
+ 0268                   .dbline 156
+ 0268           ;    char display[12];  // where to format display
+ 0268           ;    csprintf(display, "Slot %2d ", getSlotID());
+ 0268 0E940000          xcall _getSlotID
+ 026C 202E              mov R2,R16
+ 026E 3324              clr R3
+ 0270 3982              std y+1,R3
+ 0272 2882              std y+0,R2
+ 0274 20E0              ldi R18,<L10
+ 0276 30E0              ldi R19,>L10
+ 0278 8E01              movw R16,R28
+ 027A 0E5F              subi R16,254  ; offset = 2
+ 027C 1F4F              sbci R17,255
+ 027E 0E940000          xcall _csprintf
+ 0282                   .dbline 157
+ 0282           ;    writeDisplay(display);
+ 0282 8E01              movw R16,R28
+ 0284 0E5F              subi R16,254  ; offset = 2
+ 0286 1F4F              sbci R17,255
+ 0288 0E940000          xcall _writeDisplay
+ 028C                   .dbline -2
+ 028C           L31:
+ 028C                   .dbline 0 ; func end
+ 028C 2E96              adiw R28,14
+ 028E 0895              ret
+ 0290                   .dbsym l display 2 A[12:12]c
+ 0290                   .dbend
+ 0290                   .dbfunc e printAdcReport _printAdcReport fV
+ 0290           ;          volts -> R12,R13
+ 0290           ;          power -> R10,R11
+                        .even
+ 0290           _printAdcReport::
+ 0290 0E940000          xcall push_xgset30FC
+ 0294 2A97              sbiw R28,10
+ 0296                   .dbline -1
+ 0296                   .dbline 164
+ 0296           ; }
+ 0296           ; 
+ 0296           ; /**
+ 0296           ;  *  Print an Adc report to debug console.
+ 0296           ;  */
+ 0296           ; void printAdcReport(void)
+ 0296           ; {
+ 0296                   .dbline 165
+ 0296           ;    unsigned int power = getPowerConsumption();
+ 0296 0E940000          xcall _getPowerConsumption
+ 029A 5801              movw R10,R16
+ 029C                   .dbline 166
+ 029C           ;    unsigned int volts = getSupplyVoltage();
+ 029C 0E940000          xcall _getSupplyVoltage
+ 02A0 6801              movw R12,R16
+ 02A2                   .dbline 168
+ 02A2           ; 
+ 02A2           ;    cprintf("P: %2d.%d  V: %2d.%d  L: %4d  C: %4d\n",
+ 02A2 0E940000          xcall _getLoadCurrent
+ 02A6 7801              movw R14,R16
+ 02A8 0E940000          xcall _getLogicCurrent
+ 02AC A801              movw R20,R16
+ 02AE 5987              std y+9,R21
+ 02B0 4887              std y+8,R20
+ 02B2 FF82              std y+7,R15
+ 02B4 EE82              std y+6,R14
+ 02B6 24E6              ldi R18,100
+ 02B8 30E0              ldi R19,0
+ 02BA 8601              movw R16,R12
+ 02BC 0E940000          xcall div16u
+ 02C0 2AE0              ldi R18,10
+ 02C2 30E0              ldi R19,0
+ 02C4 0E940000          xcall mod16u
+ 02C8 1D83              std y+5,R17
+ 02CA 0C83              std y+4,R16
+ 02CC 28EE              ldi R18,1000
+ 02CE 33E0              ldi R19,3
+ 02D0 8601              movw R16,R12
+ 02D2 0E940000          xcall div16u
+ 02D6 1B83              std y+3,R17
+ 02D8 0A83              std y+2,R16
+ 02DA 24E6              ldi R18,100
+ 02DC 30E0              ldi R19,0
+ 02DE 8501              movw R16,R10
+ 02E0 0E940000          xcall div16u
+ 02E4 2AE0              ldi R18,10
+ 02E6 30E0              ldi R19,0
+ 02E8 0E940000          xcall mod16u
+ 02EC 1983              std y+1,R17
+ 02EE 0883              std y+0,R16
+ 02F0 28EE              ldi R18,1000
+ 02F2 33E0              ldi R19,3
+ 02F4 8501              movw R16,R10
+ 02F6 0E940000          xcall div16u
+ 02FA 9801              movw R18,R16
+ 02FC 00E0              ldi R16,<L33
+ 02FE 10E0              ldi R17,>L33
+ 0300 0E940000          xcall _cprintf
+ 0304                   .dbline -2
+ 0304           L32:
+ 0304                   .dbline 0 ; func end
+ 0304 2A96              adiw R28,10
+ 0306 0C940000          xjmp pop_xgset30FC
+ 030A                   .dbsym r volts 12 i
+ 030A                   .dbsym r power 10 i
+ 030A                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L33:
+ 0000 503A202532642E25642020563A202532  .byte 'P,58,32,37,50,'d,46,37,'d,32,32,'V,58,32,37,50
+ 0010 642E256420204C3A202534642020433A  .byte 'd,46,37,'d,32,32,'L,58,32,37,52,'d,32,32,'C,58
+ 0020 202534640A00      .byte 32,37,52,'d,10,0
+ 0026           L23:
+ 0026 414443256425346400        .byte 'A,'D,'C,37,'d,37,52,'d,0
+ 002F           L18:
+ 002F 505752202532642E256400    .byte 'P,'W,'R,32,37,50,'d,46,37,'d,0
+ 003A           L16:
+ 003A 5241494C2532642E256400    .byte 'R,'A,'I,'L,37,50,'d,46,37,'d,0
+ 0045           L14:
+ 0045 4C44562025346400  .byte 'L,'D,'V,32,37,52,'d,0
+ 004D           L12:
+ 004D 4C6F616425346400  .byte 'L,'o,'a,'d,37,52,'d,0
+ 0055           L10:
+ 0055 536C6F74202532642000      .byte 'S,'l,'o,'t,32,37,50,'d,32,0
+ 005F           ;            power / 1000, (power / 100) % 10,
+ 005F           ;            volts / 1000, (volts / 100) % 10,
+ 005F           ;            getLoadCurrent(),
+ 005F           ;            getLogicCurrent());
+ 005F           ; }
+ 005F           ; 

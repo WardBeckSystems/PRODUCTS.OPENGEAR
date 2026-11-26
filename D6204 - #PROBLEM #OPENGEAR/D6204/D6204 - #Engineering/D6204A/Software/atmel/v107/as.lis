@@ -1,0 +1,2482 @@
+                        .module as.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v107\as.c
+ 0000                   .dbfunc e asMain _asMain fV
+                        .even
+ 0000           _asMain::
+ 0000                   .dbline -1
+ 0000                   .dbline 39
+ 0000           ; /********************************************************************************/
+ 0000           ; /*      Module:               as.c                                                                                                            */
+ 0000           ; /*                                                                                                                                                            */
+ 0000           ; /* Description:               EEPROM Data Loader Used for Active Serial Configuring of the*/
+ 0000           ; /*                                    Altera Cyclone I / II. Made for interface using the
+ 0000           ; /*                                    AT90CAN128 micro controller                                                         */
+ 0000           ; /*Package Used:               AT90CAN128Driver                                                                                        */
+ 0000           ; /*                                                                                                                                                            */
+ 0000           ; /*                                                                                                                                                            */
+ 0000           ; /*    Revision:               October 14, 2009                Peter Lo                                                        */                
+ 0000           ; /********************************************************************************/
+ 0000           ; 
+ 0000           ; ////////////////////////
+ 0000           ; ////** INCLUDES ** ////
+ 0000           ; ///////////////////////
+ 0000           ; #include "common.h"
+ 0000           ; #include <macros.h>
+ 0000           ; #include "as.h"
+ 0000           ; //#include "alteraConfigData.h"
+ 0000           ; 
+ 0000           ; // AT90CAN128Driver package
+ 0000           ; #include "AT90CAN128Driver/AT90CAN128Driver.h"
+ 0000           ; 
+ 0000           ; // Card specific includes for AS I/O pin definitions
+ 0000           ; //#include "D6202B.h"
+ 0000           ; 
+ 0000           ; /*******************************************************************************
+ 0000           ; /* Name:          asMain()
+ 0000           ; /* Parameters:    None 
+ 0000           ; /*
+ 0000           ; /* Return Value:  None
+ 0000           ; /*
+ 0000           ; /* Description:   Step by Step Simulation of data retrieval from the 
+ 0000           ; /*                              CAN bus buffer.  Use as reference when setting up the
+ 0000           ; /*                              Serial Flash memory programmer.  Created specifically for
+ 0000           ; /*                              d6202a (altera config data corresponds to this card).
+ 0000           ; /******************************************************************************/
+ 0000           ; void asMain()
+ 0000           ; {
+ 0000                   .dbline 46
+ 0000           ;        //int page = 0, bal_byte=0, byte_per_page=256, i=0, j=0;
+ 0000           ;        //unsigned char status=1;
+ 0000           ;        //long int file_size;
+ 0000           ;        //char dataArrayCopy[256] = {0x00};
+ 0000           ;        //char *data;
+ 0000           ;        
+ 0000           ;        asInit();
+ 0000 1ED0              xcall _asInit
+ 0002                   .dbline 47
+ 0002           ;        asProgramStart();
+ 0002 B8D0              xcall _asProgramStart
+ 0004                   .dbline 48
+ 0004           ;        asBulkErase();
+ 0004 A9D2              xcall _asBulkErase
+ 0006                   .dbline 49
+ 0006           ;        asPageProgramStart();
+ 0006 01D0              xcall _asPageProgramStart
+ 0008                   .dbline -2
+ 0008           L1:
+ 0008                   .dbline 0 ; func end
+ 0008 0895              ret
+ 000A                   .dbend
+ 000A                   .dbfunc e asPageProgramStart _asPageProgramStart fV
+                        .even
+ 000A           _asPageProgramStart::
+ 000A 2297              sbiw R28,2
+ 000C                   .dbline -1
+ 000C                   .dbline 106
+ 000C           ;        
+ 000C           ; /*     // following is an example of program flow
+ 000C           ;        file_size = asGetArrayLength(alteraConfigData);
+ 000C           ;        page = file_size/256;
+ 000C           ;       
+ 000C           ;        bal_byte = file_size%256;
+ 000C           ;       
+ 000C           ;        if(bal_byte) //if there is balance after divide, program the balance in the next page
+ 000C           ;        {
+ 000C           ;               page++;
+ 000C           ;        }
+ 000C           ;        
+ 000C           ;        for(i=0; i<page; i++ )
+ 000C           ;        {
+ 000C           ;               if((i == (page - 1)) && (bal_byte != 0))        //if the last page has has been truncated less than 256
+ 000C           ;       {
+ 000C           ;                        byte_per_page = bal_byte;
+ 000C           ;           }   
+ 000C           ;               
+ 000C           ;               for (j=0; j<byte_per_page; j++)
+ 000C           ;               { 
+ 000C           ;                 dataArrayCopy[j] = alteraConfigData[(i*256)+j];
+ 000C           ;               }
+ 000C           ;               
+ 000C           ;               data = &dataArrayCopy[0];
+ 000C           ;               
+ 000C           ;               if (byte_per_page < 256)
+ 000C           ;               {
+ 000C           ;                  NOP();
+ 000C           ;               }
+ 000C           ;               else
+ 000C           ;               {
+ 000C           ;               }
+ 000C           ;                  
+ 000C           ;               asProg(dataArrayCopy, i, byte_per_page);
+ 000C           ;               if ((status=asVerify(dataArrayCopy, i, byte_per_page))==0)
+ 000C           ;               {
+ 000C           ;                  NOP();
+ 000C           ;               }
+ 000C           ;        }
+ 000C           ;        
+ 000C           ;        asProgramDone();
+ 000C           ; */
+ 000C           ; }
+ 000C           ; 
+ 000C           ; /*******************************************************************************
+ 000C           ; /* Name:          asPageProgramStart()
+ 000C           ; /* Parameters:    None 
+ 000C           ; /*
+ 000C           ; /* Return Value:  None
+ 000C           ; /*
+ 000C           ; /* Description:   Function sends command to Flash Memory to let it know that
+ 000C           ; /*                              programming of flash memory is about to commence programming
+ 000C           ; /*                              a page
+ 000C           ; /******************************************************************************/
+ 000C           ; void asPageProgramStart()
+ 000C           ; {
+ 000C                   .dbline 108
+ 000C           ;       //=========== Page Program command Start=========//
+ 000C           ;       atmelWrite( &NCSPORT, NCSPIN, 0 );
+ 000C 2224              clr R2
+ 000E 3324              clr R3
+ 0010 3982              std y+1,R3
+ 0012 2882              std y+0,R2
+ 0014 20E1              ldi R18,16
+ 0016 30E0              ldi R19,0
+ 0018 04E3              ldi R16,52
+ 001A 10E0              ldi R17,0
+ 001C 0E940000          xcall _atmelWrite
+ 0020                   .dbline 109
+ 0020           ;       asProgramByteMsb( AS_WRITE_ENABLE );
+ 0020 06E0              ldi R16,6
+ 0022 10E0              ldi R17,0
+ 0024 EAD3              xcall _asProgramByteMsb
+ 0026                   .dbline 110
+ 0026           ;       atmelWrite( &NCSPORT, NCSPIN, 1 );
+ 0026 81E0              ldi R24,1
+ 0028 90E0              ldi R25,0
+ 002A 9983              std y+1,R25
+ 002C 8883              std y+0,R24
+ 002E 20E1              ldi R18,16
+ 0030 30E0              ldi R19,0
+ 0032 04E3              ldi R16,52
+ 0034 10E0              ldi R17,0
+ 0036 0E940000          xcall _atmelWrite
+ 003A                   .dbline -2
+ 003A           L2:
+ 003A                   .dbline 0 ; func end
+ 003A 2296              adiw R28,2
+ 003C 0895              ret
+ 003E                   .dbend
+ 003E                   .dbfunc e asInit _asInit fV
+                        .even
+ 003E           _asInit::
+ 003E 2697              sbiw R28,6
+ 0040                   .dbline -1
+ 0040                   .dbline 159
+ 0040           ; 
+ 0040           ; }
+ 0040           ; /*******************************************************************************
+ 0040           ; /* Name:          asGetASArrayLength
+ 0040           ; /* Parameters:    inputArray[]
+ 0040           ; /*                              - array which size will be counted for
+ 0040           ; /*                              EOFCOUNTER
+ 0040           ; /*                              - constant to be defined in header file representing the number
+ 0040           ;                                       of consequtive 0xFF's, which represents end of array.  
+ 0040           ; /*
+ 0040           ; /* Return Value:  long int, array size in # of bytes
+ 0040           ; /*
+ 0040           ; /* Description:   When array contains EOFCOUNTER 0xFF's in a row, end of array is
+ 0040           ;                                 reached and array size is returned.  This function used in 
+ 0040           ;                                 Altera BootLoader to count end of .rbf and .rpd file extensions
+ 0040           ; /******************************************************************************                                                                                               
+ 0040           ; 
+ 0040           ; long int asGetArrayLength( const char inputArray[] )
+ 0040           ; {
+ 0040           ;       long int arraySize =0;
+ 0040           ;       int endOfFile = 0;
+ 0040           ; 
+ 0040           ;       while (endOfFile != EOFCOUNTER){
+ 0040           ;                
+ 0040           ;                WDR();
+ 0040           ;                if (inputArray[arraySize]== 0xff){
+ 0040           ;                       endOfFile++;
+ 0040           ;                }
+ 0040           ;                else{
+ 0040           ;                       endOfFile = 0;
+ 0040           ;                }
+ 0040           ;                
+ 0040           ;                arraySize++;
+ 0040           ;       }
+ 0040           ;       return arraySize;
+ 0040           ; }
+ 0040           ; 
+ 0040           ; /********************************************************************************/
+ 0040           ; /*    Name:                   asInit                                                                                                          */
+ 0040           ; /*                                                                                                                                                            */
+ 0040           ; /*    Parameters:             None                                                                                                            */
+ 0040           ; /*                                                                                                                                                            */
+ 0040           ; /*                                                                                                                                                            */
+ 0040           ; /*    Return Value:   None                                                                                                            */
+ 0040           ; /*                                                                                                                                                            */
+ 0040           ; /*    Descriptions:   Initializes Active Serial configuration programming pins        */
+ 0040           ; /********************************************************************************/
+ 0040           ; void asInit()
+ 0040           ; {
+ 0040                   .dbline 161
+ 0040           ; 
+ 0040           ;        atmelIOPortInit(&DCLKPORT, DCLKPIN, &DCLKDDR, IOPORTOUT, PULLDOWN);
+ 0040 2224              clr R2
+ 0042 3324              clr R3
+ 0044 3D82              std y+5,R3
+ 0046 2C82              std y+4,R2
+ 0048 81E0              ldi R24,1
+ 004A 90E0              ldi R25,0
+ 004C 9B83              std y+3,R25
+ 004E 8A83              std y+2,R24
+ 0050 8AE2              ldi R24,42
+ 0052 9983              std y+1,R25
+ 0054 8883              std y+0,R24
+ 0056 22E0              ldi R18,2
+ 0058 30E0              ldi R19,0
+ 005A 0BE2              ldi R16,43
+ 005C 10E0              ldi R17,0
+ 005E 0E940000          xcall _atmelIOPortInit
+ 0062                   .dbline 162
+ 0062           ;        atmelIOPortInit(&NCONFIGPORT, NCONFIGPIN, &NCONFIGDDR, IOPORTOUT, PULLDOWN);
+ 0062 2224              clr R2
+ 0064 3324              clr R3
+ 0066 3D82              std y+5,R3
+ 0068 2C82              std y+4,R2
+ 006A 81E0              ldi R24,1
+ 006C 90E0              ldi R25,0
+ 006E 9B83              std y+3,R25
+ 0070 8A83              std y+2,R24
+ 0072 8AE2              ldi R24,42
+ 0074 9983              std y+1,R25
+ 0076 8883              std y+0,R24
+ 0078 21E0              ldi R18,1
+ 007A 30E0              ldi R19,0
+ 007C 0BE2              ldi R16,43
+ 007E 10E0              ldi R17,0
+ 0080 0E940000          xcall _atmelIOPortInit
+ 0084                   .dbline 163
+ 0084           ;        atmelIOPortInit(&CONFDONEPORT, CONFDONEPIN, &CONFDONEDDR, IOPORTIN, PULLUP);
+ 0084 81E0              ldi R24,1
+ 0086 90E0              ldi R25,0
+ 0088 9D83              std y+5,R25
+ 008A 8C83              std y+4,R24
+ 008C 2224              clr R2
+ 008E 3324              clr R3
+ 0090 3B82              std y+3,R3
+ 0092 2A82              std y+2,R2
+ 0094 8AE2              ldi R24,42
+ 0096 9983              std y+1,R25
+ 0098 8883              std y+0,R24
+ 009A 28E0              ldi R18,8
+ 009C 30E0              ldi R19,0
+ 009E 0BE2              ldi R16,43
+ 00A0 10E0              ldi R17,0
+ 00A2 0E940000          xcall _atmelIOPortInit
+ 00A6                   .dbline 164
+ 00A6           ;        atmelIOPortInit(&NSTATUSPORT, NSTATUSPIN,&NSTATUSDDR, IOPORTIN, PULLUP);
+ 00A6 81E0              ldi R24,1
+ 00A8 90E0              ldi R25,0
+ 00AA 9D83              std y+5,R25
+ 00AC 8C83              std y+4,R24
+ 00AE 2224              clr R2
+ 00B0 3324              clr R3
+ 00B2 3B82              std y+3,R3
+ 00B4 2A82              std y+2,R2
+ 00B6 8DE2              ldi R24,45
+ 00B8 9983              std y+1,R25
+ 00BA 8883              std y+0,R24
+ 00BC 20E4              ldi R18,64
+ 00BE 30E0              ldi R19,0
+ 00C0 0EE2              ldi R16,46
+ 00C2 10E0              ldi R17,0
+ 00C4 0E940000          xcall _atmelIOPortInit
+ 00C8                   .dbline 165
+ 00C8           ;        atmelIOPortInit(&NCSPORT, NCSPIN, &NCSDDR, IOPORTOUT, PULLDOWN);
+ 00C8 2224              clr R2
+ 00CA 3324              clr R3
+ 00CC 3D82              std y+5,R3
+ 00CE 2C82              std y+4,R2
+ 00D0 81E0              ldi R24,1
+ 00D2 90E0              ldi R25,0
+ 00D4 9B83              std y+3,R25
+ 00D6 8A83              std y+2,R24
+ 00D8 83E3              ldi R24,51
+ 00DA 9983              std y+1,R25
+ 00DC 8883              std y+0,R24
+ 00DE 20E1              ldi R18,16
+ 00E0 30E0              ldi R19,0
+ 00E2 04E3              ldi R16,52
+ 00E4 10E0              ldi R17,0
+ 00E6 0E940000          xcall _atmelIOPortInit
+ 00EA                   .dbline 166
+ 00EA           ;        atmelIOPortInit(&NCEPORT, NCEPIN, &NCEDDR, IOPORTOUT, PULLDOWN);
+ 00EA 2224              clr R2
+ 00EC 3324              clr R3
+ 00EE 3D82              std y+5,R3
+ 00F0 2C82              std y+4,R2
+ 00F2 81E0              ldi R24,1
+ 00F4 90E0              ldi R25,0
+ 00F6 9B83              std y+3,R25
+ 00F8 8A83              std y+2,R24
+ 00FA 87E2              ldi R24,39
+ 00FC 9983              std y+1,R25
+ 00FE 8883              std y+0,R24
+ 0100 20E2              ldi R18,32
+ 0102 30E0              ldi R19,0
+ 0104 08E2              ldi R16,40
+ 0106 10E0              ldi R17,0
+ 0108 0E940000          xcall _atmelIOPortInit
+ 010C                   .dbline 167
+ 010C           ;        atmelIOPortInit(&ASDIPORT, ASDIPIN, &ASDIDDR, IOPORTOUT, PULLDOWN);
+ 010C 2224              clr R2
+ 010E 3324              clr R3
+ 0110 3D82              std y+5,R3
+ 0112 2C82              std y+4,R2
+ 0114 81E0              ldi R24,1
+ 0116 90E0              ldi R25,0
+ 0118 9B83              std y+3,R25
+ 011A 8A83              std y+2,R24
+ 011C 8AE2              ldi R24,42
+ 011E 9983              std y+1,R25
+ 0120 8883              std y+0,R24
+ 0122 24E0              ldi R18,4
+ 0124 30E0              ldi R19,0
+ 0126 0BE2              ldi R16,43
+ 0128 10E0              ldi R17,0
+ 012A 0E940000          xcall _atmelIOPortInit
+ 012E                   .dbline 168
+ 012E           ;        atmelIOPortInit(&DATAOUTPORT, DATAOUTPIN, &DATAOUTDDR, IOPORTIN, PULLDOWN);
+ 012E 2224              clr R2
+ 0130 3324              clr R3
+ 0132 3D82              std y+5,R3
+ 0134 2C82              std y+4,R2
+ 0136 3B82              std y+3,R3
+ 0138 2A82              std y+2,R2
+ 013A 83E3              ldi R24,51
+ 013C 90E0              ldi R25,0
+ 013E 9983              std y+1,R25
+ 0140 8883              std y+0,R24
+ 0142 28E0              ldi R18,8
+ 0144 30E0              ldi R19,0
+ 0146 04E3              ldi R16,52
+ 0148 10E0              ldi R17,0
+ 014A 0E940000          xcall _atmelIOPortInit
+ 014E                   .dbline 170
+ 014E           ;        #ifdef MSEL0PIN
+ 014E           ;                       atmelIOPortInit(&MSEL0PORT, MSEL0PIN, &MSEL0DDR, IOPORTOUT, PULLDOWN);
+ 014E 2224              clr R2
+ 0150 3324              clr R3
+ 0152 3D82              std y+5,R3
+ 0154 2C82              std y+4,R2
+ 0156 81E0              ldi R24,1
+ 0158 90E0              ldi R25,0
+ 015A 9B83              std y+3,R25
+ 015C 8A83              std y+2,R24
+ 015E 8DE2              ldi R24,45
+ 0160 9983              std y+1,R25
+ 0162 8883              std y+0,R24
+ 0164 20E8              ldi R18,128
+ 0166 30E0              ldi R19,0
+ 0168 0EE2              ldi R16,46
+ 016A 10E0              ldi R17,0
+ 016C 0E940000          xcall _atmelIOPortInit
+ 0170                   .dbline -2
+ 0170           L3:
+ 0170                   .dbline 0 ; func end
+ 0170 2696              adiw R28,6
+ 0172 0895              ret
+ 0174                   .dbend
+ 0174                   .dbfunc e asProgramStart _asProgramStart fV
+                        .even
+ 0174           _asProgramStart::
+ 0174 2297              sbiw R28,2
+ 0176                   .dbline -1
+ 0176                   .dbline 186
+ 0176           ;        #endif
+ 0176           ;        
+ 0176           ; }
+ 0176           ; 
+ 0176           ; /*******************************************************************************
+ 0176           ; /* Name:          asProgramStart()
+ 0176           ; /* Parameters:    None  
+ 0176           ; /*
+ 0176           ; /* Return Value:  None
+ 0176           ; /*
+ 0176           ; /* Description:   Readys the Serial Flash Memory device to accept operational
+ 0176           ; /*                              instructions.  Also disables the FPGA from accessing serial
+ 0176           ; /*                              flash memory.
+ 0176           ; /******************************************************************************/
+ 0176           ; void asProgramStart(void)
+ 0176           ; {
+ 0176                   .dbline 188
+ 0176           ;       // Drive NCONFIG to reset FPGA before programming Serial Flash Memory
+ 0176           ;       atmelWrite( &NCONFIGPORT, NCONFIGPIN, 0 );
+ 0176 2224              clr R2
+ 0178 3324              clr R3
+ 017A 3982              std y+1,R3
+ 017C 2882              std y+0,R2
+ 017E 21E0              ldi R18,1
+ 0180 30E0              ldi R19,0
+ 0182 0BE2              ldi R16,43
+ 0184 10E0              ldi R17,0
+ 0186 0E940000          xcall _atmelWrite
+ 018A                   .dbline 191
+ 018A           ; 
+ 018A           ;       // Drive NCE to disable FPGA from accessing Serial Flash Memory
+ 018A           ;       atmelWrite( &NCEPORT, NCEPIN, 1 );
+ 018A 81E0              ldi R24,1
+ 018C 90E0              ldi R25,0
+ 018E 9983              std y+1,R25
+ 0190 8883              std y+0,R24
+ 0192 20E2              ldi R18,32
+ 0194 30E0              ldi R19,0
+ 0196 08E2              ldi R16,40
+ 0198 10E0              ldi R17,0
+ 019A 0E940000          xcall _atmelWrite
+ 019E                   .dbline 194
+ 019E           ;       
+ 019E           ;       // Drive NCS to high when not acessing Serial Flash Memory
+ 019E           ;       atmelWrite( &NCSPORT, NCSPIN, 1 );
+ 019E 81E0              ldi R24,1
+ 01A0 90E0              ldi R25,0
+ 01A2 9983              std y+1,R25
+ 01A4 8883              std y+0,R24
+ 01A6 20E1              ldi R18,16
+ 01A8 30E0              ldi R19,0
+ 01AA 04E3              ldi R16,52
+ 01AC 10E0              ldi R17,0
+ 01AE 0E940000          xcall _atmelWrite
+ 01B2                   .dbline -2
+ 01B2           L4:
+ 01B2                   .dbline 0 ; func end
+ 01B2 2296              adiw R28,2
+ 01B4 0895              ret
+ 01B6                   .dbend
+ 01B6                   .dbfunc e asProgramDone _asProgramDone fV
+                        .even
+ 01B6           _asProgramDone::
+ 01B6 2697              sbiw R28,6
+ 01B8                   .dbline -1
+ 01B8                   .dbline 208
+ 01B8           ; }
+ 01B8           ; 
+ 01B8           ; 
+ 01B8           ; /*******************************************************************************
+ 01B8           ; /* Name:          asProgramDone(void)
+ 01B8           ; /* Parameters:    None  
+ 01B8           ; /*
+ 01B8           ; /* Return Value:  None
+ 01B8           ; /*
+ 01B8           ; /* Description:   Releases control of Serial flash memory device and enables
+ 01B8           ; /*                              FPGA.
+ 01B8           ; /******************************************************************************/
+ 01B8           ; void asProgramDone(void)
+ 01B8           ; {
+ 01B8                   .dbline 211
+ 01B8           ;       // Drive NCS to high when not acessing EPCS
+ 01B8           ;       //atmelWrite( &NCSPORT, NCSPIN, 1 );
+ 01B8           ;       atmelIOPortInit(&NCSPORT, NCSPIN, &NCSDDR, IOPORTIN, PULLUP);
+ 01B8 81E0              ldi R24,1
+ 01BA 90E0              ldi R25,0
+ 01BC 9D83              std y+5,R25
+ 01BE 8C83              std y+4,R24
+ 01C0 2224              clr R2
+ 01C2 3324              clr R3
+ 01C4 3B82              std y+3,R3
+ 01C6 2A82              std y+2,R2
+ 01C8 83E3              ldi R24,51
+ 01CA 9983              std y+1,R25
+ 01CC 8883              std y+0,R24
+ 01CE 20E1              ldi R18,16
+ 01D0 30E0              ldi R19,0
+ 01D2 04E3              ldi R16,52
+ 01D4 10E0              ldi R17,0
+ 01D6 0E940000          xcall _atmelIOPortInit
+ 01DA                   .dbline 214
+ 01DA           ;       
+ 01DA           ;       // Change unused pins after Active Serial is complete, to input pins
+ 01DA           ;       atmelIOPortInit(&DCLKPORT, DCLKPIN, &DCLKDDR, IOPORTIN, PULLUP);
+ 01DA 81E0              ldi R24,1
+ 01DC 90E0              ldi R25,0
+ 01DE 9D83              std y+5,R25
+ 01E0 8C83              std y+4,R24
+ 01E2 2224              clr R2
+ 01E4 3324              clr R3
+ 01E6 3B82              std y+3,R3
+ 01E8 2A82              std y+2,R2
+ 01EA 8AE2              ldi R24,42
+ 01EC 9983              std y+1,R25
+ 01EE 8883              std y+0,R24
+ 01F0 22E0              ldi R18,2
+ 01F2 30E0              ldi R19,0
+ 01F4 0BE2              ldi R16,43
+ 01F6 10E0              ldi R17,0
+ 01F8 0E940000          xcall _atmelIOPortInit
+ 01FC                   .dbline 215
+ 01FC           ;       atmelIOPortInit(&ASDIPORT, ASDIPIN, &ASDIDDR, IOPORTIN, PULLUP);
+ 01FC 81E0              ldi R24,1
+ 01FE 90E0              ldi R25,0
+ 0200 9D83              std y+5,R25
+ 0202 8C83              std y+4,R24
+ 0204 2224              clr R2
+ 0206 3324              clr R3
+ 0208 3B82              std y+3,R3
+ 020A 2A82              std y+2,R2
+ 020C 8AE2              ldi R24,42
+ 020E 9983              std y+1,R25
+ 0210 8883              std y+0,R24
+ 0212 24E0              ldi R18,4
+ 0214 30E0              ldi R19,0
+ 0216 0BE2              ldi R16,43
+ 0218 10E0              ldi R17,0
+ 021A 0E940000          xcall _atmelIOPortInit
+ 021E                   .dbline 218
+ 021E           ;       
+ 021E           ;       // Drive NCE to enable FPGA
+ 021E           ;       atmelWrite( &NCEPORT, NCEPIN, 0 );
+ 021E 2224              clr R2
+ 0220 3324              clr R3
+ 0222 3982              std y+1,R3
+ 0224 2882              std y+0,R2
+ 0226 20E2              ldi R18,32
+ 0228 30E0              ldi R19,0
+ 022A 08E2              ldi R16,40
+ 022C 10E0              ldi R17,0
+ 022E 0E940000          xcall _atmelWrite
+ 0232                   .dbline 224
+ 0232           ;       
+ 0232           ;       // Drive NCONFIG from low to high to reset FPGA (Here N-config has a pull
+ 0232           ;       // up resistor connected to it, therefore make this an input also with pull
+ 0232           ;       // up to drive NCONFIG HIGH so pins do not fight each other.
+ 0232           ;       
+ 0232           ;       atmelIOPortInit(&NCONFIGPORT, NCONFIGPIN, &NCONFIGDDR, IOPORTIN, PULLUP);
+ 0232 81E0              ldi R24,1
+ 0234 90E0              ldi R25,0
+ 0236 9D83              std y+5,R25
+ 0238 8C83              std y+4,R24
+ 023A 2224              clr R2
+ 023C 3324              clr R3
+ 023E 3B82              std y+3,R3
+ 0240 2A82              std y+2,R2
+ 0242 8AE2              ldi R24,42
+ 0244 9983              std y+1,R25
+ 0246 8883              std y+0,R24
+ 0248 21E0              ldi R18,1
+ 024A 30E0              ldi R19,0
+ 024C 0BE2              ldi R16,43
+ 024E 10E0              ldi R17,0
+ 0250 0E940000          xcall _atmelIOPortInit
+ 0254                   .dbline -2
+ 0254           L5:
+ 0254                   .dbline 0 ; func end
+ 0254 2696              adiw R28,6
+ 0256 0895              ret
+ 0258                   .dbend
+ 0258                   .dbfunc e asProg _asProg fV
+ 0258           ;              i -> <dead>
+ 0258           ;   arrayCounter -> y+8
+ 0258           ;  byte_per_page -> R14,R15
+ 0258           ;       bal_byte -> R14,R15
+ 0258           ;         status -> R14,R15
+ 0258           ;       one_byte -> R14,R15
+ 0258           ;           page -> R14,R15
+ 0258           ;   EPCS_Address -> y+4
+ 0258           ;      StatusReg -> y+2
+ 0258           ;              j -> R10,R11
+ 0258           ;            bit -> R14,R15
+ 0258           ;   bytesPerPage -> y+22
+ 0258           ;      pageCount -> R10,R11
+ 0258           ; alteraConfigData -> R12,R13
+                        .even
+ 0258           _asProg::
+ 0258 0E940000          xcall push_xgsetF0FC
+ 025C 5901              movw R10,R18
+ 025E 6801              movw R12,R16
+ 0260 2C97              sbiw R28,12
+ 0262                   .dbline -1
+ 0262                   .dbline 246
+ 0262           ;       //atmelWrite( &NCONFIGPORT, NCONFIGPIN, 1 ); TRY PLO
+ 0262           ; 
+ 0262           ;       
+ 0262           ; }
+ 0262           ; 
+ 0262           ; /********************************************************************************/
+ 0262           ; /*    Name:                   asProg                                                                                                          */
+ 0262           ; /*                                                                                                                                                            */
+ 0262           ; /*    Parameters:             char alteraConfigData[]                                                                         */
+ 0262           ; /*                                    - altera configuration data                                                                     */
+ 0262           ; /*                                    int pageCount                                                                                           */
+ 0262           ; /*                                    - Page number of data.                                                                          */
+ 0262           ; /*                                    int bytesPerPage                                                                                        */
+ 0262           ; /*                                    - bytes of data on a page.  Bytes per page ranges from          */
+ 0262           ; /*                                      0 - 256.                                                                                                      */
+ 0262           ; /*    Return Value:   None                                                                                                            */
+ 0262           ; /*                                                                                                                                                            */
+ 0262           ; /*    Descriptions:   program the data to serial flash memory device                          */
+ 0262           ; /*                                                                                                                                                            */
+ 0262           ; /********************************************************************************/
+ 0262           ; void asProg( char alteraConfigData[], int pageCount, int bytesPerPage )
+ 0262           ; {
+ 0262                   .dbline 247
+ 0262           ;       int                     page = 0;
+ 0262                   .dbline 248
+ 0262           ;       int         one_byte = 0;
+ 0262                   .dbline 249
+ 0262           ;       long int    EPCS_Address =0;
+ 0262 40E0              ldi R20,0
+ 0264 50E0              ldi R21,0
+ 0266 60E0              ldi R22,0
+ 0268 70E0              ldi R23,0
+ 026A 4C83              std y+4,R20
+ 026C 5D83              std y+5,R21
+ 026E 6E83              std y+6,R22
+ 0270 7F83              std y+7,R23
+ 0272                   .dbline 250
+ 0272           ;       int         StatusReg =0;
+ 0272 2224              clr R2
+ 0274 3324              clr R3
+ 0276 3B82              std y+3,R3
+ 0278 2A82              std y+2,R2
+ 027A                   .dbline 252
+ 027A           ;       int                     i,j;            
+ 027A           ;       int                     status = 0;
+ 027A                   .dbline 253
+ 027A           ;       int         bal_byte = 0;
+ 027A                   .dbline 254
+ 027A           ;       int         byte_per_page = 256;
+ 027A                   .dbline 255
+ 027A           ;       int                     bit=0;
+ 027A EE24              clr R14
+ 027C FF24              clr R15
+ 027E                   .dbline 256
+ 027E           ;       long int        arrayCounter = 0;
+ 027E 40E0              ldi R20,0
+ 0280 50E0              ldi R21,0
+ 0282 60E0              ldi R22,0
+ 0284 70E0              ldi R23,0
+ 0286 4887              std y+8,R20
+ 0288 5987              std y+9,R21
+ 028A 6A87              std y+10,R22
+ 028C 7B87              std y+11,R23
+ 028E                   .dbline 258
+ 028E           ;       
+ 028E           ;               atmelWrite( &NCSPORT, NCSPIN, 1 ); // debug purpose.  remove plo
+ 028E 81E0              ldi R24,1
+ 0290 90E0              ldi R25,0
+ 0292 9983              std y+1,R25
+ 0294 8883              std y+0,R24
+ 0296 20E1              ldi R18,16
+ 0298 30E0              ldi R19,0
+ 029A 04E3              ldi R16,52
+ 029C 10E0              ldi R17,0
+ 029E 0E940000          xcall _atmelWrite
+ 02A2                   .dbline 259
+ 02A2           ;               atmelWrite( &NCSPORT, NCSPIN, 0 );
+ 02A2 2224              clr R2
+ 02A4 3324              clr R3
+ 02A6 3982              std y+1,R3
+ 02A8 2882              std y+0,R2
+ 02AA 20E1              ldi R18,16
+ 02AC 30E0              ldi R19,0
+ 02AE 04E3              ldi R16,52
+ 02B0 10E0              ldi R17,0
+ 02B2 0E940000          xcall _atmelWrite
+ 02B6                   .dbline 260
+ 02B6           ;               asProgramByteMsb( AS_WRITE_ENABLE );
+ 02B6 06E0              ldi R16,6
+ 02B8 10E0              ldi R17,0
+ 02BA 9FD2              xcall _asProgramByteMsb
+ 02BC                   .dbline 261
+ 02BC           ;               atmelWrite( &NCSPORT, NCSPIN, 1 );
+ 02BC 81E0              ldi R24,1
+ 02BE 90E0              ldi R25,0
+ 02C0 9983              std y+1,R25
+ 02C2 8883              std y+0,R24
+ 02C4 20E1              ldi R18,16
+ 02C6 30E0              ldi R19,0
+ 02C8 04E3              ldi R16,52
+ 02CA 10E0              ldi R17,0
+ 02CC 0E940000          xcall _atmelWrite
+ 02D0                   .dbline 262
+ 02D0           ;               atmelWrite( &NCSPORT, NCSPIN, 0 );
+ 02D0 2224              clr R2
+ 02D2 3324              clr R3
+ 02D4 3982              std y+1,R3
+ 02D6 2882              std y+0,R2
+ 02D8 20E1              ldi R18,16
+ 02DA 30E0              ldi R19,0
+ 02DC 04E3              ldi R16,52
+ 02DE 10E0              ldi R17,0
+ 02E0 0E940000          xcall _atmelWrite
+ 02E4                   .dbline 265
+ 02E4           ;       
+ 02E4           ;               // SEND PAGE PROGRAM COMMAND AND PAGE ADDRESS TO EEPROM 
+ 02E4           ;               asProgramByteMsb( AS_PAGE_PROGRAM );            
+ 02E4 02E0              ldi R16,2
+ 02E6 10E0              ldi R17,0
+ 02E8 88D2              xcall _asProgramByteMsb
+ 02EA                   .dbline 266
+ 02EA           ;               EPCS_Address = ((long int)pageCount)*256;
+ 02EA 1501              movw R2,R10
+ 02EC 4424              clr R4
+ 02EE 37FC              sbrc R3,7
+ 02F0 4094              com R4
+ 02F2 5524              clr R5
+ 02F4 47FC              sbrc R4,7
+ 02F6 5094              com R5
+ 02F8 40E0              ldi R20,0
+ 02FA 51E0              ldi R21,1
+ 02FC 60E0              ldi R22,0
+ 02FE 70E0              ldi R23,0
+ 0300 5A92              st -y,R5
+ 0302 4A92              st -y,R4
+ 0304 3A92              st -y,R3
+ 0306 2A92              st -y,R2
+ 0308 8A01              movw R16,R20
+ 030A 9B01              movw R18,R22
+ 030C 0E940000          xcall empy32s
+ 0310 0C83              std y+4,R16
+ 0312 1D83              std y+5,R17
+ 0314 2E83              std y+6,R18
+ 0316 3F83              std y+7,R19
+ 0318                   .dbline 267
+ 0318           ;               asProgramByteMsb( ((EPCS_Address & 0xFF0000)>>16));
+ 0318 40E0              ldi R20,0
+ 031A 50E0              ldi R21,0
+ 031C 6FEF              ldi R22,255
+ 031E 70E0              ldi R23,0
+ 0320 2C80              ldd R2,y+4
+ 0322 3D80              ldd R3,y+5
+ 0324 4E80              ldd R4,y+6
+ 0326 5F80              ldd R5,y+7
+ 0328 2422              and R2,R20
+ 032A 3522              and R3,R21
+ 032C 4622              and R4,R22
+ 032E 5722              and R5,R23
+ 0330 8201              movw R16,R4
+ 0332 63D2              xcall _asProgramByteMsb
+ 0334                   .dbline 268
+ 0334           ;               asProgramByteMsb( ((EPCS_Address & 0x00FF00)>>8) );
+ 0334 40E0              ldi R20,0
+ 0336 5FEF              ldi R21,255
+ 0338 60E0              ldi R22,0
+ 033A 70E0              ldi R23,0
+ 033C 0C81              ldd R16,y+4
+ 033E 1D81              ldd R17,y+5
+ 0340 2E81              ldd R18,y+6
+ 0342 3F81              ldd R19,y+7
+ 0344 0423              and R16,R20
+ 0346 1523              and R17,R21
+ 0348 2623              and R18,R22
+ 034A 3723              and R19,R23
+ 034C 88E0              ldi R24,8
+ 034E 90E0              ldi R25,0
+ 0350 8A93              st -y,R24
+ 0352 0E940000          xcall asr32
+ 0356 51D2              xcall _asProgramByteMsb
+ 0358                   .dbline 269
+ 0358           ;               asProgramByteMsb( EPCS_Address & 0xFF);
+ 0358 4FEF              ldi R20,255
+ 035A 50E0              ldi R21,0
+ 035C 60E0              ldi R22,0
+ 035E 70E0              ldi R23,0
+ 0360 2C80              ldd R2,y+4
+ 0362 3D80              ldd R3,y+5
+ 0364 4E80              ldd R4,y+6
+ 0366 5F80              ldd R5,y+7
+ 0368 2422              and R2,R20
+ 036A 3522              and R3,R21
+ 036C 4622              and R4,R22
+ 036E 5722              and R5,R23
+ 0370 8101              movw R16,R2
+ 0372 43D2              xcall _asProgramByteMsb
+ 0374                   .dbline 272
+ 0374           ; 
+ 0374           ;               // Progaram a byte
+ 0374           ;               for(j=0; j<bytesPerPage; j++)
+ 0374 AA24              clr R10
+ 0376 BB24              clr R11
+ 0378 B7C0              xjmp L10
+ 037A           L7:
+ 037A                   .dbline 273
+ 037A           ;               {
+ 037A                   .dbline 275
+ 037A           ;                
+ 037A           ;                               WDR();
+ 037A A895              wdr
+ 037C                   .dbline 277
+ 037C           ;                               // PROGRAM BIT 0
+ 037C           ;                               bit = alteraConfigData[j];
+ 037C F501              movw R30,R10
+ 037E EC0D              add R30,R12
+ 0380 FD1D              adc R31,R13
+ 0382 E080              ldd R14,z+0
+ 0384 FF24              clr R15
+ 0386                   .dbline 278
+ 0386           ;                               bit = bit & 0x1;
+ 0386 C701              movw R24,R14
+ 0388 8170              andi R24,1
+ 038A 9070              andi R25,0
+ 038C 7C01              movw R14,R24
+ 038E                   .dbline 281
+ 038E           ;               
+ 038E           ;                                       // Dump to ASDI and insert a positive edge pulse at the same time 
+ 038E           ;                               DCLKPORT &= ~DCLKPIN;
+ 038E 5998              cbi 0xb,1
+ 0390                   .dbline 283
+ 0390           ;                               
+ 0390           ;                               if (bit == 1)
+ 0390 8130              cpi R24,1
+ 0392 E0E0              ldi R30,0
+ 0394 9E07              cpc R25,R30
+ 0396 11F4              brne L11
+ 0398           X0:
+ 0398                   .dbline 284
+ 0398           ;                               {
+ 0398                   .dbline 285
+ 0398           ;                                  ASDIPORT |= ASDIPIN;
+ 0398 5A9A              sbi 0xb,2
+ 039A                   .dbline 286
+ 039A           ;                               }
+ 039A 01C0              xjmp L12
+ 039C           L11:
+ 039C                   .dbline 288
+ 039C           ;                               else
+ 039C           ;                               {
+ 039C                   .dbline 289
+ 039C           ;                                       ASDIPORT &= ~ASDIPIN;
+ 039C 5A98              cbi 0xb,2
+ 039E                   .dbline 290
+ 039E           ;                               }
+ 039E           L12:
+ 039E                   .dbline 291
+ 039E           ;                               DCLKPORT |= DCLKPIN;
+ 039E 599A              sbi 0xb,1
+ 03A0                   .dbline 294
+ 03A0           ;                               
+ 03A0           ;                               //PROGRAM BIT 1
+ 03A0           ;                               bit = alteraConfigData[j] >> 1;
+ 03A0 F501              movw R30,R10
+ 03A2 EC0D              add R30,R12
+ 03A4 FD1D              adc R31,R13
+ 03A6 E080              ldd R14,z+0
+ 03A8 FF24              clr R15
+ 03AA F594              asr R15
+ 03AC E794              ror R14
+ 03AE                   .dbline 295
+ 03AE           ;                               bit = bit & 0x1;
+ 03AE C701              movw R24,R14
+ 03B0 8170              andi R24,1
+ 03B2 9070              andi R25,0
+ 03B4 7C01              movw R14,R24
+ 03B6                   .dbline 298
+ 03B6           ;               
+ 03B6           ;                                       // Dump to ASDI and insert a positive edge pulse at the same time 
+ 03B6           ;                               DCLKPORT &= ~DCLKPIN;
+ 03B6 5998              cbi 0xb,1
+ 03B8                   .dbline 300
+ 03B8           ;                               
+ 03B8           ;                               if (bit == 1)
+ 03B8 8130              cpi R24,1
+ 03BA E0E0              ldi R30,0
+ 03BC 9E07              cpc R25,R30
+ 03BE 11F4              brne L13
+ 03C0           X1:
+ 03C0                   .dbline 301
+ 03C0           ;                               {
+ 03C0                   .dbline 302
+ 03C0           ;                                  ASDIPORT |= ASDIPIN;
+ 03C0 5A9A              sbi 0xb,2
+ 03C2                   .dbline 303
+ 03C2           ;                               }
+ 03C2 01C0              xjmp L14
+ 03C4           L13:
+ 03C4                   .dbline 305
+ 03C4           ;                               else
+ 03C4           ;                               {
+ 03C4                   .dbline 306
+ 03C4           ;                                       ASDIPORT &= ~ASDIPIN;
+ 03C4 5A98              cbi 0xb,2
+ 03C6                   .dbline 307
+ 03C6           ;                               }
+ 03C6           L14:
+ 03C6                   .dbline 308
+ 03C6           ;                               DCLKPORT |= DCLKPIN;
+ 03C6 599A              sbi 0xb,1
+ 03C8                   .dbline 311
+ 03C8           ;                               
+ 03C8           ;                               // PROGRAM BIT 2
+ 03C8           ;                               bit = alteraConfigData[j] >> 2;
+ 03C8 F501              movw R30,R10
+ 03CA EC0D              add R30,R12
+ 03CC FD1D              adc R31,R13
+ 03CE E080              ldd R14,z+0
+ 03D0 FF24              clr R15
+ 03D2 F594              asr R15
+ 03D4 E794              ror R14
+ 03D6 F594              asr R15
+ 03D8 E794              ror R14
+ 03DA                   .dbline 312
+ 03DA           ;                               bit = bit & 0x1;
+ 03DA C701              movw R24,R14
+ 03DC 8170              andi R24,1
+ 03DE 9070              andi R25,0
+ 03E0 7C01              movw R14,R24
+ 03E2                   .dbline 315
+ 03E2           ;               
+ 03E2           ;                                       // Dump to ASDI and insert a positive edge pulse at the same time 
+ 03E2           ;                               DCLKPORT &= ~DCLKPIN;
+ 03E2 5998              cbi 0xb,1
+ 03E4                   .dbline 317
+ 03E4           ;                               
+ 03E4           ;                               if (bit == 1)
+ 03E4 8130              cpi R24,1
+ 03E6 E0E0              ldi R30,0
+ 03E8 9E07              cpc R25,R30
+ 03EA 11F4              brne L15
+ 03EC           X2:
+ 03EC                   .dbline 318
+ 03EC           ;                               {
+ 03EC                   .dbline 319
+ 03EC           ;                                  ASDIPORT |= ASDIPIN;
+ 03EC 5A9A              sbi 0xb,2
+ 03EE                   .dbline 320
+ 03EE           ;                               }
+ 03EE 01C0              xjmp L16
+ 03F0           L15:
+ 03F0                   .dbline 322
+ 03F0           ;                               else
+ 03F0           ;                               {
+ 03F0                   .dbline 323
+ 03F0           ;                                       ASDIPORT &= ~ASDIPIN;
+ 03F0 5A98              cbi 0xb,2
+ 03F2                   .dbline 324
+ 03F2           ;                               }
+ 03F2           L16:
+ 03F2                   .dbline 325
+ 03F2           ;                               DCLKPORT |= DCLKPIN;
+ 03F2 599A              sbi 0xb,1
+ 03F4                   .dbline 328
+ 03F4           ;                               
+ 03F4           ;                               // PROGRAM BIT 3
+ 03F4           ;                               bit = alteraConfigData[j] >> 3;
+ 03F4 F501              movw R30,R10
+ 03F6 EC0D              add R30,R12
+ 03F8 FD1D              adc R31,R13
+ 03FA E080              ldd R14,z+0
+ 03FC FF24              clr R15
+ 03FE F594              asr R15
+ 0400 E794              ror R14
+ 0402 F594              asr R15
+ 0404 E794              ror R14
+ 0406 F594              asr R15
+ 0408 E794              ror R14
+ 040A                   .dbline 329
+ 040A           ;                               bit = bit & 0x1;
+ 040A C701              movw R24,R14
+ 040C 8170              andi R24,1
+ 040E 9070              andi R25,0
+ 0410 7C01              movw R14,R24
+ 0412                   .dbline 332
+ 0412           ;               
+ 0412           ;                                       // Dump to ASDI and insert a positive edge pulse at the same time 
+ 0412           ;                               DCLKPORT &= ~DCLKPIN;
+ 0412 5998              cbi 0xb,1
+ 0414                   .dbline 334
+ 0414           ;                               
+ 0414           ;                               if (bit == 1)
+ 0414 8130              cpi R24,1
+ 0416 E0E0              ldi R30,0
+ 0418 9E07              cpc R25,R30
+ 041A 11F4              brne L17
+ 041C           X3:
+ 041C                   .dbline 335
+ 041C           ;                               {
+ 041C                   .dbline 336
+ 041C           ;                                  ASDIPORT |= ASDIPIN;
+ 041C 5A9A              sbi 0xb,2
+ 041E                   .dbline 337
+ 041E           ;                               }
+ 041E 01C0              xjmp L18
+ 0420           L17:
+ 0420                   .dbline 339
+ 0420           ;                               else
+ 0420           ;                               {
+ 0420                   .dbline 340
+ 0420           ;                                       ASDIPORT &= ~ASDIPIN;
+ 0420 5A98              cbi 0xb,2
+ 0422                   .dbline 341
+ 0422           ;                               }
+ 0422           L18:
+ 0422                   .dbline 342
+ 0422           ;                               DCLKPORT |= DCLKPIN;
+ 0422 599A              sbi 0xb,1
+ 0424                   .dbline 345
+ 0424           ;                               
+ 0424           ;                               // PROGRAM BIT 4
+ 0424           ;                               bit = alteraConfigData[j] >> 4;
+ 0424 F501              movw R30,R10
+ 0426 EC0D              add R30,R12
+ 0428 FD1D              adc R31,R13
+ 042A E080              ldd R14,z+0
+ 042C FF24              clr R15
+ 042E F594              asr R15
+ 0430 E794              ror R14
+ 0432 F594              asr R15
+ 0434 E794              ror R14
+ 0436 F594              asr R15
+ 0438 E794              ror R14
+ 043A F594              asr R15
+ 043C E794              ror R14
+ 043E                   .dbline 346
+ 043E           ;                               bit = bit & 0x1;
+ 043E C701              movw R24,R14
+ 0440 8170              andi R24,1
+ 0442 9070              andi R25,0
+ 0444 7C01              movw R14,R24
+ 0446                   .dbline 349
+ 0446           ;               
+ 0446           ;                                       // Dump to ASDI and insert a positive edge pulse at the same time 
+ 0446           ;                               DCLKPORT &= ~DCLKPIN;
+ 0446 5998              cbi 0xb,1
+ 0448                   .dbline 351
+ 0448           ;                               
+ 0448           ;                               if (bit == 1)
+ 0448 8130              cpi R24,1
+ 044A E0E0              ldi R30,0
+ 044C 9E07              cpc R25,R30
+ 044E 11F4              brne L19
+ 0450           X4:
+ 0450                   .dbline 352
+ 0450           ;                               {
+ 0450                   .dbline 353
+ 0450           ;                                  ASDIPORT |= ASDIPIN;
+ 0450 5A9A              sbi 0xb,2
+ 0452                   .dbline 354
+ 0452           ;                               }
+ 0452 01C0              xjmp L20
+ 0454           L19:
+ 0454                   .dbline 356
+ 0454           ;                               else
+ 0454           ;                               {
+ 0454                   .dbline 357
+ 0454           ;                                       ASDIPORT &= ~ASDIPIN;
+ 0454 5A98              cbi 0xb,2
+ 0456                   .dbline 358
+ 0456           ;                               }
+ 0456           L20:
+ 0456                   .dbline 359
+ 0456           ;                               DCLKPORT |= DCLKPIN;
+ 0456 599A              sbi 0xb,1
+ 0458                   .dbline 362
+ 0458           ;                               
+ 0458           ;                               // PROGRAM BIT 5
+ 0458           ;                               bit = alteraConfigData[j] >> 5;
+ 0458 F501              movw R30,R10
+ 045A EC0D              add R30,R12
+ 045C FD1D              adc R31,R13
+ 045E 0081              ldd R16,z+0
+ 0460 1127              clr R17
+ 0462 25E0              ldi R18,5
+ 0464 30E0              ldi R19,0
+ 0466 0E940000          xcall asr16
+ 046A 7801              movw R14,R16
+ 046C                   .dbline 363
+ 046C           ;                               bit = bit & 0x1;
+ 046C C701              movw R24,R14
+ 046E 8170              andi R24,1
+ 0470 9070              andi R25,0
+ 0472 7C01              movw R14,R24
+ 0474                   .dbline 366
+ 0474           ;               
+ 0474           ;                                       // Dump to ASDI and insert a positive edge pulse at the same time 
+ 0474           ;                               DCLKPORT &= ~DCLKPIN;
+ 0474 5998              cbi 0xb,1
+ 0476                   .dbline 368
+ 0476           ;                               
+ 0476           ;                               if (bit == 1)
+ 0476 8130              cpi R24,1
+ 0478 E0E0              ldi R30,0
+ 047A 9E07              cpc R25,R30
+ 047C 11F4              brne L21
+ 047E           X5:
+ 047E                   .dbline 369
+ 047E           ;                               {
+ 047E                   .dbline 370
+ 047E           ;                                  ASDIPORT |= ASDIPIN;
+ 047E 5A9A              sbi 0xb,2
+ 0480                   .dbline 371
+ 0480           ;                               }
+ 0480 01C0              xjmp L22
+ 0482           L21:
+ 0482                   .dbline 373
+ 0482           ;                               else
+ 0482           ;                               {
+ 0482                   .dbline 374
+ 0482           ;                                       ASDIPORT &= ~ASDIPIN;
+ 0482 5A98              cbi 0xb,2
+ 0484                   .dbline 375
+ 0484           ;                               }
+ 0484           L22:
+ 0484                   .dbline 376
+ 0484           ;                               DCLKPORT |= DCLKPIN;
+ 0484 599A              sbi 0xb,1
+ 0486                   .dbline 379
+ 0486           ;                               
+ 0486           ;                               // PROGRAM BIT 6
+ 0486           ;                               bit = alteraConfigData[j] >> 6;
+ 0486 F501              movw R30,R10
+ 0488 EC0D              add R30,R12
+ 048A FD1D              adc R31,R13
+ 048C 0081              ldd R16,z+0
+ 048E 1127              clr R17
+ 0490 26E0              ldi R18,6
+ 0492 30E0              ldi R19,0
+ 0494 0E940000          xcall asr16
+ 0498 7801              movw R14,R16
+ 049A                   .dbline 380
+ 049A           ;                               bit = bit & 0x1;
+ 049A C701              movw R24,R14
+ 049C 8170              andi R24,1
+ 049E 9070              andi R25,0
+ 04A0 7C01              movw R14,R24
+ 04A2                   .dbline 383
+ 04A2           ;               
+ 04A2           ;                                       // Dump to ASDI and insert a positive edge pulse at the same time 
+ 04A2           ;                               DCLKPORT &= ~DCLKPIN;
+ 04A2 5998              cbi 0xb,1
+ 04A4                   .dbline 385
+ 04A4           ;                               
+ 04A4           ;                               if (bit == 1)
+ 04A4 8130              cpi R24,1
+ 04A6 E0E0              ldi R30,0
+ 04A8 9E07              cpc R25,R30
+ 04AA 11F4              brne L23
+ 04AC           X6:
+ 04AC                   .dbline 386
+ 04AC           ;                               {
+ 04AC                   .dbline 387
+ 04AC           ;                                  ASDIPORT |= ASDIPIN;
+ 04AC 5A9A              sbi 0xb,2
+ 04AE                   .dbline 388
+ 04AE           ;                               }
+ 04AE 01C0              xjmp L24
+ 04B0           L23:
+ 04B0                   .dbline 390
+ 04B0           ;                               else
+ 04B0           ;                               {
+ 04B0                   .dbline 391
+ 04B0           ;                                       ASDIPORT &= ~ASDIPIN;
+ 04B0 5A98              cbi 0xb,2
+ 04B2                   .dbline 392
+ 04B2           ;                               }
+ 04B2           L24:
+ 04B2                   .dbline 393
+ 04B2           ;                               DCLKPORT |= DCLKPIN;
+ 04B2 599A              sbi 0xb,1
+ 04B4                   .dbline 396
+ 04B4           ;                               
+ 04B4           ;                               // PROGRAM BIT 7
+ 04B4           ;                               bit = alteraConfigData[j] >> 7;
+ 04B4 F501              movw R30,R10
+ 04B6 EC0D              add R30,R12
+ 04B8 FD1D              adc R31,R13
+ 04BA 0081              ldd R16,z+0
+ 04BC 1127              clr R17
+ 04BE 27E0              ldi R18,7
+ 04C0 30E0              ldi R19,0
+ 04C2 0E940000          xcall asr16
+ 04C6 7801              movw R14,R16
+ 04C8                   .dbline 397
+ 04C8           ;                               bit = bit & 0x1;
+ 04C8 C701              movw R24,R14
+ 04CA 8170              andi R24,1
+ 04CC 9070              andi R25,0
+ 04CE 7C01              movw R14,R24
+ 04D0                   .dbline 400
+ 04D0           ;               
+ 04D0           ;                                       // Dump to ASDI and insert a positive edge pulse at the same time 
+ 04D0           ;                               DCLKPORT &= ~DCLKPIN;
+ 04D0 5998              cbi 0xb,1
+ 04D2                   .dbline 401
+ 04D2           ;                               if (bit == 1)
+ 04D2 8130              cpi R24,1
+ 04D4 E0E0              ldi R30,0
+ 04D6 9E07              cpc R25,R30
+ 04D8 11F4              brne L25
+ 04DA           X7:
+ 04DA                   .dbline 402
+ 04DA           ;                               {
+ 04DA                   .dbline 403
+ 04DA           ;                                  ASDIPORT |= ASDIPIN;
+ 04DA 5A9A              sbi 0xb,2
+ 04DC                   .dbline 404
+ 04DC           ;                               }
+ 04DC 01C0              xjmp L26
+ 04DE           L25:
+ 04DE                   .dbline 406
+ 04DE           ;                               else
+ 04DE           ;                               {
+ 04DE                   .dbline 407
+ 04DE           ;                                       ASDIPORT &= ~ASDIPIN;
+ 04DE 5A98              cbi 0xb,2
+ 04E0                   .dbline 408
+ 04E0           ;                               }
+ 04E0           L26:
+ 04E0                   .dbline 409
+ 04E0           ;                               DCLKPORT |= DCLKPIN;    
+ 04E0 599A              sbi 0xb,1
+ 04E2                   .dbline 412
+ 04E2           ;                       //arrayCounter++; 
+ 04E2           ;               // END OF BYTE PROGRAM LOOP
+ 04E2           ;               }
+ 04E2           L8:
+ 04E2                   .dbline 272
+ 04E2 C501              movw R24,R10
+ 04E4 0196              adiw R24,1
+ 04E6 5C01              movw R10,R24
+ 04E8           L10:
+ 04E8                   .dbline 272
+ 04E8 0E88              ldd R0,y+22
+ 04EA 1F88              ldd R1,y+23
+ 04EC A014              cp R10,R0
+ 04EE B104              cpc R11,R1
+ 04F0 0CF4              brge X10
+ 04F2 43CF              xjmp L7
+ 04F4           X10:
+ 04F4           X8:
+ 04F4                   .dbline 415
+ 04F4           ;               
+ 04F4           ;               // READ STATUS REGISTER AND POLL 'WRITE IN PROGRESS' BIT
+ 04F4           ;               atmelWrite( &NCSPORT, NCSPIN, 1 );
+ 04F4 81E0              ldi R24,1
+ 04F6 90E0              ldi R25,0
+ 04F8 9983              std y+1,R25
+ 04FA 8883              std y+0,R24
+ 04FC 20E1              ldi R18,16
+ 04FE 30E0              ldi R19,0
+ 0500 04E3              ldi R16,52
+ 0502 10E0              ldi R17,0
+ 0504 0E940000          xcall _atmelWrite
+ 0508                   .dbline 416
+ 0508           ;               atmelWrite( &NCSPORT, NCSPIN, 0 );
+ 0508 2224              clr R2
+ 050A 3324              clr R3
+ 050C 3982              std y+1,R3
+ 050E 2882              std y+0,R2
+ 0510 20E1              ldi R18,16
+ 0512 30E0              ldi R19,0
+ 0514 04E3              ldi R16,52
+ 0516 10E0              ldi R17,0
+ 0518 0E940000          xcall _atmelWrite
+ 051C                   .dbline 417
+ 051C           ;               asProgramByteMsb( AS_READ_STATUS );             
+ 051C 05E0              ldi R16,5
+ 051E 10E0              ldi R17,0
+ 0520 6CD1              xcall _asProgramByteMsb
+ 0522                   .dbline 418
+ 0522           ;               asReadByteMsb(&StatusReg);
+ 0522 8E01              movw R16,R28
+ 0524 0E5F              subi R16,254  ; offset = 2
+ 0526 1F4F              sbci R17,255
+ 0528 C3D1              xcall _asReadByteMsb
+ 052A 05C0              xjmp L28
+ 052C           L27:
+ 052C                   .dbline 421
+ 052C           ; 
+ 052C           ;               while((StatusReg & 0x01))
+ 052C           ;               {
+ 052C                   .dbline 422
+ 052C           ;                       WDR();
+ 052C A895              wdr
+ 052E                   .dbline 423
+ 052E           ;                       asReadByteMsb(&StatusReg);
+ 052E 8E01              movw R16,R28
+ 0530 0E5F              subi R16,254  ; offset = 2
+ 0532 1F4F              sbci R17,255
+ 0534 BDD1              xcall _asReadByteMsb
+ 0536                   .dbline 424
+ 0536           ;               }
+ 0536           L28:
+ 0536                   .dbline 420
+ 0536 2A80              ldd R2,y+2
+ 0538 3B80              ldd R3,y+3
+ 053A 20FC              sbrc R2,0
+ 053C F7CF              rjmp L27
+ 053E           X9:
+ 053E                   .dbline 425
+ 053E           ;               atmelWrite( &NCSPORT, NCSPIN, 1 );
+ 053E 81E0              ldi R24,1
+ 0540 90E0              ldi R25,0
+ 0542 9983              std y+1,R25
+ 0544 8883              std y+0,R24
+ 0546 20E1              ldi R18,16
+ 0548 30E0              ldi R19,0
+ 054A 04E3              ldi R16,52
+ 054C 10E0              ldi R17,0
+ 054E 0E940000          xcall _atmelWrite
+ 0552                   .dbline -2
+ 0552           L6:
+ 0552                   .dbline 0 ; func end
+ 0552 2C96              adiw R28,12
+ 0554 0C940000          xjmp pop_xgsetF0FC
+ 0558                   .dbsym l i 3 I
+ 0558                   .dbsym l arrayCounter 8 L
+ 0558                   .dbsym r byte_per_page 14 I
+ 0558                   .dbsym r bal_byte 14 I
+ 0558                   .dbsym r status 14 I
+ 0558                   .dbsym r one_byte 14 I
+ 0558                   .dbsym r page 14 I
+ 0558                   .dbsym l EPCS_Address 4 L
+ 0558                   .dbsym l StatusReg 2 I
+ 0558                   .dbsym r j 10 I
+ 0558                   .dbsym r bit 14 I
+ 0558                   .dbsym l bytesPerPage 22 I
+ 0558                   .dbsym r pageCount 10 I
+ 0558                   .dbsym r alteraConfigData 12 pc
+ 0558                   .dbend
+ 0558                   .dbfunc e asBulkErase _asBulkErase fV
+ 0558           ;         status -> R10,R11
+ 0558           ;      StatusReg -> y+2
+                        .even
+ 0558           _asBulkErase::
+ 0558 AA92              st -y,R10
+ 055A BA92              st -y,R11
+ 055C 2497              sbiw R28,4
+ 055E                   .dbline -1
+ 055E                   .dbline 440
+ 055E           ; 
+ 055E           ; }
+ 055E           ; 
+ 055E           ; /********************************************************************************/
+ 055E           ; /*    Name:                   asBulkErase                                                                                                     */
+ 055E           ; /*                                                                                                                                                            */
+ 055E           ; /*    Parameters:             None                                                                                                            */
+ 055E           ; /*                                                                                                                                                            */
+ 055E           ; /*    Return Value:   None                                                                                                            */
+ 055E           ; /*                                                                                                                                                            */
+ 055E           ; /*    Descriptions:   Erase entire flash memory                                                                       */
+ 055E           ; /*                                                                                                                                                            */
+ 055E           ; /********************************************************************************/
+ 055E           ; void asBulkErase(void)
+ 055E           ; {
+ 055E                   .dbline 441
+ 055E           ;       int status =0;
+ 055E AA24              clr R10
+ 0560 BB24              clr R11
+ 0562                   .dbline 442
+ 0562           ;       int StatusReg =0;
+ 0562 2224              clr R2
+ 0564 3324              clr R3
+ 0566 3B82              std y+3,R3
+ 0568 2A82              std y+2,R2
+ 056A                   .dbline 445
+ 056A           ; 
+ 056A           ;       //=========== Bulk erase command Start ===========//
+ 056A           ;       atmelWrite(&NCSPORT, NCSPIN, 0);        
+ 056A 3982              std y+1,R3
+ 056C 2882              std y+0,R2
+ 056E 20E1              ldi R18,16
+ 0570 30E0              ldi R19,0
+ 0572 04E3              ldi R16,52
+ 0574 10E0              ldi R17,0
+ 0576 0E940000          xcall _atmelWrite
+ 057A                   .dbline 446
+ 057A           ;       asProgramByteMsb( AS_WRITE_ENABLE );
+ 057A 06E0              ldi R16,6
+ 057C 10E0              ldi R17,0
+ 057E 3DD1              xcall _asProgramByteMsb
+ 0580                   .dbline 447
+ 0580           ;       atmelWrite( &NCSPORT, NCSPIN, 1 );
+ 0580 81E0              ldi R24,1
+ 0582 90E0              ldi R25,0
+ 0584 9983              std y+1,R25
+ 0586 8883              std y+0,R24
+ 0588 20E1              ldi R18,16
+ 058A 30E0              ldi R19,0
+ 058C 04E3              ldi R16,52
+ 058E 10E0              ldi R17,0
+ 0590 0E940000          xcall _atmelWrite
+ 0594                   .dbline 448
+ 0594           ;       atmelWrite( &NCSPORT, NCSPIN, 0 );
+ 0594 2224              clr R2
+ 0596 3324              clr R3
+ 0598 3982              std y+1,R3
+ 059A 2882              std y+0,R2
+ 059C 20E1              ldi R18,16
+ 059E 30E0              ldi R19,0
+ 05A0 04E3              ldi R16,52
+ 05A2 10E0              ldi R17,0
+ 05A4 0E940000          xcall _atmelWrite
+ 05A8                   .dbline 449
+ 05A8           ;       asProgramByteMsb( AS_ERASE_BULK );
+ 05A8 07EC              ldi R16,199
+ 05AA 10E0              ldi R17,0
+ 05AC 26D1              xcall _asProgramByteMsb
+ 05AE                   .dbline 450
+ 05AE           ;       atmelWrite( &NCSPORT, NCSPIN, 1 );
+ 05AE 81E0              ldi R24,1
+ 05B0 90E0              ldi R25,0
+ 05B2 9983              std y+1,R25
+ 05B4 8883              std y+0,R24
+ 05B6 20E1              ldi R18,16
+ 05B8 30E0              ldi R19,0
+ 05BA 04E3              ldi R16,52
+ 05BC 10E0              ldi R17,0
+ 05BE 0E940000          xcall _atmelWrite
+ 05C2                   .dbline 451
+ 05C2           ;       atmelWrite( &NCSPORT, NCSPIN, 0 );
+ 05C2 2224              clr R2
+ 05C4 3324              clr R3
+ 05C6 3982              std y+1,R3
+ 05C8 2882              std y+0,R2
+ 05CA 20E1              ldi R18,16
+ 05CC 30E0              ldi R19,0
+ 05CE 04E3              ldi R16,52
+ 05D0 10E0              ldi R17,0
+ 05D2 0E940000          xcall _atmelWrite
+ 05D6                   .dbline 453
+ 05D6           ;       
+ 05D6           ;       asProgramByteMsb( AS_READ_STATUS );
+ 05D6 05E0              ldi R16,5
+ 05D8 10E0              ldi R17,0
+ 05DA 0FD1              xcall _asProgramByteMsb
+ 05DC                   .dbline 456
+ 05DC           ; 
+ 05DC           ;       //Erase in proress      
+ 05DC           ;       asReadByteMsb(&StatusReg);
+ 05DC 8E01              movw R16,R28
+ 05DE 0E5F              subi R16,254  ; offset = 2
+ 05E0 1F4F              sbci R17,255
+ 05E2 66D1              xcall _asReadByteMsb
+ 05E4 05C0              xjmp L32
+ 05E6           L31:
+ 05E6                   .dbline 458
+ 05E6           ;       while((StatusReg & 0x01))
+ 05E6           ;       {
+ 05E6                   .dbline 459
+ 05E6           ;               WDR();
+ 05E6 A895              wdr
+ 05E8                   .dbline 460
+ 05E8           ;               asReadByteMsb(&StatusReg);
+ 05E8 8E01              movw R16,R28
+ 05EA 0E5F              subi R16,254  ; offset = 2
+ 05EC 1F4F              sbci R17,255
+ 05EE 60D1              xcall _asReadByteMsb
+ 05F0                   .dbline 461
+ 05F0           ;       }
+ 05F0           L32:
+ 05F0                   .dbline 457
+ 05F0 2A80              ldd R2,y+2
+ 05F2 3B80              ldd R3,y+3
+ 05F4 20FC              sbrc R2,0
+ 05F6 F7CF              rjmp L31
+ 05F8           X11:
+ 05F8                   .dbline 464
+ 05F8           ;       //Erase End
+ 05F8           ; 
+ 05F8           ;       atmelWrite( &NCSPORT, NCSPIN, 1 );
+ 05F8 81E0              ldi R24,1
+ 05FA 90E0              ldi R25,0
+ 05FC 9983              std y+1,R25
+ 05FE 8883              std y+0,R24
+ 0600 20E1              ldi R18,16
+ 0602 30E0              ldi R19,0
+ 0604 04E3              ldi R16,52
+ 0606 10E0              ldi R17,0
+ 0608 0E940000          xcall _atmelWrite
+ 060C                   .dbline -2
+ 060C           L30:
+ 060C                   .dbline 0 ; func end
+ 060C 2496              adiw R28,4
+ 060E B990              ld R11,y+
+ 0610 A990              ld R10,y+
+ 0612 0895              ret
+ 0614                   .dbsym r status 10 I
+ 0614                   .dbsym l StatusReg 2 I
+ 0614                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L35:
+ 0000 00                .byte 0
+ 0001 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+ 003D 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+ 0079 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+ 00B5 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000  .word 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+ 00F1 00000000000000000000      .word 0,0,0,0,0
+ 00FB 0000000000        .byte 0,0,0,0,0
+                        .area text(rom, con, rel)
+ 0614                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v107\as.c
+ 0614                   .dbfunc e asVerify _asVerify fc
+ 0614           ;   EPCS_Address -> y+260
+ 0614           ;         status -> R10,R11
+ 0614           ;    stored_byte -> y+4
+ 0614           ;       one_byte -> y+2
+ 0614           ;              i -> R12,R13
+ 0614           ;       pageSize -> y+274
+ 0614           ;     pageNumber -> R12,R13
+ 0614           ; alteraConfigData -> R14,R15
+                        .even
+ 0614           _asVerify::
+ 0614 0E940000          xcall push_xgsetF0FC
+ 0618 6901              movw R12,R18
+ 061A 7801              movw R14,R16
+ 061C EF97              sbiw R28,63
+ 061E EF97              sbiw R28,63
+ 0620 EF97              sbiw R28,63
+ 0622 EF97              sbiw R28,63
+ 0624 2C97              sbiw R28,12  ; offset = 264
+ 0626                   .dbline -1
+ 0626                   .dbline 488
+ 0626           ; 
+ 0626           ; 
+ 0626           ;       //=========== Bulk erase command End ============//
+ 0626           ; 
+ 0626           ; }
+ 0626           ; 
+ 0626           ; /********************************************************************************/
+ 0626           ; /*    Name:                   asVerify                                                                                                        */
+ 0626           ; /*                                                                                                                                                            */
+ 0626           ; /*    Parameters:             char alteraConfigData[]
+ 0626           ; /*                                    - altera config data buffer
+ 0626           ; /*                                    int pageNumber                                                                                          */
+ 0626           ; /*                                    - page number of altera configuration data to verify            */
+ 0626           ; /*                                    int pageSize
+ 0626           ; /*                                    - number of bytes in page.  Ranges from 0 - 256                         */
+ 0626           ; /*                                                                                                                                                            */
+ 0626           ; /*    Return Value:   None.                                                                                                           */
+ 0626           ; /*                                                                                                                                                            */
+ 0626           ; /*    Descriptions:   verifies that data within alteraConfigData[] array matches
+ 0626           ; /*                                the data in specified page of serial flash memory           */
+ 0626           ; /*                                                                                                                                                            */
+ 0626           ; /********************************************************************************/
+ 0626           ; unsigned char asVerify(char alteraConfigData[], int pageNumber, int pageSize )
+ 0626           ; {
+ 0626                   .dbline 490
+ 0626           ;       //=========== Readback Program command Start=========//
+ 0626           ;       int             status=1;
+ 0626 81E0              ldi R24,1
+ 0628 90E0              ldi R25,0
+ 062A 5C01              movw R10,R24
+ 062C                   .dbline 492
+ 062C           ;       int     i;
+ 062C           ;       char     stored_byte[256] ={0};
+ 062C 80E0              ldi R24,<L35
+ 062E 90E0              ldi R25,>L35
+ 0630 FE01              movw R30,R28
+ 0632 3496              adiw R30,4
+ 0634 00E0              ldi R16,256
+ 0636 11E0              ldi R17,1
+ 0638 FA93              st -y,R31
+ 063A EA93              st -y,R30
+ 063C 9A93              st -y,R25
+ 063E 8A93              st -y,R24
+ 0640 0E940000          xcall asgncblkx
+ 0644                   .dbline 493
+ 0644           ;       int     one_byte = 0;
+ 0644 2224              clr R2
+ 0646 3324              clr R3
+ 0648 3B82              std y+3,R3
+ 064A 2A82              std y+2,R2
+ 064C                   .dbline 494
+ 064C           ;       long int EPCS_Address = 0;
+ 064C 40E0              ldi R20,0
+ 064E 50E0              ldi R21,0
+ 0650 60E0              ldi R22,0
+ 0652 70E0              ldi R23,0
+ 0654 FE01              movw R30,R28
+ 0656 EC5F              subi R30,252  ; addi 260
+ 0658 FE4F              sbci R31,254
+ 065A 4083              std z+0,R20
+ 065C 5183              std z+1,R21
+ 065E 6283              std z+2,R22
+ 0660 7383              std z+3,R23
+ 0662                   .dbline 496
+ 0662           ;       
+ 0662           ;       atmelWrite( &NCSPORT, NCSPIN, 0 ); //added by plo
+ 0662 3982              std y+1,R3
+ 0664 2882              std y+0,R2
+ 0666 20E1              ldi R18,16
+ 0668 30E0              ldi R19,0
+ 066A 04E3              ldi R16,52
+ 066C 10E0              ldi R17,0
+ 066E 0E940000          xcall _atmelWrite
+ 0672                   .dbline 499
+ 0672           ; 
+ 0672           ;       // WRITE COMMAND TO SERIAL FLASH MEMORY TO START READING AT SPECIFIED LOCATION
+ 0672           ;       EPCS_Address = ((long int)pageNumber)*256;
+ 0672 1601              movw R2,R12
+ 0674 4424              clr R4
+ 0676 37FC              sbrc R3,7
+ 0678 4094              com R4
+ 067A 5524              clr R5
+ 067C 47FC              sbrc R4,7
+ 067E 5094              com R5
+ 0680 40E0              ldi R20,0
+ 0682 51E0              ldi R21,1
+ 0684 60E0              ldi R22,0
+ 0686 70E0              ldi R23,0
+ 0688 5A92              st -y,R5
+ 068A 4A92              st -y,R4
+ 068C 3A92              st -y,R3
+ 068E 2A92              st -y,R2
+ 0690 8A01              movw R16,R20
+ 0692 9B01              movw R18,R22
+ 0694 0E940000          xcall empy32s
+ 0698 FE01              movw R30,R28
+ 069A EC5F              subi R30,252  ; addi 260
+ 069C FE4F              sbci R31,254
+ 069E 0083              std z+0,R16
+ 06A0 1183              std z+1,R17
+ 06A2 2283              std z+2,R18
+ 06A4 3383              std z+3,R19
+ 06A6                   .dbline 500
+ 06A6           ;       asProgramByteMsb( AS_READ_BYTES );
+ 06A6 03E0              ldi R16,3
+ 06A8 10E0              ldi R17,0
+ 06AA A7D0              xcall _asProgramByteMsb
+ 06AC                   .dbline 501
+ 06AC           ;       asProgramByteMsb( ((EPCS_Address & 0xFF0000)>>16));
+ 06AC 40E0              ldi R20,0
+ 06AE 50E0              ldi R21,0
+ 06B0 6FEF              ldi R22,255
+ 06B2 70E0              ldi R23,0
+ 06B4 FE01              movw R30,R28
+ 06B6 EC5F              subi R30,252  ; addi 260
+ 06B8 FE4F              sbci R31,254
+ 06BA 2080              ldd R2,z+0
+ 06BC 3180              ldd R3,z+1
+ 06BE 4280              ldd R4,z+2
+ 06C0 5380              ldd R5,z+3
+ 06C2 2422              and R2,R20
+ 06C4 3522              and R3,R21
+ 06C6 4622              and R4,R22
+ 06C8 5722              and R5,R23
+ 06CA 8201              movw R16,R4
+ 06CC 96D0              xcall _asProgramByteMsb
+ 06CE                   .dbline 502
+ 06CE           ;       asProgramByteMsb( ((EPCS_Address & 0x00FF00)>>8) );
+ 06CE 40E0              ldi R20,0
+ 06D0 5FEF              ldi R21,255
+ 06D2 60E0              ldi R22,0
+ 06D4 70E0              ldi R23,0
+ 06D6 FE01              movw R30,R28
+ 06D8 EC5F              subi R30,252  ; addi 260
+ 06DA FE4F              sbci R31,254
+ 06DC 0081              ldd R16,z+0
+ 06DE 1181              ldd R17,z+1
+ 06E0 2281              ldd R18,z+2
+ 06E2 3381              ldd R19,z+3
+ 06E4 0423              and R16,R20
+ 06E6 1523              and R17,R21
+ 06E8 2623              and R18,R22
+ 06EA 3723              and R19,R23
+ 06EC 88E0              ldi R24,8
+ 06EE 90E0              ldi R25,0
+ 06F0 8A93              st -y,R24
+ 06F2 0E940000          xcall asr32
+ 06F6 81D0              xcall _asProgramByteMsb
+ 06F8                   .dbline 503
+ 06F8           ;       asProgramByteMsb( EPCS_Address & 0xFF);
+ 06F8 4FEF              ldi R20,255
+ 06FA 50E0              ldi R21,0
+ 06FC 60E0              ldi R22,0
+ 06FE 70E0              ldi R23,0
+ 0700 FE01              movw R30,R28
+ 0702 EC5F              subi R30,252  ; addi 260
+ 0704 FE4F              sbci R31,254
+ 0706 2080              ldd R2,z+0
+ 0708 3180              ldd R3,z+1
+ 070A 4280              ldd R4,z+2
+ 070C 5380              ldd R5,z+3
+ 070E 2422              and R2,R20
+ 0710 3522              and R3,R21
+ 0712 4622              and R4,R22
+ 0714 5722              and R5,R23
+ 0716 8101              movw R16,R2
+ 0718 70D0              xcall _asProgramByteMsb
+ 071A                   .dbline 507
+ 071A           ; 
+ 071A           ;               // START READING DATA IN PAGE, ONE BYTE AT A TIME, AND COMPARE IT TO alteraConfigData[] Array
+ 071A           ;               // make status=0 when there is a discrepancy else status=1.
+ 071A           ;               for(i=0; i<pageSize; i++)
+ 071A CC24              clr R12
+ 071C DD24              clr R13
+ 071E 1DC0              xjmp L39
+ 0720           L36:
+ 0720                   .dbline 508
+ 0720           ;               {
+ 0720                   .dbline 510
+ 0720           ;                       // read one byte from the EPCS
+ 0720           ;                          asReadByteLsb(&one_byte);
+ 0720 8E01              movw R16,R28
+ 0722 0E5F              subi R16,254  ; offset = 2
+ 0724 1F4F              sbci R17,255
+ 0726 81D0              xcall _asReadByteLsb
+ 0728                   .dbline 511
+ 0728           ;                          stored_byte[i]=one_byte;
+ 0728 CE01              movw R24,R28
+ 072A 0496              adiw R24,4
+ 072C F601              movw R30,R12
+ 072E E80F              add R30,R24
+ 0730 F91F              adc R31,R25
+ 0732 2A80              ldd R2,y+2
+ 0734 3B80              ldd R3,y+3
+ 0736 2082              std z+0,R2
+ 0738                   .dbline 513
+ 0738           ; 
+ 0738           ;                       if(one_byte != alteraConfigData[i])
+ 0738 F601              movw R30,R12
+ 073A EE0D              add R30,R14
+ 073C FF1D              adc R31,R15
+ 073E 2080              ldd R2,z+0
+ 0740 3324              clr R3
+ 0742 4A80              ldd R4,y+2
+ 0744 5B80              ldd R5,y+3
+ 0746 4214              cp R4,R2
+ 0748 5304              cpc R5,R3
+ 074A 19F0              breq L40
+ 074C           X12:
+ 074C                   .dbline 514
+ 074C           ;                       {
+ 074C                   .dbline 515
+ 074C           ;                               status = 0;
+ 074C AA24              clr R10
+ 074E BB24              clr R11
+ 0750                   .dbline 516
+ 0750           ;                               break;
+ 0750 0CC0              xjmp L38
+ 0752           L40:
+ 0752                   .dbline 518
+ 0752           ;                       }
+ 0752           ;                       WDR();
+ 0752 A895              wdr
+ 0754                   .dbline 519
+ 0754           ;               }
+ 0754           L37:
+ 0754                   .dbline 507
+ 0754 C601              movw R24,R12
+ 0756 0196              adiw R24,1
+ 0758 6C01              movw R12,R24
+ 075A           L39:
+ 075A                   .dbline 507
+ 075A FE01              movw R30,R28
+ 075C EE5E              subi R30,238  ; addi 274
+ 075E FE4F              sbci R31,254
+ 0760 0080              ldd R0,z+0
+ 0762 1180              ldd R1,z+1
+ 0764 C014              cp R12,R0
+ 0766 D104              cpc R13,R1
+ 0768 DCF2              brlt L36
+ 076A           X13:
+ 076A           L38:
+ 076A                   .dbline 521
+ 076A           ;               
+ 076A           ;               atmelWrite( &NCSPORT, NCSPIN, 1 );
+ 076A 81E0              ldi R24,1
+ 076C 90E0              ldi R25,0
+ 076E 9983              std y+1,R25
+ 0770 8883              std y+0,R24
+ 0772 20E1              ldi R18,16
+ 0774 30E0              ldi R19,0
+ 0776 04E3              ldi R16,52
+ 0778 10E0              ldi R17,0
+ 077A 0E940000          xcall _atmelWrite
+ 077E                   .dbline 524
+ 077E           ;               
+ 077E           ;               //=========== Readback Program command End==========//
+ 077E           ;               return status;
+ 077E 0A2D              mov R16,R10
+ 0780                   .dbline -2
+ 0780           L34:
+ 0780                   .dbline 0 ; func end
+ 0780 EF96              adiw R28,63
+ 0782 EF96              adiw R28,63
+ 0784 EF96              adiw R28,63
+ 0786 EF96              adiw R28,63
+ 0788 2C96              adiw R28,12  ; offset = 264
+ 078A 0C940000          xjmp pop_xgsetF0FC
+ 078E                   .dbsym l EPCS_Address 260 L
+ 078E                   .dbsym r status 10 I
+ 078E                   .dbsym l stored_byte 4 A[256:256]c
+ 078E                   .dbsym l one_byte 2 I
+ 078E                   .dbsym r i 12 I
+ 078E                   .dbsym l pageSize 274 I
+ 078E                   .dbsym r pageNumber 12 I
+ 078E                   .dbsym r alteraConfigData 14 pc
+ 078E                   .dbend
+ 078E                   .dbfunc e asProgramByteLsb _asProgramByteLsb fV
+ 078E           ;         status -> R12,R13
+ 078E           ;              i -> R20,R21
+ 078E           ;            bit -> R22,R23
+ 078E           ;       one_byte -> R10,R11
+                        .even
+ 078E           _asProgramByteLsb::
+ 078E 0E940000          xcall push_xgsetF03C
+ 0792 5801              movw R10,R16
+ 0794 2297              sbiw R28,2
+ 0796                   .dbline -1
+ 0796                   .dbline 541
+ 0796           ; }
+ 0796           ; 
+ 0796           ; /********************************************************************************/
+ 0796           ; /*    Name:                   asProgramByteLsb                                                                                        */
+ 0796           ; /*                                                                                                                                                            */
+ 0796           ; /*    Parameters:             int one_byte                                                                                            */
+ 0796           ; /*                                    - The byte to send to ASDI pin.                                                                                 */
+ 0796           ; /*                                                                                                                                                            */
+ 0796           ; /*    Return Value:   None.                                                                                                           */
+ 0796           ; /*                                                                                                                                                            */
+ 0796           ; /*    Descriptions:   Dump to ASDI pin bit by bit, from least significant                     */
+ 0796           ; /*                                    bit to most significant bit. A positive edge clock pulse        */
+ 0796           ; /*                                    is also asserted.                                                                                       */
+ 0796           ; /*                                                                                                                                                            */
+ 0796           ; /********************************************************************************/
+ 0796           ; void asProgramByteLsb( int one_byte )
+ 0796           ; {
+ 0796                   .dbline 542
+ 0796           ;       int     bit = 0;
+ 0796 6627              clr R22
+ 0798 7727              clr R23
+ 079A                   .dbline 543
+ 079A           ;       int i = 0;
+ 079A                   .dbline 544
+ 079A           ;       int status = 0;
+ 079A CC24              clr R12
+ 079C DD24              clr R13
+ 079E                   .dbline 547
+ 079E           ;       
+ 079E           ;       // write from LSB to MSB 
+ 079E           ;       for ( i = 0; i < 8; i++ )
+ 079E 4427              clr R20
+ 07A0 5527              clr R21
+ 07A2           L43:
+ 07A2                   .dbline 548
+ 07A2           ;       {
+ 07A2                   .dbline 549
+ 07A2           ;               bit = one_byte >> i;
+ 07A2 9A01              movw R18,R20
+ 07A4 8501              movw R16,R10
+ 07A6 0E940000          xcall asr16
+ 07AA B801              movw R22,R16
+ 07AC                   .dbline 550
+ 07AC           ;               bit = bit & 0x1;
+ 07AC 6170              andi R22,1
+ 07AE 7070              andi R23,0
+ 07B0                   .dbline 553
+ 07B0           ;               
+ 07B0           ;               // Dump to DATA0 and insert a positive edge pulse at the same time 
+ 07B0           ;               atmelWrite( &DCLKPORT, DCLKPIN, 0 );
+ 07B0 2224              clr R2
+ 07B2 3324              clr R3
+ 07B4 3982              std y+1,R3
+ 07B6 2882              std y+0,R2
+ 07B8 22E0              ldi R18,2
+ 07BA 30E0              ldi R19,0
+ 07BC 0BE2              ldi R16,43
+ 07BE 10E0              ldi R17,0
+ 07C0 0E940000          xcall _atmelWrite
+ 07C4                   .dbline 554
+ 07C4           ;               atmelWrite( &ASDIPORT, ASDIPIN, bit );
+ 07C4 7983              std y+1,R23
+ 07C6 6883              std y+0,R22
+ 07C8 24E0              ldi R18,4
+ 07CA 30E0              ldi R19,0
+ 07CC 0BE2              ldi R16,43
+ 07CE 10E0              ldi R17,0
+ 07D0 0E940000          xcall _atmelWrite
+ 07D4                   .dbline 555
+ 07D4           ;               atmelWrite( &DCLKPORT, DCLKPIN, 1 );
+ 07D4 81E0              ldi R24,1
+ 07D6 90E0              ldi R25,0
+ 07D8 9983              std y+1,R25
+ 07DA 8883              std y+0,R24
+ 07DC 22E0              ldi R18,2
+ 07DE 30E0              ldi R19,0
+ 07E0 0BE2              ldi R16,43
+ 07E2 10E0              ldi R17,0
+ 07E4 0E940000          xcall _atmelWrite
+ 07E8                   .dbline 556
+ 07E8           ;       }
+ 07E8           L44:
+ 07E8                   .dbline 547
+ 07E8 4F5F              subi R20,255  ; offset = 1
+ 07EA 5F4F              sbci R21,255
+ 07EC                   .dbline 547
+ 07EC 4830              cpi R20,8
+ 07EE E0E0              ldi R30,0
+ 07F0 5E07              cpc R21,R30
+ 07F2 BCF2              brlt L43
+ 07F4           X14:
+ 07F4                   .dbline -2
+ 07F4           L42:
+ 07F4                   .dbline 0 ; func end
+ 07F4 2296              adiw R28,2
+ 07F6 0C940000          xjmp pop_xgsetF03C
+ 07FA                   .dbsym r status 12 I
+ 07FA                   .dbsym r i 20 I
+ 07FA                   .dbsym r bit 22 I
+ 07FA                   .dbsym r one_byte 10 I
+ 07FA                   .dbend
+ 07FA                   .dbfunc e asProgramByteMsb _asProgramByteMsb fV
+ 07FA           ;         status -> R10,R11
+ 07FA           ;      data_byte -> y+0
+ 07FA           ;       one_byte -> y+4
+                        .even
+ 07FA           _asProgramByteMsb::
+ 07FA 1A93              st -y,r17
+ 07FC 0A93              st -y,r16
+ 07FE AA92              st -y,R10
+ 0800 BA92              st -y,R11
+ 0802 2297              sbiw R28,2
+ 0804                   .dbline -1
+ 0804                   .dbline 573
+ 0804           ; }
+ 0804           ; 
+ 0804           ; /********************************************************************************/
+ 0804           ; /*    Name:                   asProgramByteMsb                                                                                        */
+ 0804           ; /*                                                                                                                                                            */
+ 0804           ; /*    Parameters:             int one_byte                                                                                            */
+ 0804           ; /*                                    - The byte to send to ASDI pin.                                                                                 */
+ 0804           ; /*                                                                                                                                                            */
+ 0804           ; /*    Return Value:   None.                                                                                                           */
+ 0804           ; /*                                                                                                                                                            */
+ 0804           ; /*    Descriptions:   Convert MSB to LSB and Dump to ASDI pin bit by bit,                     */
+ 0804           ; /*                                    from most significant bit to least significant bit.                     */
+ 0804           ; /*                                    A positive edge clock pulse     is also asserted.                               */
+ 0804           ; /*                                                                                                                                                            */
+ 0804           ; /********************************************************************************/
+ 0804           ; void asProgramByteMsb( int one_byte )
+ 0804           ; {
+ 0804                   .dbline 574
+ 0804           ;       int status = 0;
+ 0804 AA24              clr R10
+ 0806 BB24              clr R11
+ 0808                   .dbline 575
+ 0808           ;       int data_byte = 0;
+ 0808 2224              clr R2
+ 080A 3324              clr R3
+ 080C 3982              std y+1,R3
+ 080E 2882              std y+0,R2
+ 0810                   .dbline 578
+ 0810           ; 
+ 0810           ;       //Convert MSB to LSB before programming
+ 0810           ;       asLsbToMsb(&one_byte, &data_byte);
+ 0810 9E01              movw R18,R28
+ 0812 8E01              movw R16,R28
+ 0814 0C5F              subi R16,252  ; offset = 4
+ 0816 1F4F              sbci R17,255
+ 0818 5DD0              xcall _asLsbToMsb
+ 081A                   .dbline 581
+ 081A           ;       
+ 081A           ;       //After conversion, MSB will goes out first
+ 081A           ;       asProgramByteLsb(data_byte); 
+ 081A 0881              ldd R16,y+0
+ 081C 1981              ldd R17,y+1
+ 081E B7DF              xcall _asProgramByteLsb
+ 0820                   .dbline -2
+ 0820           L47:
+ 0820                   .dbline 0 ; func end
+ 0820 2296              adiw R28,2
+ 0822 B990              ld R11,y+
+ 0824 A990              ld R10,y+
+ 0826 2296              adiw R28,2
+ 0828 0895              ret
+ 082A                   .dbsym r status 10 I
+ 082A                   .dbsym l data_byte 0 I
+ 082A                   .dbsym l one_byte 4 I
+ 082A                   .dbend
+ 082A                   .dbfunc e asReadByteLsb _asReadByteLsb fV
+ 082A           ;         status -> R14,R15
+ 082A           ;           mask -> R22,R23
+ 082A           ;            bit -> R12,R13
+ 082A           ;              i -> R20,R21
+ 082A           ;       one_byte -> R10,R11
+                        .even
+ 082A           _asReadByteLsb::
+ 082A 0E940000          xcall push_xgsetF0FC
+ 082E 5801              movw R10,R16
+ 0830 2297              sbiw R28,2
+ 0832                   .dbline -1
+ 0832                   .dbline 598
+ 0832           ; }
+ 0832           ; 
+ 0832           ; /********************************************************************************/
+ 0832           ; /*    Name:                   asReadByteLsb                                                                                           */
+ 0832           ; /*                                                                                                                                                            */
+ 0832           ; /*    Parameters:             int *one_byte                                                                                           */
+ 0832           ; /*                                    - The byte to read.                                                                                     */
+ 0832           ; /*                                                                                                                                                            */
+ 0832           ; /*    Return Value:   None.                                                                                                           */
+ 0832           ; /*                                                                                                                                                            */
+ 0832           ; /*    Descriptions:   read DATA0 pin bit by bit, from least significant               */
+ 0832           ; /*                                    bit to most significant bit. A positive edge clock pulse        */
+ 0832           ; /*                                    is also asserted. (read during positive edge)                           */
+ 0832           ; /*                                                                                                                                                            */
+ 0832           ; /********************************************************************************/
+ 0832           ; void asReadByteLsb( int *one_byte )
+ 0832           ; {
+ 0832                   .dbline 599
+ 0832           ;       int     bit = 0;
+ 0832 CC24              clr R12
+ 0834 DD24              clr R13
+ 0836                   .dbline 600
+ 0836           ;       int mask = 0x01;
+ 0836 61E0              ldi R22,1
+ 0838 70E0              ldi R23,0
+ 083A                   .dbline 602
+ 083A           ;       int i;
+ 083A           ;       int status = 0;
+ 083A EE24              clr R14
+ 083C FF24              clr R15
+ 083E                   .dbline 604
+ 083E           ; 
+ 083E           ;       *one_byte = 0;
+ 083E 2224              clr R2
+ 0840 3324              clr R3
+ 0842 F501              movw R30,R10
+ 0844 3182              std z+1,R3
+ 0846 2082              std z+0,R2
+ 0848                   .dbline 607
+ 0848           ;       
+ 0848           ;       // read from from LSB to MSB 
+ 0848           ;       for ( i = 0; i < 8; i++ )
+ 0848 4427              clr R20
+ 084A 5527              clr R21
+ 084C           L49:
+ 084C                   .dbline 608
+ 084C           ;       {
+ 084C                   .dbline 610
+ 084C           ;               // Dump to DATA0 and insert a positive edge pulse at the same time 
+ 084C           ;               atmelWrite( &DCLKPORT, DCLKPIN, 0 );
+ 084C 2224              clr R2
+ 084E 3324              clr R3
+ 0850 3982              std y+1,R3
+ 0852 2882              std y+0,R2
+ 0854 22E0              ldi R18,2
+ 0856 30E0              ldi R19,0
+ 0858 0BE2              ldi R16,43
+ 085A 10E0              ldi R17,0
+ 085C 0E940000          xcall _atmelWrite
+ 0860                   .dbline 611
+ 0860           ;               atmelWrite( &DCLKPORT, DCLKPIN, 1 );
+ 0860 81E0              ldi R24,1
+ 0862 90E0              ldi R25,0
+ 0864 9983              std y+1,R25
+ 0866 8883              std y+0,R24
+ 0868 22E0              ldi R18,2
+ 086A 30E0              ldi R19,0
+ 086C 0BE2              ldi R16,43
+ 086E 10E0              ldi R17,0
+ 0870 0E940000          xcall _atmelWrite
+ 0874                   .dbline 612
+ 0874           ;               bit = atmelReadPin( &DATAOUTPORT, DATAOUTPIN);
+ 0874 28E0              ldi R18,8
+ 0876 30E0              ldi R19,0
+ 0878 04E3              ldi R16,52
+ 087A 10E0              ldi R17,0
+ 087C 0E940000          xcall _atmelReadPin
+ 0880 6801              movw R12,R16
+ 0882                   .dbline 614
+ 0882           ; 
+ 0882           ;               if (bit!=0) //if bit is true
+ 0882 0030              cpi R16,0
+ 0884 0107              cpc R16,R17
+ 0886 59F0              breq L53
+ 0888           X15:
+ 0888                   .dbline 615
+ 0888           ;                       *one_byte |= (mask << i);       
+ 0888 9A01              movw R18,R20
+ 088A 8B01              movw R16,R22
+ 088C 0E940000          xcall lsl16
+ 0890 F501              movw R30,R10
+ 0892 2080              ldd R2,z+0
+ 0894 3180              ldd R3,z+1
+ 0896 202A              or R2,R16
+ 0898 312A              or R3,R17
+ 089A 3182              std z+1,R3
+ 089C 2082              std z+0,R2
+ 089E           L53:
+ 089E                   .dbline 616
+ 089E           ;       }
+ 089E           L50:
+ 089E                   .dbline 607
+ 089E 4F5F              subi R20,255  ; offset = 1
+ 08A0 5F4F              sbci R21,255
+ 08A2                   .dbline 607
+ 08A2 4830              cpi R20,8
+ 08A4 E0E0              ldi R30,0
+ 08A6 5E07              cpc R21,R30
+ 08A8 8CF2              brlt L49
+ 08AA           X16:
+ 08AA                   .dbline -2
+ 08AA           L48:
+ 08AA                   .dbline 0 ; func end
+ 08AA 2296              adiw R28,2
+ 08AC 0C940000          xjmp pop_xgsetF0FC
+ 08B0                   .dbsym r status 14 I
+ 08B0                   .dbsym r mask 22 I
+ 08B0                   .dbsym r bit 12 I
+ 08B0                   .dbsym r i 20 I
+ 08B0                   .dbsym r one_byte 10 pI
+ 08B0                   .dbend
+ 08B0                   .dbfunc e asReadByteMsb _asReadByteMsb fV
+ 08B0           ;         status -> R12,R13
+ 08B0           ;      data_byte -> y+0
+ 08B0           ;       one_byte -> R10,R11
+                        .even
+ 08B0           _asReadByteMsb::
+ 08B0 0E940000          xcall push_xgset003C
+ 08B4 5801              movw R10,R16
+ 08B6 2297              sbiw R28,2
+ 08B8                   .dbline -1
+ 08B8                   .dbline 633
+ 08B8           ; }
+ 08B8           ; 
+ 08B8           ; /********************************************************************************/
+ 08B8           ; /*    Name:                   asReadByteMsb                                                                                           */
+ 08B8           ; /*                                                                                                                                                            */
+ 08B8           ; /*    Parameters:             int one_byte                                                                                            */
+ 08B8           ; /*                                    - The byte to read.                                                                                     */
+ 08B8           ; /*                                                                                                                                                            */
+ 08B8           ; /*    Return Value:   None.                                                                                                           */
+ 08B8           ; /*                                                                                                                                                            */
+ 08B8           ; /*    Descriptions:   read from DATA0 pin bit by bit, from most significant           */
+ 08B8           ; /*                                    bit to least significant bit. A positive edge clock pulse       */
+ 08B8           ; /*                                    is also asserted. (read during positive edge)                           */
+ 08B8           ; /*                                                                                                                                                            */
+ 08B8           ; /********************************************************************************/
+ 08B8           ; void asReadByteMsb( int *one_byte )
+ 08B8           ; {
+ 08B8                   .dbline 634
+ 08B8           ;       int status = 0;
+ 08B8 CC24              clr R12
+ 08BA DD24              clr R13
+ 08BC                   .dbline 635
+ 08BC           ;       int data_byte = 0;
+ 08BC 2224              clr R2
+ 08BE 3324              clr R3
+ 08C0 3982              std y+1,R3
+ 08C2 2882              std y+0,R2
+ 08C4                   .dbline 637
+ 08C4           ; 
+ 08C4           ;       asReadByteLsb(&data_byte);
+ 08C4 8E01              movw R16,R28
+ 08C6 B1DF              xcall _asReadByteLsb
+ 08C8                   .dbline 640
+ 08C8           ; 
+ 08C8           ;       //After conversion, MSB will come in first
+ 08C8           ;       asLsbToMsb(&data_byte, one_byte);
+ 08C8 9501              movw R18,R10
+ 08CA 8E01              movw R16,R28
+ 08CC 03D0              xcall _asLsbToMsb
+ 08CE                   .dbline -2
+ 08CE           L55:
+ 08CE                   .dbline 0 ; func end
+ 08CE 2296              adiw R28,2
+ 08D0 0C940000          xjmp pop_xgset003C
+ 08D4                   .dbsym r status 12 I
+ 08D4                   .dbsym l data_byte 0 I
+ 08D4                   .dbsym r one_byte 10 pI
+ 08D4                   .dbend
+ 08D4                   .dbfunc e asLsbToMsb _asLsbToMsb fV
+ 08D4           ;           mask -> R14,R15
+ 08D4           ;           temp -> R22,R23
+ 08D4           ;              i -> R20,R21
+ 08D4           ;       out_byte -> R10,R11
+ 08D4           ;        in_byte -> R12,R13
+                        .even
+ 08D4           _asLsbToMsb::
+ 08D4 0E940000          xcall push_xgsetF0FC
+ 08D8 5901              movw R10,R18
+ 08DA 6801              movw R12,R16
+ 08DC                   .dbline -1
+ 08DC                   .dbline 657
+ 08DC           ; }
+ 08DC           ; 
+ 08DC           ; /********************************************************************************/
+ 08DC           ; /*    Name:                   asLsbToMsb                                                                                                      */
+ 08DC           ; /*                                                                                                                                                            */
+ 08DC           ; /*    Parameters:             int *in_byte                                                                                            */
+ 08DC           ; /*                                    - The byte to convert.                                                                          */
+ 08DC           ; /*                                    int *out_byte                                                                                           */
+ 08DC           ; /*                                    - The converted byte                                                                            */
+ 08DC           ; /*                                                                                                                                                            */
+ 08DC           ; /*    Return Value:   None.                                                                                                           */
+ 08DC           ; /*                                                                                                                                                            */
+ 08DC           ; /*    Descriptions:   Convert LSB to MSB                                                                                      */
+ 08DC           ; /*                                                                                                                                                            */
+ 08DC           ; /********************************************************************************/
+ 08DC           ; void asLsbToMsb( int *in_byte, int *out_byte)
+ 08DC           ; {
+ 08DC                   .dbline 662
+ 08DC           ;       int             mask;
+ 08DC           ;       int             i;
+ 08DC           ;       int     temp;
+ 08DC           ; 
+ 08DC           ;       *out_byte = 0x00;
+ 08DC 2224              clr R2
+ 08DE 3324              clr R3
+ 08E0 F501              movw R30,R10
+ 08E2 3182              std z+1,R3
+ 08E4 2082              std z+0,R2
+ 08E6                   .dbline 665
+ 08E6           ;       
+ 08E6           ; 
+ 08E6           ;       for ( i = 0; i < 8; i++ )
+ 08E6 4427              clr R20
+ 08E8 5527              clr R21
+ 08EA           L57:
+ 08EA                   .dbline 666
+ 08EA           ;       {       
+ 08EA                   .dbline 667
+ 08EA           ;               temp = *in_byte >> i;
+ 08EA F601              movw R30,R12
+ 08EC 0081              ldd R16,z+0
+ 08EE 1181              ldd R17,z+1
+ 08F0 9A01              movw R18,R20
+ 08F2 0E940000          xcall asr16
+ 08F6 B801              movw R22,R16
+ 08F8                   .dbline 668
+ 08F8           ;               mask = 0x80 >> i;
+ 08F8 00E8              ldi R16,128
+ 08FA 10E0              ldi R17,0
+ 08FC 9A01              movw R18,R20
+ 08FE 0E940000          xcall asr16
+ 0902 7801              movw R14,R16
+ 0904                   .dbline 670
+ 0904           ;               
+ 0904           ;               if(temp & 0x01) //if lsb is set inbyte, set msb for outbyte
+ 0904 60FF              sbrs R22,0
+ 0906 07C0              rjmp L61
+ 0908           X17:
+ 0908                   .dbline 671
+ 0908           ;               {
+ 0908                   .dbline 672
+ 0908           ;                       *out_byte |= mask;
+ 0908 F501              movw R30,R10
+ 090A 2080              ldd R2,z+0
+ 090C 3180              ldd R3,z+1
+ 090E 202A              or R2,R16
+ 0910 312A              or R3,R17
+ 0912 3182              std z+1,R3
+ 0914 2082              std z+0,R2
+ 0916                   .dbline 673
+ 0916           ;               }
+ 0916           L61:
+ 0916                   .dbline 675
+ 0916           ; 
+ 0916           ;       }
+ 0916           L58:
+ 0916                   .dbline 665
+ 0916 4F5F              subi R20,255  ; offset = 1
+ 0918 5F4F              sbci R21,255
+ 091A                   .dbline 665
+ 091A 4830              cpi R20,8
+ 091C E0E0              ldi R30,0
+ 091E 5E07              cpc R21,R30
+ 0920 24F3              brlt L57
+ 0922           X18:
+ 0922                   .dbline -2
+ 0922           L56:
+ 0922                   .dbline 0 ; func end
+ 0922 0C940000          xjmp pop_xgsetF0FC
+ 0926                   .dbsym r mask 14 I
+ 0926                   .dbsym r temp 22 I
+ 0926                   .dbsym r i 20 I
+ 0926                   .dbsym r out_byte 10 pI
+ 0926                   .dbsym r in_byte 12 pI
+ 0926                   .dbend
+ 0926           ; }
+ 0926           ; 
+ 0926           ; 
+ 0926           ; /********************************************************************************/
+ 0926           ; /*    Name:                   as_silicon_id                                                                                           */
+ 0926           ; /*                                                                                                                                                            */
+ 0926           ; /*    Parameters:             int file_size                                                                                           */
+ 0926           ; /*                                    - file size to check for the correct programming file.          */
+ 0926           ; /*                                                                                                                                                            */
+ 0926           ; /*    Return Value:   None.                                                                                                           */
+ 0926           ; /*                                                                                                                                                            */
+ 0926           ; /*    Descriptions:   check silicon id to determine:                                                          */
+ 0926           ; /*                                    EPCS devices.                                                                                           */
+ 0926           ; /*                                    RPD file size.                                                                                          */
+ 0926           ; /*                                                                                                                                                            */
+ 0926           ; /********************************************************************************/
+ 0926           ; /*
+ 0926           ; int as_silicon_id(int file_size, int epcsDensity)
+ 0926           ; {
+ 0926           ;       //=========== Read silicon id command Start=========//
+ 0926           ;       int     status;
+ 0926           ;       int silicon_ID = 0;
+ 0926           ;                               
+ 0926           ;               status = bb_write( NCS, 0 );
+ 0926           ;               if ( status != CB_OK )
+ 0926           ;                       return status;
+ 0926           ;               
+ 0926           ;               if (epcsDensity != 128)         //for EPCS1, EPCS4, EPCS16, EPCS64
+ 0926           ;               {
+ 0926           ;                       status = asProgramByteMsb( AS_READ_SILICON_ID );
+ 0926           ;                       if ( status != CB_OK )
+ 0926           ;                               return status;          
+ 0926           ;               
+ 0926           ;                       status = asProgramByteMsb(0x00);                //3 Dummy bytes
+ 0926           ;                       status = asProgramByteMsb(0x00);
+ 0926           ;                       status = asProgramByteMsb(0x00);
+ 0926           ;               }
+ 0926           ;               else                                            // for EPCS128
+ 0926           ;               {
+ 0926           ;                       status = asProgramByteMsb( AS_CHECK_SILICON_ID );
+ 0926           ;                       if ( status != CB_OK )
+ 0926           ;                               return status;  
+ 0926           ; 
+ 0926           ;                       status = asProgramByteMsb(0x00);                //2 Dummy bytes
+ 0926           ;                       status = asProgramByteMsb(0x00);
+ 0926           ;               }
+ 0926           ;               
+ 0926           ;               status = bb_flush();    
+ 0926           ;               if ( status != CB_OK )  
+ 0926           ;                       return status;          
+ 0926           ; 
+ 0926           ;               // read silicon byte from the EPCS
+ 0926           ;               status = asReadByteMsb(&silicon_ID);
+ 0926           ;               if ( status != CB_OK )
+ 0926           ;                       return status;
+ 0926           ; 
+ 0926           ;               // determine the required RPD file size and EPCS devices
+ 0926           ;               if(silicon_ID == EPCS1_ID)
+ 0926           ;               {
+ 0926           ;                       EPCS_device = EPCS1;
+ 0926           ;               }
+ 0926           ;               else if(silicon_ID == EPCS4_ID)
+ 0926           ;               {
+ 0926           ;                       EPCS_device = EPCS4;
+ 0926           ;               }
+ 0926           ;               else if(silicon_ID == EPCS16_ID)                
+ 0926           ;               {
+ 0926           ;                       EPCS_device = EPCS16;
+ 0926           ;               }
+ 0926           ;               else if(silicon_ID == EPCS64_ID)                
+ 0926           ;               {
+ 0926           ;                       EPCS_device = EPCS64;
+ 0926           ;               }
+ 0926           ;               else if(silicon_ID == EPCS128_ID)               
+ 0926           ;               {
+ 0926           ;                       EPCS_device = EPCS128;
+ 0926           ;               }
+ 0926           ;               else
+ 0926           ;               {
+ 0926           ;                       fprintf( stdout, "\nError: Unsupported Device");
+ 0926           ;                       status = CB_AS_UNSUPPORTED_DEVICE;
+ 0926           ;                       return status;
+ 0926           ;               }
+ 0926           ; 
+ 0926           ;               fprintf( stdout, "\nInfo: Silicon ID - 0x%x \n", silicon_ID);
+ 0926           ;               fprintf( stdout, "Info: Serial Configuration Device - EPCS%d\n", EPCS_device);
+ 0926           ;                       
+ 0926           ;               RPD_file_size = EPCS_device * 131072;   //To calculate the maximum file size for the EPCS
+ 0926           ;               
+ 0926           ;               if(file_size > RPD_file_size && file_size != DEV_READBACK)
+ 0926           ;               {
+ 0926           ;                       fprintf( stdout, "\nError: Wrong programming file");
+ 0926           ;                       return CB_AS_WRONG_RPD_FILE;
+ 0926           ;               }
+ 0926           ; 
+ 0926           ;               status = bb_write( NCS, 1 );
+ 0926           ;               if ( status != CB_OK )
+ 0926           ;                       return status;
+ 0926           ; 
+ 0926           ;               status = bb_flush();    
+ 0926           ;               if ( status != CB_OK )  
+ 0926           ;                       return status;
+ 0926           ;               
+ 0926           ;       //=========== Readback Program command End==========//
+ 0926           ; 
+ 0926           ;       return CB_OK;
+ 0926           ; }
+ 0926           ; 
+ 0926           ; */
+ 0926           ; 
+ 0926           ; 
+ 0926           ; /********************************************************************************/
+ 0926           ; /*    Name:                   Example for reading Serial Flash Memory ID                              */
+ 0926           ; /*                                                                                                                                                            */
+ 0926           ; /*    Parameters:             FILE* finputid                                                                                          */
+ 0926           ; /*                                    - programming file pointer.                                                                     */
+ 0926           ; /*                                                                                                                                                            */
+ 0926           ; /*    Return Value:   Error Code                                                                                                      */
+ 0926           ; /*                                                                                                                                                            */
+ 0926           ; /*    Descriptions:   Get programming file size, parse through every single byte      */
+ 0926           ; /*                                    and dump to parallel port.                                                                      */
+ 0926           ; /*                                                                                                                                                            */
+ 0926           ; /*                                    FPGA access to the EPCS is disable when the programming         */
+ 0926           ; /*                                    starts.                                                                                                         */
+ 0926           ; /*                                                                                                                                                            */
+ 0926           ; /*                                                                                                                                                            */
+ 0926           ; /********************************************************************************/
+ 0926           ; /*
+ 0926           ; void asProgram( unsigned char *alteraConfigData, int file_size)
+ 0926           ; {
+ 0926           ;       int status = 0;
+ 0926           ;       int file_id = 0;
+ 0926           ;       //long int file_size = 0;
+ 0926           ; 
+ 0926           ; 
+ 0926           ;       
+ 0926           ;       
+ 0926           ;       
+ 0926           ;       /* Open RPD file for programming - REMOVED PLO
+ 0926           ;       status = as_open( file_path, &file_id, &file_size );
+ 0926           ;       if ( status != CB_OK )
+ 0926           ;               return status;*/
+ 0926           ; 
+ 0926           ;       //file_size = asGetArrayLength(alteraConfigData);
+ 0926           ;       /* Disable FPGA access to EPCS */
+ 0926           ; //    asProgramStart();
+ 0926           ;       
+ 0926           ; 
+ 0926           ; 
+ 0926           ;       /* Read EPCS silicon ID */
+ 0926           ;       //as_silicon_id(file_size, epcsDensity);
+ 0926           ;       //if ( status != CB_OK )
+ 0926           ;       //      return status;
+ 0926           ;       
+ 0926           ; 
+ 0926           ; 
+ 0926           ;       /* EPCS Bulk Erase */
+ 0926           ; //    asBulkErase( );
+ 0926           ;       //if ( status != CB_OK )
+ 0926           ;       //      return status;
+ 0926           ; 
+ 0926           ;       
+ 0926           ;       /* Start EPCS Programming */
+ 0926           ; //    asProg( alteraConfigData, file_size );
+ 0926           ;       //if ( status != CB_OK )
+ 0926           ;       //      return status;
+ 0926           ;       
+ 0926           ; 
+ 0926           ;       /* Start EPCS Verifying */
+ 0926           ;       //status = as_verify( file_id, file_size );
+ 0926           ;       //if ( status != CB_OK )
+ 0926           ;       //      return status;
+ 0926           ;       
+ 0926           ; 
+ 0926           ; 
+ 0926           ;       /* Enable FPGA access to EPCS */
+ 0926           ;       
+ 0926           ; //    asProgramDone();
+ 0926           ;       //if ( status != CB_OK )
+ 0926           ;       //      return status;  
+ 0926           ;       
+ 0926           ;       
+ 0926           ;       //as_close( file_id );
+ 0926           ;       //if ( status != CB_OK )
+ 0926           ;       //      return status;
+ 0926           ; 
+ 0926           ; 
+ 0926           ; 
+ 0926           ;       //return CB_OK;
+ 0926           ;       
+ 0926           ; //}

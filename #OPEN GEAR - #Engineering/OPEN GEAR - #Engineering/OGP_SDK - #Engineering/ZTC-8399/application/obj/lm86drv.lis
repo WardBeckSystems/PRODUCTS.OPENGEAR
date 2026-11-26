@@ -1,0 +1,608 @@
+                        .module lm86drv.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\lm86drv.c
+                        .area lit(rom, con, rel)
+ 0000           _clockpins::
+ 0000 0101              .byte 1,1
+ 0002 0101              .byte 1,1
+ 0004                   .dbsym e clockpins _clockpins A[4:4]kc
+ 0004           _datapins::
+ 0004 0204              .byte 2,4
+ 0006 0810              .byte 8,16
+ 0008                   .dbsym e datapins _datapins A[4:4]kc
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\lm86drv.c
+ 0000                   .dbfunc e lm86Open _lm86Open fV
+ 0000           ;        channel -> R16
+                        .even
+ 0000           _lm86Open::
+ 0000                   .dbline -1
+ 0000                   .dbline 90
+ 0000           ; // Filename: lm86drv.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:42 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Driver for communicating with the LM86 temperature sensor
+ 0000           ; //      from the Atmel AT90CAN128.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; /*** HEADER FILES TO INCLUDE  ***/
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; 
+ 0000           ; #include "lm86drv.h"
+ 0000           ; 
+ 0000           ; /*** CONSTANT DEFINITIONS     ***/
+ 0000           ; #define LM86_PORT       PORTA
+ 0000           ; #define LM86_PIN        PINA
+ 0000           ; #define LM86_CLOCK      PORTA
+ 0000           ; #define LM86_DIR        DDRA
+ 0000           ; 
+ 0000           ; #define LM86_ADDR       0x98   // bus address for the LM86
+ 0000           ; #define LM86_READ       0x01   // indicates we are reading
+ 0000           ; #define LM86_WRITE      0x00   // indicates we are writing
+ 0000           ; 
+ 0000           ; /*** VARIABLE DECLARATIONS    ***/
+ 0000           ; 
+ 0000           ; static unsigned char  lm86_clk;       // clock pin
+ 0000           ; static unsigned char  lm86_data;      // data pin
+ 0000           ; 
+ 0000           ; /** clock pin for each channel */
+ 0000           ; const char clockpins[4] =
+ 0000           ; {
+ 0000           ;    BIT(PA0),
+ 0000           ;    BIT(PA0),
+ 0000           ;    BIT(PA0),
+ 0000           ;    BIT(PA0)
+ 0000           ; };
+ 0000           ; 
+ 0000           ; /** data pin for each channel */
+ 0000           ; const char datapins[4] =
+ 0000           ; {
+ 0000           ;    BIT(PA1),
+ 0000           ;    BIT(PA2),
+ 0000           ;    BIT(PA3),
+ 0000           ;    BIT(PA4)
+ 0000           ; };
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  initialize communications with the selected channel
+ 0000           ;  */
+ 0000           ; void lm86Open(char channel)
+ 0000           ; {
+ 0000                   .dbline 92
+ 0000           ;    // first set the pins to be used
+ 0000           ;    lm86_data = datapins[channel & 0x03];
+ 0000 80E0              ldi R24,<_datapins
+ 0002 90E0              ldi R25,>_datapins
+ 0004 E02F              mov R30,R16
+ 0006 FF27              clr R31
+ 0008 E370              andi R30,3
+ 000A F070              andi R31,0
+ 000C E80F              add R30,R24
+ 000E F91F              adc R31,R25
+ 0010 2690              elpm R2,Z
+ 0012 20920000          sts _lm86_data,R2
+ 0016                   .dbline 93
+ 0016           ;    lm86_clk  = clockpins[channel & 0x03];
+ 0016 80E0              ldi R24,<_clockpins
+ 0018 90E0              ldi R25,>_clockpins
+ 001A E02F              mov R30,R16
+ 001C FF27              clr R31
+ 001E E370              andi R30,3
+ 0020 F070              andi R31,0
+ 0022 E80F              add R30,R24
+ 0024 F91F              adc R31,R25
+ 0026 2690              elpm R2,Z
+ 0028 20920100          sts _lm86_clk,R2
+ 002C                   .dbline 96
+ 002C           ;    
+ 002C           ;    // set both clock and data high
+ 002C           ;    LM86_PORT |= lm86_data;
+ 002C 20900000          lds R2,_lm86_data
+ 0030 32B0              in R3,0x2
+ 0032 3228              or R3,R2
+ 0034 32B8              out 0x2,R3
+ 0036                   .dbline 97
+ 0036           ;    LM86_PORT |= lm86_data;
+ 0036 32B0              in R3,0x2
+ 0038 3228              or R3,R2
+ 003A 32B8              out 0x2,R3
+ 003C                   .dbline 100
+ 003C           ; 
+ 003C           ;    // configure clock and data as outputs
+ 003C           ;    LM86_DIR |= lm86_data;
+ 003C 31B0              in R3,0x1
+ 003E 3228              or R3,R2
+ 0040 31B8              out 0x1,R3
+ 0042                   .dbline 101
+ 0042           ;    LM86_DIR |= lm86_clk;
+ 0042 20900100          lds R2,_lm86_clk
+ 0046 31B0              in R3,0x1
+ 0048 3228              or R3,R2
+ 004A 31B8              out 0x1,R3
+ 004C                   .dbline 103
+ 004C           ;    
+ 004C           ;    _NOP();
+ 004C 0000              nop
+ 004E                   .dbline 106
+ 004E           ; 
+ 004E           ;    // transition data line low to set the start condition
+ 004E           ;    LM86_PORT &= ~lm86_data;
+ 004E 20900000          lds R2,_lm86_data
+ 0052 2094              com R2
+ 0054 32B0              in R3,0x2
+ 0056 3220              and R3,R2
+ 0058 32B8              out 0x2,R3
+ 005A                   .dbline 107
+ 005A           ;    _NOP();
+ 005A 0000              nop
+ 005C                   .dbline 110
+ 005C           ; 
+ 005C           ;    // now transition clock low to be ready to send data
+ 005C           ;    LM86_PORT &= ~lm86_clk;
+ 005C 20900100          lds R2,_lm86_clk
+ 0060 2094              com R2
+ 0062 32B0              in R3,0x2
+ 0064 3220              and R3,R2
+ 0066 32B8              out 0x2,R3
+ 0068                   .dbline 111
+ 0068           ;    _NOP();
+ 0068 0000              nop
+ 006A                   .dbline -2
+ 006A           L1:
+ 006A                   .dbline 0 ; func end
+ 006A 0895              ret
+ 006C                   .dbsym r channel 16 c
+ 006C                   .dbend
+ 006C                   .dbfunc e lm86Close _lm86Close fV
+                        .even
+ 006C           _lm86Close::
+ 006C                   .dbline -1
+ 006C                   .dbline 118
+ 006C           ; }
+ 006C           ; 
+ 006C           ; /**
+ 006C           ;  *  terminate communications with the lm86
+ 006C           ;  */
+ 006C           ; void lm86Close()
+ 006C           ; {
+ 006C                   .dbline 120
+ 006C           ;    // set clock low
+ 006C           ;    LM86_PORT &= ~lm86_clk;
+ 006C 20900100          lds R2,_lm86_clk
+ 0070 2094              com R2
+ 0072 32B0              in R3,0x2
+ 0074 3220              and R3,R2
+ 0076 32B8              out 0x2,R3
+ 0078                   .dbline 121
+ 0078           ;    _NOP();
+ 0078 0000              nop
+ 007A                   .dbline 124
+ 007A           ;    
+ 007A           ;    // output data low
+ 007A           ;    LM86_PORT &= ~lm86_data;
+ 007A 20900000          lds R2,_lm86_data
+ 007E 2094              com R2
+ 0080 32B0              in R3,0x2
+ 0082 3220              and R3,R2
+ 0084 32B8              out 0x2,R3
+ 0086                   .dbline 125
+ 0086           ;    LM86_DIR  |= lm86_data;
+ 0086 20900000          lds R2,_lm86_data
+ 008A 31B0              in R3,0x1
+ 008C 3228              or R3,R2
+ 008E 31B8              out 0x1,R3
+ 0090                   .dbline 126
+ 0090           ;    _NOP();
+ 0090 0000              nop
+ 0092                   .dbline 129
+ 0092           ;    
+ 0092           ;    // set clock high
+ 0092           ;    LM86_PORT |= lm86_clk;
+ 0092 20900100          lds R2,_lm86_clk
+ 0096 32B0              in R3,0x2
+ 0098 3228              or R3,R2
+ 009A 32B8              out 0x2,R3
+ 009C                   .dbline 130
+ 009C           ;    _NOP();
+ 009C 0000              nop
+ 009E                   .dbline 133
+ 009E           ;    
+ 009E           ;    // transition the data high (stop condition)
+ 009E           ;    LM86_PORT |= lm86_data;
+ 009E 20900000          lds R2,_lm86_data
+ 00A2 32B0              in R3,0x2
+ 00A4 3228              or R3,R2
+ 00A6 32B8              out 0x2,R3
+ 00A8                   .dbline 134
+ 00A8           ;    _NOP();
+ 00A8 0000              nop
+ 00AA                   .dbline 137
+ 00AA           ; 
+ 00AA           ;    // release the control lines (configure to inputs)
+ 00AA           ;    LM86_DIR &= ~lm86_data;
+ 00AA 2094              com R2
+ 00AC 31B0              in R3,0x1
+ 00AE 3220              and R3,R2
+ 00B0 31B8              out 0x1,R3
+ 00B2                   .dbline 138
+ 00B2           ;    LM86_DIR &= ~lm86_clk;
+ 00B2 20900100          lds R2,_lm86_clk
+ 00B6 2094              com R2
+ 00B8 31B0              in R3,0x1
+ 00BA 3220              and R3,R2
+ 00BC 31B8              out 0x1,R3
+ 00BE                   .dbline -2
+ 00BE           L2:
+ 00BE                   .dbline 0 ; func end
+ 00BE 0895              ret
+ 00C0                   .dbend
+ 00C0                   .dbfunc e lm86SendByte _lm86SendByte fV
+ 00C0           ;       bitcount -> R20
+ 00C0           ;           data -> R16
+                        .even
+ 00C0           _lm86SendByte::
+ 00C0 4A93              st -y,R20
+ 00C2                   .dbline -1
+ 00C2                   .dbline 146
+ 00C2           ; }
+ 00C2           ; 
+ 00C2           ; /**
+ 00C2           ;  *  send one byte to the lm86
+ 00C2           ;  *  comms must be started first with lm86Open() 
+ 00C2           ;  */
+ 00C2           ; void lm86SendByte(char data)
+ 00C2           ; {
+ 00C2                   .dbline 148
+ 00C2           ;    // transfer 9 bits 
+ 00C2           ;    char bitcount = 9;
+ 00C2 49E0              ldi R20,9
+ 00C4                   .dbline 151
+ 00C4           ;    
+ 00C4           ;    // make sure data line is configured for output
+ 00C4           ;    LM86_DIR |= lm86_data;
+ 00C4 20900000          lds R2,_lm86_data
+ 00C8 31B0              in R3,0x1
+ 00CA 3228              or R3,R2
+ 00CC 31B8              out 0x1,R3
+ 00CE 1BC0              xjmp L5
+ 00D0           L4:
+ 00D0                   .dbline 155
+ 00D0           ;    
+ 00D0           ;    // send bits MSB first
+ 00D0           ;    while (bitcount--)
+ 00D0           ;    {
+ 00D0                   .dbline 157
+ 00D0           ;       // set the data line
+ 00D0           ;       if (data & 0x80)
+ 00D0 07FF              sbrs R16,7
+ 00D2 06C0              rjmp L7
+ 00D4           X0:
+ 00D4                   .dbline 158
+ 00D4           ;          LM86_PORT |= lm86_data;
+ 00D4 20900000          lds R2,_lm86_data
+ 00D8 32B0              in R3,0x2
+ 00DA 3228              or R3,R2
+ 00DC 32B8              out 0x2,R3
+ 00DE 06C0              xjmp L8
+ 00E0           L7:
+ 00E0                   .dbline 160
+ 00E0           ;       else
+ 00E0           ;          LM86_PORT &= ~lm86_data;
+ 00E0 20900000          lds R2,_lm86_data
+ 00E4 2094              com R2
+ 00E6 32B0              in R3,0x2
+ 00E8 3220              and R3,R2
+ 00EA 32B8              out 0x2,R3
+ 00EC           L8:
+ 00EC                   .dbline 162
+ 00EC           ;          
+ 00EC           ;       _NOP();
+ 00EC 0000              nop
+ 00EE                   .dbline 165
+ 00EE           ;       
+ 00EE           ;       // toggle the clock high, then low
+ 00EE           ;       LM86_PORT |= lm86_clk;
+ 00EE 20900100          lds R2,_lm86_clk
+ 00F2 32B0              in R3,0x2
+ 00F4 3228              or R3,R2
+ 00F6 32B8              out 0x2,R3
+ 00F8                   .dbline 166
+ 00F8           ;       _NOP();
+ 00F8 0000              nop
+ 00FA                   .dbline 168
+ 00FA           ;       
+ 00FA           ;       LM86_PORT &= ~lm86_clk;
+ 00FA 2094              com R2
+ 00FC 32B0              in R3,0x2
+ 00FE 3220              and R3,R2
+ 0100 32B8              out 0x2,R3
+ 0102                   .dbline 169
+ 0102           ;       _NOP();
+ 0102 0000              nop
+ 0104                   .dbline 172
+ 0104           ;       
+ 0104           ;       // shift the data left
+ 0104           ;       data <<= 1;
+ 0104 000F              lsl R16
+ 0106                   .dbline 173
+ 0106           ;    }
+ 0106           L5:
+ 0106                   .dbline 154
+ 0106 242E              mov R2,R20
+ 0108 3324              clr R3
+ 010A 4150              subi R20,1
+ 010C 2220              tst R2
+ 010E 01F7              brne L4
+ 0110           X1:
+ 0110                   .dbline -2
+ 0110           L3:
+ 0110                   .dbline 0 ; func end
+ 0110 4991              ld R20,y+
+ 0112 0895              ret
+ 0114                   .dbsym r bitcount 20 c
+ 0114                   .dbsym r data 16 c
+ 0114                   .dbend
+ 0114                   .dbfunc e lm86ReadByte _lm86ReadByte fc
+ 0114           ;       bitcount -> R18
+ 0114           ;           data -> R16
+                        .even
+ 0114           _lm86ReadByte::
+ 0114                   .dbline -1
+ 0114                   .dbline 181
+ 0114           ; }
+ 0114           ;    
+ 0114           ; /**
+ 0114           ;  *  read one byte from the lm86
+ 0114           ;  *  comms must be started first with lm86Open() 
+ 0114           ;  */
+ 0114           ; unsigned char lm86ReadByte(void)
+ 0114           ; {
+ 0114                   .dbline 183
+ 0114           ;    // transfer 8 bits 
+ 0114           ;    char bitcount = 8;
+ 0114 28E0              ldi R18,8
+ 0116                   .dbline 186
+ 0116           ; 
+ 0116           ;    // the input byte
+ 0116           ;    char data = 0;
+ 0116 0027              clr R16
+ 0118                   .dbline 189
+ 0118           ;    
+ 0118           ;    // make sure data line is configured for input
+ 0118           ;    LM86_DIR &= ~lm86_data;
+ 0118 20900000          lds R2,_lm86_data
+ 011C 2094              com R2
+ 011E 31B0              in R3,0x1
+ 0120 3220              and R3,R2
+ 0122 31B8              out 0x1,R3
+ 0124 15C0              xjmp L11
+ 0126           L10:
+ 0126                   .dbline 193
+ 0126           ;    
+ 0126           ;    // read bits MSB first
+ 0126           ;    while (bitcount--)
+ 0126           ;    {
+ 0126                   .dbline 195
+ 0126           ;       // shift previous results left
+ 0126           ;       data <<= 1;
+ 0126 000F              lsl R16
+ 0128                   .dbline 198
+ 0128           ; 
+ 0128           ;       // toggle the clock high
+ 0128           ;       LM86_PORT |= lm86_clk;
+ 0128 20900100          lds R2,_lm86_clk
+ 012C 32B0              in R3,0x2
+ 012E 3228              or R3,R2
+ 0130 32B8              out 0x2,R3
+ 0132                   .dbline 199
+ 0132           ;       _NOP();
+ 0132 0000              nop
+ 0134                   .dbline 202
+ 0134           ; 
+ 0134           ;       // sample the data line
+ 0134           ;       if (LM86_PIN & lm86_data)
+ 0134 20900000          lds R2,_lm86_data
+ 0138 30B0              in R3,0x0
+ 013A 3220              and R3,R2
+ 013C 11F0              breq L13
+ 013E           X2:
+ 013E                   .dbline 203
+ 013E           ;          data |= 0x01;
+ 013E 0160              ori R16,1
+ 0140 00C0              xjmp L14
+ 0142           L13:
+ 0142                   .dbline 205
+ 0142           ;       else
+ 0142           ;          data |= 0x00;
+ 0142           L14:
+ 0142                   .dbline 208
+ 0142           ; 
+ 0142           ;       // toggle the clock back low
+ 0142           ;       LM86_PORT &= ~lm86_clk;
+ 0142 20900100          lds R2,_lm86_clk
+ 0146 2094              com R2
+ 0148 32B0              in R3,0x2
+ 014A 3220              and R3,R2
+ 014C 32B8              out 0x2,R3
+ 014E                   .dbline 209
+ 014E           ;       _NOP();
+ 014E 0000              nop
+ 0150                   .dbline 210
+ 0150           ;    }
+ 0150           L11:
+ 0150                   .dbline 192
+ 0150 222E              mov R2,R18
+ 0152 3324              clr R3
+ 0154 2150              subi R18,1
+ 0156 2220              tst R2
+ 0158 31F7              brne L10
+ 015A           X3:
+ 015A                   .dbline 213
+ 015A           ;    
+ 015A           ;    // toggle the clock high and low again for acknowledge
+ 015A           ;    LM86_PORT |= lm86_clk;
+ 015A 20900100          lds R2,_lm86_clk
+ 015E 32B0              in R3,0x2
+ 0160 3228              or R3,R2
+ 0162 32B8              out 0x2,R3
+ 0164                   .dbline 214
+ 0164           ;    _NOP();
+ 0164 0000              nop
+ 0166                   .dbline 215
+ 0166           ;    LM86_PORT &= ~lm86_clk;
+ 0166 2094              com R2
+ 0168 32B0              in R3,0x2
+ 016A 3220              and R3,R2
+ 016C 32B8              out 0x2,R3
+ 016E                   .dbline 216
+ 016E           ;    _NOP();
+ 016E 0000              nop
+ 0170                   .dbline 218
+ 0170           ; 
+ 0170           ;    return data;
+ 0170                   .dbline -2
+ 0170           L9:
+ 0170                   .dbline 0 ; func end
+ 0170 0895              ret
+ 0172                   .dbsym r bitcount 18 c
+ 0172                   .dbsym r data 16 c
+ 0172                   .dbend
+ 0172                   .dbfunc e lm86SendCommand _lm86SendCommand fV
+ 0172           ;        command -> R10
+ 0172           ;        channel -> R12
+                        .even
+ 0172           _lm86SendCommand::
+ 0172 AA92              st -y,R10
+ 0174 CA92              st -y,R12
+ 0176 A22E              mov R10,R18
+ 0178 C02E              mov R12,R16
+ 017A                   .dbline -1
+ 017A                   .dbline 225
+ 017A           ; }
+ 017A           ;    
+ 017A           ; /**
+ 017A           ;  *  send a command to the LM86
+ 017A           ;  */
+ 017A           ; void lm86SendCommand(char channel, char command)
+ 017A           ; {
+ 017A                   .dbline 226
+ 017A           ;    lm86Open(channel);
+ 017A 0C2D              mov R16,R12
+ 017C 41DF              xcall _lm86Open
+ 017E                   .dbline 227
+ 017E           ;    lm86SendByte(LM86_ADDR | LM86_WRITE);
+ 017E 08E9              ldi R16,152
+ 0180 9FDF              xcall _lm86SendByte
+ 0182                   .dbline 228
+ 0182           ;    lm86SendByte(command);
+ 0182 0A2D              mov R16,R10
+ 0184 9DDF              xcall _lm86SendByte
+ 0186                   .dbline 229
+ 0186           ;    lm86Close();
+ 0186 72DF              xcall _lm86Close
+ 0188                   .dbline -2
+ 0188           L15:
+ 0188                   .dbline 0 ; func end
+ 0188 C990              ld R12,y+
+ 018A A990              ld R10,y+
+ 018C 0895              ret
+ 018E                   .dbsym r command 10 c
+ 018E                   .dbsym r channel 12 c
+ 018E                   .dbend
+ 018E                   .dbfunc e lm86ReadTemp _lm86ReadTemp fc
+ 018E           ;           temp -> R10
+ 018E           ;        channel -> R10
+                        .even
+ 018E           _lm86ReadTemp::
+ 018E AA92              st -y,R10
+ 0190 A02E              mov R10,R16
+ 0192                   .dbline -1
+ 0192                   .dbline 236
+ 0192           ; }
+ 0192           ; 
+ 0192           ; /**
+ 0192           ;  *  read the local temperature from the LM86
+ 0192           ;  */
+ 0192           ; char lm86ReadTemp(char channel)
+ 0192           ; {
+ 0192                   .dbline 238
+ 0192           ;    char temp;
+ 0192           ;    lm86SendCommand(channel, 0);
+ 0192 2227              clr R18
+ 0194 0A2D              mov R16,R10
+ 0196 EDDF              xcall _lm86SendCommand
+ 0198                   .dbline 239
+ 0198           ;    lm86Open(channel);
+ 0198 0A2D              mov R16,R10
+ 019A 32DF              xcall _lm86Open
+ 019C                   .dbline 240
+ 019C           ;    lm86SendByte(LM86_ADDR | LM86_READ);
+ 019C 09E9              ldi R16,153
+ 019E 90DF              xcall _lm86SendByte
+ 01A0                   .dbline 241
+ 01A0           ;    temp = lm86ReadByte();
+ 01A0 B9DF              xcall _lm86ReadByte
+ 01A2 A02E              mov R10,R16
+ 01A4                   .dbline 242
+ 01A4           ;    lm86Close();
+ 01A4 63DF              xcall _lm86Close
+ 01A6                   .dbline 243
+ 01A6           ;    return temp;
+ 01A6 0A2D              mov R16,R10
+ 01A8                   .dbline -2
+ 01A8           L16:
+ 01A8                   .dbline 0 ; func end
+ 01A8 A990              ld R10,y+
+ 01AA 0895              ret
+ 01AC                   .dbsym r temp 10 c
+ 01AC                   .dbsym r channel 10 c
+ 01AC                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\lm86drv.c
+ 0000           _lm86_data:
+ 0000                   .blkb 1
+ 0001                   .dbsym s lm86_data _lm86_data c
+ 0001           _lm86_clk:
+ 0001                   .blkb 1
+ 0002                   .dbsym s lm86_clk _lm86_clk c
+ 0002           ; }

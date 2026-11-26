@@ -1,0 +1,1001 @@
+                        .module filedownloadobj.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\zeuslib\params\filedownloadobj.c
+                        .area lit(rom, con, rel)
+ 0000           _partitions::
+ 0000 0000              .word 0
+ 0002 0000              .word 0
+ 0004 DA01              .word 474
+ 0006 FFFF              .word 65535
+ 0008 0A00              .word 10
+ 000A DE01              .word 478
+ 000C 0100              .word 1
+ 000E FFFF              .word 65535
+ 0010 0B00              .word 11
+ 0012 DC01              .word 476
+ 0014 0200              .word 2
+ 0016 FFFF              .word 65535
+ 0018 0C00              .word 12
+ 001A DB01              .word 475
+ 001C 0100              .word 1
+ 001E FFFF              .word 65535
+ 0020                   .dbstruct 0 8 ptabEntry
+ 0020                   .dbfield 0 loadType i
+ 0020                   .dbfield 2 firstPage i
+ 0020                   .dbfield 4 pageCount i
+ 0020                   .dbfield 6 spare i
+ 0020                   .dbend
+ 0020                   .dbsym e partitions _partitions A[32:4]kS[ptabEntry]
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\zeuslib\params\filedownloadobj.c
+ 0000                   .dbfunc s getStartPageOf _getStartPageOf fc
+ 0000           ;             ix -> R20,R21
+ 0000           ;      startPage -> R18,R19
+ 0000           ;       loadType -> R16
+                        .even
+ 0000           _getStartPageOf:
+ 0000 4A93              st -y,R20
+ 0002 5A93              st -y,R21
+ 0004                   .dbline -1
+ 0004                   .dbline 133
+ 0004           ; // Filename: filedownloadobj.c
+ 0004           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0004           ; //                                                                          
+ 0004           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0004           ; //                                                                          
+ 0004           ; // This file is distributed under the terms of the License Agreement made   
+ 0004           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0004           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0004           ; // If you do not intend to be bound by the License, then you must immediately
+ 0004           ; // cease to use this file and delete all copies of it from your system and/or
+ 0004           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0004           ; // License and the statements made herein, the provisions of the License shall
+ 0004           ; // govern.                                                                  
+ 0004           ; //                                                                          
+ 0004           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0004           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0004           ; // and creation of design files limited to openGear devices or technologies. 
+ 0004           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0004           ; // technologies is expressly prohibited and immediately terminates your     
+ 0004           ; // license. You are prohibited from reverse engineering this file and from  
+ 0004           ; // modifying it in any way without the express prior written consent of     
+ 0004           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0004           ; // you of this file must acknowledge in writing that it is the property of  
+ 0004           ; // Ross Video Ltd and used under license.                                   
+ 0004           ; //                                                                          
+ 0004           ; // This file is provided without any express or implied warranties, including,
+ 0004           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0004           ; // for a particular purpose. It is not intended for use in life support     
+ 0004           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0004           ; // prohibited.                                                              
+ 0004           ; //                                                                          
+ 0004           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0004           ; // of, or the results of the use of, the software and documentation in terms 
+ 0004           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0004           ; // rely on the software, documentation and results solely at your own risk. 
+ 0004           ; //                                                                          
+ 0004           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0004           ; //                                                                          
+ 0004           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:55 $                            
+ 0004           ; //                                                                          
+ 0004           ; // Description:
+ 0004           ; //      External object type containing a data file.
+ 0004           ; 
+ 0004           ;  
+ 0004           ; #include "params/filedownloadobj.h"
+ 0004           ; #include "params/paramdef.h"
+ 0004           ; #include "common/binio.h"
+ 0004           ; #include "common/product.h"
+ 0004           ; 
+ 0004           ; #include <string.h>
+ 0004           ; 
+ 0004           ; //TODO: make them public
+ 0004           ; // the start upload header structure
+ 0004           ; typedef struct uphdr
+ 0004           ; {
+ 0004           ;    char product[16];    // product code
+ 0004           ;    char loadType;    // load type
+ 0004           ;    char spare;       // spare byte
+ 0004           ;    char version[2];  // version major.minor
+ 0004           ;    char compat[4];   // compatibility
+ 0004           ;    char date[4];     // date in seconds since 1970
+ 0004           ;    char length[4];   // number of bytes to be uploaded
+ 0004           ;    char target[4];   // target address (ignored)
+ 0004           ;    char dcrc[2];     // crc16 for content
+ 0004           ;    char hcrc[2];     // crc16 for header
+ 0004           ; } UploadHeader;
+ 0004           ; 
+ 0004           ; #define UPLOAD_HEADER_LEN  sizeof(UploadHeader)
+ 0004           ; 
+ 0004           ; // the file header structure
+ 0004           ; typedef struct fileHeader
+ 0004           ; {
+ 0004           ;    uint8  loadType;
+ 0004           ;    uint8  bitOrder;
+ 0004           ;    uint16 version;
+ 0004           ;    uint32 compat;
+ 0004           ;    uint32 target;
+ 0004           ;    uint16 pcount;
+ 0004           ;    uint8  products[14 * 16];
+ 0004           ; } FileHeader;
+ 0004           ; 
+ 0004           ; // structure defining a separately addressable flash partition
+ 0004           ; typedef struct ptabEntry
+ 0004           ; {
+ 0004           ;    uint16 loadType;
+ 0004           ;    uint16 firstPage;
+ 0004           ;    uint16 pageCount;
+ 0004           ;    uint16 spare;
+ 0004           ; } PartitionEntry;
+ 0004           ; 
+ 0004           ; // program partition
+ 0004           ; #define PROGRAM_PARTITION  0
+ 0004           ; #define PROGRAM_START      0
+ 0004           ; #define PROGRAM_SIZE       0x1DA
+ 0004           ; #define PROGRAM_SIGNATURE  PROGRAM_SIZE
+ 0004           ; 
+ 0004           ; // Partition holding product key information
+ 0004           ; #define PRODUCT_PARTITION  10
+ 0004           ; #define PRODUCT_START      0x1DE
+ 0004           ; #define PRODUCT_SIZE       1
+ 0004           ; 
+ 0004           ; // Partition holding OEM-specific product info
+ 0004           ; #define OEMINFO_PARTITION  11
+ 0004           ; #define OEMINFO_START      0x1DC
+ 0004           ; #define OEMINFO_SIZE       2
+ 0004           ; 
+ 0004           ; // spare partition for use by software (not used by boot loader)
+ 0004           ; #define SPARE_PARTITION    12
+ 0004           ; #define SPARE_START        0x1DB
+ 0004           ; #define SPARE_SIZE         1
+ 0004           ; 
+ 0004           ; #define PAGE_SIZE          256
+ 0004           ; 
+ 0004           ; #define NUM_FRAGS_PER_PAGE 2
+ 0004           ; 
+ 0004           ; #define MAX_LEN_DATA_EACH_FRAG (PAGE_SIZE / NUM_FRAGS_PER_PAGE)
+ 0004           ; 
+ 0004           ; 
+ 0004           ; // defines separately writable partitions available on this card
+ 0004           ; const PartitionEntry partitions[] =
+ 0004           ; {
+ 0004           ;    { PROGRAM_PARTITION, PROGRAM_START, PROGRAM_SIZE, 0xffff },
+ 0004           ;    { PRODUCT_PARTITION, PRODUCT_START, PRODUCT_SIZE, 0xffff },
+ 0004           ;    { OEMINFO_PARTITION, OEMINFO_START, OEMINFO_SIZE, 0xffff },
+ 0004           ;    { SPARE_PARTITION,   SPARE_START,   SPARE_SIZE,   0xffff },
+ 0004           ; };
+ 0004           ; 
+ 0004           ; #define FILE_HEADER_LEN  sizeof(FileHeader)
+ 0004           ; 
+ 0004           ; static UploadHeader uploaderHeader;
+ 0004           ; 
+ 0004           ; static boolean getStartPageOf (uint8 loadType, uint16* startPage)
+ 0004           ; {  
+ 0004                   .dbline 135
+ 0004           ;    uint16 ix;
+ 0004           ;    for (ix = 0; ix < (sizeof(partitions)/sizeof(PartitionEntry)); ix++)
+ 0004 4427              clr R20
+ 0006 5527              clr R21
+ 0008 26C0              xjmp L5
+ 000A           L2:
+ 000A                   .dbline 136
+ 000A           ;    {
+ 000A                   .dbline 137
+ 000A           ;       if (partitions[ix].loadType == loadType)
+ 000A 80E0              ldi R24,<_partitions
+ 000C 90E0              ldi R25,>_partitions
+ 000E FA01              movw R30,R20
+ 0010 EE0F              lsl R30
+ 0012 FF1F              rol R31
+ 0014 EE0F              lsl R30
+ 0016 FF1F              rol R31
+ 0018 EE0F              lsl R30
+ 001A FF1F              rol R31
+ 001C E80F              add R30,R24
+ 001E F91F              adc R31,R25
+ 0020 2790              elpm R2,Z+
+ 0022 3690              elpm R3,Z
+ 0024 402E              mov R4,R16
+ 0026 5524              clr R5
+ 0028 2414              cp R2,R4
+ 002A 3504              cpc R3,R5
+ 002C 91F4              brne L6
+ 002E           X0:
+ 002E                   .dbline 138
+ 002E           ;         {
+ 002E                   .dbline 139
+ 002E           ;            *startPage = partitions[ix].firstPage;
+ 002E 80E0              ldi R24,<_partitions+2
+ 0030 90E0              ldi R25,>_partitions+2
+ 0032 FA01              movw R30,R20
+ 0034 EE0F              lsl R30
+ 0036 FF1F              rol R31
+ 0038 EE0F              lsl R30
+ 003A FF1F              rol R31
+ 003C EE0F              lsl R30
+ 003E FF1F              rol R31
+ 0040 E80F              add R30,R24
+ 0042 F91F              adc R31,R25
+ 0044 2790              elpm R2,Z+
+ 0046 3690              elpm R3,Z
+ 0048 F901              movw R30,R18
+ 004A 3182              std z+1,R3
+ 004C 2082              std z+0,R2
+ 004E                   .dbline 140
+ 004E           ;                return TRUE;
+ 004E 01E0              ldi R16,1
+ 0050 07C0              xjmp L1
+ 0052           L6:
+ 0052                   .dbline 142
+ 0052           ;         }
+ 0052           ;    }
+ 0052           L3:
+ 0052                   .dbline 135
+ 0052 4F5F              subi R20,255  ; offset = 1
+ 0054 5F4F              sbci R21,255
+ 0056           L5:
+ 0056                   .dbline 135
+ 0056 4430              cpi R20,4
+ 0058 E0E0              ldi R30,0
+ 005A 5E07              cpc R21,R30
+ 005C B0F2              brlo L2
+ 005E           X1:
+ 005E                   .dbline 143
+ 005E           ;    return FALSE;   
+ 005E 0027              clr R16
+ 0060                   .dbline -2
+ 0060           L1:
+ 0060                   .dbline 0 ; func end
+ 0060 5991              ld R21,y+
+ 0062 4991              ld R20,y+
+ 0064 0895              ret
+ 0066                   .dbsym r ix 20 i
+ 0066                   .dbsym r startPage 18 pi
+ 0066                   .dbsym r loadType 16 c
+ 0066                   .dbend
+ 0066                   .dbfunc s writeFileDownloadPart _writeFileDownloadPart fi
+ 0066                   .dbstruct 0 4 sExternalObjType
+ 0066                   .dbfield 0 type i
+ 0066                   .dbfield 2 writePart pfi
+ 0066                   .dbend
+ 0066                   .dbstruct 0 8 sExternalObj
+ 0066                   .dbfield 0 oid i
+ 0066                   .dbfield 2 impl pkS[sExternalObjType]
+ 0066                   .dbfield 4 len i
+ 0066                   .dbfield 6 data pkV
+ 0066                   .dbend
+ 0066           ;         offset -> R12,R13
+ 0066           ;           page -> R14,R15
+ 0066           ;      startPage -> y+16
+ 0066           ;    remaingSize -> y+12
+ 0066           ; calculatedSize -> y+8
+ 0066           ;     headerType -> R12
+ 0066           ;           hlen -> R14,R15
+ 0066           ;        dataLen -> y+4
+ 0066           ;     headerPage -> R12,R13
+ 0066           ;          count -> R10,R11
+ 0066           ;         maxlen -> y+34
+ 0066           ;         buffer -> y+32
+ 0066           ;           part -> y+30
+ 0066           ;            obj -> y+28
+                        .even
+ 0066           _writeFileDownloadPart:
+ 0066 0E940000          xcall push_arg4
+ 006A 0E940000          xcall push_xgsetF0FC
+ 006E 6297              sbiw R28,18
+ 0070                   .dbline -1
+ 0070                   .dbline 151
+ 0070           ; }
+ 0070           ; 
+ 0070           ; /**
+ 0070           ;  *  write part of this object to the specified byte array
+ 0070           ;  */ 
+ 0070           ; static uint16 writeFileDownloadPart(ExternalObj *obj, uint16 *part, 
+ 0070           ;                                      char* buffer, uint16 maxlen)
+ 0070           ; {
+ 0070                   .dbline 152
+ 0070           ;    uint16 headerPage = (uint16) obj->data;
+ 0070 EC8D              ldd R30,y+28
+ 0072 FD8D              ldd R31,y+29
+ 0074 3696              adiw R30,6
+ 0076 C790              elpm R12,Z+
+ 0078 D690              elpm R13,Z
+ 007A                   .dbline 153
+ 007A           ;    uint16 count = 0;
+ 007A AA24              clr R10
+ 007C BB24              clr R11
+ 007E                   .dbline 156
+ 007E           ;    uint32 dataLen;   
+ 007E           ;    
+ 007E           ;    if (maxlen < 2)
+ 007E 8AA1              ldd R24,y+34
+ 0080 9BA1              ldd R25,y+35
+ 0082 8230              cpi R24,2
+ 0084 E0E0              ldi R30,0
+ 0086 9E07              cpc R25,R30
+ 0088 18F4              brsh L10
+ 008A           X2:
+ 008A                   .dbline 157
+ 008A           ;    {
+ 008A                   .dbline 158
+ 008A           ;       return 0; 
+ 008A 0027              clr R16
+ 008C 1127              clr R17
+ 008E 9AC1              xjmp L9
+ 0090           L10:
+ 0090                   .dbline 161
+ 0090           ;    }   
+ 0090           ;    
+ 0090           ;    readFlashBytes(&uploaderHeader, headerPage, 0, UPLOAD_HEADER_LEN);
+ 0090 88E2              ldi R24,40
+ 0092 90E0              ldi R25,0
+ 0094 9B83              std y+3,R25
+ 0096 8A83              std y+2,R24
+ 0098 2224              clr R2
+ 009A 3324              clr R3
+ 009C 3982              std y+1,R3
+ 009E 2882              std y+0,R2
+ 00A0 9601              movw R18,R12
+ 00A2 00E0              ldi R16,<_uploaderHeader
+ 00A4 10E0              ldi R17,>_uploaderHeader
+ 00A6 0E940000          xcall _readFlashBytes
+ 00AA                   .dbline 163
+ 00AA           ;    
+ 00AA           ;    dataLen = readUlong (uploaderHeader.length); 
+ 00AA 00E0              ldi R16,<_uploaderHeader+28
+ 00AC 10E0              ldi R17,>_uploaderHeader+28
+ 00AE 0E940000          xcall _readUlong
+ 00B2 0C83              std y+4,R16
+ 00B4 1D83              std y+5,R17
+ 00B6 2E83              std y+6,R18
+ 00B8 3F83              std y+7,R19
+ 00BA                   .dbline 165
+ 00BA           ;    
+ 00BA           ;    if (*part == 0)
+ 00BA EE8D              ldd R30,y+30
+ 00BC FF8D              ldd R31,y+31
+ 00BE 2080              ldd R2,z+0
+ 00C0 3180              ldd R3,z+1
+ 00C2 2220              tst R2
+ 00C4 09F0              breq X12
+ 00C6 F5C0              xjmp L13
+ 00C8           X12:
+ 00C8 3320              tst R3
+ 00CA 09F0              breq X13
+ 00CC F2C0              xjmp L13
+ 00CE           X13:
+ 00CE           X3:
+ 00CE                   .dbline 166
+ 00CE           ;    {
+ 00CE                   .dbline 167
+ 00CE           ;      uint8 headerType = 0;
+ 00CE CC24              clr R12
+ 00D0                   .dbline 169
+ 00D0           ;        
+ 00D0           ;        uint16 hlen = 6; 
+ 00D0 86E0              ldi R24,6
+ 00D2 90E0              ldi R25,0
+ 00D4 7C01              movw R14,R24
+ 00D6                   .dbline 171
+ 00D6           ;        
+ 00D6           ;        if (obj->len == 1)
+ 00D6 EC8D              ldd R30,y+28
+ 00D8 FD8D              ldd R31,y+29
+ 00DA 3496              adiw R30,4
+ 00DC 8791              elpm R24,Z+
+ 00DE 9691              elpm R25,Z
+ 00E0 8130              cpi R24,1
+ 00E2 E0E0              ldi R30,0
+ 00E4 9E07              cpc R25,R30
+ 00E6 31F4              brne L15
+ 00E8           X4:
+ 00E8                   .dbline 172
+ 00E8           ;        {
+ 00E8                   .dbline 173
+ 00E8           ;           headerType = 1;
+ 00E8 CC24              clr R12
+ 00EA C394              inc R12
+ 00EC                   .dbline 174
+ 00EC           ;               hlen += sizeof(uint16); 
+ 00EC C701              movw R24,R14
+ 00EE 0296              adiw R24,2
+ 00F0 7C01              movw R14,R24
+ 00F2                   .dbline 175
+ 00F2           ;        }
+ 00F2 0FC0              xjmp L16
+ 00F4           L15:
+ 00F4                   .dbline 176
+ 00F4           ;        else if (obj->len == 2)
+ 00F4 EC8D              ldd R30,y+28
+ 00F6 FD8D              ldd R31,y+29
+ 00F8 3496              adiw R30,4
+ 00FA 8791              elpm R24,Z+
+ 00FC 9691              elpm R25,Z
+ 00FE 8230              cpi R24,2
+ 0100 E0E0              ldi R30,0
+ 0102 9E07              cpc R25,R30
+ 0104 31F4              brne L17
+ 0106           X5:
+ 0106                   .dbline 177
+ 0106           ;        {
+ 0106                   .dbline 178
+ 0106           ;           headerType = 2;
+ 0106 82E0              ldi R24,2
+ 0108 C82E              mov R12,R24
+ 010A                   .dbline 179
+ 010A           ;               hlen += FILE_HEADER_LEN;
+ 010A C701              movw R24,R14
+ 010C 8251              subi R24,18  ; offset = 238
+ 010E 9F4F              sbci R25,255
+ 0110 7C01              movw R14,R24
+ 0112                   .dbline 180
+ 0112           ;        }
+ 0112           L17:
+ 0112           L16:
+ 0112                   .dbline 183
+ 0112           ;        
+ 0112           ;      // write objtype
+ 0112           ;      writeUint(FILE_DOWNLOAD_OBJECT, buffer);
+ 0112 28A1              ldd R18,y+32
+ 0114 39A1              ldd R19,y+33
+ 0116 02E0              ldi R16,2
+ 0118 10E0              ldi R17,0
+ 011A 0E940000          xcall _writeUint
+ 011E                   .dbline 184
+ 011E           ;      count = sizeof(uint16);   
+ 011E 82E0              ldi R24,2
+ 0120 90E0              ldi R25,0
+ 0122 5C01              movw R10,R24
+ 0124                   .dbline 186
+ 0124           ;        
+ 0124           ;        if (hlen > (maxlen - 2))
+ 0124 8AA1              ldd R24,y+34
+ 0126 9BA1              ldd R25,y+35
+ 0128 0297              sbiw R24,2
+ 012A 8E15              cp R24,R14
+ 012C 9F05              cpc R25,R15
+ 012E 68F4              brsh L19
+ 0130           X6:
+ 0130                   .dbline 187
+ 0130           ;        {
+ 0130                   .dbline 188
+ 0130           ;           buffer[2] = 0;
+ 0130 2224              clr R2
+ 0132 E8A1              ldd R30,y+32
+ 0134 F9A1              ldd R31,y+33
+ 0136 2282              std z+2,R2
+ 0138                   .dbline 189
+ 0138           ;               count ++;
+ 0138 C501              movw R24,R10
+ 013A 0196              adiw R24,1
+ 013C 5C01              movw R10,R24
+ 013E                   .dbline 190
+ 013E           ;               *part = 0;
+ 013E 3324              clr R3
+ 0140 EE8D              ldd R30,y+30
+ 0142 FF8D              ldd R31,y+31
+ 0144 3182              std z+1,R3
+ 0146 2082              std z+0,R2
+ 0148                   .dbline 191
+ 0148           ;        }
+ 0148 3CC1              xjmp L14
+ 014A           L19:
+ 014A                   .dbline 193
+ 014A           ;        else
+ 014A           ;        {
+ 014A                   .dbline 195
+ 014A           ;             // write hlen
+ 014A           ;          writeUint(hlen, &buffer[count]);
+ 014A 9501              movw R18,R10
+ 014C 08A0              ldd R0,y+32
+ 014E 19A0              ldd R1,y+33
+ 0150 200D              add R18,R0
+ 0152 311D              adc R19,R1
+ 0154 8701              movw R16,R14
+ 0156 0E940000          xcall _writeUint
+ 015A                   .dbline 196
+ 015A           ;            count += sizeof(uint16);
+ 015A C501              movw R24,R10
+ 015C 0296              adiw R24,2
+ 015E                   .dbline 198
+ 015E           ;            // write version
+ 015E           ;            buffer[count++] = 1;
+ 015E 1C01              movw R2,R24
+ 0160 0196              adiw R24,1
+ 0162 5C01              movw R10,R24
+ 0164 F101              movw R30,R2
+ 0166 08A0              ldd R0,y+32
+ 0168 19A0              ldd R1,y+33
+ 016A E00D              add R30,R0
+ 016C F11D              adc R31,R1
+ 016E 81E0              ldi R24,1
+ 0170 8083              std z+0,R24
+ 0172                   .dbline 200
+ 0172           ;          // write minver
+ 0172           ;            buffer[count++] = 1;
+ 0172 1501              movw R2,R10
+ 0174 C101              movw R24,R2
+ 0176 0196              adiw R24,1
+ 0178 5C01              movw R10,R24
+ 017A F101              movw R30,R2
+ 017C E00D              add R30,R0
+ 017E F11D              adc R31,R1
+ 0180 81E0              ldi R24,1
+ 0182 8083              std z+0,R24
+ 0184                   .dbline 202
+ 0184           ;                // write no-cache
+ 0184           ;                buffer[count++] = 0;
+ 0184 7501              movw R14,R10
+ 0186 C701              movw R24,R14
+ 0188 0196              adiw R24,1
+ 018A F701              movw R30,R14
+ 018C E00D              add R30,R0
+ 018E F11D              adc R31,R1
+ 0190 2224              clr R2
+ 0192 2082              std z+0,R2
+ 0194                   .dbline 204
+ 0194           ;            // write header type
+ 0194           ;            buffer[count++] = headerType;
+ 0194 7C01              movw R14,R24
+ 0196 0196              adiw R24,1
+ 0198 5C01              movw R10,R24
+ 019A F701              movw R30,R14
+ 019C E00D              add R30,R0
+ 019E F11D              adc R31,R1
+ 01A0 C082              std z+0,R12
+ 01A2                   .dbline 206
+ 01A2           ;                 
+ 01A2           ;          if (headerType == 1)
+ 01A2 8C2D              mov R24,R12
+ 01A4 8130              cpi R24,1
+ 01A6 59F4              brne L21
+ 01A8           X7:
+ 01A8                   .dbline 207
+ 01A8           ;            {
+ 01A8                   .dbline 208
+ 01A8           ;             writeUint(FILE_HEADER_LEN, &buffer[count]);       
+ 01A8 9501              movw R18,R10
+ 01AA 200D              add R18,R0
+ 01AC 311D              adc R19,R1
+ 01AE 0EEE              ldi R16,238
+ 01B0 10E0              ldi R17,0
+ 01B2 0E940000          xcall _writeUint
+ 01B6                   .dbline 209
+ 01B6           ;                   count += sizeof (uint16);
+ 01B6 C501              movw R24,R10
+ 01B8 0296              adiw R24,2
+ 01BA 5C01              movw R10,R24
+ 01BC                   .dbline 210
+ 01BC           ;            }
+ 01BC 73C0              xjmp L22
+ 01BE           L21:
+ 01BE                   .dbline 211
+ 01BE           ;            else if (headerType == 2)
+ 01BE 8C2D              mov R24,R12
+ 01C0 8230              cpi R24,2
+ 01C2 09F0              breq X14
+ 01C4 6FC0              xjmp L23
+ 01C6           X14:
+ 01C6           X8:
+ 01C6                   .dbline 212
+ 01C6           ;            {
+ 01C6                   .dbline 214
+ 01C6           ;                   // write load type
+ 01C6           ;                       buffer[count++] = uploaderHeader.loadType;
+ 01C6 6501              movw R12,R10
+ 01C8 C601              movw R24,R12
+ 01CA 0196              adiw R24,1
+ 01CC F601              movw R30,R12
+ 01CE 08A0              ldd R0,y+32
+ 01D0 19A0              ldd R1,y+33
+ 01D2 E00D              add R30,R0
+ 01D4 F11D              adc R31,R1
+ 01D6 20901000          lds R2,_uploaderHeader+16
+ 01DA 2082              std z+0,R2
+ 01DC                   .dbline 216
+ 01DC           ;                       //write bit order
+ 01DC           ;                       buffer[count++] = 0;
+ 01DC 6C01              movw R12,R24
+ 01DE 0196              adiw R24,1
+ 01E0 5C01              movw R10,R24
+ 01E2 F601              movw R30,R12
+ 01E4 E00D              add R30,R0
+ 01E6 F11D              adc R31,R1
+ 01E8 2224              clr R2
+ 01EA 2082              std z+0,R2
+ 01EC                   .dbline 218
+ 01EC           ;                       // write version
+ 01EC           ;                       writeUint (readUint(uploaderHeader.version), &buffer[count]);
+ 01EC 00E0              ldi R16,<_uploaderHeader+18
+ 01EE 10E0              ldi R17,>_uploaderHeader+18
+ 01F0 0E940000          xcall _readUint
+ 01F4 6801              movw R12,R16
+ 01F6 9501              movw R18,R10
+ 01F8 08A0              ldd R0,y+32
+ 01FA 19A0              ldd R1,y+33
+ 01FC 200D              add R18,R0
+ 01FE 311D              adc R19,R1
+ 0200 0E940000          xcall _writeUint
+ 0204                   .dbline 219
+ 0204           ;                       count += sizeof(uint16);
+ 0204 C501              movw R24,R10
+ 0206 0296              adiw R24,2
+ 0208 5C01              movw R10,R24
+ 020A                   .dbline 221
+ 020A           ;                       // write compat
+ 020A           ;                       writeUlong (readUlong(uploaderHeader.compat), &buffer[count]);
+ 020A 00E0              ldi R16,<_uploaderHeader+20
+ 020C 10E0              ldi R17,>_uploaderHeader+20
+ 020E 0E940000          xcall _readUlong
+ 0212 1501              movw R2,R10
+ 0214 08A0              ldd R0,y+32
+ 0216 19A0              ldd R1,y+33
+ 0218 200C              add R2,R0
+ 021A 311C              adc R3,R1
+ 021C 3982              std y+1,R3
+ 021E 2882              std y+0,R2
+ 0220 0E940000          xcall _writeUlong
+ 0224                   .dbline 222
+ 0224           ;                       count += sizeof(uint32);
+ 0224 C501              movw R24,R10
+ 0226 0496              adiw R24,4
+ 0228 5C01              movw R10,R24
+ 022A                   .dbline 224
+ 022A           ;                       //write target
+ 022A           ;                       writeUlong (readUlong(uploaderHeader.target), &buffer[count]);
+ 022A 00E0              ldi R16,<_uploaderHeader+32
+ 022C 10E0              ldi R17,>_uploaderHeader+32
+ 022E 0E940000          xcall _readUlong
+ 0232 1501              movw R2,R10
+ 0234 08A0              ldd R0,y+32
+ 0236 19A0              ldd R1,y+33
+ 0238 200C              add R2,R0
+ 023A 311C              adc R3,R1
+ 023C 3982              std y+1,R3
+ 023E 2882              std y+0,R2
+ 0240 0E940000          xcall _writeUlong
+ 0244                   .dbline 225
+ 0244           ;                       count += sizeof(uint32);
+ 0244 C501              movw R24,R10
+ 0246 0496              adiw R24,4
+ 0248 5C01              movw R10,R24
+ 024A                   .dbline 227
+ 024A           ;                       // write pcount
+ 024A           ;                       writeUint(1, &buffer[count]);
+ 024A 9C01              movw R18,R24
+ 024C 08A0              ldd R0,y+32
+ 024E 19A0              ldd R1,y+33
+ 0250 200D              add R18,R0
+ 0252 311D              adc R19,R1
+ 0254 01E0              ldi R16,1
+ 0256 10E0              ldi R17,0
+ 0258 0E940000          xcall _writeUint
+ 025C                   .dbline 228
+ 025C           ;                       count += sizeof(uint16);
+ 025C C501              movw R24,R10
+ 025E 0296              adiw R24,2
+ 0260 5C01              movw R10,R24
+ 0262                   .dbline 230
+ 0262           ;                       // write product
+ 0262           ;                       memcpy (&buffer[count], uploaderHeader.product, 16);
+ 0262 80E1              ldi R24,16
+ 0264 90E0              ldi R25,0
+ 0266 9983              std y+1,R25
+ 0268 8883              std y+0,R24
+ 026A 20E0              ldi R18,<_uploaderHeader
+ 026C 30E0              ldi R19,>_uploaderHeader
+ 026E 8501              movw R16,R10
+ 0270 08A0              ldd R0,y+32
+ 0272 19A0              ldd R1,y+33
+ 0274 000D              add R16,R0
+ 0276 111D              adc R17,R1
+ 0278 0E940000          xcall _memcpy
+ 027C                   .dbline 231
+ 027C           ;                       count += 16;                    
+ 027C C501              movw R24,R10
+ 027E 4096              adiw R24,16
+ 0280 5C01              movw R10,R24
+ 0282                   .dbline 232
+ 0282           ;                       memset (&buffer[count], 0, 13 * 16);
+ 0282 80ED              ldi R24,208
+ 0284 90E0              ldi R25,0
+ 0286 9983              std y+1,R25
+ 0288 8883              std y+0,R24
+ 028A 2227              clr R18
+ 028C 3327              clr R19
+ 028E 8501              movw R16,R10
+ 0290 08A0              ldd R0,y+32
+ 0292 19A0              ldd R1,y+33
+ 0294 000D              add R16,R0
+ 0296 111D              adc R17,R1
+ 0298 0E940000          xcall _memset
+ 029C                   .dbline 233
+ 029C           ;                       count += 13 * 16;                                               
+ 029C C501              movw R24,R10
+ 029E 8053              subi R24,48  ; offset = 208
+ 02A0 9F4F              sbci R25,255
+ 02A2 5C01              movw R10,R24
+ 02A4                   .dbline 234
+ 02A4           ;                }
+ 02A4           L23:
+ 02A4           L22:
+ 02A4                   .dbline 235
+ 02A4           ;            *part = 1;
+ 02A4 81E0              ldi R24,1
+ 02A6 90E0              ldi R25,0
+ 02A8 EE8D              ldd R30,y+30
+ 02AA FF8D              ldd R31,y+31
+ 02AC 9183              std z+1,R25
+ 02AE 8083              std z+0,R24
+ 02B0                   .dbline 236
+ 02B0           ;         }
+ 02B0                   .dbline 237
+ 02B0           ;    }
+ 02B0 88C0              xjmp L14
+ 02B2           L13:
+ 02B2                   .dbline 239
+ 02B2           ;    else
+ 02B2           ;    {  
+ 02B2                   .dbline 240
+ 02B2           ;      uint32 calculatedSize = (uint32)MAX_LEN_DATA_EACH_FRAG * 
+ 02B2 EE8D              ldd R30,y+30
+ 02B4 FF8D              ldd R31,y+31
+ 02B6 8081              ldd R24,z+0
+ 02B8 9181              ldd R25,z+1
+ 02BA 0197              sbiw R24,1
+ 02BC 1C01              movw R2,R24
+ 02BE 4424              clr R4
+ 02C0 5524              clr R5
+ 02C2 40E8              ldi R20,128
+ 02C4 50E0              ldi R21,0
+ 02C6 60E0              ldi R22,0
+ 02C8 70E0              ldi R23,0
+ 02CA 5A92              st -y,R5
+ 02CC 4A92              st -y,R4
+ 02CE 3A92              st -y,R3
+ 02D0 2A92              st -y,R2
+ 02D2 8A01              movw R16,R20
+ 02D4 9B01              movw R18,R22
+ 02D6 0E940000          xcall empy32u
+ 02DA 0887              std y+8,R16
+ 02DC 1987              std y+9,R17
+ 02DE 2A87              std y+10,R18
+ 02E0 3B87              std y+11,R19
+ 02E2                   .dbline 242
+ 02E2           ;                                 (uint32)((*part) - 1);
+ 02E2           ;      if (dataLen <= calculatedSize)
+ 02E2 2884              ldd R2,y+8
+ 02E4 3984              ldd R3,y+9
+ 02E6 4A84              ldd R4,y+10
+ 02E8 5B84              ldd R5,y+11
+ 02EA 6C80              ldd R6,y+4
+ 02EC 7D80              ldd R7,y+5
+ 02EE 8E80              ldd R8,y+6
+ 02F0 9F80              ldd R9,y+7
+ 02F2 2614              cp R2,R6
+ 02F4 3704              cpc R3,R7
+ 02F6 4804              cpc R4,R8
+ 02F8 5904              cpc R5,R9
+ 02FA 38F0              brlo L29
+ 02FC           X9:
+ 02FC                   .dbline 243
+ 02FC           ;        {
+ 02FC                   .dbline 244
+ 02FC           ;           *part = 0;
+ 02FC 2224              clr R2
+ 02FE 3324              clr R3
+ 0300 EE8D              ldd R30,y+30
+ 0302 FF8D              ldd R31,y+31
+ 0304 3182              std z+1,R3
+ 0306 2082              std z+0,R2
+ 0308                   .dbline 245
+ 0308           ;        }
+ 0308 5CC0              xjmp L30
+ 030A           L29:
+ 030A                   .dbline 247
+ 030A           ;        else
+ 030A           ;        {
+ 030A                   .dbline 249
+ 030A           ;           uint16 startPage;
+ 030A           ;         uint32 remaingSize = dataLen - calculatedSize;
+ 030A 2884              ldd R2,y+8
+ 030C 3984              ldd R3,y+9
+ 030E 4A84              ldd R4,y+10
+ 0310 5B84              ldd R5,y+11
+ 0312 6C80              ldd R6,y+4
+ 0314 7D80              ldd R7,y+5
+ 0316 8E80              ldd R8,y+6
+ 0318 9F80              ldd R9,y+7
+ 031A 6218              sub R6,R2
+ 031C 7308              sbc R7,R3
+ 031E 8408              sbc R8,R4
+ 0320 9508              sbc R9,R5
+ 0322 6C86              std y+12,R6
+ 0324 7D86              std y+13,R7
+ 0326 8E86              std y+14,R8
+ 0328 9F86              std y+15,R9
+ 032A                   .dbline 250
+ 032A           ;               if (!getStartPageOf(uploaderHeader.loadType, &startPage))
+ 032A 9E01              movw R18,R28
+ 032C 205F              subi R18,240  ; offset = 16
+ 032E 3F4F              sbci R19,255
+ 0330 00911000          lds R16,_uploaderHeader+16
+ 0334 65DE              xcall _getStartPageOf
+ 0336 C02E              mov R12,R16
+ 0338 0023              tst R16
+ 033A 39F4              brne L31
+ 033C           X10:
+ 033C                   .dbline 251
+ 033C           ;               {
+ 033C                   .dbline 252
+ 033C           ;            *part = 0;            
+ 033C 2224              clr R2
+ 033E 3324              clr R3
+ 0340 EE8D              ldd R30,y+30
+ 0342 FF8D              ldd R31,y+31
+ 0344 3182              std z+1,R3
+ 0346 2082              std z+0,R2
+ 0348                   .dbline 253
+ 0348           ;               }
+ 0348 3CC0              xjmp L32
+ 034A           L31:
+ 034A                   .dbline 255
+ 034A           ;               else 
+ 034A           ;               {
+ 034A                   .dbline 256
+ 034A           ;                  uint16 page = startPage + ((*part) - 1) / NUM_FRAGS_PER_PAGE;
+ 034A EE8D              ldd R30,y+30
+ 034C FF8D              ldd R31,y+31
+ 034E 8081              ldd R24,z+0
+ 0350 9181              ldd R25,z+1
+ 0352 0197              sbiw R24,1
+ 0354 9695              lsr R25
+ 0356 8795              ror R24
+ 0358 E888              ldd R14,y+16
+ 035A F988              ldd R15,y+17
+ 035C E80E              add R14,R24
+ 035E F91E              adc R15,R25
+ 0360                   .dbline 257
+ 0360           ;                  uint16 offset = (((*part) - 1) % NUM_FRAGS_PER_PAGE) * 
+ 0360 2081              ldd R18,z+0
+ 0362 3181              ldd R19,z+1
+ 0364 2150              subi R18,1
+ 0366 3040              sbci R19,0
+ 0368 2170              andi R18,1
+ 036A 3070              andi R19,0
+ 036C 00E8              ldi R16,128
+ 036E 10E0              ldi R17,0
+ 0370 0E940000          xcall empy16s
+ 0374 6801              movw R12,R16
+ 0376                   .dbline 259
+ 0376           ;                                   MAX_LEN_DATA_EACH_FRAG;
+ 0376           ;                  count = MAX_LEN_DATA_EACH_FRAG;
+ 0376 80E8              ldi R24,128
+ 0378 90E0              ldi R25,0
+ 037A 5C01              movw R10,R24
+ 037C                   .dbline 261
+ 037C           ; 
+ 037C           ;                  if (remaingSize <= count)
+ 037C 1C01              movw R2,R24
+ 037E 4424              clr R4
+ 0380 5524              clr R5
+ 0382 6C84              ldd R6,y+12
+ 0384 7D84              ldd R7,y+13
+ 0386 8E84              ldd R8,y+14
+ 0388 9F84              ldd R9,y+15
+ 038A 2614              cp R2,R6
+ 038C 3704              cpc R3,R7
+ 038E 4804              cpc R4,R8
+ 0390 5904              cpc R5,R9
+ 0392 38F0              brlo L34
+ 0394           X11:
+ 0394                   .dbline 262
+ 0394           ;                  {
+ 0394                   .dbline 263
+ 0394           ;                     count = remaingSize;
+ 0394 5301              movw R10,R6
+ 0396                   .dbline 264
+ 0396           ;                         *part = 0;
+ 0396 2224              clr R2
+ 0398 EE8D              ldd R30,y+30
+ 039A FF8D              ldd R31,y+31
+ 039C 3182              std z+1,R3
+ 039E 2082              std z+0,R2
+ 03A0                   .dbline 265
+ 03A0           ;                  }
+ 03A0 07C0              xjmp L35
+ 03A2           L34:
+ 03A2                   .dbline 267
+ 03A2           ;                  else
+ 03A2           ;                  {
+ 03A2                   .dbline 268
+ 03A2           ;               *part = (*part) + 1;               
+ 03A2 EE8D              ldd R30,y+30
+ 03A4 FF8D              ldd R31,y+31
+ 03A6 8081              ldd R24,z+0
+ 03A8 9181              ldd R25,z+1
+ 03AA 0196              adiw R24,1
+ 03AC 9183              std z+1,R25
+ 03AE 8083              std z+0,R24
+ 03B0                   .dbline 269
+ 03B0           ;                  }                                    
+ 03B0           L35:
+ 03B0                   .dbline 270
+ 03B0           ;                  readFlashBytes(buffer, page, offset, count);
+ 03B0 BB82              std y+3,R11
+ 03B2 AA82              std y+2,R10
+ 03B4 D982              std y+1,R13
+ 03B6 C882              std y+0,R12
+ 03B8 9701              movw R18,R14
+ 03BA 08A1              ldd R16,y+32
+ 03BC 19A1              ldd R17,y+33
+ 03BE 0E940000          xcall _readFlashBytes
+ 03C2                   .dbline 271
+ 03C2           ;               }             
+ 03C2           L32:
+ 03C2                   .dbline 272
+ 03C2           ;        }      
+ 03C2           L30:
+ 03C2                   .dbline 273
+ 03C2           ;    }  
+ 03C2           L14:
+ 03C2                   .dbline 275
+ 03C2           ;       
+ 03C2           ;    return count;
+ 03C2 8501              movw R16,R10
+ 03C4                   .dbline -2
+ 03C4           L9:
+ 03C4                   .dbline 0 ; func end
+ 03C4 6296              adiw R28,18
+ 03C6 0E940000          xcall pop_xgsetF0FC
+ 03CA 2496              adiw R28,4
+ 03CC 0895              ret
+ 03CE                   .dbsym r offset 12 i
+ 03CE                   .dbsym r page 14 i
+ 03CE                   .dbsym l startPage 16 i
+ 03CE                   .dbsym l remaingSize 12 l
+ 03CE                   .dbsym l calculatedSize 8 l
+ 03CE                   .dbsym r headerType 12 c
+ 03CE                   .dbsym r hlen 14 i
+ 03CE                   .dbsym l dataLen 4 l
+ 03CE                   .dbsym r headerPage 12 i
+ 03CE                   .dbsym r count 10 i
+ 03CE                   .dbsym l maxlen 34 i
+ 03CE                   .dbsym l buffer 32 pc
+ 03CE                   .dbsym l part 30 pi
+ 03CE                   .dbsym l obj 28 pkS[sExternalObj]
+ 03CE                   .dbend
+                        .area lit(rom, con, rel)
+ 0020           _fileDownloadObjectType::
+ 0020 0200              .word 2
+ 0022 0000              .word PL_writeFileDownloadPart
+ 0024                   .dbsym e fileDownloadObjectType _fileDownloadObjectType kS[sExternalObjType]
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\zeuslib\params\filedownloadobj.c
+ 0000           _uploaderHeader:
+ 0000                   .blkb 40
+ 0028                   .dbstruct 0 40 uphdr
+ 0028                   .dbfield 0 product A[16:16]c
+ 0028                   .dbfield 16 loadType c
+ 0028                   .dbfield 17 spare c
+ 0028                   .dbfield 18 version A[2:2]c
+ 0028                   .dbfield 20 compat A[4:4]c
+ 0028                   .dbfield 24 date A[4:4]c
+ 0028                   .dbfield 28 length A[4:4]c
+ 0028                   .dbfield 32 target A[4:4]c
+ 0028                   .dbfield 36 dcrc A[2:2]c
+ 0028                   .dbfield 38 hcrc A[2:2]c
+ 0028                   .dbend
+ 0028                   .dbsym s uploaderHeader _uploaderHeader S[uphdr]
+ 0028           ; }
+ 0028           ; 
+ 0028           ; /**
+ 0028           ;  *  instance of this type for use by all objects containing a data file.
+ 0028           ;  */
+ 0028           ; ExternalObjType fileDownloadObjectType =
+ 0028           ; {
+ 0028           ;    FILE_DOWNLOAD_OBJECT,     // what type of object it is
+ 0028           ;    writeFileDownloadPart,    // encode the file to a buffer
+ 0028           ; };
+                        .area  func_lit
+ 0000 3300      PL_writeFileDownloadPart:       .word `_writeFileDownloadPart

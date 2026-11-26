@@ -1,0 +1,464 @@
+                        .module strutil.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\zeuslib\common\strutil.c
+ 0000                   .dbfunc e strtrim _strtrim fpc
+ 0000           ;            src -> R22,R23
+ 0000           ;           dest -> R20,R21
+ 0000           ;         source -> R10,R11
+                        .even
+ 0000           _strtrim::
+ 0000 0E940000          xcall push_xgsetF03C
+ 0004 5801              movw R10,R16
+ 0006                   .dbline -1
+ 0006                   .dbline 55
+ 0006           ; // Filename: strutil.c
+ 0006           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0006           ; //                                                                          
+ 0006           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0006           ; //                                                                          
+ 0006           ; // This file is distributed under the terms of the License Agreement made   
+ 0006           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0006           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0006           ; // If you do not intend to be bound by the License, then you must immediately
+ 0006           ; // cease to use this file and delete all copies of it from your system and/or
+ 0006           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0006           ; // License and the statements made herein, the provisions of the License shall
+ 0006           ; // govern.                                                                  
+ 0006           ; //                                                                          
+ 0006           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0006           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0006           ; // and creation of design files limited to openGear devices or technologies. 
+ 0006           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0006           ; // technologies is expressly prohibited and immediately terminates your     
+ 0006           ; // license. You are prohibited from reverse engineering this file and from  
+ 0006           ; // modifying it in any way without the express prior written consent of     
+ 0006           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0006           ; // you of this file must acknowledge in writing that it is the property of  
+ 0006           ; // Ross Video Ltd and used under license.                                   
+ 0006           ; //                                                                          
+ 0006           ; // This file is provided without any express or implied warranties, including,
+ 0006           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0006           ; // for a particular purpose. It is not intended for use in life support     
+ 0006           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0006           ; // prohibited.                                                              
+ 0006           ; //                                                                          
+ 0006           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0006           ; // of, or the results of the use of, the software and documentation in terms 
+ 0006           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0006           ; // rely on the software, documentation and results solely at your own risk. 
+ 0006           ; //                                                                          
+ 0006           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0006           ; //                                                                          
+ 0006           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:48 $                            
+ 0006           ; //                                                                          
+ 0006           ; // Description:
+ 0006           ; //      Defines a set of string utilities.
+ 0006           ; //      Useful for command interface, etc.
+ 0006           ; 
+ 0006           ; 
+ 0006           ; #include <ctype.h>
+ 0006           ; 
+ 0006           ; #include "common/strutil.h"
+ 0006           ; 
+ 0006           ; #define CH_QUOTE  '\"'
+ 0006           ; #define CH_RETURN '\n'
+ 0006           ; 
+ 0006           ; /** remove white space from the start and end of a string */
+ 0006           ; char* strtrim(char* source)
+ 0006           ; {
+ 0006                   .dbline 56
+ 0006           ;   char* src = source;
+ 0006 B501              movw R22,R10
+ 0008                   .dbline 57
+ 0008           ;   char* dest = source;
+ 0008 A501              movw R20,R10
+ 000A 02C0              xjmp L3
+ 000C           L2:
+ 000C                   .dbline 61
+ 000C           ; 
+ 000C           ;   // find the first non-space character
+ 000C           ;   while (isspace(*src))
+ 000C           ;     src++;
+ 000C 6F5F              subi R22,255  ; offset = 1
+ 000E 7F4F              sbci R23,255
+ 0010           L3:
+ 0010                   .dbline 60
+ 0010 FB01              movw R30,R22
+ 0012 0081              ldd R16,z+0
+ 0014 1127              clr R17
+ 0016 0E940000          xcall _isspace
+ 001A 0030              cpi R16,0
+ 001C 0107              cpc R16,R17
+ 001E B1F7              brne L2
+ 0020           X0:
+ 0020 06C0              xjmp L6
+ 0022           L5:
+ 0022                   .dbline 65
+ 0022           ; 
+ 0022           ;   // and shift the string to the left
+ 0022           ;   while (*src)
+ 0022           ;     *dest++ = *src++;
+ 0022 FB01              movw R30,R22
+ 0024 DA01              movw R26,R20
+ 0026 0190              ld R0,Z+
+ 0028 BF01              movw R22,R30
+ 002A 0D92              st X+,R0
+ 002C AD01              movw R20,R26
+ 002E           L6:
+ 002E                   .dbline 64
+ 002E FB01              movw R30,R22
+ 0030 2080              ldd R2,z+0
+ 0032 2220              tst R2
+ 0034 B1F7              brne L5
+ 0036           X1:
+ 0036                   .dbline 67
+ 0036           ; 
+ 0036           ;   *dest = 0;
+ 0036 2224              clr R2
+ 0038 FA01              movw R30,R20
+ 003A 2082              std z+0,R2
+ 003C 03C0              xjmp L9
+ 003E           L8:
+ 003E                   .dbline 71
+ 003E           ; 
+ 003E           ;   // zero out trailing spaces
+ 003E           ;   while (--dest >= source && isspace(*dest))
+ 003E           ;     *dest = 0;
+ 003E 2224              clr R2
+ 0040 FA01              movw R30,R20
+ 0042 2082              std z+0,R2
+ 0044           L9:
+ 0044                   .dbline 70
+ 0044 CA01              movw R24,R20
+ 0046 0197              sbiw R24,1
+ 0048 AC01              movw R20,R24
+ 004A 4A15              cp R20,R10
+ 004C 5B05              cpc R21,R11
+ 004E 48F0              brlo L11
+ 0050           X2:
+ 0050 FC01              movw R30,R24
+ 0052 0081              ldd R16,z+0
+ 0054 1127              clr R17
+ 0056 0E940000          xcall _isspace
+ 005A 6801              movw R12,R16
+ 005C 0030              cpi R16,0
+ 005E 0107              cpc R16,R17
+ 0060 71F7              brne L8
+ 0062           X3:
+ 0062           L11:
+ 0062                   .dbline 73
+ 0062           ; 
+ 0062           ;   return source;
+ 0062 8501              movw R16,R10
+ 0064                   .dbline -2
+ 0064           L1:
+ 0064                   .dbline 0 ; func end
+ 0064 0C940000          xjmp pop_xgsetF03C
+ 0068                   .dbsym r src 22 pc
+ 0068                   .dbsym r dest 20 pc
+ 0068                   .dbsym r source 10 pc
+ 0068                   .dbend
+ 0068                   .dbfunc e strparse _strparse fI
+ 0068           ;      numTokens -> R20,R21
+ 0068           ;              p -> R22,R23
+ 0068           ;      maxTokens -> y+8
+ 0068           ;         tokens -> R10,R11
+ 0068           ;         source -> R12,R13
+                        .even
+ 0068           _strparse::
+ 0068 0E940000          xcall push_xgsetF03C
+ 006C 5901              movw R10,R18
+ 006E 6801              movw R12,R16
+ 0070                   .dbline -1
+ 0070                   .dbline 81
+ 0070           ; }
+ 0070           ; 
+ 0070           ; /**
+ 0070           ;  * parse a string into an array of tokens
+ 0070           ;  * returns the number of tokens found
+ 0070           ;  */
+ 0070           ; int strparse(char* source, char** tokens, int maxTokens)
+ 0070           ; {
+ 0070                   .dbline 82
+ 0070           ;   char* p = source;
+ 0070 B601              movw R22,R12
+ 0072                   .dbline 83
+ 0072           ;   int numTokens = 0;
+ 0072 4427              clr R20
+ 0074 5527              clr R21
+ 0076                   .dbline 85
+ 0076           ; 
+ 0076           ;   if (!source || !tokens)
+ 0076 6030              cpi R22,0
+ 0078 6707              cpc R22,R23
+ 007A 31F0              breq L15
+ 007C           X4:
+ 007C AA20              tst R10
+ 007E 09F0              breq X20
+ 0080 5AC0              xjmp L17
+ 0082           X20:
+ 0082 BB20              tst R11
+ 0084 09F0              breq X21
+ 0086 57C0              xjmp L17
+ 0088           X21:
+ 0088           X5:
+ 0088           L15:
+ 0088                   .dbline 86
+ 0088           ;     return 0;
+ 0088 0027              clr R16
+ 008A 1127              clr R17
+ 008C 63C0              xjmp L12
+ 008E           L19:
+ 008E                   .dbline 92
+ 008E           ; 
+ 008E           ;   while (*p != 0 && *p != CH_RETURN && numTokens < maxTokens)
+ 008E           ;   {
+ 008E           ;     // skip leading white space
+ 008E           ;     while (*p != 0 && isspace(*p))
+ 008E           ;       p++;
+ 008E 6F5F              subi R22,255  ; offset = 1
+ 0090 7F4F              sbci R23,255
+ 0092           L20:
+ 0092                   .dbline 91
+ 0092 FB01              movw R30,R22
+ 0094 2080              ldd R2,z+0
+ 0096 3324              clr R3
+ 0098 2220              tst R2
+ 009A 39F0              breq L22
+ 009C           X6:
+ 009C 022D              mov R16,R2
+ 009E 1127              clr R17
+ 00A0 0E940000          xcall _isspace
+ 00A4 0030              cpi R16,0
+ 00A6 0107              cpc R16,R17
+ 00A8 91F7              brne L19
+ 00AA           X7:
+ 00AA           L22:
+ 00AA                   .dbline 95
+ 00AA           ; 
+ 00AA           ;     // keep a quoted passage together
+ 00AA           ;     if (*p == CH_QUOTE)
+ 00AA FB01              movw R30,R22
+ 00AC 8081              ldd R24,z+0
+ 00AE 8232              cpi R24,34
+ 00B0 E9F4              brne L23
+ 00B2           X8:
+ 00B2                   .dbline 96
+ 00B2           ;     {
+ 00B2                   .dbline 97
+ 00B2           ;       p++;
+ 00B2 6F5F              subi R22,255  ; offset = 1
+ 00B4 7F4F              sbci R23,255
+ 00B6                   .dbline 100
+ 00B6           ; 
+ 00B6           ;       // start of token
+ 00B6           ;       if (*p)
+ 00B6 FB01              movw R30,R22
+ 00B8 2080              ldd R2,z+0
+ 00BA 2220              tst R2
+ 00BC 61F0              breq L28
+ 00BE           X9:
+ 00BE                   .dbline 101
+ 00BE           ;       {
+ 00BE                   .dbline 102
+ 00BE           ;         tokens[numTokens] = p;
+ 00BE FA01              movw R30,R20
+ 00C0 EE0F              lsl R30
+ 00C2 FF1F              rol R31
+ 00C4 EA0D              add R30,R10
+ 00C6 FB1D              adc R31,R11
+ 00C8 7183              std z+1,R23
+ 00CA 6083              std z+0,R22
+ 00CC                   .dbline 103
+ 00CC           ;         numTokens++;
+ 00CC 4F5F              subi R20,255  ; offset = 1
+ 00CE 5F4F              sbci R21,255
+ 00D0                   .dbline 104
+ 00D0           ;       }
+ 00D0 02C0              xjmp L28
+ 00D2           L27:
+ 00D2                   .dbline 108
+ 00D2           ; 
+ 00D2           ;       // find end of token
+ 00D2           ;       while (*p != 0 && *p != CH_QUOTE && *p != CH_RETURN)
+ 00D2           ;         p++;
+ 00D2 6F5F              subi R22,255  ; offset = 1
+ 00D4 7F4F              sbci R23,255
+ 00D6           L28:
+ 00D6                   .dbline 107
+ 00D6 FB01              movw R30,R22
+ 00D8 C080              ldd R12,z+0
+ 00DA DD24              clr R13
+ 00DC CC20              tst R12
+ 00DE 29F0              breq L31
+ 00E0           X10:
+ 00E0 8C2D              mov R24,R12
+ 00E2 8232              cpi R24,34
+ 00E4 11F0              breq L31
+ 00E6           X11:
+ 00E6 8A30              cpi R24,10
+ 00E8 A1F7              brne L27
+ 00EA           X12:
+ 00EA           L31:
+ 00EA                   .dbline 109
+ 00EA           ;     }
+ 00EA 1DC0              xjmp L24
+ 00EC           L23:
+ 00EC                   .dbline 113
+ 00EC           ; 
+ 00EC           ;     // unquoted tokens are separated on white space
+ 00EC           ;     else
+ 00EC           ;     {
+ 00EC                   .dbline 115
+ 00EC           ;       // start of token
+ 00EC           ;       if (*p)
+ 00EC FB01              movw R30,R22
+ 00EE 2080              ldd R2,z+0
+ 00F0 2220              tst R2
+ 00F2 61F0              breq L35
+ 00F4           X13:
+ 00F4                   .dbline 116
+ 00F4           ;       {
+ 00F4                   .dbline 117
+ 00F4           ;         tokens[numTokens] = p;
+ 00F4 FA01              movw R30,R20
+ 00F6 EE0F              lsl R30
+ 00F8 FF1F              rol R31
+ 00FA EA0D              add R30,R10
+ 00FC FB1D              adc R31,R11
+ 00FE 7183              std z+1,R23
+ 0100 6083              std z+0,R22
+ 0102                   .dbline 118
+ 0102           ;         numTokens++;
+ 0102 4F5F              subi R20,255  ; offset = 1
+ 0104 5F4F              sbci R21,255
+ 0106                   .dbline 119
+ 0106           ;       }
+ 0106 02C0              xjmp L35
+ 0108           L34:
+ 0108                   .dbline 123
+ 0108           ; 
+ 0108           ;       // find end of token
+ 0108           ;       while (*p != 0 && !isspace(*p))
+ 0108           ;         p++;
+ 0108 6F5F              subi R22,255  ; offset = 1
+ 010A 7F4F              sbci R23,255
+ 010C           L35:
+ 010C                   .dbline 122
+ 010C FB01              movw R30,R22
+ 010E C080              ldd R12,z+0
+ 0110 DD24              clr R13
+ 0112 CC20              tst R12
+ 0114 41F0              breq L37
+ 0116           X14:
+ 0116 0C2D              mov R16,R12
+ 0118 1127              clr R17
+ 011A 0E940000          xcall _isspace
+ 011E 6801              movw R12,R16
+ 0120 0030              cpi R16,0
+ 0122 0107              cpc R16,R17
+ 0124 89F3              breq L34
+ 0126           X15:
+ 0126           L37:
+ 0126                   .dbline 124
+ 0126           ;     }
+ 0126           L24:
+ 0126                   .dbline 127
+ 0126           ; 
+ 0126           ;     // zero-terminate the token
+ 0126           ;     if (*p)
+ 0126 FB01              movw R30,R22
+ 0128 2080              ldd R2,z+0
+ 012A 2220              tst R2
+ 012C 21F0              breq L38
+ 012E           X16:
+ 012E                   .dbline 128
+ 012E           ;     {
+ 012E                   .dbline 129
+ 012E           ;       *p = 0;
+ 012E 2224              clr R2
+ 0130 2082              std z+0,R2
+ 0132                   .dbline 130
+ 0132           ;       p++;
+ 0132 6F5F              subi R22,255  ; offset = 1
+ 0134 7F4F              sbci R23,255
+ 0136                   .dbline 131
+ 0136           ;     }
+ 0136           L38:
+ 0136                   .dbline 132
+ 0136           ;   }
+ 0136           L17:
+ 0136                   .dbline 88
+ 0136 FB01              movw R30,R22
+ 0138 C080              ldd R12,z+0
+ 013A DD24              clr R13
+ 013C CC20              tst R12
+ 013E 49F0              breq L41
+ 0140           X17:
+ 0140 8C2D              mov R24,R12
+ 0142 8A30              cpi R24,10
+ 0144 31F0              breq L41
+ 0146           X18:
+ 0146 0884              ldd R0,y+8
+ 0148 1984              ldd R1,y+9
+ 014A 4015              cp R20,R0
+ 014C 5105              cpc R21,R1
+ 014E 0CF4              brge X22
+ 0150 A0CF              xjmp L20
+ 0152           X22:
+ 0152           X19:
+ 0152           L41:
+ 0152                   .dbline 133
+ 0152           ;   return numTokens;
+ 0152 8A01              movw R16,R20
+ 0154                   .dbline -2
+ 0154           L12:
+ 0154                   .dbline 0 ; func end
+ 0154 0C940000          xjmp pop_xgsetF03C
+ 0158                   .dbsym r numTokens 20 I
+ 0158                   .dbsym r p 22 pc
+ 0158                   .dbsym l maxTokens 8 I
+ 0158                   .dbsym r tokens 10 ppc
+ 0158                   .dbsym r source 12 pc
+ 0158                   .dbend
+ 0158                   .dbfunc e strequal _strequal fI
+ 0158           ;           str2 -> R12,R13
+ 0158           ;           str1 -> R10,R11
+                        .even
+ 0158           _strequal::
+ 0158 0E940000          xcall push_xgset303C
+ 015C 6901              movw R12,R18
+ 015E 5801              movw R10,R16
+ 0160                   .dbline -1
+ 0160                   .dbline 138
+ 0160           ; }
+ 0160           ; 
+ 0160           ; /** reverse the logic on strcmp to make a match true */
+ 0160           ; int strequal(char* str1, char* str2)
+ 0160           ; {
+ 0160                   .dbline 139
+ 0160           ;   return !strcmp(str1, str2);
+ 0160 9601              movw R18,R12
+ 0162 8501              movw R16,R10
+ 0164 0E940000          xcall _strcmp
+ 0168 0030              cpi R16,0
+ 016A 0107              cpc R16,R17
+ 016C 19F4              brne L43
+ 016E           X23:
+ 016E 41E0              ldi R20,1
+ 0170 50E0              ldi R21,0
+ 0172 02C0              xjmp L44
+ 0174           L43:
+ 0174 4427              clr R20
+ 0176 5527              clr R21
+ 0178           L44:
+ 0178 8A01              movw R16,R20
+ 017A                   .dbline -2
+ 017A           L42:
+ 017A                   .dbline 0 ; func end
+ 017A 0C940000          xjmp pop_xgset303C
+ 017E                   .dbsym r str2 12 pc
+ 017E                   .dbsym r str1 10 pc
+ 017E                   .dbend
+ 017E           ; }
+ 017E           ; 

@@ -1,0 +1,600 @@
+                        .module bootavr.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\OGP_SDK\Bootloader\common\bootavr.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\OGP_SDK\Bootloader\common\bootavr.c
+ 0000           _upgradeStarted:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile C:\OGP_SDK\Bootloader\common\bootavr.c
+ 0001                   .dbsym s upgradeStarted _upgradeStarted c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\OGP_SDK\Bootloader\common\bootavr.c
+ 0000                   .dbfunc e bootApp _bootApp fV
+                        .even
+ 0000           _bootApp::
+ 0000                   .dbline -1
+ 0000                   .dbline 77
+ 0000           ; // Filename: bootavr.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the Bootloader
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:40 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //    Boot loader for the Atmel AVR family.
+ 0000           ; //    Built with ImageCraft ICCAVR compiler v 7.00A
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; 
+ 0000           ; #include <string.h>
+ 0000           ; 
+ 0000           ; #include "common/adclib.h"
+ 0000           ; #include "common/avrflash.h"
+ 0000           ; #include "common/candrv.h"
+ 0000           ; #include "common/canmsg.h"
+ 0000           ; #include "common/clock.h"
+ 0000           ; #include "common/crc16.h"
+ 0000           ; #include "common/eeprom.h"
+ 0000           ; #include "common/leds.h"
+ 0000           ; #include "common/process.h"
+ 0000           ; #include "common/product.h"
+ 0000           ; #include "common/pstring.h"
+ 0000           ; #include "common/smallio.h"
+ 0000           ; #include "common/upgrade.h"
+ 0000           ; #include "common/wdgavr.h"
+ 0000           ; 
+ 0000           ; #define MSG_INTERVAL 10   // send a message this often
+ 0000           ; #define BOOT_TIMEOUT 60   // boot up if nothing received after this long
+ 0000           ; 
+ 0000           ; //const char AVRBootloader[] = "AVR Boot loader v2.01\n";
+ 0000           ; 
+ 0000           ; // set this flag once the upgrade starts
+ 0000           ; static boolean upgradeStarted = FALSE;
+ 0000           ; 
+ 0000           ; /** boot the application */
+ 0000           ; //static void bootApp(void)
+ 0000           ; void bootApp(void)
+ 0000           ; {
+ 0000                   .dbline 78
+ 0000           ;    CLI();
+ 0000 F894              cli
+ 0002                   .dbline 79
+ 0002           ;    MCUCR = (1<<IVCE);
+ 0002 81E0              ldi R24,1
+ 0004 85BF              out 0x35,R24
+ 0006                   .dbline 80
+ 0006           ;    MCUCR = 0;
+ 0006 2224              clr R2
+ 0008 25BE              out 0x35,R2
+ 000A                   .dbline 81
+ 000A           ;    asm("jmp 0x00000");
+ 000A 0C940000          jmp 0x00000
+ 000E                   .dbline -2
+ 000E           L2:
+ 000E                   .dbline 0 ; func end
+ 000E 0895              ret
+ 0010                   .dbend
+ 0010                   .dbfunc e rxHandler _rxHandler fV
+ 0010           ;           data -> R14,R15
+ 0010           ;            len -> R12,R13
+ 0010           ;            msg -> R20
+ 0010           ;           dest -> R22
+ 0010           ;         source -> R10
+                        .even
+ 0010           _rxHandler::
+ 0010 0E940000          xcall push_xgsetF0FC
+ 0014 622F              mov R22,R18
+ 0016 A02E              mov R10,R16
+ 0018 2697              sbiw R28,6
+ 001A 4889              ldd R20,y+16
+ 001C CA88              ldd R12,y+18
+ 001E DB88              ldd R13,y+19
+ 0020 EC88              ldd R14,y+20
+ 0022 FD88              ldd R15,y+21
+ 0024                   .dbline -1
+ 0024                   .dbline 87
+ 0024           ; }
+ 0024           ; 
+ 0024           ; /** deal with CAN messages */
+ 0024           ; void rxHandler(unsigned char source, unsigned char dest, unsigned char msg,
+ 0024           ;                unsigned int len, unsigned char *data)
+ 0024           ; {
+ 0024                   .dbline 89
+ 0024           ;    // start a software upgrade
+ 0024           ;    if (msg == CANMSG_START_UPGRADE)
+ 0024 4034              cpi R20,64
+ 0026 69F4              brne L4
+ 0028           X0:
+ 0028                   .dbline 90
+ 0028           ;    {
+ 0028                   .dbline 91
+ 0028           ;       startUpgrade(source, dest, msg, len, data);
+ 0028 FD82              std y+5,R15
+ 002A EC82              std y+4,R14
+ 002C DB82              std y+3,R13
+ 002E CA82              std y+2,R12
+ 0030 4883              std y+0,R20
+ 0032 262F              mov R18,R22
+ 0034 0A2D              mov R16,R10
+ 0036 0E940000          xcall _startUpgrade
+ 003A                   .dbline 92
+ 003A           ;       upgradeStarted = TRUE;
+ 003A 81E0              ldi R24,1
+ 003C 80930000          sts _upgradeStarted,R24
+ 0040                   .dbline 93
+ 0040           ;    }
+ 0040 3FC0              xjmp L5
+ 0042           L4:
+ 0042                   .dbline 96
+ 0042           ; 
+ 0042           ;    // upgrade one page
+ 0042           ;    else if (msg == CANMSG_UPGRADE_PAGE)
+ 0042 4134              cpi R20,65
+ 0044 71F4              brne L6
+ 0046           X1:
+ 0046                   .dbline 97
+ 0046           ;    {
+ 0046                   .dbline 98
+ 0046           ;       upgradePage(source, dest, msg, len, data);
+ 0046 FD82              std y+5,R15
+ 0048 EC82              std y+4,R14
+ 004A DB82              std y+3,R13
+ 004C CA82              std y+2,R12
+ 004E 4883              std y+0,R20
+ 0050 262F              mov R18,R22
+ 0052 0A2D              mov R16,R10
+ 0054 0E940000          xcall _upgradePage
+ 0058                   .dbline 99
+ 0058           ;       togglePowerLed();
+ 0058 80E1              ldi R24,16
+ 005A 23B2              in R2,0x13
+ 005C 2826              eor R2,R24
+ 005E 23BA              out 0x13,R2
+ 0060                   .dbline 100
+ 0060           ;    }
+ 0060 2FC0              xjmp L7
+ 0062           L6:
+ 0062                   .dbline 103
+ 0062           ; 
+ 0062           ;    // verify a software upgrade
+ 0062           ;    else if (msg == CANMSG_VERIFY_UPGRADE)
+ 0062 4234              cpi R20,66
+ 0064 51F4              brne L8
+ 0066           X2:
+ 0066                   .dbline 104
+ 0066           ;    {
+ 0066                   .dbline 105
+ 0066           ;       verifyUpgrade(source, dest, msg, len, data);
+ 0066 FD82              std y+5,R15
+ 0068 EC82              std y+4,R14
+ 006A DB82              std y+3,R13
+ 006C CA82              std y+2,R12
+ 006E 4883              std y+0,R20
+ 0070 262F              mov R18,R22
+ 0072 0A2D              mov R16,R10
+ 0074 0E940000          xcall _verifyUpgrade
+ 0078                   .dbline 106
+ 0078           ;    }
+ 0078 23C0              xjmp L9
+ 007A           L8:
+ 007A                   .dbline 109
+ 007A           ; 
+ 007A           ;    // reboot the application
+ 007A           ;    else if (msg == CANMSG_REBOOT)
+ 007A 4334              cpi R20,67
+ 007C 51F4              brne L10
+ 007E           X3:
+ 007E                   .dbline 110
+ 007E           ;    {
+ 007E                   .dbline 111
+ 007E           ;       rebootApp(source, dest, msg, len, data);
+ 007E FD82              std y+5,R15
+ 0080 EC82              std y+4,R14
+ 0082 DB82              std y+3,R13
+ 0084 CA82              std y+2,R12
+ 0086 4883              std y+0,R20
+ 0088 262F              mov R18,R22
+ 008A 0A2D              mov R16,R10
+ 008C 0E940000          xcall _rebootApp
+ 0090                   .dbline 112
+ 0090           ;    }
+ 0090 17C0              xjmp L11
+ 0092           L10:
+ 0092                   .dbline 115
+ 0092           ; 
+ 0092           ;    // reboot the application
+ 0092           ;    else if (msg == CANMSG_GET_PRODUCT_INFO)
+ 0092 4435              cpi R20,84
+ 0094 51F4              brne L12
+ 0096           X4:
+ 0096                   .dbline 116
+ 0096           ;    {
+ 0096                   .dbline 117
+ 0096           ;       reportProductInfo(source, dest, msg, len, data);
+ 0096 FD82              std y+5,R15
+ 0098 EC82              std y+4,R14
+ 009A DB82              std y+3,R13
+ 009C CA82              std y+2,R12
+ 009E 4883              std y+0,R20
+ 00A0 262F              mov R18,R22
+ 00A2 0A2D              mov R16,R10
+ 00A4 0E940000          xcall _reportProductInfo
+ 00A8                   .dbline 118
+ 00A8           ;    }
+ 00A8 0BC0              xjmp L13
+ 00AA           L12:
+ 00AA                   .dbline 121
+ 00AA           ; 
+ 00AA           ;    // just acknowledge the message but do not ack responses
+ 00AA           ;    else if (dest != CANBCAST && (msg & CANMSG_RESPONSE) == 0)
+ 00AA 6F33              cpi R22,63
+ 00AC 49F0              breq L14
+ 00AE           X5:
+ 00AE 47FD              sbrc R20,7
+ 00B0 07C0              rjmp L14
+ 00B2           X6:
+ 00B2                   .dbline 122
+ 00B2           ;    {
+ 00B2                   .dbline 123
+ 00B2           ;       sendCanErrorMessage(source, msg | CANMSG_RESPONSE, CANRESP_UNSUPPORTED);
+ 00B2 81E0              ldi R24,1
+ 00B4 8883              std y+0,R24
+ 00B6 242F              mov R18,R20
+ 00B8 2068              ori R18,128
+ 00BA 0A2D              mov R16,R10
+ 00BC 0E940000          xcall _sendCanErrorMessage
+ 00C0                   .dbline 124
+ 00C0           ;    }
+ 00C0           L14:
+ 00C0           L13:
+ 00C0           L11:
+ 00C0           L9:
+ 00C0           L7:
+ 00C0           L5:
+ 00C0                   .dbline -2
+ 00C0           L3:
+ 00C0                   .dbline 0 ; func end
+ 00C0 2696              adiw R28,6
+ 00C2 0C940000          xjmp pop_xgsetF0FC
+ 00C6                   .dbsym r data 14 pc
+ 00C6                   .dbsym r len 12 i
+ 00C6                   .dbsym r msg 20 c
+ 00C6                   .dbsym r dest 22 c
+ 00C6                   .dbsym r source 10 c
+ 00C6                   .dbend
+ 00C6                   .dbfunc e main _main fV
+ 00C6           ;            now -> R14
+ 00C6           ;  buttonPressed -> R22
+ 00C6           ;        bootapp -> R14
+ 00C6           ;         msgLen -> R10
+ 00C6           ;        bootMsg -> y+4
+ 00C6           ;        msgSent -> R20
+ 00C6           ;         second -> R12
+                        .even
+ 00C6           _main::
+ 00C6 EF97              sbiw R28,63
+ 00C8 6597              sbiw R28,21  ; offset = 84
+ 00CA                   .dbline -1
+ 00CA                   .dbline 129
+ 00CA           ; }
+ 00CA           ; 
+ 00CA           ; /** this is the bootloader mainline code */
+ 00CA           ; void main(void)
+ 00CA           ; {
+ 00CA                   .dbline 131
+ 00CA           ;    char bootMsg[80];
+ 00CA           ;    char msgLen = 0;
+ 00CA AA24              clr R10
+ 00CC                   .dbline 134
+ 00CC           ;    boolean bootapp;
+ 00CC           ;    boolean buttonPressed;
+ 00CC           ;    unsigned char second = 0;
+ 00CC CC24              clr R12
+ 00CE                   .dbline 135
+ 00CE           ;    unsigned char msgSent = 2;
+ 00CE 42E0              ldi R20,2
+ 00D0                   .dbline 143
+ 00D0           ; 
+ 00D0           ; #ifdef FINC_AVR
+ 00D0           ;    // add internal pullups on PC5 (mute/bootloader) and PC7 (fault input)
+ 00D0           ;    PORTC |= BIT(PC5) | BIT(PC7);
+ 00D0           ; #endif
+ 00D0           ; 
+ 00D0           ;    // set the watchdog for 1 second
+ 00D0           ;    wdgEnable(WDT_1000MS);
+ 00D0 06E0              ldi R16,6
+ 00D2 0E940000          xcall _wdgEnable
+ 00D6                   .dbline 146
+ 00D6           ; 
+ 00D6           ;    // this is probably not necessary
+ 00D6           ;    CLI();
+ 00D6 F894              cli
+ 00D8                   .dbline 149
+ 00D8           ; 
+ 00D8           ;    // read SW0 to see what to do
+ 00D8           ;    buttonPressed = bootLoadPressed();
+ 00D8 9499              sbic 0x12,4
+ 00DA 03C0              rjmp L17
+ 00DC           X7:
+ 00DC 61E0              ldi R22,1
+ 00DE 70E0              ldi R23,0
+ 00E0 02C0              xjmp L18
+ 00E2           L17:
+ 00E2 6627              clr R22
+ 00E4 7727              clr R23
+ 00E6           L18:
+ 00E6                   .dbline 152
+ 00E6           ; 
+ 00E6           ;    // read control byte from eeprom (then clear it)
+ 00E6           ;    bootapp = (BOOTC_RUNAPP == eepromReadByte(BOOT_CONTROL));
+ 00E6 0EEF              ldi R16,4094
+ 00E8 1FE0              ldi R17,15
+ 00EA 0E940000          xcall _eepromReadByte
+ 00EE 0F3F              cpi R16,255
+ 00F0 21F4              brne L19
+ 00F2           X8:
+ 00F2 81E0              ldi R24,1
+ 00F4 90E0              ldi R25,0
+ 00F6 7C01              movw R14,R24
+ 00F8 02C0              xjmp L20
+ 00FA           L19:
+ 00FA EE24              clr R14
+ 00FC FF24              clr R15
+ 00FE           L20:
+ 00FE                   .dbline 153
+ 00FE           ;    if (!bootapp)
+ 00FE EE20              tst R14
+ 0100 29F4              brne L21
+ 0102           X9:
+ 0102                   .dbline 154
+ 0102           ;       eepromWriteByte(BOOT_CONTROL, BOOTC_RUNAPP);
+ 0102 2FEF              ldi R18,255
+ 0104 0EEF              ldi R16,4094
+ 0106 1FE0              ldi R17,15
+ 0108 0E940000          xcall _eepromWriteByte
+ 010C           L21:
+ 010C                   .dbline 157
+ 010C           ; 
+ 010C           ;    // Enable interrupts
+ 010C           ;    SEI();
+ 010C 7894              sei
+ 010E                   .dbline 160
+ 010E           ; 
+ 010E           ;    // boot the application unless there is a reason not to
+ 010E           ;    if (!buttonPressed && bootapp && isCurrentLoadValid())
+ 010E 6623              tst R22
+ 0110 39F4              brne L23
+ 0112           X10:
+ 0112 EE20              tst R14
+ 0114 29F0              breq L23
+ 0116           X11:
+ 0116 0E940000          xcall _isCurrentLoadValid
+ 011A 0023              tst R16
+ 011C 09F0              breq L23
+ 011E           X12:
+ 011E                   .dbline 161
+ 011E           ;    {
+ 011E                   .dbline 162
+ 011E           ;       bootApp();
+ 011E 70DF              xcall _bootApp
+ 0120                   .dbline 163
+ 0120           ;    }
+ 0120           L23:
+ 0120                   .dbline 166
+ 0120           ; 
+ 0120           ;    // disable interrupts during initialization
+ 0120           ;    CLI();
+ 0120 F894              cli
+ 0122                   .dbline 169
+ 0122           ; 
+ 0122           ;    // Turn the power led ON and the alarm led OFF
+ 0122           ;    clearAlarmLed();
+ 0122 9B9A              sbi 0x13,3
+ 0124                   .dbline 170
+ 0124           ;    togglePowerLed();
+ 0124 80E1              ldi R24,16
+ 0126 23B2              in R2,0x13
+ 0128 2826              eor R2,R24
+ 012A 23BA              out 0x13,R2
+ 012C                   .dbline 173
+ 012C           ; 
+ 012C           ;    // Initialize the system clock
+ 012C           ;    clockInit();
+ 012C 0E940000          xcall _clockInit
+ 0130                   .dbline 176
+ 0130           ; 
+ 0130           ;    // initialize the CAN bus
+ 0130           ;    getAdcValue(0);
+ 0130 0027              clr R16
+ 0132 0E940000          xcall _getAdcValue
+ 0136                   .dbline 177
+ 0136           ;    canInit(16 + getSlotID());
+ 0136 0E940000          xcall _getSlotID
+ 013A 602F              mov R22,R16
+ 013C 005F              subi R16,240    ; addi 16
+ 013E 0E940000          xcall _canInit
+ 0142                   .dbline 178
+ 0142           ;    canSetRxHandler(rxHandler);
+ 0142 00E0              ldi R16,<PL_rxHandler
+ 0144 10E0              ldi R17,>PL_rxHandler
+ 0146 0E940000          xcall _canSetRxHandler
+ 014A                   .dbline 181
+ 014A           ; 
+ 014A           ;    // create a broadcast message
+ 014A           ;    copyField(bootMsg, getProductName());
+ 014A 0E940000          xcall _getProductName
+ 014E 7801              movw R14,R16
+ 0150 9701              movw R18,R14
+ 0152 8E01              movw R16,R28
+ 0154 0C5F              subi R16,252  ; offset = 4
+ 0156 1F4F              sbci R17,255
+ 0158 0E940000          xcall _copyField
+ 015C                   .dbline 182
+ 015C           ;    msgLen = strlen(bootMsg);
+ 015C 8E01              movw R16,R28
+ 015E 0C5F              subi R16,252  ; offset = 4
+ 0160 1F4F              sbci R17,255
+ 0162 0E940000          xcall _strlen
+ 0166 7801              movw R14,R16
+ 0168 AE2C              mov R10,R14
+ 016A                   .dbline 185
+ 016A           ; 
+ 016A           ;    // enable interrupts (for CAN and clock)
+ 016A           ;    SEI();
+ 016A 7894              sei
+ 016C                   .dbline 188
+ 016C           ; 
+ 016C           ;    // Display a startup string
+ 016C           ;    cputs("AVR Boot loader v2.01a\n");
+ 016C 00E0              ldi R16,<L25
+ 016E 10E0              ldi R17,>L25
+ 0170 0E940000          xcall _cputs
+ 0174                   .dbline 192
+ 0174           ;    //cputs(AVRBootloader);
+ 0174           ;    
+ 0174           ;    // loop forever, handling handle input from CAN bus
+ 0174           ;    for (;;)
+ 0174           L26:
+ 0174                   .dbline 193
+ 0174           ;    {
+ 0174                   .dbline 194
+ 0174           ;       unsigned char now = getSecond();
+ 0174 0E940000          xcall _getSecond
+ 0178 E02E              mov R14,R16
+ 017A                   .dbline 195
+ 017A           ;       if (now != second)
+ 017A 0C15              cp R16,R12
+ 017C 79F0              breq L30
+ 017E           X13:
+ 017E                   .dbline 196
+ 017E           ;       {
+ 017E                   .dbline 197
+ 017E           ;          togglePowerLed();
+ 017E 80E1              ldi R24,16
+ 0180 23B2              in R2,0x13
+ 0182 2826              eor R2,R24
+ 0184 23BA              out 0x13,R2
+ 0186                   .dbline 198
+ 0186           ;          second = now;
+ 0186 CE2C              mov R12,R14
+ 0188                   .dbline 200
+ 0188           ; 
+ 0188           ;          if (now > BOOT_TIMEOUT && !upgradeStarted)
+ 0188 8CE3              ldi R24,60
+ 018A 8017              cp R24,R16
+ 018C 38F4              brsh L32
+ 018E           X14:
+ 018E 20900000          lds R2,_upgradeStarted
+ 0192 2220              tst R2
+ 0194 19F4              brne L32
+ 0196           X15:
+ 0196                   .dbline 201
+ 0196           ;             reboot(FALSE);
+ 0196 0027              clr R16
+ 0198 0E940000          xcall _reboot
+ 019C           L32:
+ 019C                   .dbline 202
+ 019C           ;       }
+ 019C           L30:
+ 019C                   .dbline 204
+ 019C           ; 
+ 019C           ;       if (now - msgSent >= MSG_INTERVAL)
+ 019C 8E2D              mov R24,R14
+ 019E 841B              sub R24,R20
+ 01A0 8A30              cpi R24,10
+ 01A2 68F0              brlo L34
+ 01A4           X16:
+ 01A4                   .dbline 205
+ 01A4           ;       {
+ 01A4                   .dbline 206
+ 01A4           ;          canSend(CANADDR_TRAP, CANMSG_BOOTING, msgLen, bootMsg);
+ 01A4 CE01              movw R24,R28
+ 01A6 0496              adiw R24,4
+ 01A8 9B83              std y+3,R25
+ 01AA 8A83              std y+2,R24
+ 01AC 2A2C              mov R2,R10
+ 01AE 3324              clr R3
+ 01B0 3982              std y+1,R3
+ 01B2 2882              std y+0,R2
+ 01B4 23E1              ldi R18,19
+ 01B6 01E0              ldi R16,1
+ 01B8 0E940000          xcall _canSend
+ 01BC                   .dbline 207
+ 01BC           ;          msgSent = now;
+ 01BC 4E2D              mov R20,R14
+ 01BE                   .dbline 208
+ 01BE           ;       }
+ 01BE           L34:
+ 01BE                   .dbline 210
+ 01BE           ; 
+ 01BE           ;       canReceive();
+ 01BE 0E940000          xcall _canReceive
+ 01C2                   .dbline 211
+ 01C2           ;       WDR();
+ 01C2 A895              wdr
+ 01C4                   .dbline 212
+ 01C4           ;    }
+ 01C4                   .dbline 192
+ 01C4                   .dbline 192
+ 01C4 D7CF              xjmp L26
+ 01C6           X17:
+ 01C6                   .dbline -2
+ 01C6           L16:
+ 01C6                   .dbline 0 ; func end
+ 01C6 EF96              adiw R28,63
+ 01C8 6596              adiw R28,21  ; offset = 84
+ 01CA 0895              ret
+ 01CC                   .dbsym r now 14 c
+ 01CC                   .dbsym r buttonPressed 22 c
+ 01CC                   .dbsym r bootapp 14 c
+ 01CC                   .dbsym r msgLen 10 c
+ 01CC                   .dbsym l bootMsg 4 A[80:80]c
+ 01CC                   .dbsym r msgSent 20 c
+ 01CC                   .dbsym r second 12 c
+ 01CC                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L25:
+ 0000 41565220426F6F74206C6F6164657220  .byte 'A,'V,'R,32,'B,'o,'o,'t,32,'l,'o,'a,'d,'e,'r,32
+ 0010 76322E3031610A00  .byte 'v,50,46,48,49,'a,10,0
+ 0018           ; }
+                        .area  func_lit
+ 0000 0800      PL_rxHandler:   .word `_rxHandler

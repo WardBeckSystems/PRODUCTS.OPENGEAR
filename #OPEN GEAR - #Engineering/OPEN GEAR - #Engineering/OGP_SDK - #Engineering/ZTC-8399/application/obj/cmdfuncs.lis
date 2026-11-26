@@ -1,0 +1,590 @@
+                        .module cmdfuncs.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\cmdfuncs.c
+ 0000                   .dbfunc e doS2P _doS2P fV
+ 0000           ;            val -> R10
+ 0000           ;           argv -> R20,R21
+ 0000           ;           argc -> R22,R23
+                        .even
+ 0000           _doS2P::
+ 0000 0E940000          xcall push_xgsetF00C
+ 0004 A901              movw R20,R18
+ 0006 B801              movw R22,R16
+ 0008                   .dbline -1
+ 0008                   .dbline 71
+ 0008           ; // Filename: cmdfuncs.c
+ 0008           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0008           ; //                                                                          
+ 0008           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0008           ; //                                                                          
+ 0008           ; // This file is distributed under the terms of the License Agreement made   
+ 0008           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0008           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0008           ; // If you do not intend to be bound by the License, then you must immediately
+ 0008           ; // cease to use this file and delete all copies of it from your system and/or
+ 0008           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0008           ; // License and the statements made herein, the provisions of the License shall
+ 0008           ; // govern.                                                                  
+ 0008           ; //                                                                          
+ 0008           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0008           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0008           ; // and creation of design files limited to openGear devices or technologies. 
+ 0008           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0008           ; // technologies is expressly prohibited and immediately terminates your     
+ 0008           ; // license. You are prohibited from reverse engineering this file and from  
+ 0008           ; // modifying it in any way without the express prior written consent of     
+ 0008           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0008           ; // you of this file must acknowledge in writing that it is the property of  
+ 0008           ; // Ross Video Ltd and used under license.                                   
+ 0008           ; //                                                                          
+ 0008           ; // This file is provided without any express or implied warranties, including,
+ 0008           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0008           ; // for a particular purpose. It is not intended for use in life support     
+ 0008           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0008           ; // prohibited.                                                              
+ 0008           ; //                                                                          
+ 0008           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0008           ; // of, or the results of the use of, the software and documentation in terms 
+ 0008           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0008           ; // rely on the software, documentation and results solely at your own risk. 
+ 0008           ; //                                                                          
+ 0008           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0008           ; //                                                                          
+ 0008           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:42 $                            
+ 0008           ; //                                                                          
+ 0008           ; // Description:
+ 0008           ; //      Miscellaneous command functions for the ZTC-8399.
+ 0008           ; 
+ 0008           ; 
+ 0008           ; #include <ioCAN128v.h>
+ 0008           ; #include <macros.h>
+ 0008           ; 
+ 0008           ; // system includes
+ 0008           ; #include <stdlib.h>
+ 0008           ; #include <stdio.h>
+ 0008           ; #include <string.h>
+ 0008           ; 
+ 0008           ; // includes from ZeusAVR common
+ 0008           ; #include "common/adclib.h"
+ 0008           ; #include "common/checkarg.h"
+ 0008           ; #include "common/process.h"
+ 0008           ; #include "common/types.h"
+ 0008           ; 
+ 0008           ; #include "framework/parman.h"
+ 0008           ; 
+ 0008           ; // includes from this project
+ 0008           ; #include "cmdfuncs.h"
+ 0008           ; #include "display.h"
+ 0008           ; #include "s2p.h"
+ 0008           ; #include "temptest.h"
+ 0008           ; #include "testparams.h"
+ 0008           ; #include "ztcoids.h"
+ 0008           ; 
+ 0008           ; /** output a value on the shift register */
+ 0008           ; void doS2P(int argc, char* argv[])
+ 0008           ; {
+ 0008                   .dbline 72
+ 0008           ;    if (argc < 2)
+ 0008 6230              cpi R22,2
+ 000A E0E0              ldi R30,0
+ 000C 7E07              cpc R23,R30
+ 000E 2CF4              brge L2
+ 0010           X0:
+ 0010                   .dbline 73
+ 0010           ;    {
+ 0010                   .dbline 74
+ 0010           ;       cprintf("usage:  s2p value\n");
+ 0010 00E0              ldi R16,<L4
+ 0012 10E0              ldi R17,>L4
+ 0014 0E940000          xcall _cprintf
+ 0018                   .dbline 75
+ 0018           ;    }
+ 0018 0EC0              xjmp L3
+ 001A           L2:
+ 001A                   .dbline 77
+ 001A           ;    else
+ 001A           ;    {
+ 001A                   .dbline 78
+ 001A           ;       unsigned char val = atoi(argv[1]);
+ 001A FA01              movw R30,R20
+ 001C 0281              ldd R16,z+2
+ 001E 1381              ldd R17,z+3
+ 0020 0E940000          xcall _atoi
+ 0024 A02E              mov R10,R16
+ 0026                   .dbline 79
+ 0026           ;       s2pWriteBit(val);
+ 0026 0E940000          xcall _s2pWriteBit
+ 002A                   .dbline 80
+ 002A           ;       cprintf("set shift register bit %d\n", val);
+ 002A 2A2D              mov R18,R10
+ 002C 3327              clr R19
+ 002E 00E0              ldi R16,<L5
+ 0030 10E0              ldi R17,>L5
+ 0032 0E940000          xcall _cprintf
+ 0036                   .dbline 81
+ 0036           ;    }
+ 0036           L3:
+ 0036                   .dbline -2
+ 0036           L1:
+ 0036                   .dbline 0 ; func end
+ 0036 0C940000          xjmp pop_xgsetF00C
+ 003A                   .dbsym r val 10 c
+ 003A                   .dbsym r argv 20 ppc
+ 003A                   .dbsym r argc 22 I
+ 003A                   .dbend
+ 003A                   .dbfunc e showText _showText fV
+ 003A           ;           argv -> R20,R21
+ 003A           ;           argc -> R22,R23
+                        .even
+ 003A           _showText::
+ 003A 0E940000          xcall push_xgsetF000
+ 003E A901              movw R20,R18
+ 0040 B801              movw R22,R16
+ 0042                   .dbline -1
+ 0042                   .dbline 86
+ 0042           ; }
+ 0042           ; 
+ 0042           ; /** show some text on the character LED display */
+ 0042           ; void showText(int argc, char* argv[])
+ 0042           ; {
+ 0042                   .dbline 87
+ 0042           ;    if (argc < 2)
+ 0042 6230              cpi R22,2
+ 0044 E0E0              ldi R30,0
+ 0046 7E07              cpc R23,R30
+ 0048 2CF4              brge L7
+ 004A           X1:
+ 004A                   .dbline 88
+ 004A           ;    {
+ 004A                   .dbline 89
+ 004A           ;       cprintf("usage:  text string\n");
+ 004A 00E0              ldi R16,<L9
+ 004C 10E0              ldi R17,>L9
+ 004E 0E940000          xcall _cprintf
+ 0052                   .dbline 90
+ 0052           ;    }
+ 0052 0CC0              xjmp L8
+ 0054           L7:
+ 0054                   .dbline 92
+ 0054           ;    else
+ 0054           ;    {
+ 0054                   .dbline 93
+ 0054           ;       writeDisplay(argv[1]);
+ 0054 FA01              movw R30,R20
+ 0056 0281              ldd R16,z+2
+ 0058 1381              ldd R17,z+3
+ 005A 0E940000          xcall _writeDisplay
+ 005E                   .dbline 94
+ 005E           ;       cprintf("wrote to display [%s]\n", argv[1]);
+ 005E FA01              movw R30,R20
+ 0060 2281              ldd R18,z+2
+ 0062 3381              ldd R19,z+3
+ 0064 00E0              ldi R16,<L10
+ 0066 10E0              ldi R17,>L10
+ 0068 0E940000          xcall _cprintf
+ 006C                   .dbline 95
+ 006C           ;    }
+ 006C           L8:
+ 006C                   .dbline -2
+ 006C           L6:
+ 006C                   .dbline 0 ; func end
+ 006C 0C940000          xjmp pop_xgsetF000
+ 0070                   .dbsym r argv 20 ppc
+ 0070                   .dbsym r argc 22 I
+ 0070                   .dbend
+ 0070                   .dbfunc e showTemp _showTemp fV
+ 0070           ;           argv -> R12,R13
+ 0070           ;           argc -> R10,R11
+                        .even
+ 0070           _showTemp::
+ 0070 0E940000          xcall push_xgset003C
+ 0074 6901              movw R12,R18
+ 0076 5801              movw R10,R16
+ 0078                   .dbline -1
+ 0078                   .dbline 100
+ 0078           ; }
+ 0078           ; 
+ 0078           ; /** display the temperature readings */
+ 0078           ; void showTemp(int argc, char* argv[])
+ 0078           ; {
+ 0078                   .dbline 101
+ 0078           ;    flagUnusedArguments(argc, argv);
+ 0078 9601              movw R18,R12
+ 007A 8501              movw R16,R10
+ 007C 0E940000          xcall _flagUnusedArguments
+ 0080                   .dbline 102
+ 0080           ;    printTemperatureReport();
+ 0080 0E940000          xcall _printTemperatureReport
+ 0084                   .dbline -2
+ 0084           L11:
+ 0084                   .dbline 0 ; func end
+ 0084 0C940000          xjmp pop_xgset003C
+ 0088                   .dbsym r argv 12 ppc
+ 0088                   .dbsym r argc 10 I
+ 0088                   .dbend
+ 0088                   .dbfunc e setLed _setLed fV
+ 0088           ;            val -> R10
+ 0088           ;            dir -> R12
+ 0088           ;            led -> R20
+ 0088           ;           argv -> R22,R23
+ 0088           ;           argc -> R20,R21
+                        .even
+ 0088           _setLed::
+ 0088 0E940000          xcall push_xgsetF03C
+ 008C B901              movw R22,R18
+ 008E A801              movw R20,R16
+ 0090                   .dbline -1
+ 0090                   .dbline 107
+ 0090           ; }
+ 0090           ; 
+ 0090           ; /** turn LEDs on or off */
+ 0090           ; void setLed(int argc, char* argv[])
+ 0090           ; {
+ 0090                   .dbline 108
+ 0090           ;    if (argc < 4)
+ 0090 4430              cpi R20,4
+ 0092 E0E0              ldi R30,0
+ 0094 5E07              cpc R21,R30
+ 0096 2CF4              brge L13
+ 0098           X2:
+ 0098                   .dbline 109
+ 0098           ;    {
+ 0098                   .dbline 110
+ 0098           ;       cprintf("usage:  led led dir val\n");
+ 0098 00E0              ldi R16,<L15
+ 009A 10E0              ldi R17,>L15
+ 009C 0E940000          xcall _cprintf
+ 00A0                   .dbline 111
+ 00A0           ;    }
+ 00A0 63C0              xjmp L14
+ 00A2           L13:
+ 00A2                   .dbline 113
+ 00A2           ;    else
+ 00A2           ;    {
+ 00A2                   .dbline 114
+ 00A2           ;       unsigned char led = atoi(argv[1]);
+ 00A2 FB01              movw R30,R22
+ 00A4 0281              ldd R16,z+2
+ 00A6 1381              ldd R17,z+3
+ 00A8 0E940000          xcall _atoi
+ 00AC 402F              mov R20,R16
+ 00AE                   .dbline 115
+ 00AE           ;       unsigned char dir = atoi(argv[2]);
+ 00AE FB01              movw R30,R22
+ 00B0 0481              ldd R16,z+4
+ 00B2 1581              ldd R17,z+5
+ 00B4 0E940000          xcall _atoi
+ 00B8 C02E              mov R12,R16
+ 00BA                   .dbline 116
+ 00BA           ;       unsigned char val = atoi(argv[3]);
+ 00BA FB01              movw R30,R22
+ 00BC 0681              ldd R16,z+6
+ 00BE 1781              ldd R17,z+7
+ 00C0 0E940000          xcall _atoi
+ 00C4 5801              movw R10,R16
+ 00C6                   .dbline 118
+ 00C6           ;       
+ 00C6           ;       if (led < 0)
+ 00C6 4030              cpi R20,0
+ 00C8 38F5              brsh L16
+ 00CA           X3:
+ 00CA                   .dbline 119
+ 00CA           ;       {
+ 00CA                   .dbline 120
+ 00CA           ;          if (dir)
+ 00CA CC20              tst R12
+ 00CC 41F0              breq L18
+ 00CE           X4:
+ 00CE                   .dbline 121
+ 00CE           ;             DDRC |= BIT(led);
+ 00CE 01E0              ldi R16,1
+ 00D0 142F              mov R17,R20
+ 00D2 0E940000          xcall lsl8
+ 00D6 27B0              in R2,0x7
+ 00D8 202A              or R2,R16
+ 00DA 27B8              out 0x7,R2
+ 00DC 09C0              xjmp L19
+ 00DE           L18:
+ 00DE                   .dbline 123
+ 00DE           ;          else 
+ 00DE           ;             DDRC &= ~BIT(led);
+ 00DE 01E0              ldi R16,1
+ 00E0 142F              mov R17,R20
+ 00E2 0E940000          xcall lsl8
+ 00E6 202E              mov R2,R16
+ 00E8 2094              com R2
+ 00EA 37B0              in R3,0x7
+ 00EC 3220              and R3,R2
+ 00EE 37B8              out 0x7,R3
+ 00F0           L19:
+ 00F0                   .dbline 124
+ 00F0           ;          if (val)
+ 00F0 AA20              tst R10
+ 00F2 41F0              breq L20
+ 00F4           X5:
+ 00F4                   .dbline 125
+ 00F4           ;             PORTC |= BIT(led);
+ 00F4 01E0              ldi R16,1
+ 00F6 142F              mov R17,R20
+ 00F8 0E940000          xcall lsl8
+ 00FC 28B0              in R2,0x8
+ 00FE 202A              or R2,R16
+ 0100 28B8              out 0x8,R2
+ 0102 32C0              xjmp L17
+ 0104           L20:
+ 0104                   .dbline 127
+ 0104           ;          else 
+ 0104           ;             PORTC &= ~BIT(led);
+ 0104 01E0              ldi R16,1
+ 0106 142F              mov R17,R20
+ 0108 0E940000          xcall lsl8
+ 010C 202E              mov R2,R16
+ 010E 2094              com R2
+ 0110 38B0              in R3,0x8
+ 0112 3220              and R3,R2
+ 0114 38B8              out 0x8,R3
+ 0116                   .dbline 128
+ 0116           ;       }
+ 0116 28C0              xjmp L17
+ 0118           L16:
+ 0118                   .dbline 129
+ 0118           ;       else if (led < 8)
+ 0118 4830              cpi R20,8
+ 011A 30F5              brsh L22
+ 011C           X6:
+ 011C                   .dbline 130
+ 011C           ;       {
+ 011C                   .dbline 131
+ 011C           ;          if (dir)
+ 011C CC20              tst R12
+ 011E 41F0              breq L24
+ 0120           X7:
+ 0120                   .dbline 132
+ 0120           ;             DDRE |= BIT(led);
+ 0120 01E0              ldi R16,1
+ 0122 142F              mov R17,R20
+ 0124 0E940000          xcall lsl8
+ 0128 2DB0              in R2,0xd
+ 012A 202A              or R2,R16
+ 012C 2DB8              out 0xd,R2
+ 012E 09C0              xjmp L25
+ 0130           L24:
+ 0130                   .dbline 134
+ 0130           ;          else 
+ 0130           ;             DDRE &= ~BIT(led);
+ 0130 01E0              ldi R16,1
+ 0132 142F              mov R17,R20
+ 0134 0E940000          xcall lsl8
+ 0138 202E              mov R2,R16
+ 013A 2094              com R2
+ 013C 3DB0              in R3,0xd
+ 013E 3220              and R3,R2
+ 0140 3DB8              out 0xd,R3
+ 0142           L25:
+ 0142                   .dbline 135
+ 0142           ;          if (val)
+ 0142 AA20              tst R10
+ 0144 41F0              breq L26
+ 0146           X8:
+ 0146                   .dbline 136
+ 0146           ;             PORTE |= BIT(led);
+ 0146 01E0              ldi R16,1
+ 0148 142F              mov R17,R20
+ 014A 0E940000          xcall lsl8
+ 014E 2EB0              in R2,0xe
+ 0150 202A              or R2,R16
+ 0152 2EB8              out 0xe,R2
+ 0154 09C0              xjmp L27
+ 0156           L26:
+ 0156                   .dbline 138
+ 0156           ;          else 
+ 0156           ;             PORTE &= ~BIT(led);
+ 0156 01E0              ldi R16,1
+ 0158 142F              mov R17,R20
+ 015A 0E940000          xcall lsl8
+ 015E 202E              mov R2,R16
+ 0160 2094              com R2
+ 0162 3EB0              in R3,0xe
+ 0164 3220              and R3,R2
+ 0166 3EB8              out 0xe,R3
+ 0168           L27:
+ 0168                   .dbline 139
+ 0168           ;       }
+ 0168           L22:
+ 0168           L17:
+ 0168                   .dbline 140
+ 0168           ;    }
+ 0168           L14:
+ 0168                   .dbline -2
+ 0168           L12:
+ 0168                   .dbline 0 ; func end
+ 0168 0C940000          xjmp pop_xgsetF03C
+ 016C                   .dbsym r val 10 c
+ 016C                   .dbsym r dir 12 c
+ 016C                   .dbsym r led 20 c
+ 016C                   .dbsym r argv 22 ppc
+ 016C                   .dbsym r argc 20 I
+ 016C                   .dbend
+ 016C                   .dbfunc e getSetDelay _getSetDelay fV
+ 016C           ;           argv -> R12,R13
+ 016C           ;           argc -> R10,R11
+                        .even
+ 016C           _getSetDelay::
+ 016C 0E940000          xcall push_xgset003C
+ 0170 6901              movw R12,R18
+ 0172 5801              movw R10,R16
+ 0174                   .dbline -1
+ 0174                   .dbline 145
+ 0174           ; }
+ 0174           ; 
+ 0174           ; /** set the Data Safe SET delay */
+ 0174           ; void getSetDelay(int argc, char* argv[])
+ 0174           ; {
+ 0174                   .dbline 146
+ 0174           ;    flagUnusedArguments(argc, argv);
+ 0174 9601              movw R18,R12
+ 0176 8501              movw R16,R10
+ 0178 0E940000          xcall _flagUnusedArguments
+ 017C                   .dbline 147
+ 017C           ;    cprintf("Data Safe delay is %d.\n", getDataSafeSetDelay());
+ 017C 0E940000          xcall _getDataSafeSetDelay
+ 0180 9801              movw R18,R16
+ 0182 00E0              ldi R16,<L29
+ 0184 10E0              ldi R17,>L29
+ 0186 0E940000          xcall _cprintf
+ 018A                   .dbline -2
+ 018A           L28:
+ 018A                   .dbline 0 ; func end
+ 018A 0C940000          xjmp pop_xgset003C
+ 018E                   .dbsym r argv 12 ppc
+ 018E                   .dbsym r argc 10 I
+ 018E                   .dbend
+ 018E                   .dbfunc e setDelay _setDelay fV
+ 018E           ;        delay_i -> R10,R11
+ 018E           ;           argv -> R20,R21
+ 018E           ;           argc -> R22,R23
+                        .even
+ 018E           _setDelay::
+ 018E 0E940000          xcall push_xgsetF00C
+ 0192 A901              movw R20,R18
+ 0194 B801              movw R22,R16
+ 0196                   .dbline -1
+ 0196                   .dbline 152
+ 0196           ; }
+ 0196           ; 
+ 0196           ; /** set the Data Safe SET delay */
+ 0196           ; void setDelay(int argc, char* argv[])
+ 0196           ; {
+ 0196                   .dbline 153
+ 0196           ;    if (argc < 1)
+ 0196 6130              cpi R22,1
+ 0198 E0E0              ldi R30,0
+ 019A 7E07              cpc R23,R30
+ 019C 2CF4              brge L31
+ 019E           X9:
+ 019E                   .dbline 154
+ 019E           ;    {
+ 019E                   .dbline 155
+ 019E           ;       cprintf("usage:  sdly val\n");
+ 019E 00E0              ldi R16,<L33
+ 01A0 10E0              ldi R17,>L33
+ 01A2 0E940000          xcall _cprintf
+ 01A6                   .dbline 156
+ 01A6           ;    }
+ 01A6 21C0              xjmp L32
+ 01A8           L31:
+ 01A8                   .dbline 158
+ 01A8           ;    else
+ 01A8           ;    {
+ 01A8                   .dbline 159
+ 01A8           ;       int delay_i = atoi(argv[1]);
+ 01A8 FA01              movw R30,R20
+ 01AA 0281              ldd R16,z+2
+ 01AC 1381              ldd R17,z+3
+ 01AE 0E940000          xcall _atoi
+ 01B2 5801              movw R10,R16
+ 01B4                   .dbline 161
+ 01B4           ;       
+ 01B4           ;       if (-1 <= delay_i && 2000 >= delay_i)
+ 01B4 8FEF              ldi R24,-1
+ 01B6 9FEF              ldi R25,-1
+ 01B8 0817              cp R16,R24
+ 01BA 1907              cpc R17,R25
+ 01BC 8CF0              brlt L34
+ 01BE           X10:
+ 01BE 80ED              ldi R24,2000
+ 01C0 97E0              ldi R25,7
+ 01C2 8017              cp R24,R16
+ 01C4 9107              cpc R25,R17
+ 01C6 64F0              brlt L34
+ 01C8           X11:
+ 01C8                   .dbline 162
+ 01C8           ;       {
+ 01C8                   .dbline 163
+ 01C8           ;          setDataSafeSetDelay(delay_i);
+ 01C8 0E940000          xcall _setDataSafeSetDelay
+ 01CC                   .dbline 164
+ 01CC           ;          reportParamValue(OID_DATASAFE_SET_DELAY);
+ 01CC 06E0              ldi R16,65286
+ 01CE 1FEF              ldi R17,255
+ 01D0 0E940000          xcall _reportParamValue
+ 01D4                   .dbline 165
+ 01D4           ;          cprintf("Data Safe delay is set to %d.\n", delay_i);
+ 01D4 9501              movw R18,R10
+ 01D6 00E0              ldi R16,<L36
+ 01D8 10E0              ldi R17,>L36
+ 01DA 0E940000          xcall _cprintf
+ 01DE                   .dbline 166
+ 01DE           ;       }
+ 01DE 05C0              xjmp L35
+ 01E0           L34:
+ 01E0                   .dbline 168
+ 01E0           ;       else
+ 01E0           ;          cprintf("Data Safe delay %d is out-of-range.\n", delay_i);
+ 01E0 9501              movw R18,R10
+ 01E2 00E0              ldi R16,<L37
+ 01E4 10E0              ldi R17,>L37
+ 01E6 0E940000          xcall _cprintf
+ 01EA           L35:
+ 01EA                   .dbline 169
+ 01EA           ;    }
+ 01EA           L32:
+ 01EA                   .dbline -2
+ 01EA           L30:
+ 01EA                   .dbline 0 ; func end
+ 01EA 0C940000          xjmp pop_xgsetF00C
+ 01EE                   .dbsym r delay_i 10 I
+ 01EE                   .dbsym r argv 20 ppc
+ 01EE                   .dbsym r argc 22 I
+ 01EE                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L37:
+ 0000 4461746120536166652064656C617920  .byte 'D,'a,'t,'a,32,'S,'a,'f,'e,32,'d,'e,'l,'a,'y,32
+ 0010 2564206973206F75742D6F662D72616E  .byte 37,'d,32,'i,'s,32,'o,'u,'t,45,'o,'f,45,'r,'a,'n
+ 0020 67652E0A00        .byte 'g,'e,46,10,0
+ 0025           L36:
+ 0025 4461746120536166652064656C617920  .byte 'D,'a,'t,'a,32,'S,'a,'f,'e,32,'d,'e,'l,'a,'y,32
+ 0035 69732073657420746F2025642E0A00    .byte 'i,'s,32,'s,'e,'t,32,'t,'o,32,37,'d,46,10,0
+ 0044           L33:
+ 0044 75736167653A202073646C792076616C  .byte 'u,'s,'a,'g,'e,58,32,32,'s,'d,'l,'y,32,'v,'a,'l
+ 0054 0A00              .byte 10,0
+ 0056           L29:
+ 0056 4461746120536166652064656C617920  .byte 'D,'a,'t,'a,32,'S,'a,'f,'e,32,'d,'e,'l,'a,'y,32
+ 0066 69732025642E0A00  .byte 'i,'s,32,37,'d,46,10,0
+ 006E           L15:
+ 006E 75736167653A20206C6564206C656420  .byte 'u,'s,'a,'g,'e,58,32,32,'l,'e,'d,32,'l,'e,'d,32
+ 007E 6469722076616C0A00        .byte 'd,'i,'r,32,'v,'a,'l,10,0
+ 0087           L10:
+ 0087 77726F746520746F20646973706C6179  .byte 'w,'r,'o,'t,'e,32,'t,'o,32,'d,'i,'s,'p,'l,'a,'y
+ 0097 205B25735D0A00    .byte 32,91,37,'s,93,10,0
+ 009E           L9:
+ 009E 75736167653A20207465787420737472  .byte 'u,'s,'a,'g,'e,58,32,32,'t,'e,'x,'t,32,'s,'t,'r
+ 00AE 696E670A00        .byte 'i,'n,'g,10,0
+ 00B3           L5:
+ 00B3 73657420736869667420726567697374  .byte 's,'e,'t,32,'s,'h,'i,'f,'t,32,'r,'e,'g,'i,'s,'t
+ 00C3 6572206269742025640A00    .byte 'e,'r,32,'b,'i,'t,32,37,'d,10,0
+ 00CE           L4:
+ 00CE 75736167653A20207332702076616C75  .byte 'u,'s,'a,'g,'e,58,32,32,'s,50,'p,32,'v,'a,'l,'u
+ 00DE 650A00            .byte 'e,10,0
+ 00E1           ; }
+ 00E1           ; 

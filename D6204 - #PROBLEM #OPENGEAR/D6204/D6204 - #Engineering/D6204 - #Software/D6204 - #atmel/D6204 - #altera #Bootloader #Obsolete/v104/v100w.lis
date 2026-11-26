@@ -1,0 +1,1427 @@
+                        .module v100w.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0000           _eq_pushbuttons::
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0001                   .dbsym e eq_pushbuttons _eq_pushbuttons c
+ 0001           _pb::
+ 0001                   .blkb 1
+                        .area idata
+ 0001 00                .byte 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0002                   .dbsym e pb _pb c
+ 0002           _eq_refresh::
+ 0002                   .blkb 1
+                        .area idata
+ 0002 00                .byte 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0003                   .dbsym e eq_refresh _eq_refresh c
+ 0003           _slot_address::
+ 0003                   .blkb 1
+                        .area idata
+ 0003 00                .byte 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0004                   .dbsym e slot_address _slot_address c
+ 0004           _pslot_address::
+ 0004                   .blkb 1
+                        .area idata
+ 0004 00                .byte 0
+                        .area data(ram, con, rel)
+ 0005                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0005                   .dbsym e pslot_address _pslot_address c
+ 0005           _mod_address::
+ 0005                   .blkb 1
+                        .area idata
+ 0005 00                .byte 0
+                        .area data(ram, con, rel)
+ 0006                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0006                   .dbsym e mod_address _mod_address c
+ 0006           _fs_flag::
+ 0006                   .blkb 1
+                        .area idata
+ 0006 00                .byte 0
+                        .area data(ram, con, rel)
+ 0007                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0007                   .dbsym e fs_flag _fs_flag c
+ 0007           _fs_counter::
+ 0007                   .blkb 2
+                        .area idata
+ 0007 0000              .word 0
+                        .area data(ram, con, rel)
+ 0009                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0009                   .dbsym e fs_counter _fs_counter i
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0000                   .dbfunc e wait _wait fV
+ 0000           ;           time -> R16,R17
+                        .even
+ 0000           _wait::
+ 0000                   .dbline -1
+ 0000                   .dbline 69
+ 0000           ; //ICC-AVR V7 
+ 0000           ; // Target : AT90CAN128 VIA ATMEGA128 WIZARD
+ 0000           ; // Crystal: 8.0000Mhz
+ 0000           ; // PRODUCT: OPEN GEAR (D6204A) ISSUE 1
+ 0000           ; // DATE: OCTOBER 4, 2007
+ 0000           ; // VERSION: PROTOTYPE
+ 0000           ; 
+ 0000           ; #include "common.h"
+ 0000           ; #include "D6204A.h"
+ 0000           ; #include "OpenGear.h"
+ 0000           ; #include "CAN.h"
+ 0000           ; #include "Dashboard.h"
+ 0000           ; 
+ 0000           ; // CONSTANTS
+ 0000           ; 
+ 0000           ; #define BIT_COUNTER   8
+ 0000           ; //#define LOCK_COUNTER        200
+ 0000           ; #define LOCK_COUNTER  25
+ 0000           ; 
+ 0000           ; //#define DEBUG
+ 0000           ; 
+ 0000           ; #define MODE1                          1  // OUT1 = IN1, OUT2 = IN1
+ 0000           ; #define MODE2                          2      // OUT1 = IN2, OUT2 = IN2
+ 0000           ; #define MODE3                          3      // OUT1 = IN1, OUT2 = IN2
+ 0000           ; #define MODE4                          4      // OUT1 = REF1, OUT2 = REF1
+ 0000           ; #define MODE5                          5      // OUT1 = REF2, OUT2 = REF2
+ 0000           ; #define MODE6                          6      // INVALID ERROR
+ 0000           ; 
+ 0000           ; 
+ 0000           ; // DECLARATIONS
+ 0000           ; 
+ 0000           ; unsigned char eq_pushbuttons = 0;
+ 0000           ; 
+ 0000           ; unsigned char pb_release, pb_counter;
+ 0000           ; unsigned char pushbuttons, pb=NO, eq_refresh = NO;
+ 0000           ; 
+ 0000           ; unsigned char dip_switches;
+ 0000           ; 
+ 0000           ; unsigned char slot_address = 0, pslot_address = 0;
+ 0000           ; 
+ 0000           ; unsigned char mod_address = 0;
+ 0000           ; unsigned char fs_flag = 0, pfs_flag;
+ 0000           ; 
+ 0000           ; extern unsigned char board_revision;
+ 0000           ; unsigned char cal_switch1, cal_switch2, cal_switch3;
+ 0000           ; extern unsigned char save_settings;
+ 0000           ; unsigned int fs_counter = 0;
+ 0000           ; 
+ 0000           ; // PROTOTYPES
+ 0000           ; 
+ 0000           ; void port_init(void);
+ 0000           ; void watchdog_init(void);
+ 0000           ; void initialization(void);
+ 0000           ; void wait(int time);
+ 0000           ; void REFRESH_LEDS(void);
+ 0000           ; void DATA_INITIALIZATION(void);
+ 0000           ; void PROCESS_AUDIO_INFORMATION(void);
+ 0000           ; unsigned char MIRROR(unsigned char data);
+ 0000           ; unsigned char INVERT_DATA(unsigned char data);
+ 0000           ; 
+ 0000           ; 
+ 0000           ; /**************************************************/
+ 0000           ; //  SUBROUTINES
+ 0000           ; /**************************************************/
+ 0000           ; /****************************************************************/
+ 0000           ; /*    This section for initialization and useful subroutines          */
+ 0000           ; /****************************************************************/
+ 0000           ; void wait(int time)
+ 0000           ; {
+ 0000 03C0              xjmp L5
+ 0002           L4:
+ 0002                   .dbline 70
+ 0002           ;       while(time){
+ 0002                   .dbline 71
+ 0002           ;               WDR();
+ 0002 A895              wdr
+ 0004                   .dbline 72
+ 0004           ;               time--;
+ 0004 0150              subi R16,1
+ 0006 1040              sbci R17,0
+ 0008                   .dbline 73
+ 0008           ;               }
+ 0008           L5:
+ 0008                   .dbline 70
+ 0008 0030              cpi R16,0
+ 000A 0107              cpc R16,R17
+ 000C D1F7              brne L4
+ 000E           X0:
+ 000E                   .dbline -2
+ 000E           L3:
+ 000E                   .dbline 0 ; func end
+ 000E 0895              ret
+ 0010                   .dbsym r time 16 I
+ 0010                   .dbend
+ 0010                   .dbfunc e port_init _port_init fV
+                        .even
+ 0010           _port_init::
+ 0010                   .dbline -1
+ 0010                   .dbline 78
+ 0010           ;                         
+ 0010           ; }      
+ 0010           ; /**************************************************/
+ 0010           ; void port_init(void)
+ 0010           ; {
+ 0010                   .dbline 79
+ 0010           ;  PORTA = 0xFF;
+ 0010 8FEF              ldi R24,255
+ 0012 82B9              out 0x2,R24
+ 0014                   .dbline 80
+ 0014           ;  DDRA  = 0x00;
+ 0014 2224              clr R2
+ 0016 21B8              out 0x1,R2
+ 0018                   .dbline 82
+ 0018           ;  
+ 0018           ;  PORTB = 0x00;
+ 0018 25B8              out 0x5,R2
+ 001A                   .dbline 83
+ 001A           ;  DDRB  = 0xFF;
+ 001A 84B9              out 0x4,R24
+ 001C                   .dbline 85
+ 001C           ;  
+ 001C           ;  PORTC = 0x3F; //m103 output only
+ 001C 8FE3              ldi R24,63
+ 001E 88B9              out 0x8,R24
+ 0020                   .dbline 86
+ 0020           ;  DDRC  = 0xFD;
+ 0020 8DEF              ldi R24,253
+ 0022 87B9              out 0x7,R24
+ 0024                   .dbline 88
+ 0024           ;  
+ 0024           ;  PORTD = 0x0F;
+ 0024 8FE0              ldi R24,15
+ 0026 8BB9              out 0xb,R24
+ 0028                   .dbline 89
+ 0028           ;  DDRD  = 0x90;
+ 0028 80E9              ldi R24,144
+ 002A 8AB9              out 0xa,R24
+ 002C                   .dbline 91
+ 002C           ;  
+ 002C           ;  PORTE = 0xFF;
+ 002C 8FEF              ldi R24,255
+ 002E 8EB9              out 0xe,R24
+ 0030                   .dbline 92
+ 0030           ;  DDRE  = 0xFB;
+ 0030 8BEF              ldi R24,251
+ 0032 8DB9              out 0xd,R24
+ 0034                   .dbline 94
+ 0034           ;  
+ 0034           ;  PORTF = 0xFF;
+ 0034 8FEF              ldi R24,255
+ 0036 81BB              out 0x11,R24
+ 0038                   .dbline 95
+ 0038           ;  DDRF  = 0x00;
+ 0038 20BA              out 0x10,R2
+ 003A                   .dbline 97
+ 003A           ;  
+ 003A           ;  PORTG = 0xFF;
+ 003A 84BB              out 0x14,R24
+ 003C                   .dbline 98
+ 003C           ;  DDRG  = 0x11;
+ 003C 81E1              ldi R24,17
+ 003E 83BB              out 0x13,R24
+ 0040                   .dbline -2
+ 0040           L7:
+ 0040                   .dbline 0 ; func end
+ 0040 0895              ret
+ 0042                   .dbend
+ 0042                   .dbfunc e watchdog_init _watchdog_init fV
+                        .even
+ 0042           _watchdog_init::
+ 0042                   .dbline -1
+ 0042                   .dbline 104
+ 0042           ; }
+ 0042           ; /***********************************************************/
+ 0042           ; //Watchdog initialize
+ 0042           ; // prescale: 16K 
+ 0042           ; void watchdog_init(void)
+ 0042           ; {
+ 0042                   .dbline 105
+ 0042           ;  WDR(); //this prevents a timout on enabling
+ 0042 A895              wdr
+ 0044                   .dbline 106
+ 0044           ;  WDTCR = 0x08; //WATCHDOG ENABLED - dont forget to issue WDRs
+ 0044 88E0              ldi R24,8
+ 0046 80936000          sts 96,R24
+ 004A                   .dbline -2
+ 004A           L8:
+ 004A                   .dbline 0 ; func end
+ 004A 0895              ret
+ 004C                   .dbend
+ 004C                   .dbfunc e initialization _initialization fV
+                        .even
+ 004C           _initialization::
+ 004C                   .dbline -1
+ 004C                   .dbline 111
+ 004C           ; }
+ 004C           ; /************************************************************/
+ 004C           ; //call this routine to initialize all peripherals
+ 004C           ; void initialization(void)
+ 004C           ; {
+ 004C                   .dbline 113
+ 004C           ;  //stop errant interrupts until set up
+ 004C           ;  CLI(); //disable all interrupts
+ 004C F894              cli
+ 004E                   .dbline 115
+ 004E           ;  //XDIV  = 0x00; //xtal divider
+ 004E           ;  XMCRA = 0x00; //external memory
+ 004E 2224              clr R2
+ 0050 20927400          sts 116,R2
+ 0054                   .dbline 116
+ 0054           ;  port_init();
+ 0054 DDDF              xcall _port_init
+ 0056                   .dbline 117
+ 0056           ;  watchdog_init();
+ 0056 F5DF              xcall _watchdog_init
+ 0058                   .dbline 118
+ 0058           ;  adc_init();
+ 0058 0E940000          xcall _adc_init
+ 005C                   .dbline 120
+ 005C           ; 
+ 005C           ;  MCUCR = 0x00;
+ 005C 2224              clr R2
+ 005E 25BE              out 0x35,R2
+ 0060                   .dbline 121
+ 0060           ;  EICRA = 0x00; //extended ext ints
+ 0060 20926900          sts 105,R2
+ 0064                   .dbline 122
+ 0064           ;  EICRB = 0x00; //extended ext ints
+ 0064 20926A00          sts 106,R2
+ 0068                   .dbline 123
+ 0068           ;  EIMSK = 0x00;
+ 0068 2DBA              out 0x1d,R2
+ 006A                   .dbline 127
+ 006A           ; 
+ 006A           ; // TIMSK = 0x00; //timer interrupt sources
+ 006A           ; // ETIMSK = 0x00; //extended timer interrupt sources
+ 006A           ;  TIMSK0 = 0x00;  //the TIMSK and ETIMSK in M128 equivalents
+ 006A 20926E00          sts 110,R2
+ 006E                   .dbline 128
+ 006E           ;  TIMSK1 = 0x00;
+ 006E 20926F00          sts 111,R2
+ 0072                   .dbline 129
+ 0072           ;  TIMSK2 = 0x00;
+ 0072 20927000          sts 112,R2
+ 0076                   .dbline 130
+ 0076           ;  TIMSK3 = 0x00;
+ 0076 20927100          sts 113,R2
+ 007A                   .dbline 132
+ 007A           ;   
+ 007A           ;  SEI(); //re-enable interrupts
+ 007A 7894              sei
+ 007C                   .dbline 135
+ 007C           ;  //all peripherals are now initialized
+ 007C           ;  
+ 007C           ;  EEPROM_initialization();
+ 007C 0E940000          xcall _EEPROM_initialization
+ 0080                   .dbline -2
+ 0080           L9:
+ 0080                   .dbline 0 ; func end
+ 0080 0895              ret
+ 0082                   .dbend
+ 0082                   .dbfunc e DATA_INITIALIZATION _DATA_INITIALIZATION fV
+                        .even
+ 0082           _DATA_INITIALIZATION::
+ 0082                   .dbline -1
+ 0082                   .dbline 140
+ 0082           ; 
+ 0082           ; }
+ 0082           ; /******************************************************/
+ 0082           ; void DATA_INITIALIZATION(void)
+ 0082           ; {
+ 0082                   .dbline 144
+ 0082           ; // CS8416_RS1_LOW;              // take CS8416-1 into of reset
+ 0082           ; // CS8416_RS2_LOW;              // take CS8416-2 into of reset
+ 0082           ; 
+ 0082           ;  LOCK_LED_ON;
+ 0082 709A              sbi 0xe,0
+ 0084                   .dbline 145
+ 0084           ;  NO_LOCK_LED_OFF;
+ 0084 7198              cbi 0xe,1
+ 0086                   .dbline 146
+ 0086           ;  EQ_LED_OFF;
+ 0086 7398              cbi 0xe,3
+ 0088                   .dbline 147
+ 0088           ;  COM_ACTIVITY_LED_OFF;
+ 0088 7498              cbi 0xe,4
+ 008A                   .dbline 148
+ 008A           ;  COM_ERROR_LED_OFF;
+ 008A 7598              cbi 0xe,5
+ 008C                   .dbline -2
+ 008C           L10:
+ 008C                   .dbline 0 ; func end
+ 008C 0895              ret
+ 008E                   .dbend
+ 008E                   .dbfunc e READ_DIP_SWITCHES _READ_DIP_SWITCHES fV
+                        .even
+ 008E           _READ_DIP_SWITCHES::
+ 008E                   .dbline -1
+ 008E                   .dbline 154
+ 008E           ; }
+ 008E           ; /********************************************************/
+ 008E           ; void READ_DIP_SWITCHES(void)
+ 008E           ; //Because Dashboard can override these settings only acknowledge
+ 008E           ; //a state change in jumpers.
+ 008E           ; {
+ 008E                   .dbline 155
+ 008E           ;  dip_switches = MIRROR(DIP_SWITCHES_PIN);
+ 008E 00B1              in R16,0x0
+ 0090 32D0              xcall _MIRROR
+ 0092 00930700          sts _dip_switches,R16
+ 0096                   .dbline -2
+ 0096           L11:
+ 0096                   .dbline 0 ; func end
+ 0096 0895              ret
+ 0098                   .dbend
+ 0098                   .dbfunc e REFRESH_LEDS _REFRESH_LEDS fV
+                        .even
+ 0098           _REFRESH_LEDS::
+ 0098                   .dbline -1
+ 0098                   .dbline 159
+ 0098           ; }
+ 0098           ; /********************************************************/
+ 0098           ; void REFRESH_LEDS(void)
+ 0098           ; {
+ 0098                   .dbline 160
+ 0098           ;  if ((Astatus & BIT0) != 0){
+ 0098 20900000          lds R2,_Astatus
+ 009C 20FE              sbrs R2,0
+ 009E 10C0              rjmp L13
+ 00A0           X1:
+ 00A0                   .dbline 160
+ 00A0                   .dbline 161
+ 00A0           ;       LOCK_LED_ON;
+ 00A0 709A              sbi 0xe,0
+ 00A2                   .dbline 162
+ 00A2           ;       NO_LOCK_LED_OFF;
+ 00A2 7198              cbi 0xe,1
+ 00A4                   .dbline 163
+ 00A4           ;       if (aes1_lock == NO){
+ 00A4 20900000          lds R2,_aes1_lock
+ 00A8 2220              tst R2
+ 00AA 31F4              brne L15
+ 00AC           X2:
+ 00AC                   .dbline 163
+ 00AC                   .dbline 164
+ 00AC           ;          AK4396_RESET(1000);
+ 00AC 08EE              ldi R16,1000
+ 00AE 13E0              ldi R17,3
+ 00B0 0E940000          xcall _AK4396_RESET
+ 00B4                   .dbline 165
+ 00B4           ;          REFRESH_AK4396();
+ 00B4 0E940000          xcall _REFRESH_AK4396
+ 00B8                   .dbline 166
+ 00B8           ;          }
+ 00B8           L15:
+ 00B8                   .dbline 167
+ 00B8           ;       aes1_lock = YES;
+ 00B8 81E0              ldi R24,1
+ 00BA 80930000          sts _aes1_lock,R24
+ 00BE                   .dbline 168
+ 00BE           ;       }
+ 00BE 07C0              xjmp L14
+ 00C0           L13:
+ 00C0                   .dbline 169
+ 00C0           ;  else{
+ 00C0                   .dbline 170
+ 00C0           ;         LOCK_LED_OFF;
+ 00C0 7098              cbi 0xe,0
+ 00C2                   .dbline 171
+ 00C2           ;         NO_LOCK_LED_ON;
+ 00C2 719A              sbi 0xe,1
+ 00C4                   .dbline 172
+ 00C4           ;         aes1_lock = NO;
+ 00C4 2224              clr R2
+ 00C6 20920000          sts _aes1_lock,R2
+ 00CA                   .dbline 173
+ 00CA           ;         AK4396_POWER_DOWN();                    // reset the AK4396
+ 00CA 0E940000          xcall _AK4396_POWER_DOWN
+ 00CE                   .dbline 174
+ 00CE           ;         }
+ 00CE           L14:
+ 00CE                   .dbline 176
+ 00CE           ;    
+ 00CE           ;  if (eq1_active == YES)
+ 00CE 80910000          lds R24,_eq1_active
+ 00D2 8130              cpi R24,1
+ 00D4 11F4              brne L17
+ 00D6           X3:
+ 00D6                   .dbline 177
+ 00D6           ;       EQ_LED_ON;
+ 00D6 739A              sbi 0xe,3
+ 00D8 01C0              xjmp L18
+ 00DA           L17:
+ 00DA                   .dbline 179
+ 00DA           ;  else
+ 00DA           ;        EQ_LED_OFF;
+ 00DA 7398              cbi 0xe,3
+ 00DC           L18:
+ 00DC                   .dbline -2
+ 00DC           L12:
+ 00DC                   .dbline 0 ; func end
+ 00DC 0895              ret
+ 00DE                   .dbend
+ 00DE                   .dbfunc e INVERT_DATA _INVERT_DATA fc
+ 00DE           ;              i -> R10
+ 00DE           ;           data -> R16
+                        .even
+ 00DE           _INVERT_DATA::
+ 00DE AA92              st -y,R10
+ 00E0 BA92              st -y,R11
+ 00E2                   .dbline -1
+ 00E2                   .dbline 195
+ 00E2           ;       
+ 00E2           ; }
+ 00E2           ; /*************************************************************************
+ 00E2           ; void PROCESS_AUDIO_INFORMATION(void)
+ 00E2           ; {
+ 00E2           ;  if ((Astatus & BIT0) != 0)  //AES 1 LOCKED
+ 00E2           ;       aes1_lock = YES;
+ 00E2           ;  else
+ 00E2           ;     aes1_lock = NO;
+ 00E2           ;  
+ 00E2           ;  }
+ 00E2           ; /*****************************************************/
+ 00E2           ; // USEFUL SUBROUTINES
+ 00E2           ; /*****************************************************/
+ 00E2           ; unsigned char INVERT_DATA(unsigned char data)
+ 00E2           ; {
+ 00E2                   .dbline 198
+ 00E2           ;  unsigned char i;
+ 00E2           ;  
+ 00E2           ;  i = data ^ 0xFF;                                //invert data
+ 00E2 8FEF              ldi R24,255
+ 00E4 90E0              ldi R25,0
+ 00E6 A02E              mov R10,R16
+ 00E8 BB24              clr R11
+ 00EA A826              eor R10,R24
+ 00EC B926              eor R11,R25
+ 00EE                   .dbline 200
+ 00EE           ; 
+ 00EE           ;  return i;
+ 00EE 0A2D              mov R16,R10
+ 00F0                   .dbline -2
+ 00F0           L19:
+ 00F0                   .dbline 0 ; func end
+ 00F0 B990              ld R11,y+
+ 00F2 A990              ld R10,y+
+ 00F4 0895              ret
+ 00F6                   .dbsym r i 10 c
+ 00F6                   .dbsym r data 16 c
+ 00F6                   .dbend
+ 00F6                   .dbfunc e MIRROR _MIRROR fc
+ 00F6           ;          data1 -> R20
+ 00F6           ;           data -> R16
+                        .even
+ 00F6           _MIRROR::
+ 00F6 4A93              st -y,R20
+ 00F8                   .dbline -1
+ 00F8                   .dbline 204
+ 00F8           ; }  
+ 00F8           ; /*****************************************************************/
+ 00F8           ; unsigned char MIRROR(unsigned char data)
+ 00F8           ; {
+ 00F8                   .dbline 207
+ 00F8           ;  unsigned char data1;
+ 00F8           ;  
+ 00F8           ;  if ((data & BIT0) == 0)        // moving bit 0
+ 00F8 00FD              sbrc R16,0
+ 00FA 02C0              rjmp L21
+ 00FC           X4:
+ 00FC                   .dbline 208
+ 00FC           ;       data1 &= ~BIT7;
+ 00FC 4F77              andi R20,127
+ 00FE 01C0              xjmp L22
+ 0100           L21:
+ 0100                   .dbline 210
+ 0100           ;  else
+ 0100           ;       data1 |= BIT7;
+ 0100 4068              ori R20,128
+ 0102           L22:
+ 0102                   .dbline 212
+ 0102           ; 
+ 0102           ;  if ((data & BIT1) == 0)        // moving bit 1
+ 0102 01FD              sbrc R16,1
+ 0104 02C0              rjmp L23
+ 0106           X5:
+ 0106                   .dbline 213
+ 0106           ;       data1 &= ~BIT6;
+ 0106 4F7B              andi R20,191
+ 0108 01C0              xjmp L24
+ 010A           L23:
+ 010A                   .dbline 215
+ 010A           ;  else
+ 010A           ;       data1 |= BIT6;
+ 010A 4064              ori R20,64
+ 010C           L24:
+ 010C                   .dbline 217
+ 010C           ;       
+ 010C           ;  if ((data & BIT2) == 0)        // moving bit 2
+ 010C 02FD              sbrc R16,2
+ 010E 02C0              rjmp L25
+ 0110           X6:
+ 0110                   .dbline 218
+ 0110           ;       data1 &= ~BIT5;
+ 0110 4F7D              andi R20,223
+ 0112 01C0              xjmp L26
+ 0114           L25:
+ 0114                   .dbline 220
+ 0114           ;  else
+ 0114           ;       data1 |= BIT5;
+ 0114 4062              ori R20,32
+ 0116           L26:
+ 0116                   .dbline 222
+ 0116           ;       
+ 0116           ;  if ((data & BIT3) == 0)        // moving bit 3
+ 0116 03FD              sbrc R16,3
+ 0118 02C0              rjmp L27
+ 011A           X7:
+ 011A                   .dbline 223
+ 011A           ;       data1 &= ~BIT4;
+ 011A 4F7E              andi R20,239
+ 011C 01C0              xjmp L28
+ 011E           L27:
+ 011E                   .dbline 225
+ 011E           ;  else
+ 011E           ;       data1 |= BIT4;
+ 011E 4061              ori R20,16
+ 0120           L28:
+ 0120                   .dbline 227
+ 0120           ; 
+ 0120           ;  if ((data & BIT4) == 0)        // moving bit 4
+ 0120 04FD              sbrc R16,4
+ 0122 02C0              rjmp L29
+ 0124           X8:
+ 0124                   .dbline 228
+ 0124           ;       data1 &= ~BIT3;
+ 0124 477F              andi R20,247
+ 0126 01C0              xjmp L30
+ 0128           L29:
+ 0128                   .dbline 230
+ 0128           ;  else
+ 0128           ;       data1 |= BIT3;
+ 0128 4860              ori R20,8
+ 012A           L30:
+ 012A                   .dbline 232
+ 012A           ;       
+ 012A           ;  if ((data & BIT5) == 0)        // moving bit 5
+ 012A 05FD              sbrc R16,5
+ 012C 02C0              rjmp L31
+ 012E           X9:
+ 012E                   .dbline 233
+ 012E           ;       data1 &= ~BIT2;
+ 012E 4B7F              andi R20,251
+ 0130 01C0              xjmp L32
+ 0132           L31:
+ 0132                   .dbline 235
+ 0132           ;  else
+ 0132           ;       data1 |= BIT2;
+ 0132 4460              ori R20,4
+ 0134           L32:
+ 0134                   .dbline 237
+ 0134           ; 
+ 0134           ; if ((data & BIT6) == 0)                 // moving bit 6
+ 0134 06FD              sbrc R16,6
+ 0136 02C0              rjmp L33
+ 0138           X10:
+ 0138                   .dbline 238
+ 0138           ;       data1 &= ~BIT1;
+ 0138 4D7F              andi R20,253
+ 013A 01C0              xjmp L34
+ 013C           L33:
+ 013C                   .dbline 240
+ 013C           ;  else
+ 013C           ;       data1 |= BIT1;
+ 013C 4260              ori R20,2
+ 013E           L34:
+ 013E                   .dbline 242
+ 013E           ; 
+ 013E           ;  if ((data & BIT7) == 0)        // moving bit 7
+ 013E 07FD              sbrc R16,7
+ 0140 02C0              rjmp L35
+ 0142           X11:
+ 0142                   .dbline 243
+ 0142           ;       data1 &= ~BIT0;
+ 0142 4E7F              andi R20,254
+ 0144 01C0              xjmp L36
+ 0146           L35:
+ 0146                   .dbline 245
+ 0146           ;  else
+ 0146           ;       data1 |= BIT0;
+ 0146 4160              ori R20,1
+ 0148           L36:
+ 0148                   .dbline 247
+ 0148           ;       
+ 0148           ;  return data1;
+ 0148 042F              mov R16,R20
+ 014A                   .dbline -2
+ 014A           L20:
+ 014A                   .dbline 0 ; func end
+ 014A 4991              ld R20,y+
+ 014C 0895              ret
+ 014E                   .dbsym r data1 20 c
+ 014E                   .dbsym r data 16 c
+ 014E                   .dbend
+ 014E                   .dbfunc e DEBOUNCE_fs _DEBOUNCE_fs fV
+                        .even
+ 014E           _DEBOUNCE_fs::
+ 014E                   .dbline -1
+ 014E                   .dbline 251
+ 014E           ; }
+ 014E           ; /**************************************************************/
+ 014E           ; void DEBOUNCE_fs(void)
+ 014E           ; {
+ 014E                   .dbline 252
+ 014E           ;  if (fs_flag != pfs_flag){
+ 014E 20900300          lds R2,_pfs_flag
+ 0152 30900600          lds R3,_fs_flag
+ 0156 3214              cp R3,R2
+ 0158 09F4              brne X20
+ 015A 48C0              xjmp L38
+ 015C           X20:
+ 015C           X12:
+ 015C                   .dbline 252
+ 015C                   .dbline 253
+ 015C           ;       if (fs_counter < EQ_PUSHBUTTON_DEBOUNCE)
+ 015C 80910700          lds R24,_fs_counter
+ 0160 90910800          lds R25,_fs_counter+1
+ 0164 8F3F              cpi R24,255
+ 0166 E0E0              ldi R30,0
+ 0168 9E07              cpc R25,R30
+ 016A 30F4              brsh L40
+ 016C           X13:
+ 016C                   .dbline 254
+ 016C           ;          fs_counter++;
+ 016C 0196              adiw R24,1
+ 016E 90930800          sts _fs_counter+1,R25
+ 0172 80930700          sts _fs_counter,R24
+ 0176 40C0              xjmp L39
+ 0178           L40:
+ 0178                   .dbline 255
+ 0178           ;       else{
+ 0178                   .dbline 256
+ 0178           ;               fs_counter = 0;
+ 0178 2224              clr R2
+ 017A 3324              clr R3
+ 017C 30920800          sts _fs_counter+1,R3
+ 0180 20920700          sts _fs_counter,R2
+ 0184                   .dbline 257
+ 0184           ;               pfs_flag = fs_flag;
+ 0184 20900600          lds R2,_fs_flag
+ 0188 20920300          sts _pfs_flag,R2
+ 018C                   .dbline 260
+ 018C           ;               
+ 018C           ;               //if (CS8416_READ_SAMPLE_RATE() == 0)
+ 018C           ;               if (fs_flag & BIT2)
+ 018C 22FE              sbrs R2,2
+ 018E 04C0              rjmp L42
+ 0190           X14:
+ 0190                   .dbline 261
+ 0190           ;                  fs = NORMAL_SPEED;
+ 0190 2224              clr R2
+ 0192 20920000          sts _fs,R2
+ 0196 19C0              xjmp L43
+ 0198           L42:
+ 0198                   .dbline 262
+ 0198           ;               else if (((fs_flag & BIT0) != 0) && ((fs_flag & BIT1) == 0)){
+ 0198 20900600          lds R2,_fs_flag
+ 019C 20FE              sbrs R2,0
+ 019E 07C0              rjmp L44
+ 01A0           X15:
+ 01A0 21FC              sbrc R2,1
+ 01A2 05C0              rjmp L44
+ 01A4           X16:
+ 01A4                   .dbline 262
+ 01A4                   .dbline 263
+ 01A4           ;                  fs = DOUBLE_SPEED;
+ 01A4 81E0              ldi R24,1
+ 01A6 80930000          sts _fs,R24
+ 01AA                   .dbline 264
+ 01AA           ;                  PORTG &= ~BIT4;
+ 01AA A498              cbi 0x14,4
+ 01AC                   .dbline 265
+ 01AC           ;                  }
+ 01AC 0EC0              xjmp L45
+ 01AE           L44:
+ 01AE                   .dbline 266
+ 01AE           ;               else if (((fs_flag & BIT0) != 0) && ((fs_flag & BIT1) != 0)){
+ 01AE 20900600          lds R2,_fs_flag
+ 01B2 20FE              sbrs R2,0
+ 01B4 07C0              rjmp L46
+ 01B6           X17:
+ 01B6 21FE              sbrs R2,1
+ 01B8 05C0              rjmp L46
+ 01BA           X18:
+ 01BA                   .dbline 266
+ 01BA                   .dbline 267
+ 01BA           ;                  fs = QUAD_SPEED;
+ 01BA 82E0              ldi R24,2
+ 01BC 80930000          sts _fs,R24
+ 01C0                   .dbline 268
+ 01C0           ;                  PORTG |= BIT4;
+ 01C0 A49A              sbi 0x14,4
+ 01C2                   .dbline 269
+ 01C2           ;                  }
+ 01C2 03C0              xjmp L47
+ 01C4           L46:
+ 01C4                   .dbline 271
+ 01C4           ;               else
+ 01C4           ;                  fs = NORMAL_SPEED;
+ 01C4 2224              clr R2
+ 01C6 20920000          sts _fs,R2
+ 01CA           L47:
+ 01CA           L45:
+ 01CA           L43:
+ 01CA                   .dbline 273
+ 01CA           ;               
+ 01CA           ;               if (fs != pfs){
+ 01CA 20900000          lds R2,_pfs
+ 01CE 30900000          lds R3,_fs
+ 01D2 3214              cp R3,R2
+ 01D4 31F0              breq L48
+ 01D6           X19:
+ 01D6                   .dbline 273
+ 01D6                   .dbline 274
+ 01D6           ;                  AK4396_RESET(1000);
+ 01D6 08EE              ldi R16,1000
+ 01D8 13E0              ldi R17,3
+ 01DA 0E940000          xcall _AK4396_RESET
+ 01DE                   .dbline 275
+ 01DE           ;                  REFRESH_AK4396();
+ 01DE 0E940000          xcall _REFRESH_AK4396
+ 01E2                   .dbline 276
+ 01E2           ;                  }
+ 01E2           L48:
+ 01E2                   .dbline 277
+ 01E2           ;               pfs = fs;
+ 01E2 20900000          lds R2,_fs
+ 01E6 20920000          sts _pfs,R2
+ 01EA                   .dbline 279
+ 01EA           ;               
+ 01EA           ;               }
+ 01EA                   .dbline 280
+ 01EA           ;       }
+ 01EA 06C0              xjmp L39
+ 01EC           L38:
+ 01EC                   .dbline 281
+ 01EC           ;  else{
+ 01EC                   .dbline 282
+ 01EC           ;       fs_counter = 0;
+ 01EC 2224              clr R2
+ 01EE 3324              clr R3
+ 01F0 30920800          sts _fs_counter+1,R3
+ 01F4 20920700          sts _fs_counter,R2
+ 01F8                   .dbline 283
+ 01F8           ;       }
+ 01F8           L39:
+ 01F8                   .dbline -2
+ 01F8           L37:
+ 01F8                   .dbline 0 ; func end
+ 01F8 0895              ret
+ 01FA                   .dbend
+ 01FA                   .dbfunc e main _main fV
+                        .even
+ 01FA           _main::
+ 01FA                   .dbline -1
+ 01FA                   .dbline 289
+ 01FA           ; }
+ 01FA           ; /****************************************************/
+ 01FA           ; // MAIN
+ 01FA           ; /****************************************************/
+ 01FA           ; void main()
+ 01FA           ; {
+ 01FA                   .dbline 290
+ 01FA           ;  initialization();
+ 01FA 28DF              xcall _initialization
+ 01FC                   .dbline 291
+ 01FC           ;  DATA_INITIALIZATION();
+ 01FC 42DF              xcall _DATA_INITIALIZATION
+ 01FE                   .dbline 293
+ 01FE           ;  
+ 01FE           ;  wait(3000);
+ 01FE 08EB              ldi R16,3000
+ 0200 1BE0              ldi R17,11
+ 0202 FEDE              xcall _wait
+ 0204                   .dbline 294
+ 0204           ;  wait(3000);
+ 0204 08EB              ldi R16,3000
+ 0206 1BE0              ldi R17,11
+ 0208 FBDE              xcall _wait
+ 020A                   .dbline 295
+ 020A           ;  wait(3000);
+ 020A 08EB              ldi R16,3000
+ 020C 1BE0              ldi R17,11
+ 020E F8DE              xcall _wait
+ 0210                   .dbline 296
+ 0210           ;  wait(3000);
+ 0210 08EB              ldi R16,3000
+ 0212 1BE0              ldi R17,11
+ 0214 F5DE              xcall _wait
+ 0216                   .dbline 297
+ 0216           ;  wait(3000);
+ 0216 08EB              ldi R16,3000
+ 0218 1BE0              ldi R17,11
+ 021A F2DE              xcall _wait
+ 021C                   .dbline 299
+ 021C           ;  
+ 021C           ;  ALTERA_RESET(1000);
+ 021C 08EE              ldi R16,1000
+ 021E 13E0              ldi R17,3
+ 0220 0E940000          xcall _ALTERA_RESET
+ 0224                   .dbline 301
+ 0224           ;  
+ 0224           ;  wait(3000);
+ 0224 08EB              ldi R16,3000
+ 0226 1BE0              ldi R17,11
+ 0228 EBDE              xcall _wait
+ 022A                   .dbline 302
+ 022A           ;  wait(3000);
+ 022A 08EB              ldi R16,3000
+ 022C 1BE0              ldi R17,11
+ 022E E8DE              xcall _wait
+ 0230                   .dbline 303
+ 0230           ;  wait(3000);
+ 0230 08EB              ldi R16,3000
+ 0232 1BE0              ldi R17,11
+ 0234 E5DE              xcall _wait
+ 0236                   .dbline 304
+ 0236           ;  wait(3000);
+ 0236 08EB              ldi R16,3000
+ 0238 1BE0              ldi R17,11
+ 023A E2DE              xcall _wait
+ 023C                   .dbline 305
+ 023C           ;  wait(3000);
+ 023C 08EB              ldi R16,3000
+ 023E 1BE0              ldi R17,11
+ 0240 DFDE              xcall _wait
+ 0242                   .dbline 307
+ 0242           ;  
+ 0242           ;  init_CS8416();
+ 0242 0E940000          xcall _init_CS8416
+ 0246                   .dbline 308
+ 0246           ;  AK4396_RESET(1000);
+ 0246 08EE              ldi R16,1000
+ 0248 13E0              ldi R17,3
+ 024A 0E940000          xcall _AK4396_RESET
+ 024E                   .dbline 310
+ 024E           ;  
+ 024E           ;  READ_DIP_SWITCHES();
+ 024E 1FDF              xcall _READ_DIP_SWITCHES
+ 0250                   .dbline 312
+ 0250           ;  
+ 0250           ;  if ((dip_switches & BIT6) != 0){ // OFF =1 
+ 0250 20900700          lds R2,_dip_switches
+ 0254 26FE              sbrs R2,6
+ 0256 04C0              rjmp L51
+ 0258           X21:
+ 0258                   .dbline 312
+ 0258                   .dbline 313
+ 0258           ;       dip_switch_enabled = YES;
+ 0258 81E0              ldi R24,1
+ 025A 80930000          sts _dip_switch_enabled,R24
+ 025E                   .dbline 314
+ 025E           ;       }
+ 025E 03C0              xjmp L52
+ 0260           L51:
+ 0260                   .dbline 316
+ 0260           ;  else
+ 0260           ;        dip_switch_enabled = NO;
+ 0260 2224              clr R2
+ 0262 20920000          sts _dip_switch_enabled,R2
+ 0266           L52:
+ 0266                   .dbline 318
+ 0266           ;        
+ 0266           ;  if ((dip_switches & BIT7) != 0){
+ 0266 20900700          lds R2,_dip_switches
+ 026A 27FE              sbrs R2,7
+ 026C 04C0              rjmp L53
+ 026E           X22:
+ 026E                   .dbline 318
+ 026E                   .dbline 319
+ 026E           ;       dashboard_enabled = YES;
+ 026E 81E0              ldi R24,1
+ 0270 80930000          sts _dashboard_enabled,R24
+ 0274                   .dbline 321
+ 0274           ;       //dip_switch_enabled = NO;
+ 0274           ;       }
+ 0274 03C0              xjmp L54
+ 0276           L53:
+ 0276                   .dbline 323
+ 0276           ;  else
+ 0276           ;        dashboard_enabled = NO;
+ 0276 2224              clr R2
+ 0278 20920000          sts _dashboard_enabled,R2
+ 027C           L54:
+ 027C                   .dbline 325
+ 027C           ;        
+ 027C           ;  WDR();
+ 027C A895              wdr
+ 027E                   .dbline 327
+ 027E           ;  
+ 027E           ;  wait(3000);
+ 027E 08EB              ldi R16,3000
+ 0280 1BE0              ldi R17,11
+ 0282 BEDE              xcall _wait
+ 0284                   .dbline 328
+ 0284           ;  wait(3000);
+ 0284 08EB              ldi R16,3000
+ 0286 1BE0              ldi R17,11
+ 0288 BBDE              xcall _wait
+ 028A                   .dbline 329
+ 028A           ;  wait(3000);
+ 028A 08EB              ldi R16,3000
+ 028C 1BE0              ldi R17,11
+ 028E B8DE              xcall _wait
+ 0290                   .dbline 330
+ 0290           ;  wait(3000);
+ 0290 08EB              ldi R16,3000
+ 0292 1BE0              ldi R17,11
+ 0294 B5DE              xcall _wait
+ 0296                   .dbline 331
+ 0296           ;  wait(3000);
+ 0296 08EB              ldi R16,3000
+ 0298 1BE0              ldi R17,11
+ 029A B2DE              xcall _wait
+ 029C                   .dbline 333
+ 029C           ;  
+ 029C           ;  wait(3000);
+ 029C 08EB              ldi R16,3000
+ 029E 1BE0              ldi R17,11
+ 02A0 AFDE              xcall _wait
+ 02A2                   .dbline 334
+ 02A2           ;  wait(3000);
+ 02A2 08EB              ldi R16,3000
+ 02A4 1BE0              ldi R17,11
+ 02A6 ACDE              xcall _wait
+ 02A8                   .dbline 335
+ 02A8           ;  wait(3000);
+ 02A8 08EB              ldi R16,3000
+ 02AA 1BE0              ldi R17,11
+ 02AC A9DE              xcall _wait
+ 02AE                   .dbline 336
+ 02AE           ;  wait(3000);
+ 02AE 08EB              ldi R16,3000
+ 02B0 1BE0              ldi R17,11
+ 02B2 A6DE              xcall _wait
+ 02B4                   .dbline 337
+ 02B4           ;  wait(3000);
+ 02B4 08EB              ldi R16,3000
+ 02B6 1BE0              ldi R17,11
+ 02B8 A3DE              xcall _wait
+ 02BA                   .dbline 339
+ 02BA           ;  
+ 02BA           ;  wait(3000);
+ 02BA 08EB              ldi R16,3000
+ 02BC 1BE0              ldi R17,11
+ 02BE A0DE              xcall _wait
+ 02C0                   .dbline 340
+ 02C0           ;  wait(3000);
+ 02C0 08EB              ldi R16,3000
+ 02C2 1BE0              ldi R17,11
+ 02C4 9DDE              xcall _wait
+ 02C6                   .dbline 341
+ 02C6           ;  wait(3000);
+ 02C6 08EB              ldi R16,3000
+ 02C8 1BE0              ldi R17,11
+ 02CA 9ADE              xcall _wait
+ 02CC                   .dbline 342
+ 02CC           ;  wait(3000);
+ 02CC 08EB              ldi R16,3000
+ 02CE 1BE0              ldi R17,11
+ 02D0 97DE              xcall _wait
+ 02D2                   .dbline 343
+ 02D2           ;  wait(3000);
+ 02D2 08EB              ldi R16,3000
+ 02D4 1BE0              ldi R17,11
+ 02D6 94DE              xcall _wait
+ 02D8                   .dbline 345
+ 02D8           ;  
+ 02D8           ;  wait(3000);
+ 02D8 08EB              ldi R16,3000
+ 02DA 1BE0              ldi R17,11
+ 02DC 91DE              xcall _wait
+ 02DE                   .dbline 346
+ 02DE           ;  wait(3000);
+ 02DE 08EB              ldi R16,3000
+ 02E0 1BE0              ldi R17,11
+ 02E2 8EDE              xcall _wait
+ 02E4                   .dbline 347
+ 02E4           ;  wait(3000);
+ 02E4 08EB              ldi R16,3000
+ 02E6 1BE0              ldi R17,11
+ 02E8 8BDE              xcall _wait
+ 02EA                   .dbline 348
+ 02EA           ;  wait(3000);
+ 02EA 08EB              ldi R16,3000
+ 02EC 1BE0              ldi R17,11
+ 02EE 88DE              xcall _wait
+ 02F0                   .dbline 349
+ 02F0           ;  wait(3000);
+ 02F0 08EB              ldi R16,3000
+ 02F2 1BE0              ldi R17,11
+ 02F4 85DE              xcall _wait
+ 02F6                   .dbline 351
+ 02F6           ;  
+ 02F6           ;  wait(3000);
+ 02F6 08EB              ldi R16,3000
+ 02F8 1BE0              ldi R17,11
+ 02FA 82DE              xcall _wait
+ 02FC                   .dbline 352
+ 02FC           ;  wait(3000);
+ 02FC 08EB              ldi R16,3000
+ 02FE 1BE0              ldi R17,11
+ 0300 7FDE              xcall _wait
+ 0302                   .dbline 353
+ 0302           ;  wait(3000);
+ 0302 08EB              ldi R16,3000
+ 0304 1BE0              ldi R17,11
+ 0306 7CDE              xcall _wait
+ 0308                   .dbline 354
+ 0308           ;  wait(3000);
+ 0308 08EB              ldi R16,3000
+ 030A 1BE0              ldi R17,11
+ 030C 79DE              xcall _wait
+ 030E                   .dbline 355
+ 030E           ;  wait(3000);
+ 030E 08EB              ldi R16,3000
+ 0310 1BE0              ldi R17,11
+ 0312 76DE              xcall _wait
+ 0314 16C0              xjmp L56
+ 0316           L55:
+ 0316                   .dbline 357
+ 0316           ;  
+ 0316           ;  while (counter != 0){
+ 0316                   .dbline 358
+ 0316           ;       WDR();
+ 0316 A895              wdr
+ 0318                   .dbline 359
+ 0318           ;       AD_CONVERTER_SETUP();
+ 0318 0E940000          xcall _AD_CONVERTER_SETUP
+ 031C                   .dbline 360
+ 031C           ;       slot_address = ADDRESS_TABLE(ad_result);
+ 031C 00910000          lds R16,_ad_result
+ 0320 10910100          lds R17,_ad_result+1
+ 0324 0E940000          xcall _ADDRESS_TABLE
+ 0328 00930300          sts _slot_address,R16
+ 032C                   .dbline 362
+ 032C           ;               
+ 032C           ;       if (slot_address != pslot_address)
+ 032C 20900400          lds R2,_pslot_address
+ 0330 0215              cp R16,R2
+ 0332 19F0              breq L58
+ 0334           X23:
+ 0334                   .dbline 363
+ 0334           ;          counter = COUNTER_CONSTANT;
+ 0334 84E6              ldi R24,100
+ 0336 80930000          sts _counter,R24
+ 033A           L58:
+ 033A                   .dbline 364
+ 033A           ;       pslot_address = slot_address;
+ 033A 20900300          lds R2,_slot_address
+ 033E 20920400          sts _pslot_address,R2
+ 0342                   .dbline 365
+ 0342           ;       }
+ 0342           L56:
+ 0342                   .dbline 357
+ 0342 20900000          lds R2,_counter
+ 0346 2220              tst R2
+ 0348 31F7              brne L55
+ 034A           X24:
+ 034A                   .dbline 367
+ 034A           ; 
+ 034A           ;  mod_address = moduleAddress(slot_address);
+ 034A 80910300          lds R24,_slot_address
+ 034E 805F              subi R24,240    ; addi 16
+ 0350 80930500          sts _mod_address,R24
+ 0354                   .dbline 368
+ 0354           ;  CANinit();
+ 0354 0E940000          xcall _CANinit
+ 0358                   .dbline 369
+ 0358           ;  DATA_SETUP();
+ 0358 0E940000          xcall _DATA_SETUP
+ 035C                   .dbline 371
+ 035C           ; 
+ 035C           ;  if (dip_switch_enabled == NO)
+ 035C 20900000          lds R2,_dip_switch_enabled
+ 0360 2220              tst R2
+ 0362 19F4              brne L60
+ 0364           X25:
+ 0364                   .dbline 372
+ 0364           ;       RESTORE_INFORMATION_EEPROM();
+ 0364 0E940000          xcall _RESTORE_INFORMATION_EEPROM
+ 0368 2FC0              xjmp L61
+ 036A           L60:
+ 036A                   .dbline 373
+ 036A           ;  else{
+ 036A                   .dbline 374
+ 036A           ;     dip_switches = INVERT_DATA(dip_switches);
+ 036A 00910700          lds R16,_dip_switches
+ 036E B7DE              xcall _INVERT_DATA
+ 0370 00930700          sts _dip_switches,R16
+ 0374                   .dbline 375
+ 0374           ;     if ((dip_switches & BIT2) != 0)
+ 0374 02FF              sbrs R16,2
+ 0376 04C0              rjmp L62
+ 0378           X26:
+ 0378                   .dbline 376
+ 0378           ;         tone_generation = YES;
+ 0378 81E0              ldi R24,1
+ 037A 80930000          sts _tone_generation,R24
+ 037E 03C0              xjmp L63
+ 0380           L62:
+ 0380                   .dbline 378
+ 0380           ;     else
+ 0380           ;          tone_generation = NO;
+ 0380 2224              clr R2
+ 0382 20920000          sts _tone_generation,R2
+ 0386           L63:
+ 0386                   .dbline 380
+ 0386           ;    
+ 0386           ;     if ((dip_switches & (BIT0|BIT1)) == 0)
+ 0386 80910700          lds R24,_dip_switches
+ 038A 8370              andi R24,3
+ 038C 21F4              brne L64
+ 038E           X27:
+ 038E                   .dbline 381
+ 038E           ;         calibration = CAL_20DBFS;
+ 038E 81E0              ldi R24,1
+ 0390 80930000          sts _calibration,R24
+ 0394 17C0              xjmp L65
+ 0396           L64:
+ 0396                   .dbline 382
+ 0396           ;     else if (((dip_switches & BIT1) == 0) && ((dip_switches & BIT0) != 0))
+ 0396 A0900700          lds R10,_dip_switches
+ 039A A1FC              sbrc R10,1
+ 039C 06C0              rjmp L66
+ 039E           X28:
+ 039E A0FE              sbrs R10,0
+ 03A0 04C0              rjmp L66
+ 03A2           X29:
+ 03A2                   .dbline 383
+ 03A2           ;         calibration = CAL_18DBFS;
+ 03A2 82E0              ldi R24,2
+ 03A4 80930000          sts _calibration,R24
+ 03A8 0DC0              xjmp L67
+ 03AA           L66:
+ 03AA                   .dbline 384
+ 03AA           ;     else if (((dip_switches & BIT0) == 0) && ((dip_switches & BIT1) != 0))
+ 03AA A0900700          lds R10,_dip_switches
+ 03AE A0FC              sbrc R10,0
+ 03B0 06C0              rjmp L68
+ 03B2           X30:
+ 03B2 A1FE              sbrs R10,1
+ 03B4 04C0              rjmp L68
+ 03B6           X31:
+ 03B6                   .dbline 385
+ 03B6           ;         calibration = CAL_12DBFS;
+ 03B6 83E0              ldi R24,3
+ 03B8 80930000          sts _calibration,R24
+ 03BC 03C0              xjmp L69
+ 03BE           L68:
+ 03BE                   .dbline 387
+ 03BE           ;     else
+ 03BE           ;         calibration = DISABLED;
+ 03BE 2224              clr R2
+ 03C0 20920000          sts _calibration,R2
+ 03C4           L69:
+ 03C4           L67:
+ 03C4           L65:
+ 03C4                   .dbline 389
+ 03C4           ;     
+ 03C4           ;       ALTERA_write();
+ 03C4 0E940000          xcall _ALTERA_write
+ 03C8                   .dbline 390
+ 03C8           ;       }
+ 03C8           L61:
+ 03C8                   .dbline 392
+ 03C8           ;       
+ 03C8           ;  wait(1000);
+ 03C8 08EE              ldi R16,1000
+ 03CA 13E0              ldi R17,3
+ 03CC 19DE              xcall _wait
+ 03CE                   .dbline 394
+ 03CE           ;       
+ 03CE           ;  REFRESH_AK4396();
+ 03CE 0E940000          xcall _REFRESH_AK4396
+ 03D2 3AC0              xjmp L71
+ 03D4           L70:
+ 03D4                   .dbline 396
+ 03D4           ;       
+ 03D4           ;  while(1){
+ 03D4                   .dbline 400
+ 03D4           ;               
+ 03D4           ;               // These are routines that deal with the CS8416
+ 03D4           ;               
+ 03D4           ;               WDR();
+ 03D4 A895              wdr
+ 03D6                   .dbline 402
+ 03D6           ;               
+ 03D6           ;               Astatus = CS8416_READ_LOCK_ALL();
+ 03D6 0E940000          xcall _CS8416_READ_LOCK_ALL
+ 03DA A02E              mov R10,R16
+ 03DC A0920000          sts _Astatus,R10
+ 03E0                   .dbline 403
+ 03E0           ;               Astatus = INVERT_DATA(Astatus);
+ 03E0 7EDE              xcall _INVERT_DATA
+ 03E2 A02E              mov R10,R16
+ 03E4 A0920000          sts _Astatus,R10
+ 03E8                   .dbline 406
+ 03E8           ;               
+ 03E8           ;               //fs_flag = (PING & BIT1) >> 1;
+ 03E8           ;               if ((ALTERA2 == 0xAA))
+ 03E8 80910000          lds R24,_ALTERA2
+ 03EC 8A3A              cpi R24,170
+ 03EE 29F4              brne L73
+ 03F0           X32:
+ 03F0                   .dbline 407
+ 03F0           ;                  fs_flag = (ALTERA1 & 0x03);
+ 03F0 80910000          lds R24,_ALTERA1
+ 03F4 8370              andi R24,3
+ 03F6 80930600          sts _fs_flag,R24
+ 03FA           L73:
+ 03FA                   .dbline 408
+ 03FA           ;               if (CS8416_READ_SAMPLE_RATE() == 0)
+ 03FA 0E940000          xcall _CS8416_READ_SAMPLE_RATE
+ 03FE A02E              mov R10,R16
+ 0400 0023              tst R16
+ 0402 31F4              brne L75
+ 0404           X33:
+ 0404                   .dbline 409
+ 0404           ;                  fs_flag &= ~BIT2;
+ 0404 80910600          lds R24,_fs_flag
+ 0408 8B7F              andi R24,251
+ 040A 80930600          sts _fs_flag,R24
+ 040E 05C0              xjmp L76
+ 0410           L75:
+ 0410                   .dbline 411
+ 0410           ;               else
+ 0410           ;                  fs_flag |= BIT2;
+ 0410 80910600          lds R24,_fs_flag
+ 0414 8460              ori R24,4
+ 0416 80930600          sts _fs_flag,R24
+ 041A           L76:
+ 041A                   .dbline 413
+ 041A           ;                  
+ 041A           ;               DEBOUNCE_fs();
+ 041A 99DE              xcall _DEBOUNCE_fs
+ 041C                   .dbline 435
+ 041C           ;                 
+ 041C           ; /*            if (CS8416_READ_SAMPLE_RATE() == 0)
+ 041C           ;                  fs = NORMAL_SPEED;
+ 041C           ;               else if (((fs_flag & BIT0) != 0) && ((fs_flag & BIT1) == 0)){
+ 041C           ;                  fs = DOUBLE_SPEED;
+ 041C           ;                  PORTG &= ~BIT4;
+ 041C           ;                  }
+ 041C           ;               else if (((fs_flag & BIT0) != 0) && ((fs_flag & BIT1) != 0)){
+ 041C           ;                  fs = QUAD_SPEED;
+ 041C           ;                  PORTG |= BIT4;
+ 041C           ;                  }
+ 041C           ;               else
+ 041C           ;                  fs = NORMAL_SPEED;
+ 041C           ;               
+ 041C           ;               if (fs != pfs){
+ 041C           ;                  AK4396_RESET(1000);
+ 041C           ;                  REFRESH_AK4396();
+ 041C           ;                  }
+ 041C           ;               pfs = fs;
+ 041C           ;                       
+ 041C           ;               */
+ 041C           ;               WDR();
+ 041C A895              wdr
+ 041E                   .dbline 437
+ 041E           ;               
+ 041E           ;               PROCESS_EQ_PUSHBUTTONS();
+ 041E 0E940000          xcall _PROCESS_EQ_PUSHBUTTONS
+ 0422                   .dbline 438
+ 0422           ;               PROCESS_MODES();
+ 0422 0E940000          xcall _PROCESS_MODES
+ 0426                   .dbline 439
+ 0426           ;               READ_DIP_SWITCHES();
+ 0426 33DE              xcall _READ_DIP_SWITCHES
+ 0428                   .dbline 440
+ 0428           ;               REFRESH_LEDS();
+ 0428 37DE              xcall _REFRESH_LEDS
+ 042A                   .dbline 442
+ 042A           ;               
+ 042A           ;               WDR();
+ 042A A895              wdr
+ 042C                   .dbline 445
+ 042C           ;               
+ 042C           ;               // Write data to ALTERA
+ 042C           ;               ALTERA_write();          // write data to altera
+ 042C 0E940000          xcall _ALTERA_write
+ 0430                   .dbline 448
+ 0430           ;               //ALTERA_read_write();
+ 0430           ;               
+ 0430           ;               WDR();
+ 0430 A895              wdr
+ 0432                   .dbline 450
+ 0432           ;                               
+ 0432           ;               CAN_FUNCTIONS();
+ 0432 0E940000          xcall _CAN_FUNCTIONS
+ 0436                   .dbline 452
+ 0436           ;               
+ 0436           ;               if (save_settings){
+ 0436 20900000          lds R2,_save_settings
+ 043A 2220              tst R2
+ 043C 29F0              breq L77
+ 043E           X34:
+ 043E                   .dbline 452
+ 043E                   .dbline 453
+ 043E           ;                  save_settings = NO;
+ 043E 2224              clr R2
+ 0440 20920000          sts _save_settings,R2
+ 0444                   .dbline 454
+ 0444           ;                  SAVE_INFORMATION_EEPROM();
+ 0444 0E940000          xcall _SAVE_INFORMATION_EEPROM
+ 0448                   .dbline 455
+ 0448           ;                  }
+ 0448           L77:
+ 0448                   .dbline 456
+ 0448           ;               }
+ 0448           L71:
+ 0448                   .dbline 396
+ 0448 C5CF              xjmp L70
+ 044A           X35:
+ 044A                   .dbline -2
+ 044A           L50:
+ 044A                   .dbline 0 ; func end
+ 044A 0895              ret
+ 044C                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6204A\Software\atmel\v104\v100w.c
+ 0000           _cal_switch3::
+ 0000                   .blkb 1
+ 0001                   .dbsym e cal_switch3 _cal_switch3 c
+ 0001           _cal_switch2::
+ 0001                   .blkb 1
+ 0002                   .dbsym e cal_switch2 _cal_switch2 c
+ 0002           _cal_switch1::
+ 0002                   .blkb 1
+ 0003                   .dbsym e cal_switch1 _cal_switch1 c
+ 0003           _pfs_flag::
+ 0003                   .blkb 1
+ 0004                   .dbsym e pfs_flag _pfs_flag c
+ 0004           _pushbuttons::
+ 0004                   .blkb 1
+ 0005                   .dbsym e pushbuttons _pushbuttons c
+ 0005           _pb_counter::
+ 0005                   .blkb 1
+ 0006                   .dbsym e pb_counter _pb_counter c
+ 0006           _pb_release::
+ 0006                   .blkb 1
+ 0007                   .dbsym e pb_release _pb_release c
+ 0007           _dip_switches::
+ 0007                   .blkb 1
+ 0008                   .dbsym e dip_switches _dip_switches c
+ 0008           ; }
+ 0008           ; 

@@ -1,0 +1,411 @@
+AA6201-CARD-MIB DEFINITIONS ::= BEGIN
+
+--
+-- Defines control and monitoring structures for a generic Open Gear Card.
+--
+
+IMPORTS
+  openGearFrameIndex
+     FROM WARD-BECK-OPEN-GEAR-FRAME-MIB
+
+  openGearObjects
+    FROM WARD-BECK-OPEN-GEAR-MIB
+
+  OBJECT-TYPE, NOTIFICATION-TYPE, MODULE-IDENTITY, Integer32, Unsigned32
+    FROM SNMPv2-SMI
+
+  OBJECT-GROUP, NOTIFICATION-GROUP, MODULE-COMPLIANCE
+    FROM SNMPv2-CONF
+
+  DisplayString, TruthValue
+    FROM SNMPv2-TC;
+
+AA6201CardMib MODULE-IDENTITY
+  LAST-UPDATED "200703070000Z"
+  ORGANIZATION "www.ward-beck.com"
+  CONTACT-INFO
+    "postal:   	455 Milner Ave Unit 10
+		Toronto ON M1B 2K4
+               	Canada
+
+     email:    support@ward-beck.com"
+  DESCRIPTION
+    "Defines control and monitoring structures for Ward-Beck Systems' AA6201 Open Gear Card."
+  REVISION     "200703070000Z"
+  DESCRIPTION
+    "First revision."
+  ::= { openGearObjects 4 }
+
+--
+--  Top level components in the OpenGear card MIB
+--
+AA6201CardNotifications
+  OBJECT IDENTIFIER ::= { AA6201CardMib 0 }
+
+AA6201CardObjects
+  OBJECT IDENTIFIER ::= { AA6201CardMib 1 }
+
+AA6201CardConformance --50ln
+  OBJECT IDENTIFIER ::= { AA6201CardMib 2 }
+
+--
+--  Notifications relating to the frame and card
+--
+
+AA6201CardStatusEvent  NOTIFICATION-TYPE
+  OBJECTS { aa6201CardStatus } --firs 2 chars are lower case!
+  STATUS current
+  DESCRIPTION
+    "An event indicating that the Card Status alarm has been triggered."
+ ::= { AA6201CardNotifications 3 }
+
+AA6201InputChAEvent  NOTIFICATION-TYPE
+  OBJECTS { aa6201InputChA } --firs 2 chars are lower case!
+  STATUS current
+  DESCRIPTION
+    "Input audio Channel A event indicating that input channel A analog audio format has changed."
+  ::= { AA6201CardNotifications 4 }
+
+AA6201InputChBEvent  NOTIFICATION-TYPE
+  OBJECTS { aa6201InputChB } --firs 2 chars are lower case!
+  STATUS current
+  DESCRIPTION
+    "Input audio Channel B event indicating that input channel B analog audio format has changed."
+  ::= { AA6201CardNotifications 5 }
+
+
+--
+--  All the cards in the Open Gear frame
+--
+AA6201NumberOfCards    OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "The total number of AA6201 cards in the open gear frame."
+    ::= { AA6201CardObjects 1 }
+
+AA6201CardInfoTable     OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AA6201CardInfoEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      "Table containing general card information for Ward-Beck Systems' openGear cards."
+    ::= { AA6201CardObjects 2 }
+
+AA6201CardStatusTable     OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AA6201CardStatusEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      " Table containing operational status belonging to Ward-Beck Systems' openGear cards."
+    ::= { AA6201CardObjects 3 }
+
+AA6201CardSettingsTable     OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AA6201CardSettingsEntry
+    MAX-ACCESS  not-accessible  --ln100
+    STATUS      current
+    DESCRIPTION
+      " Table containing settings parameters for Ward-Beck Systems' AA6201 openGear card."
+    ::= { AA6201CardObjects 4 }
+
+--
+-- entries
+--
+
+AA6201CardInfoEntry     OBJECT-TYPE
+    SYNTAX      AA6201CardInfoEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      "Entry to Card Info."
+    INDEX       { openGearFrameIndex, AA6201CardIndex }
+    ::= { AA6201CardInfoTable 1 }
+
+AA6201CardStatusEntry     OBJECT-TYPE
+    SYNTAX      AA6201CardStatusEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      "Entry to Card Status."
+    INDEX       { openGearFrameIndex, AA6201CardIndex }
+    ::= { AA6201CardStatusTable 1 }
+
+AA6201CardSettingsEntry     OBJECT-TYPE
+    SYNTAX      AA6201CardSettingsEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      "Entry to Card Settings."
+    INDEX       { openGearFrameIndex, AA6201CardIndex }
+    ::= { AA6201CardSettingsTable 1 }
+
+
+AA6201CardInfoEntry ::= SEQUENCE {
+    AA6201CardIndex         Unsigned32,
+    AA6201CardSupplier      DisplayString,
+    AA6201CardProduct       DisplayString,  --first 2 chars are lower case
+    AA6201CardSoftwareRev   DisplayString,
+--    AA6201CardOnline        TruthValue,
+--    AA6201CardOid           OBJECT IDENTIFIER,
+    AA6201Name		    DisplayString,
+    AA6201Website	    DisplayString
+}
+
+AA6201CardStatusEntry ::= SEQUENCE {
+    aa6201CardStatus	INTEGER,
+    aa6201InputChA	INTEGER,
+    aa6201InputChB	INTEGER
+}
+
+AA6201CardSettingsEntry ::= SEQUENCE {
+	AA6201NotifyOnFault	INTEGER,
+	AA6201Mode		INTEGER,
+	AA6201SilenceDetectionTimeInterval	INTEGER,
+	AA6201SilenceDetectionThreshold		INTEGER,
+	AA6201SaveSettings	INTEGER
+    
+}
+
+
+AA6201NotifyOnFault	OBJECT-TYPE
+    SYNTAX 	INTEGER {
+	Disabled	(0),
+	Enabled		(1)
+    }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+      "Enables or disables alarm generated by threshold settings."
+    ::= { AA6201CardSettingsEntry 1 }
+
+AA6201Mode	OBJECT-TYPE
+    SYNTAX 	INTEGER {
+	Stereo_DA		(0),
+	Mono_Mix		(1),
+	Mono_DA			(2)
+    }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+      "Allows user to change the operational mode of card: Stereo DA(Dual 1x4), Mono Mix DA([ChA+ChB]/2) , Mono DA(ChA 1x8)."
+    ::= { AA6201CardSettingsEntry 2 }
+
+AA6201SilenceDetectionTimeInterval	OBJECT-TYPE
+    SYNTAX 	INTEGER {
+	Off		(0),
+	5_Seconds	(1),
+	10_Seconds	(2),
+	15_Seconds	(3),
+	20_Seconds	(4),
+	25_Seconds	(5),
+	30_Seconds	(6),
+	35_Seconds	(7), 
+	40_Seconds	(8),
+	45_Seconds	(9)
+    }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+      "Sets the time interval allowed for analog audio input level to be below the
+	'Silence Detection Threshold (dBu)' before audible alarm is triggered."
+    ::= { AA6201CardSettingsEntry 3 }
+
+
+AA6201SilenceDetectionThreshold	OBJECT-TYPE
+    SYNTAX 	INTEGER {
+	neg_20dBu	(0),
+	neg_30dBu	(2),
+	neg_40dBu	(4)
+    }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+      "Sets the threshold below which the analog audio input signal is considered lost."
+    ::= { AA6201CardSettingsEntry 4 }
+
+
+AA6201Save	OBJECT-TYPE
+    SYNTAX 	INTEGER {
+	Save	(0)
+    }
+    MAX-ACCESS  read-write
+    STATUS      current
+    DESCRIPTION
+      "When SET to 0, openGear card will save settings.  OpenGear card will load parameters on
+	startup based on saved settings (ensure dip-switch settings are set to load from saved eeprom settings on startup
+	for this function to work)."
+    ::= { AA6201CardSettingsEntry 5 }
+
+
+aa6201CardStatus	OBJECT-TYPE
+    SYNTAX 	INTEGER {
+	OK		(0),
+	CHA_CHB_SilenceDetected		(2),
+	CHA_SilenceDetected		(4),
+	CHB_Silencedetected		(8)
+    }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "Indicates operational status of card."
+    ::= { AA6201CardStatusEntry 1 }
+
+aa6201InputChA	OBJECT-TYPE
+    SYNTAX 	INTEGER {
+	SilenceDetected	(1),
+	Audio_Detected		(2)
+    }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "Channel A audio status"
+    ::= { AA6201CardStatusEntry 2 }
+
+aa6201InputChB	OBJECT-TYPE
+    SYNTAX 	INTEGER {
+	SilenceDetected	(1),
+	AudioDetected		(2),
+	Not_Used	(4)
+    }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "Channel B audio status"
+    ::= { AA6201CardStatusEntry 3 }
+
+
+
+AA6201CardIndex    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      "The openGearIndex represents the slot number into which the card is
+       inserted, on the Open Gear frame."
+    ::= { AA6201CardInfoEntry 1 }
+
+AA6201CardSupplier     OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "The manufacturer or supplier of the card."
+    ::= { AA6201CardInfoEntry 2 }
+
+AA6201CardProduct     OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "The product name of the card."
+    ::= { AA6201CardInfoEntry 3 }
+
+AA6201CardSoftwareRev     OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "The primary software revision number for this card."
+    ::= { AA6201CardInfoEntry 4 }
+
+--AA6201CardOnline   OBJECT-TYPE
+--    SYNTAX      TruthValue
+--    MAX-ACCESS  read-only
+--    STATUS      current
+--    DESCRIPTION
+--      "Whether the card is online or not, true(1), false(2)."
+--    ::= { AA6201CardInfoEntry 5 }
+
+--AA6201CardOid     OBJECT-TYPE
+--    SYNTAX      OBJECT IDENTIFIER
+--    MAX-ACCESS  read-only
+--    STATUS      current
+--    DESCRIPTION
+--      "The base OID of the card's MIB.
+--       Product-specific parameters may be found by browsing the card MIB.
+--       If the card does not support SNMP, this field will report the
+--       OID of the OPEN-GEAR-CARD-MIB."
+--    ::= { AA6201CardInfoEntry 6 }
+
+AA6201Name     OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "Description of card functionality."
+    ::= { AA6201CardInfoEntry 7 }
+
+AA6201Website     OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "Manufacturers web address."
+    ::= { AA6201CardInfoEntry 8 }
+
+
+
+
+
+
+
+
+--
+-- Conformance
+--
+AA6201CardMibCompliances
+  OBJECT IDENTIFIER ::= { AA6201CardConformance 1 }
+AA6201CardMibGroups
+  OBJECT IDENTIFIER ::= { AA6201CardConformance 2 }
+
+--
+-- Compliance Statement
+--
+AA6201CardCompliances MODULE-COMPLIANCE
+  STATUS      current
+  DESCRIPTION
+    "The compliance statement for Open Gear Frame entities."
+
+  MODULE -- this module
+    MANDATORY-GROUPS { AA6201CardInfoGroup,
+                       AA6201CardNotifyGroup
+                     }
+
+  ::= { AA6201CardMibCompliances 1 }
+
+--
+-- Open Gear Frame MIB groups
+--
+AA6201CardInfoGroup OBJECT-GROUP
+  OBJECTS { AA6201NumberOfCards,
+            AA6201CardSupplier,
+            AA6201CardProduct,
+            AA6201CardSoftwareRev,
+            AA6201Name,
+    	    AA6201Website,
+	    aa6201CardStatus,
+    	    aa6201InputChA,
+    	    aa6201InputChB,
+	    AA6201NotifyOnFault,
+	    AA6201Mode,
+	    AA6201SilenceDetectionTimeInterval,
+	    AA6201SilenceDetectionThreshold,
+	    AA6201SaveSettings }
+  STATUS  current
+  DESCRIPTION
+    "A collection of objects providing basic instrumentation
+    and control of an Open Gear Card."
+  ::= { AA6201CardMibGroups 2 }
+
+AA6201CardNotifyGroup NOTIFICATION-GROUP
+  NOTIFICATIONS {
+    AA6201CardOnlineEvent,
+    AA6201CardOfflineEvent
+  }
+  STATUS current
+  DESCRIPTION
+    "The notifications relating to the Open Gear card"
+  ::= { AA6201CardMibGroups 3 }
+
+END

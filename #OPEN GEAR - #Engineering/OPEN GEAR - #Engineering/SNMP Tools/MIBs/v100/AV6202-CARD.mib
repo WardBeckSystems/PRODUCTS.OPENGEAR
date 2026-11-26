@@ -1,0 +1,234 @@
+AV6202-CARD-MIB DEFINITIONS ::= BEGIN
+
+--
+-- Defines control and monitoring structures for a generic Open Gear Card.
+--
+
+IMPORTS
+  openGearFrameIndex
+     FROM WARD-BECK-OPEN-GEAR-FRAME-MIB
+
+  openGearObjects
+    FROM WARD-BECK-OPEN-GEAR-MIB
+
+  OBJECT-TYPE, NOTIFICATION-TYPE, MODULE-IDENTITY, Integer32, Unsigned32
+    FROM SNMPv2-SMI
+
+  OBJECT-GROUP, NOTIFICATION-GROUP, MODULE-COMPLIANCE
+    FROM SNMPv2-CONF
+
+  DisplayString, TruthValue
+    FROM SNMPv2-TC;
+
+AV6202CardMib MODULE-IDENTITY
+  LAST-UPDATED "200703070000Z"
+  ORGANIZATION "www.ward-beck.com"
+  CONTACT-INFO
+    "postal:   	455 Milner Ave Unit 10
+		Toronto ON M1B 2K4
+               	Canada
+
+     email:    support@ward-beck.com"
+  DESCRIPTION
+    "Defines control and monitoring structures for a generic Open Gear Card."
+  REVISION     "200703070000Z"
+  DESCRIPTION
+    "First revision."
+  ::= { openGearObjects 6 }
+
+--
+--  Top level components in the OpenGear card MIB
+--
+AV6202CardNotifications
+  OBJECT IDENTIFIER ::= { AV6202CardMib 0 }
+
+AV6202CardObjects
+  OBJECT IDENTIFIER ::= { AV6202CardMib 1 }
+
+AV6202CardConformance
+  OBJECT IDENTIFIER ::= { AV6202CardMib 2 }
+
+--
+--  Notifications relating to the frame and card
+--
+
+AV6202VideoStatusEvent  NOTIFICATION-TYPE
+  OBJECTS { av6202VideoStatus } --firs 2 chars are lower case!
+  STATUS current
+  DESCRIPTION
+    "Indication that the analog video input format has changed."
+  ::= { AV6202CardNotifications 3 }
+
+
+--
+--  All the cards in the Open Gear frame
+--
+AV6202NumberOfCards    OBJECT-TYPE
+    SYNTAX      Integer32
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "The total number of Ward-Beck Systems' AV6202 cards in the open gear frame."
+    ::= { AV6202CardObjects 1 }
+
+AV6202CardInfoTable     OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AV6202CardInfoEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      "Table containing general card information for Ward-Beck Systems' openGear cards."
+    ::= { AV6202CardObjects 2 }
+
+AV6202InputSignalTable     OBJECT-TYPE
+    SYNTAX      SEQUENCE OF AV6202InputSignalEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      " Table containing analog video input signal status information."
+    ::= { AV6202CardObjects 3 }
+
+AV6202CardInfoEntry     OBJECT-TYPE
+    SYNTAX      AV6202CardInfoEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      "Card info Entry"
+    INDEX       { openGearFrameIndex, AV6202CardIndex }
+    ::= { AV6202CardInfoTable 1 }
+
+AV6202InputSignalEntry     OBJECT-TYPE
+    SYNTAX      AV6202InputSignalEntry
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      "Input Signal Entry."
+    INDEX       { openGearFrameIndex, AV6202CardIndex }
+    ::= { AV6202InputSignalTable 1 }
+
+AV6202CardInfoEntry ::= SEQUENCE {
+    AV6202CardIndex         Unsigned32,
+    AV6202Supplier      DisplayString,
+    av6202Product       DisplayString,  --first 2 chars are lower case
+    AV6202SoftwareRev   DisplayString,
+    AV6202Name        	    DisplayString,
+    AV6202Website           DisplayString
+}
+
+AV6202InputSignalEntry ::= SEQUENCE {
+    av6202VideoStatus	INTEGER
+}
+
+
+av6202VideoStatus	OBJECT-TYPE
+    SYNTAX 	INTEGER {
+	No_Video_Detected	(1),
+	NTSC		(2),
+	PAL		(4)
+    }
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "Analog video input format"
+    ::= { AV6202InputSignalEntry 1 }
+
+AV6202CardIndex    OBJECT-TYPE
+    SYNTAX      Unsigned32
+    MAX-ACCESS  not-accessible
+    STATUS      current
+    DESCRIPTION
+      "Represents the slot number into which the card is
+       inserted, within the Open Gear frame."
+    ::= { AV6202CardInfoEntry 1 }
+
+AV6202Supplier     OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "The manufacturer or supplier of the card."
+    ::= { AV6202CardInfoEntry 2 }
+
+av6202Product     OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "The product name of the card."
+    ::= { AV6202CardInfoEntry 3 }
+
+AV6202SoftwareRev     OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "The primary software revision number for this card."
+    ::= { AV6202CardInfoEntry 4 }
+
+AV6202Name   OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "Description of card functionality."
+    ::= { AV6202CardInfoEntry 7 }
+
+AV6202Website    OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "Manufacturers web address."
+    ::= { AV6202CardInfoEntry 8 }
+
+
+
+--
+-- Conformance
+--
+AV6202CardMibCompliances
+  OBJECT IDENTIFIER ::= { AV6202CardConformance 1 }
+AV6202CardMibGroups
+  OBJECT IDENTIFIER ::= { AV6202CardConformance 2 }
+
+--
+-- Compliance Statement
+--
+AV6202CardCompliances MODULE-COMPLIANCE
+  STATUS      current
+  DESCRIPTION
+    "The compliance statement for Open Gear Frame entities."
+
+  MODULE -- this module
+    MANDATORY-GROUPS { AV6202CardInfoGroup,
+                       AV6202CardNotifyGroup
+                     }
+
+  ::= { AV6202CardMibCompliances 1 }
+
+--
+-- Open Gear Frame MIB groups
+--
+AV6202CardInfoGroup OBJECT-GROUP
+  OBJECTS { AV6202NumberOfCards,
+            AV6202Supplier,
+            AV6202Product,
+            AV6202SoftwareRev,
+            AV6202Name,
+	    AV6202Website,
+            av6202VideoStatus }
+  STATUS  current
+  DESCRIPTION
+    "A collection of objects providing basic instrumentation
+    and control of an Open Gear Card."
+  ::= { AV6202CardMibGroups 2 }
+
+AV6202CardNotifyGroup NOTIFICATION-GROUP
+  NOTIFICATIONS {
+    AV6202VideoStatusEvent
+  }
+  STATUS current
+  DESCRIPTION
+    "The notifications relating to the Open Gear card"
+  ::= { AV6202CardMibGroups 3 }
+
+END

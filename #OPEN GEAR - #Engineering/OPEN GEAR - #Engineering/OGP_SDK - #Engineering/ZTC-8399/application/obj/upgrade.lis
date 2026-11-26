@@ -1,0 +1,581 @@
+                        .module upgrade.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\zeuslib\common\upgrade.c
+ 0000                   .dbfunc e sendUpgradeWait _sendUpgradeWait fV
+ 0000           ;        message -> y+4
+ 0000           ;         millis -> R12,R13
+ 0000           ;           dest -> R10
+                        .even
+ 0000           _sendUpgradeWait::
+ 0000 0E940000          xcall push_xgset003C
+ 0004 6901              movw R12,R18
+ 0006 A02E              mov R10,R16
+ 0008 2797              sbiw R28,7
+ 000A                   .dbline -1
+ 000A                   .dbline 71
+ 000A           ; // Filename: upgrade.c
+ 000A           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 000A           ; //                                                                          
+ 000A           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 000A           ; //                                                                          
+ 000A           ; // This file is distributed under the terms of the License Agreement made   
+ 000A           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 000A           ; // this file by you constitutes your agreement to be bound by the License.  
+ 000A           ; // If you do not intend to be bound by the License, then you must immediately
+ 000A           ; // cease to use this file and delete all copies of it from your system and/or
+ 000A           ; // equipment. In the event of any conflict or inconsistency between the      
+ 000A           ; // License and the statements made herein, the provisions of the License shall
+ 000A           ; // govern.                                                                  
+ 000A           ; //                                                                          
+ 000A           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 000A           ; // and may be reproduced by you solely for design, simulation, implementation
+ 000A           ; // and creation of design files limited to openGear devices or technologies. 
+ 000A           ; // Any unauthorized use, including use with non-openGear devices or          
+ 000A           ; // technologies is expressly prohibited and immediately terminates your     
+ 000A           ; // license. You are prohibited from reverse engineering this file and from  
+ 000A           ; // modifying it in any way without the express prior written consent of     
+ 000A           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 000A           ; // you of this file must acknowledge in writing that it is the property of  
+ 000A           ; // Ross Video Ltd and used under license.                                   
+ 000A           ; //                                                                          
+ 000A           ; // This file is provided without any express or implied warranties, including,
+ 000A           ; // but not limited to, the implied warranties of merchantability and fitness
+ 000A           ; // for a particular purpose. It is not intended for use in life support     
+ 000A           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 000A           ; // prohibited.                                                              
+ 000A           ; //                                                                          
+ 000A           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 000A           ; // of, or the results of the use of, the software and documentation in terms 
+ 000A           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 000A           ; // rely on the software, documentation and results solely at your own risk. 
+ 000A           ; //                                                                          
+ 000A           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 000A           ; //                                                                          
+ 000A           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:48 $                            
+ 000A           ; //                                                                          
+ 000A           ; // Description:
+ 000A           ; //      Functions to handle the software upgrade process via OGP.
+ 000A           ; //      This file is
+ 000A           ; 
+ 000A           ; 
+ 000A           ; #include <macros.h>
+ 000A           ; #include <stdio.h>
+ 000A           ; #include <string.h>
+ 000A           ; 
+ 000A           ; #include "common/types.h"
+ 000A           ; #include "common/binio.h"
+ 000A           ; #include "common/ogp.h"
+ 000A           ; #include "common/product.h"
+ 000A           ; #include "common/process.h"
+ 000A           ; 
+ 000A           ; #define UTYPE_MAIN_SW        0
+ 000A           ; 
+ 000A           ; // time in milliseconds to reboot AVR and prepare for upload
+ 000A           ; #define AVR_WAIT_TIME      500
+ 000A           ; 
+ 000A           ; // offset to info in the start upgrade message
+ 000A           ; #define UST_TYPE_LOC    16
+ 000A           ; 
+ 000A           ; // offset to info in the upgrade page message
+ 000A           ; #define UPG_LENGTH       4
+ 000A           ; 
+ 000A           ; /**
+ 000A           ;  *  send the "try-again-later" response
+ 000A           ;  */
+ 000A           ; void sendUpgradeWait(unsigned char dest, unsigned int millis)
+ 000A           ; {
+ 000A                   .dbline 73
+ 000A           ;    unsigned char message[3];
+ 000A           ;    message[0] = OGP_UPGRADE_WAIT;
+ 000A 84E1              ldi R24,20
+ 000C 8C83              std y+4,R24
+ 000E                   .dbline 74
+ 000E           ;    writeUint(millis, &message[1]);
+ 000E 9E01              movw R18,R28
+ 0010 2B5F              subi R18,251  ; offset = 5
+ 0012 3F4F              sbci R19,255
+ 0014 8601              movw R16,R12
+ 0016 0E940000          xcall _writeUint
+ 001A                   .dbline 75
+ 001A           ;    ogpSendMessage(dest, OGP_START_UPGRADE + OGP_RESPONSE, 3, message);
+ 001A CE01              movw R24,R28
+ 001C 0496              adiw R24,4
+ 001E 9B83              std y+3,R25
+ 0020 8A83              std y+2,R24
+ 0022 83E0              ldi R24,3
+ 0024 90E0              ldi R25,0
+ 0026 9983              std y+1,R25
+ 0028 8883              std y+0,R24
+ 002A 20EC              ldi R18,192
+ 002C 0A2D              mov R16,R10
+ 002E 0E940000          xcall _ogpSendMessage
+ 0032                   .dbline -2
+ 0032           L1:
+ 0032                   .dbline 0 ; func end
+ 0032 2796              adiw R28,7
+ 0034 0C940000          xjmp pop_xgset003C
+ 0038                   .dbsym l message 4 A[3:3]c
+ 0038                   .dbsym r millis 12 i
+ 0038                   .dbsym r dest 10 c
+ 0038                   .dbend
+ 0038                   .dbfunc s isCompatibleProduct _isCompatibleProduct fc
+ 0038           ;         buffer -> y+0
+ 0038           ;           name -> R10,R11
+                        .even
+ 0038           _isCompatibleProduct:
+ 0038 AA92              st -y,R10
+ 003A BA92              st -y,R11
+ 003C 5801              movw R10,R16
+ 003E A097              sbiw R28,32
+ 0040                   .dbline -1
+ 0040                   .dbline 82
+ 0040           ; }
+ 0040           ; 
+ 0040           ; /**
+ 0040           ;  *  return true if the name matches this product type
+ 0040           ;  */
+ 0040           ; static boolean isCompatibleProduct(char* name)
+ 0040           ; {
+ 0040                   .dbline 85
+ 0040           ;    char buffer[32];
+ 0040           ; 
+ 0040           ;    if (name != NULL && strcmp(getProductType(buffer), name) == 0)
+ 0040 AA20              tst R10
+ 0042 11F4              brne X0
+ 0044 BB20              tst R11
+ 0046 59F0              breq L4
+ 0048           X0:
+ 0048 8E01              movw R16,R28
+ 004A 0E940000          xcall _getProductType
+ 004E 9501              movw R18,R10
+ 0050 0E940000          xcall _strcmp
+ 0054 0030              cpi R16,0
+ 0056 0107              cpc R16,R17
+ 0058 11F4              brne L4
+ 005A           X1:
+ 005A                   .dbline 86
+ 005A           ;       return TRUE;
+ 005A 01E0              ldi R16,1
+ 005C 01C0              xjmp L3
+ 005E           L4:
+ 005E                   .dbline 88
+ 005E           ;    else
+ 005E           ;       return FALSE;
+ 005E 0027              clr R16
+ 0060                   .dbline -2
+ 0060           L3:
+ 0060                   .dbline 0 ; func end
+ 0060 A096              adiw R28,32
+ 0062 B990              ld R11,y+
+ 0064 A990              ld R10,y+
+ 0066 0895              ret
+ 0068                   .dbsym l buffer 0 A[32:32]c
+ 0068                   .dbsym r name 10 pc
+ 0068                   .dbend
+ 0068                   .dbfunc e startUpgrade _startUpgrade fV
+ 0068           ;    requestType -> R12
+ 0068           ;           data -> R22,R23
+ 0068           ;            len -> y+12
+ 0068           ;            msg -> R20
+ 0068           ;           dest -> R12
+ 0068           ;         source -> R10
+                        .even
+ 0068           _startUpgrade::
+ 0068 0E940000          xcall push_xgsetF03C
+ 006C C22E              mov R12,R18
+ 006E A02E              mov R10,R16
+ 0070 2297              sbiw R28,2
+ 0072 4A85              ldd R20,y+10
+ 0074 6E85              ldd R22,y+14
+ 0076 7F85              ldd R23,y+15
+ 0078                   .dbline -1
+ 0078                   .dbline 96
+ 0078           ; }
+ 0078           ; 
+ 0078           ; /**
+ 0078           ;  *  verify software upgrade
+ 0078           ;  */
+ 0078           ; void startUpgrade(unsigned char source, unsigned char dest, unsigned char msg,
+ 0078           ;                   unsigned int len, unsigned char *data)
+ 0078           ; {
+ 0078                   .dbline 99
+ 0078           ;    // what type of upgrade is being requested?
+ 0078           ;    unsigned char requestType;
+ 0078           ;    dest &= OGP_ADDRESS_MASK;
+ 0078 8C2D              mov R24,R12
+ 007A 8F73              andi R24,63
+ 007C C82E              mov R12,R24
+ 007E                   .dbline 101
+ 007E           ; 
+ 007E           ;    cprintf("starting upgrade...\n");
+ 007E 00E0              ldi R16,<L7
+ 0080 10E0              ldi R17,>L7
+ 0082 0E940000          xcall _cprintf
+ 0086                   .dbline 104
+ 0086           ; 
+ 0086           ;    // verify that this is the correct message
+ 0086           ;    if (msg != OGP_START_UPGRADE)
+ 0086 4034              cpi R20,64
+ 0088 09F0              breq L8
+ 008A           X2:
+ 008A                   .dbline 105
+ 008A           ;       return;
+ 008A 46C0              xjmp L6
+ 008C           L8:
+ 008C                   .dbline 108
+ 008C           ; 
+ 008C           ;    // make sure the message is the right length
+ 008C           ;    if (len != OGP_START_UPGRADE_LEN)
+ 008C 8C85              ldd R24,y+12
+ 008E 9D85              ldd R25,y+13
+ 0090 8832              cpi R24,40
+ 0092 E0E0              ldi R30,0
+ 0094 9E07              cpc R25,R30
+ 0096 61F0              breq L10
+ 0098           X3:
+ 0098                   .dbline 109
+ 0098           ;    {
+ 0098                   .dbline 110
+ 0098           ;       cprintf("start upgrade - length error\n");
+ 0098 00E0              ldi R16,<L12
+ 009A 10E0              ldi R17,>L12
+ 009C 0E940000          xcall _cprintf
+ 00A0                   .dbline 111
+ 00A0           ;       ogpSendErrorMessage(source, msg + OGP_RESPONSE, OGP_INVALID_LENGTH);
+ 00A0 82E0              ldi R24,2
+ 00A2 8883              std y+0,R24
+ 00A4 242F              mov R18,R20
+ 00A6 2058              subi R18,128    ; addi 128
+ 00A8 0A2D              mov R16,R10
+ 00AA 0E940000          xcall _ogpSendErrorMessage
+ 00AE                   .dbline 112
+ 00AE           ;       return;
+ 00AE 34C0              xjmp L6
+ 00B0           L10:
+ 00B0                   .dbline 116
+ 00B0           ;    }
+ 00B0           ; 
+ 00B0           ;    // extract the upgrade type from the message
+ 00B0           ;    requestType = data[UST_TYPE_LOC];
+ 00B0 FB01              movw R30,R22
+ 00B2 C088              ldd R12,z+16
+ 00B4                   .dbline 117
+ 00B4           ;    cprintf("start upgrade - %s %d\n", data, requestType);
+ 00B4 2C2C              mov R2,R12
+ 00B6 3324              clr R3
+ 00B8 3982              std y+1,R3
+ 00BA 2882              std y+0,R2
+ 00BC 9F01              movw R18,R30
+ 00BE 00E0              ldi R16,<L13
+ 00C0 10E0              ldi R17,>L13
+ 00C2 0E940000          xcall _cprintf
+ 00C6                   .dbline 120
+ 00C6           ; 
+ 00C6           ;    // make sure the product type is correct
+ 00C6           ;    if (!isCompatibleProduct(data))
+ 00C6 8B01              movw R16,R22
+ 00C8 B7DF              xcall _isCompatibleProduct
+ 00CA 0023              tst R16
+ 00CC 61F4              brne L14
+ 00CE           X4:
+ 00CE                   .dbline 121
+ 00CE           ;    {
+ 00CE                   .dbline 122
+ 00CE           ;       cprintf("upgrade error - wrong product\n");
+ 00CE 00E0              ldi R16,<L16
+ 00D0 10E0              ldi R17,>L16
+ 00D2 0E940000          xcall _cprintf
+ 00D6                   .dbline 123
+ 00D6           ;       ogpSendErrorMessage(source, msg + OGP_RESPONSE, OGP_INVALID_PRODUCT);
+ 00D6 81E1              ldi R24,17
+ 00D8 8883              std y+0,R24
+ 00DA 242F              mov R18,R20
+ 00DC 2058              subi R18,128    ; addi 128
+ 00DE 0A2D              mov R16,R10
+ 00E0 0E940000          xcall _ogpSendErrorMessage
+ 00E4                   .dbline 124
+ 00E4           ;       return;
+ 00E4 19C0              xjmp L6
+ 00E6           L14:
+ 00E6                   .dbline 128
+ 00E6           ;    }
+ 00E6           ; 
+ 00E6           ;    // if we are upgrading the main software, let the bootloader do it
+ 00E6           ;    if (requestType == UTYPE_MAIN_SW)
+ 00E6 CC20              tst R12
+ 00E8 61F4              brne L17
+ 00EA           X5:
+ 00EA                   .dbline 129
+ 00EA           ;    {
+ 00EA                   .dbline 130
+ 00EA           ;       cprintf("rebooting to upgrade software\n");
+ 00EA 00E0              ldi R16,<L19
+ 00EC 10E0              ldi R17,>L19
+ 00EE 0E940000          xcall _cprintf
+ 00F2                   .dbline 131
+ 00F2           ;       sendUpgradeWait(source, AVR_WAIT_TIME);
+ 00F2 24EF              ldi R18,500
+ 00F4 31E0              ldi R19,1
+ 00F6 0A2D              mov R16,R10
+ 00F8 83DF              xcall _sendUpgradeWait
+ 00FA                   .dbline 132
+ 00FA           ;       reboot(TRUE);
+ 00FA 01E0              ldi R16,1
+ 00FC 0E940000          xcall _reboot
+ 0100                   .dbline 133
+ 0100           ;    }
+ 0100 0BC0              xjmp L18
+ 0102           L17:
+ 0102                   .dbline 137
+ 0102           ; 
+ 0102           ;    // make sure the upgrade type is supported
+ 0102           ;    else
+ 0102           ;    {
+ 0102                   .dbline 138
+ 0102           ;       cprintf("upgrade error - wrong type\n");
+ 0102 00E0              ldi R16,<L20
+ 0104 10E0              ldi R17,>L20
+ 0106 0E940000          xcall _cprintf
+ 010A                   .dbline 139
+ 010A           ;       ogpSendErrorMessage(source, msg + OGP_RESPONSE, OGP_INVALID_UPGRADE);
+ 010A 82E1              ldi R24,18
+ 010C 8883              std y+0,R24
+ 010E 242F              mov R18,R20
+ 0110 2058              subi R18,128    ; addi 128
+ 0112 0A2D              mov R16,R10
+ 0114 0E940000          xcall _ogpSendErrorMessage
+ 0118                   .dbline 140
+ 0118           ;    }
+ 0118           L18:
+ 0118                   .dbline -2
+ 0118           L6:
+ 0118                   .dbline 0 ; func end
+ 0118 2296              adiw R28,2
+ 011A 0C940000          xjmp pop_xgsetF03C
+ 011E                   .dbsym r requestType 12 c
+ 011E                   .dbsym r data 22 pc
+ 011E                   .dbsym l len 12 i
+ 011E                   .dbsym r msg 20 c
+ 011E                   .dbsym r dest 12 c
+ 011E                   .dbsym r source 10 c
+ 011E                   .dbend
+ 011E                   .dbfunc e upgradePage _upgradePage fV
+ 011E           ;           data -> y+11
+ 011E           ;            len -> y+9
+ 011E           ;            msg -> y+7
+ 011E           ;           dest -> R20
+ 011E           ;         source -> R10
+                        .even
+ 011E           _upgradePage::
+ 011E AA92              st -y,R10
+ 0120 4A93              st -y,R20
+ 0122 422F              mov R20,R18
+ 0124 A02E              mov R10,R16
+ 0126 2597              sbiw R28,5
+ 0128                   .dbline -1
+ 0128                   .dbline 148
+ 0128           ; }
+ 0128           ; 
+ 0128           ; /**
+ 0128           ;  *  upgrade a page of software
+ 0128           ;  */
+ 0128           ; void upgradePage(unsigned char source, unsigned char dest, unsigned char msg,
+ 0128           ;                  unsigned int len, unsigned char *data)
+ 0128           ; {
+ 0128                   .dbline 149
+ 0128           ;    dest &= OGP_ADDRESS_MASK;
+ 0128 4F73              andi R20,63
+ 012A                   .dbline 150
+ 012A           ;    len = 0;  // mask compiler warnings
+ 012A 0024              clr R0
+ 012C 1124              clr R1
+ 012E 1A86              std y+10,R1
+ 0130 0986              std y+9,R0
+ 0132                   .dbline 153
+ 0132           ; 
+ 0132           ;    // report a state error, since upgrades are only handled by boot loader
+ 0132           ;    ogpSendReply(source, msg, UPG_LENGTH, data, OGP_INVALID_STATE);
+ 0132 83E1              ldi R24,19
+ 0134 8C83              std y+4,R24
+ 0136 0B84              ldd R0,y+11
+ 0138 1C84              ldd R1,y+12
+ 013A 1B82              std y+3,R1
+ 013C 0A82              std y+2,R0
+ 013E 84E0              ldi R24,4
+ 0140 90E0              ldi R25,0
+ 0142 9983              std y+1,R25
+ 0144 8883              std y+0,R24
+ 0146 2F81              ldd R18,y+7
+ 0148 0A2D              mov R16,R10
+ 014A 0E940000          xcall _ogpSendReply
+ 014E                   .dbline -2
+ 014E           L21:
+ 014E                   .dbline 0 ; func end
+ 014E 2596              adiw R28,5
+ 0150 4991              ld R20,y+
+ 0152 A990              ld R10,y+
+ 0154 0895              ret
+ 0156                   .dbsym l data 11 pc
+ 0156                   .dbsym l len 9 i
+ 0156                   .dbsym l msg 7 c
+ 0156                   .dbsym r dest 20 c
+ 0156                   .dbsym r source 10 c
+ 0156                   .dbend
+ 0156                   .dbfunc e verifyUpgrade _verifyUpgrade fV
+ 0156           ;           data -> y+11
+ 0156           ;            len -> y+9
+ 0156           ;            msg -> y+7
+ 0156           ;           dest -> R20
+ 0156           ;         source -> R10
+                        .even
+ 0156           _verifyUpgrade::
+ 0156 AA92              st -y,R10
+ 0158 4A93              st -y,R20
+ 015A 422F              mov R20,R18
+ 015C A02E              mov R10,R16
+ 015E 2597              sbiw R28,5
+ 0160                   .dbline -1
+ 0160                   .dbline 161
+ 0160           ; }
+ 0160           ; 
+ 0160           ; /**
+ 0160           ;  *  verify software upgrade
+ 0160           ;  */
+ 0160           ; void verifyUpgrade(unsigned char source, unsigned char dest, unsigned char msg,
+ 0160           ;                    unsigned int len, unsigned char *data)
+ 0160           ; {
+ 0160                   .dbline 162
+ 0160           ;    dest &= OGP_ADDRESS_MASK;
+ 0160 4F73              andi R20,63
+ 0162                   .dbline 163
+ 0162           ;    len = 0;  // mask compiler warnings
+ 0162 0024              clr R0
+ 0164 1124              clr R1
+ 0166 1A86              std y+10,R1
+ 0168 0986              std y+9,R0
+ 016A                   .dbline 166
+ 016A           ; 
+ 016A           ;    // report a state error, since upgrades are only handled by boot loader
+ 016A           ;    ogpSendReply(source, msg, UPG_LENGTH, data, OGP_INVALID_STATE);
+ 016A 83E1              ldi R24,19
+ 016C 8C83              std y+4,R24
+ 016E 0B84              ldd R0,y+11
+ 0170 1C84              ldd R1,y+12
+ 0172 1B82              std y+3,R1
+ 0174 0A82              std y+2,R0
+ 0176 84E0              ldi R24,4
+ 0178 90E0              ldi R25,0
+ 017A 9983              std y+1,R25
+ 017C 8883              std y+0,R24
+ 017E 2F81              ldd R18,y+7
+ 0180 0A2D              mov R16,R10
+ 0182 0E940000          xcall _ogpSendReply
+ 0186                   .dbline -2
+ 0186           L22:
+ 0186                   .dbline 0 ; func end
+ 0186 2596              adiw R28,5
+ 0188 4991              ld R20,y+
+ 018A A990              ld R10,y+
+ 018C 0895              ret
+ 018E                   .dbsym l data 11 pc
+ 018E                   .dbsym l len 9 i
+ 018E                   .dbsym l msg 7 c
+ 018E                   .dbsym r dest 20 c
+ 018E                   .dbsym r source 10 c
+ 018E                   .dbend
+ 018E                   .dbfunc e rebootApp _rebootApp fV
+ 018E           ;           data -> y+15
+ 018E           ;            len -> y+13
+ 018E           ;            msg -> R20
+ 018E           ;           dest -> R22
+ 018E           ;         source -> R10
+                        .even
+ 018E           _rebootApp::
+ 018E 0E940000          xcall push_xgsetF00C
+ 0192 622F              mov R22,R18
+ 0194 A02E              mov R10,R16
+ 0196 2597              sbiw R28,5
+ 0198 4B85              ldd R20,y+11
+ 019A                   .dbline -1
+ 019A                   .dbline 174
+ 019A           ; }
+ 019A           ; 
+ 019A           ; /**
+ 019A           ;  *  reboot the application
+ 019A           ;  */
+ 019A           ; void rebootApp(unsigned char source, unsigned char dest, unsigned char msg,
+ 019A           ;                unsigned int len, unsigned char *data)
+ 019A           ; {
+ 019A                   .dbline 175
+ 019A           ;    dest &= OGP_ADDRESS_MASK;
+ 019A 6F73              andi R22,63
+ 019C                   .dbline 176
+ 019C           ;    len = 0;  // mask compiler warnings
+ 019C 0024              clr R0
+ 019E 1124              clr R1
+ 01A0 1E86              std y+14,R1
+ 01A2 0D86              std y+13,R0
+ 01A4                   .dbline 179
+ 01A4           ; 
+ 01A4           ;    // verify that this is the correct message
+ 01A4           ;    if (msg != OGP_REBOOT)
+ 01A4 4334              cpi R20,67
+ 01A6 09F0              breq L24
+ 01A8           X6:
+ 01A8                   .dbline 180
+ 01A8           ;       return;
+ 01A8 11C0              xjmp L23
+ 01AA           L24:
+ 01AA                   .dbline 183
+ 01AA           ; 
+ 01AA           ;    // just send an acknowledgement and reboot
+ 01AA           ;    ogpSendReply(source, msg, 1, data, OGP_OK);
+ 01AA 2224              clr R2
+ 01AC 2C82              std y+4,R2
+ 01AE 0F84              ldd R0,y+15
+ 01B0 1888              ldd R1,y+16
+ 01B2 1B82              std y+3,R1
+ 01B4 0A82              std y+2,R0
+ 01B6 81E0              ldi R24,1
+ 01B8 90E0              ldi R25,0
+ 01BA 9983              std y+1,R25
+ 01BC 8883              std y+0,R24
+ 01BE 242F              mov R18,R20
+ 01C0 0A2D              mov R16,R10
+ 01C2 0E940000          xcall _ogpSendReply
+ 01C6                   .dbline 185
+ 01C6           ; 
+ 01C6           ;    reboot(FALSE);
+ 01C6 0027              clr R16
+ 01C8 0E940000          xcall _reboot
+ 01CC                   .dbline -2
+ 01CC           L23:
+ 01CC                   .dbline 0 ; func end
+ 01CC 2596              adiw R28,5
+ 01CE 0C940000          xjmp pop_xgsetF00C
+ 01D2                   .dbsym l data 15 pc
+ 01D2                   .dbsym l len 13 i
+ 01D2                   .dbsym r msg 20 c
+ 01D2                   .dbsym r dest 22 c
+ 01D2                   .dbsym r source 10 c
+ 01D2                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L20:
+ 0000 75706772616465206572726F72202D20  .byte 'u,'p,'g,'r,'a,'d,'e,32,'e,'r,'r,'o,'r,32,45,32
+ 0010 77726F6E6720747970650A00  .byte 'w,'r,'o,'n,'g,32,'t,'y,'p,'e,10,0
+ 001C           L19:
+ 001C 7265626F6F74696E6720746F20757067  .byte 'r,'e,'b,'o,'o,'t,'i,'n,'g,32,'t,'o,32,'u,'p,'g
+ 002C 7261646520736F6674776172650A00    .byte 'r,'a,'d,'e,32,'s,'o,'f,'t,'w,'a,'r,'e,10,0
+ 003B           L16:
+ 003B 75706772616465206572726F72202D20  .byte 'u,'p,'g,'r,'a,'d,'e,32,'e,'r,'r,'o,'r,32,45,32
+ 004B 77726F6E672070726F647563740A00    .byte 'w,'r,'o,'n,'g,32,'p,'r,'o,'d,'u,'c,'t,10,0
+ 005A           L13:
+ 005A 73746172742075706772616465202D20  .byte 's,'t,'a,'r,'t,32,'u,'p,'g,'r,'a,'d,'e,32,45,32
+ 006A 25732025640A00    .byte 37,'s,32,37,'d,10,0
+ 0071           L12:
+ 0071 73746172742075706772616465202D20  .byte 's,'t,'a,'r,'t,32,'u,'p,'g,'r,'a,'d,'e,32,45,32
+ 0081 6C656E677468206572726F720A00      .byte 'l,'e,'n,'g,'t,'h,32,'e,'r,'r,'o,'r,10,0
+ 008F           L7:
+ 008F 7374617274696E672075706772616465  .byte 's,'t,'a,'r,'t,'i,'n,'g,32,'u,'p,'g,'r,'a,'d,'e
+ 009F 2E2E2E0A00        .byte 46,46,46,10,0
+ 00A4           ; }

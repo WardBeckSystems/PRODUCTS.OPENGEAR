@@ -1,0 +1,305 @@
+                        .module testfunc.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\testfunc.c
+                        .area lit(rom, con, rel)
+ 0000           _testmenu::
+ 0000 2400              .word PL_showSlotID
+ 0002 0000              .word 0
+ 0004 2200              .word PL_showAvgPower
+ 0006 0000              .word 0
+ 0008 2000              .word PL_showSlotAndCurrent
+ 000A 0000              .word 0
+ 000C 1E00              .word PL_showRawAdc
+ 000E 0000              .word 0
+ 0010 1C00              .word PL_bmioTestAll
+ 0012 1A00              .word PL_bmioAllOff
+ 0014 1800              .word PL_bmioCycleBncs
+ 0016 1A00              .word PL_bmioAllOff
+ 0018 1600              .word PL_bmioCycleBncAndAudio
+ 001A 1A00              .word PL_bmioAllOff
+ 001C 1400              .word PL_runStatusTest
+ 001E 1200              .word PL_stopStatusTest
+ 0020 1000              .word PL_runErrorTest
+ 0022 0E00              .word PL_stopErrorTest
+ 0024 0C00              .word PL_doNothing
+ 0026 0000              .word 0
+ 0028 0A00              .word PL_cycleTemperature
+ 002A 0000              .word 0
+ 002C 0800              .word PL_showTemperature1
+ 002E 0000              .word 0
+ 0030 0600              .word PL_showTemperature2
+ 0032 0000              .word 0
+ 0034 0400              .word PL_showTemperature3
+ 0036 0000              .word 0
+ 0038 0200              .word PL_showTemperature4
+ 003A 0000              .word 0
+ 003C 0000              .word PL_showMaxTemperature
+ 003E 0000              .word 0
+ 0040                   .dbstruct 0 4 .2
+ 0040                   .dbfield 0 run pfV
+ 0040                   .dbfield 2 stop pfV
+ 0040                   .dbend
+ 0040                   .dbsym e testmenu _testmenu A[64:16]kS[.2]
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\testfunc.c
+ 0000           _prevSelection:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\testfunc.c
+ 0001                   .dbsym s prevSelection _prevSelection c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\OGP_SDK\ZTC-8399\application\testfunc.c
+ 0000                   .dbfunc e doNothing _doNothing fV
+                        .even
+ 0000           _doNothing::
+ 0000                   .dbline -1
+ 0000                   .dbline 99
+ 0000           ; // Filename: testfunc.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:42 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Functions to display info based on the selected position of the
+ 0000           ; //      rotary switch.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include "common/types.h"
+ 0000           ; #include "common/clock.h"
+ 0000           ; 
+ 0000           ; #include "adctest.h"
+ 0000           ; #include "display.h"
+ 0000           ; #include "rotary.h"
+ 0000           ; #include "stattest.h"
+ 0000           ; #include "temptest.h"
+ 0000           ; #include "bmiotest.h"
+ 0000           ; 
+ 0000           ; // how often to run
+ 0000           ; #define TEST_INTERVAL 50
+ 0000           ; 
+ 0000           ; // this is a placeholder for undefined tests
+ 0000           ; void doNothing(void);
+ 0000           ; 
+ 0000           ; // all test function handlers must follow this prototype
+ 0000           ; typedef void (*TestFunction)(void);
+ 0000           ; 
+ 0000           ; typedef struct
+ 0000           ; {
+ 0000           ;    TestFunction run;   // function to run when selected
+ 0000           ;    TestFunction stop;  // function to run when deselected
+ 0000           ; } TestEntry;
+ 0000           ; 
+ 0000           ; // this is the array of test functions
+ 0000           ; const TestEntry testmenu[] =
+ 0000           ; {
+ 0000           ;    { showSlotID,               NULL },            // position 0
+ 0000           ;    { showAvgPower,             NULL },            // position 1
+ 0000           ;    { showSlotAndCurrent,       NULL },            // position 2
+ 0000           ;    { showRawAdc,               NULL },            // position 3
+ 0000           ;    { bmioTestAll,              bmioAllOff },      // position 4
+ 0000           ;    { bmioCycleBncs,            bmioAllOff },      // position 5
+ 0000           ;    { bmioCycleBncAndAudio,     bmioAllOff },      // position 6
+ 0000           ;    { runStatusTest,            stopStatusTest },  // position 7
+ 0000           ;    { runErrorTest,             stopErrorTest },   // position 8
+ 0000           ;    { doNothing,                NULL },            // position 9
+ 0000           ;    { cycleTemperature,         NULL },            // position A
+ 0000           ;    { showTemperature1,         NULL },            // position B
+ 0000           ;    { showTemperature2,         NULL },            // position C
+ 0000           ;    { showTemperature3,         NULL },            // position D
+ 0000           ;    { showTemperature4,         NULL },            // position E
+ 0000           ;    { showMaxTemperature,       NULL }             // position F
+ 0000           ; };
+ 0000           ; 
+ 0000           ; #define TESTCOUNT (sizeof(testmenu)/sizeof(TestEntry))
+ 0000           ; 
+ 0000           ; // keep track of what function was selected before
+ 0000           ; static unsigned char prevSelection = 0;
+ 0000           ; 
+ 0000           ; /** clears the display */
+ 0000           ; void doNothing(void)
+ 0000           ; {
+ 0000                   .dbline 100
+ 0000           ;    clearDisplay();
+ 0000 0E940000          xcall _clearDisplay
+ 0004                   .dbline -2
+ 0004           L3:
+ 0004                   .dbline 0 ; func end
+ 0004 0895              ret
+ 0006                   .dbend
+ 0006                   .dbfunc e doTestFunction _doTestFunction fV
+ 0006           ;           func -> R10,R11
+ 0006           ;           func -> R10,R11
+ 0006           ;       selected -> R20
+                        .even
+ 0006           _doTestFunction::
+ 0006 0E940000          xcall push_xgset300C
+ 000A                   .dbline -1
+ 000A                   .dbline 107
+ 000A           ; }
+ 000A           ; 
+ 000A           ; /**
+ 000A           ;  *  Run a test function and update the LED display
+ 000A           ;  */
+ 000A           ; void doTestFunction(void)
+ 000A           ; {
+ 000A                   .dbline 108
+ 000A           ;    unsigned char selected = readRotarySwitch();
+ 000A 0E940000          xcall _readRotarySwitch
+ 000E 402F              mov R20,R16
+ 0010                   .dbline 111
+ 0010           ; 
+ 0010           ;    // if we changed selection, reset to stage 0
+ 0010           ;    if (selected != prevSelection && prevSelection < TESTCOUNT)
+ 0010 20900000          lds R2,_prevSelection
+ 0014 0215              cp R16,R2
+ 0016 B1F0              breq L5
+ 0018           X0:
+ 0018 822D              mov R24,R2
+ 001A 8031              cpi R24,16
+ 001C 98F4              brsh L5
+ 001E           X1:
+ 001E                   .dbline 112
+ 001E           ;    {
+ 001E                   .dbline 113
+ 001E           ;       TestFunction func = testmenu[prevSelection].stop;
+ 001E 80E0              ldi R24,<_testmenu+2
+ 0020 90E0              ldi R25,>_testmenu+2
+ 0022 E22D              mov R30,R2
+ 0024 FF27              clr R31
+ 0026 EE0F              lsl R30
+ 0028 FF1F              rol R31
+ 002A EE0F              lsl R30
+ 002C FF1F              rol R31
+ 002E E80F              add R30,R24
+ 0030 F91F              adc R31,R25
+ 0032 A790              elpm R10,Z+
+ 0034 B690              elpm R11,Z
+ 0036                   .dbline 114
+ 0036           ;       if (func)
+ 0036 AA20              tst R10
+ 0038 11F4              brne X2
+ 003A BB20              tst R11
+ 003C 19F0              breq L8
+ 003E           X2:
+ 003E                   .dbline 115
+ 003E           ;          func();
+ 003E F501              movw R30,R10
+ 0040 0E940000          xcall xicallx
+ 0044           L8:
+ 0044                   .dbline 116
+ 0044           ;    }
+ 0044           L5:
+ 0044                   .dbline 117
+ 0044           ;    prevSelection = selected;
+ 0044 40930000          sts _prevSelection,R20
+ 0048                   .dbline 120
+ 0048           ;       
+ 0048           ;    // if it is a valid selection, run the test function
+ 0048           ;    if (selected < TESTCOUNT)
+ 0048 4031              cpi R20,16
+ 004A B0F4              brsh L10
+ 004C           X3:
+ 004C                   .dbline 121
+ 004C           ;    {
+ 004C                   .dbline 122
+ 004C           ;       TestFunction func = testmenu[selected].run;
+ 004C 80E0              ldi R24,<_testmenu
+ 004E 90E0              ldi R25,>_testmenu
+ 0050 E42F              mov R30,R20
+ 0052 FF27              clr R31
+ 0054 EE0F              lsl R30
+ 0056 FF1F              rol R31
+ 0058 EE0F              lsl R30
+ 005A FF1F              rol R31
+ 005C E80F              add R30,R24
+ 005E F91F              adc R31,R25
+ 0060 A790              elpm R10,Z+
+ 0062 B690              elpm R11,Z
+ 0064                   .dbline 124
+ 0064           ;          
+ 0064           ;       if (func)
+ 0064 AA20              tst R10
+ 0066 11F4              brne X4
+ 0068 BB20              tst R11
+ 006A 21F0              breq L12
+ 006C           X4:
+ 006C                   .dbline 125
+ 006C           ;          func();
+ 006C F501              movw R30,R10
+ 006E 0E940000          xcall xicallx
+ 0072 02C0              xjmp L13
+ 0074           L12:
+ 0074                   .dbline 127
+ 0074           ;       else
+ 0074           ;          clearDisplay();
+ 0074 0E940000          xcall _clearDisplay
+ 0078           L13:
+ 0078                   .dbline 128
+ 0078           ;    }
+ 0078           L10:
+ 0078                   .dbline -2
+ 0078           L4:
+ 0078                   .dbline 0 ; func end
+ 0078 0C940000          xjmp pop_xgset300C
+ 007C                   .dbsym r func 10 pfV
+ 007C                   .dbsym r func 10 pfV
+ 007C                   .dbsym r selected 20 c
+ 007C                   .dbend
+ 007C           ; } 
+                        .area  func_lit
+ 0000 0000      PL_showMaxTemperature:  .word `_showMaxTemperature
+ 0002 0000      PL_showTemperature4:    .word `_showTemperature4
+ 0004 0000      PL_showTemperature3:    .word `_showTemperature3
+ 0006 0000      PL_showTemperature2:    .word `_showTemperature2
+ 0008 0000      PL_showTemperature1:    .word `_showTemperature1
+ 000A 0000      PL_cycleTemperature:    .word `_cycleTemperature
+ 000C 0000      PL_doNothing:   .word `_doNothing
+ 000E 0000      PL_stopErrorTest:       .word `_stopErrorTest
+ 0010 0000      PL_runErrorTest:        .word `_runErrorTest
+ 0012 0000      PL_stopStatusTest:      .word `_stopStatusTest
+ 0014 0000      PL_runStatusTest:       .word `_runStatusTest
+ 0016 0000      PL_bmioCycleBncAndAudio:        .word `_bmioCycleBncAndAudio
+ 0018 0000      PL_bmioCycleBncs:       .word `_bmioCycleBncs
+ 001A 0000      PL_bmioAllOff:  .word `_bmioAllOff
+ 001C 0000      PL_bmioTestAll: .word `_bmioTestAll
+ 001E 0000      PL_showRawAdc:  .word `_showRawAdc
+ 0020 0000      PL_showSlotAndCurrent:  .word `_showSlotAndCurrent
+ 0022 0000      PL_showAvgPower:        .word `_showAvgPower
+ 0024 0000      PL_showSlotID:  .word `_showSlotID
