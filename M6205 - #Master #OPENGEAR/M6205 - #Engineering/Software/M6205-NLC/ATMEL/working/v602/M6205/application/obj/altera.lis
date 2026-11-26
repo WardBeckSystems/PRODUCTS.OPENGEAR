@@ -1,0 +1,275 @@
+                        .module altera.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\application\altera.c
+ 0000                   .dbfunc e isAlteraReady _isAlteraReady fc
+                        .even
+ 0000           _isAlteraReady::
+ 0000                   .dbline -1
+ 0000                   .dbline 200
+ 0000           ; /*******************************************************************************
+ 0000           ;  * FILENAME:
+ 0000           ;  *    altera.c
+ 0000           ;  *
+ 0000           ;  * PROJECT:
+ 0000           ;  *    M6205
+ 0000           ;  *
+ 0000           ;  * FILE DESCRIPTION:
+ 0000           ;  *    Altera FPGA - Signal Registry Interface.
+ 0000           ;  *
+ 0000           ;  * REVISION HISTORY:
+ 0000           ;  *    Glenn Greig (24 August 2010)
+ 0000           ;  *       Created.
+ 0000           ;  *    Glenn Greig (24 October 2010)
+ 0000           ;  *       Most of this file is now obsolete.
+ 0000           ;  *       The only functions still used are:
+ 0000           ;  *         isAlteraReady(), disableAltera(), enableAltera().
+ 0000           ;  ******************************************************************************/
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; 
+ 0000           ; #include "altera.h"
+ 0000           ; #include "util.h"
+ 0000           ; 
+ 0000           ; // Altera FPGA reset, M6205 Issue 5
+ 0000           ; #define ALTERA_RESET_PORT  PORTG
+ 0000           ; #define ALTERA_RESET_DDR   DDRG
+ 0000           ; #define ALTERA_RESET_PIN   BIT3
+ 0000           ; 
+ 0000           ; // Altera FPGA program done, M6205 Issue 5
+ 0000           ; #define ALTERA_READY_PORT  PING
+ 0000           ; #define ALTERA_READY_DDR   DDRG
+ 0000           ; #define ALTERA_READY_PIN   BIT4
+ 0000           ; 
+ 0000           ; // FPGA registry IO pins for M6205 Issue 5
+ 0000           ; #define ALTERA_FSYNCH_LOW    PORTF &= ~BIT3
+ 0000           ; #define ALTERA_FSYNCH_HIGH   PORTF |= BIT3
+ 0000           ; 
+ 0000           ; #define ALTERA_CLOCK_LOW     PORTB &= ~BIT4      
+ 0000           ; #define ALTERA_CLOCK_HIGH    PORTB |= BIT4
+ 0000           ; #define ALTERA_WRITE_LOW     PORTB &= ~BIT5
+ 0000           ; #define ALTERA_WRITE_HIGH    PORTB |= BIT5
+ 0000           ; #define ALTERA_DATA_READ     PINB & BIT6
+ 0000           ; 
+ 0000           ; #define BIT_COUNTER     8
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  single byte read/write to the fpga.
+ 0000           ;  */
+ 0000           ; /*Ali-Rem Start static uint8 alteraRWRegByte(uint8 odata)
+ 0000           ; {
+ 0000           ;    uint8 ix;
+ 0000           ;    uint8 idata = 0;
+ 0000           ; 
+ 0000           ;    for (ix = 0; ix < 8; ix++)
+ 0000           ;    {
+ 0000           ;       // clock out data on leading edge, MSB first
+ 0000           ;       if ((odata & BIT7) != 0)
+ 0000           ;          ALTERA_WRITE_HIGH;
+ 0000           ;       else
+ 0000           ;          ALTERA_WRITE_LOW;
+ 0000           ; 
+ 0000           ;       odata <<= 1;
+ 0000           ; 
+ 0000           ;       // DEBUG: should cycle the clock here
+ 0000           ;       // ALTERA_CLOCK_HIGH;
+ 0000           ;       // ALTERA_CLOCK_LOW;
+ 0000           ; 
+ 0000           ;       // clock in data following trailing edge, MSB first
+ 0000           ;       idata <<= 1;
+ 0000           ;       if ((ALTERA_DATA_READ) != 0)
+ 0000           ;          idata |= 0x01;
+ 0000           ;       else
+ 0000           ;          idata |= 0x00;
+ 0000           ; 
+ 0000           ;       // DEBUG: but it seems we have to do it here...
+ 0000           ;       ALTERA_CLOCK_HIGH;
+ 0000           ;       ALTERA_CLOCK_LOW;
+ 0000           ;    }
+ 0000           ;    return idata;
+ 0000           ; } //Ali-Rem End */
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  simultaneous read/write of the entire signal registry
+ 0000           ;  *  2010/10/24 - deprecated - this interface is no longer used
+ 0000           ;  */
+ 0000           ; /* Ali-Rem Start void alteraSwapSignalReg(char *outbuff, int outsize, char* inbuff, int insize)
+ 0000           ; {
+ 0000           ;    uint16 ix;
+ 0000           ;    int last = (insize < outsize ? insize : outsize);
+ 0000           ;    
+ 0000           ;    // make sure pins are confugured correctly
+ 0000           ;    alteraInitRegIO();
+ 0000           ; 
+ 0000           ;    // pulse the sync line high   
+ 0000           ;    ALTERA_FSYNCH_HIGH;
+ 0000           ;    NOP();
+ 0000           ;    ALTERA_FSYNCH_LOW;
+ 0000           ;  
+ 0000           ;    // do a bidirectional transfer for overlapping bytes   
+ 0000           ;    for (ix = 0; ix < last; ix++)
+ 0000           ;    {
+ 0000           ;       inbuff[ix] = alteraRWRegByte(outbuff[ix]);
+ 0000           ;       WDR();
+ 0000           ;    }
+ 0000           ; 
+ 0000           ;    // single-direction transfer if insize > outsize   
+ 0000           ;    for (ix = last; ix < insize; ix++)
+ 0000           ;    {
+ 0000           ;       inbuff[ix] = alteraRWRegByte(0);
+ 0000           ;       WDR();
+ 0000           ;    }
+ 0000           ; 
+ 0000           ;    // single-direction transfer if insize < outsize   
+ 0000           ;    for (ix = last; ix < outsize; ix++)
+ 0000           ;    {
+ 0000           ;       alteraRWRegByte(outbuff[ix]);
+ 0000           ;       WDR();
+ 0000           ;    }
+ 0000           ; 
+ 0000           ;    // leave output in known state
+ 0000           ;    ALTERA_WRITE_LOW;
+ 0000           ; } //Ali-Rem End */
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  simultaneous read/write of the entire signal registry
+ 0000           ;  *  this version transfers 440 bytes
+ 0000           ;  *  2010/10/24 - deprecated - this interface is no longer used
+ 0000           ;  */
+ 0000           ; /*Ali-Rem Start void alteraSwapFullReg(char *outbuff, int outsize, char* inbuff, int insize)
+ 0000           ; {
+ 0000           ;    uint16 ix;
+ 0000           ;    int last = (insize < outsize ? insize : outsize);
+ 0000           ;    
+ 0000           ;    // make sure pins are confugured correctly
+ 0000           ;    alteraInitRegIO();
+ 0000           ; 
+ 0000           ;    // pulse the sync line high   
+ 0000           ;    ALTERA_FSYNCH_HIGH;
+ 0000           ;    NOP();
+ 0000           ;    ALTERA_FSYNCH_LOW;
+ 0000           ;  
+ 0000           ;    // do a bidirectional transfer for overlapping bytes   
+ 0000           ;    for (ix = 0; ix < last; ix++)
+ 0000           ;    {
+ 0000           ;       inbuff[ix] = alteraRWRegByte(outbuff[ix]);
+ 0000           ;       WDR();
+ 0000           ;    }
+ 0000           ; 
+ 0000           ;    // single-direction transfer if insize > outsize   
+ 0000           ;    for (ix = last; ix < insize; ix++)
+ 0000           ;    {
+ 0000           ;       inbuff[ix] = alteraRWRegByte(0);
+ 0000           ;       WDR();
+ 0000           ;    }
+ 0000           ; 
+ 0000           ;    // single-direction transfer if insize < outsize   
+ 0000           ;    for (ix = last; ix < outsize; ix++)
+ 0000           ;    {
+ 0000           ;       alteraRWRegByte(outbuff[ix]);
+ 0000           ;       WDR();
+ 0000           ;    }
+ 0000           ; 
+ 0000           ;    // finish off the 440-byte transfer   
+ 0000           ;    for (; ix < 440; ix++)
+ 0000           ;    {
+ 0000           ;       alteraRWRegByte(0);
+ 0000           ;       WDR();
+ 0000           ;    }
+ 0000           ; 
+ 0000           ;    // leave output in known state
+ 0000           ;    ALTERA_WRITE_LOW;
+ 0000           ; } //Ali-Rem End */
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  initialize the io pins to talk to the altera
+ 0000           ;  *  2010/10/24 - deprecated - this interface is no longer used
+ 0000           ;  */
+ 0000           ; /*Ali-Rem Start void alteraInitRegIO(void)
+ 0000           ; {
+ 0000           ;    // sync signal on PF3
+ 0000           ;    ALTERA_FSYNCH_LOW;
+ 0000           ;    DDRF |= BIT3;
+ 0000           ;    // serial clock out on PB4
+ 0000           ;    ALTERA_CLOCK_LOW;
+ 0000           ;    DDRB |= BIT4;
+ 0000           ;    // serial data out on PB5
+ 0000           ;    ALTERA_WRITE_LOW;
+ 0000           ;    DDRB |= BIT5;
+ 0000           ;    // serial data in on PB6 
+ 0000           ;    DDRB &= ~BIT6;
+ 0000           ;    PORTB |= BIT6;
+ 0000           ; } //Ali-Rem End */
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  take the fpga out of reset
+ 0000           ;  */
+ 0000           ; uint8 isAlteraReady(void)
+ 0000           ; {
+ 0000                   .dbline 201
+ 0000           ;    return ALTERA_READY_PORT & ALTERA_READY_PIN;
+ 0000 02B3              in R16,0x12
+ 0002 0071              andi R16,16
+ 0004                   .dbline -2
+ 0004           L1:
+ 0004                   .dbline 0 ; func end
+ 0004 0895              ret
+ 0006                   .dbend
+ 0006                   .dbfunc e enableAltera _enableAltera fV
+                        .even
+ 0006           _enableAltera::
+ 0006                   .dbline -1
+ 0006                   .dbline 208
+ 0006           ; }
+ 0006           ; 
+ 0006           ; /**
+ 0006           ;  *  take the fpga out of reset
+ 0006           ;  */
+ 0006           ; void enableAltera(void)
+ 0006           ; {
+ 0006                   .dbline 209
+ 0006           ;    ALTERA_RESET_PORT |= ALTERA_RESET_PIN;
+ 0006 A39A              sbi 0x14,3
+ 0008                   .dbline 210
+ 0008           ;    ALTERA_RESET_DDR  |= ALTERA_RESET_PIN;
+ 0008 9B9A              sbi 0x13,3
+ 000A                   .dbline -2
+ 000A           L2:
+ 000A                   .dbline 0 ; func end
+ 000A 0895              ret
+ 000C                   .dbend
+ 000C                   .dbfunc e disableAltera _disableAltera fV
+                        .even
+ 000C           _disableAltera::
+ 000C                   .dbline -1
+ 000C                   .dbline 217
+ 000C           ; }
+ 000C           ; 
+ 000C           ; /**
+ 000C           ;  *  put the Altera fpga in reset
+ 000C           ;  */
+ 000C           ; void disableAltera(void)
+ 000C           ; {
+ 000C                   .dbline 218
+ 000C           ;    ALTERA_RESET_PORT &= ~ALTERA_RESET_PIN;
+ 000C A398              cbi 0x14,3
+ 000E                   .dbline 219
+ 000E           ;    ALTERA_RESET_DDR  |= ALTERA_RESET_PIN;
+ 000E 9B9A              sbi 0x13,3
+ 0010                   .dbline -2
+ 0010           L3:
+ 0010                   .dbline 0 ; func end
+ 0010 0895              ret
+ 0012                   .dbend
+ 0012           ; }
+ 0012           ; 
+ 0012           ; /**
+ 0012           ;  *  put the Altera fpga in reset for the specified delay
+ 0012           ;  */
+ 0012           ; /*Ali-Rem Start void resetAltera(unsigned int delay)
+ 0012           ; {
+ 0012           ;    disableAltera();
+ 0012           ;    wait(delay);
+ 0012           ;    enableAltera();
+ 0012           ; } //Ali-Rem End */
+ 0012           ; 

@@ -1,0 +1,1280 @@
+                        .module menucomm.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\framework\menucomm.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\framework\menucomm.c
+ 0000           _menuGroups:
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\framework\menucomm.c
+ 0002                   .dbstruct 0 9 sParamMenu
+ 0002                   .dbfield 0 name pkc
+ 0002                   .dbfield 2 getState pfc
+ 0002                   .dbfield 4 items pki
+ 0002                   .dbfield 6 numItems kc
+ 0002                   .dbfield 7 uniqueId ki
+ 0002                   .dbend
+ 0002                   .dbstruct 0 5 sMenuGroup
+ 0002                   .dbfield 0 name pkc
+ 0002                   .dbfield 2 menu pkS[sParamMenu]
+ 0002                   .dbfield 4 numMenus kc
+ 0002                   .dbend
+ 0002                   .dbsym s menuGroups _menuGroups pkS[sMenuGroup]
+ 0002           _numGroups:
+ 0002                   .blkb 1
+                        .area idata
+ 0002 00                .byte 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\framework\menucomm.c
+ 0003                   .dbsym s numGroups _numGroups c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\framework\menucomm.c
+ 0000                   .dbfunc e initMenuComm _initMenuComm fV
+ 0000           ;     groupCount -> R18
+ 0000           ;         groups -> R16,R17
+                        .even
+ 0000           _initMenuComm::
+ 0000                   .dbline -1
+ 0000                   .dbline 83
+ 0000           ; // Filename: menucomm.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:53 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Handles OGP messages relating to menu structure.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include <stdio.h>
+ 0000           ; #include <string.h>
+ 0000           ; 
+ 0000           ; #include "common/binio.h"
+ 0000           ; #include "common/ogp.h"
+ 0000           ; #include "framework/menucomm.h"
+ 0000           ; 
+ 0000           ; // defines the structure of the menu messages
+ 0000           ; #define MSG_RC_OFFSET     0
+ 0000           ; #define MSG_GROUP_OFFSET  1
+ 0000           ; #define MSG_MENU_OFFSET   2
+ 0000           ; #define MSG_DLEN_OFFSET   3
+ 0000           ; #define MSG_DATA_OFFSET   4
+ 0000           ; 
+ 0000           ; // special offset for menu count and menu state
+ 0000           ; #define MSG_COUNT_OFFSET  2
+ 0000           ; #define MSG_STATE_OFFSET  3
+ 0000           ; 
+ 0000           ; // length of messages
+ 0000           ; #define MSG_STATE_LENGTH  4
+ 0000           ; 
+ 0000           ; // required length for each request type
+ 0000           ; #define MSN_REQ_LEN       2  // get menuset name
+ 0000           ; #define MC_REQ_LEN        2  // get menu count
+ 0000           ; #define MN_REQ_LEN        3  // get menu name
+ 0000           ; #define MO_REQ_LEN        3  // get menu oids
+ 0000           ; 
+ 0000           ; // pointer to the available menu groups
+ 0000           ; static MenuGroup *menuGroups = NULL;
+ 0000           ; 
+ 0000           ; // number of menu groups available
+ 0000           ; static uint8     numGroups  = 0;
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  install the specified menus
+ 0000           ;  *  so they are exposed for remote access
+ 0000           ;  */
+ 0000           ; void initMenuComm(MenuGroup *groups, uint8 groupCount)
+ 0000           ; {
+ 0000                   .dbline 84
+ 0000           ;    menuGroups = groups;
+ 0000 10930100          sts _menuGroups+1,R17
+ 0004 00930000          sts _menuGroups,R16
+ 0008                   .dbline 85
+ 0008           ;    numGroups  = groupCount;
+ 0008 20930200          sts _numGroups,R18
+ 000C                   .dbline -2
+ 000C           L1:
+ 000C                   .dbline 0 ; func end
+ 000C 0895              ret
+ 000E                   .dbsym r groupCount 18 c
+ 000E                   .dbsym r groups 16 pkS[sMenuGroup]
+ 000E                   .dbend
+ 000E                   .dbfunc e rxGetMenuSetName _rxGetMenuSetName fV
+ 000E           ;         buffer -> y+5
+ 000E           ;           dlen -> R12,R13
+ 000E           ;           name -> R14,R15
+ 000E           ;          group -> R10
+ 000E           ;           data -> R22,R23
+ 000E           ;            len -> y+85
+ 000E           ;            msg -> R20
+ 000E           ;           dest -> R10
+ 000E           ;         source -> y+79
+                        .even
+ 000E           _rxGetMenuSetName::
+ 000E 0E940000          xcall push_arg4
+ 0012 0E940000          xcall push_xgsetF0FC
+ 0016 A22E              mov R10,R18
+ 0018 EF97              sbiw R28,63
+ 001A 2697              sbiw R28,6  ; offset = 69
+ 001C FE01              movw R30,R28
+ 001E ED5A              subi R30,173  ; addi 83
+ 0020 FF4F              sbci R31,255
+ 0022 4081              ldd R20,z+0
+ 0024 FE01              movw R30,R28
+ 0026 E95A              subi R30,169  ; addi 87
+ 0028 FF4F              sbci R31,255
+ 002A 6081              ldd R22,z+0
+ 002C 7181              ldd R23,z+1
+ 002E                   .dbline -1
+ 002E                   .dbline 94
+ 002E           ; }
+ 002E           ; 
+ 002E           ; /**
+ 002E           ;  *  handle the OGP_GET_MENUSET_NAME message
+ 002E           ;  *  sends a response containing the name of the requested menu group
+ 002E           ;  */
+ 002E           ; void rxGetMenuSetName(uint8 source, uint8 dest, uint8 msg, uint16 len,
+ 002E           ;                       unsigned char *data)
+ 002E           ; {
+ 002E                   .dbline 95
+ 002E           ;    dest &= OGP_ADDRESS_MASK;
+ 002E 8A2D              mov R24,R10
+ 0030 8F73              andi R24,63
+ 0032 A82E              mov R10,R24
+ 0034                   .dbline 98
+ 0034           ; 
+ 0034           ;    // make sure message is long enough
+ 0034           ;    if (len < MSN_REQ_LEN)
+ 0034 FE01              movw R30,R28
+ 0036 EB5A              subi R30,171  ; addi 85
+ 0038 FF4F              sbci R31,255
+ 003A 8081              ldd R24,z+0
+ 003C 9181              ldd R25,z+1
+ 003E 8230              cpi R24,2
+ 0040 E0E0              ldi R30,0
+ 0042 9E07              cpc R25,R30
+ 0044 58F4              brsh L3
+ 0046           X0:
+ 0046                   .dbline 99
+ 0046           ;    {
+ 0046                   .dbline 100
+ 0046           ;       ogpSendErrorMessage(source, msg | OGP_RESPONSE, OGP_INVALID_LENGTH);
+ 0046 82E0              ldi R24,2
+ 0048 8883              std y+0,R24
+ 004A 242F              mov R18,R20
+ 004C 2068              ori R18,128
+ 004E FE01              movw R30,R28
+ 0050 E15B              subi R30,177  ; addi 79
+ 0052 FF4F              sbci R31,255
+ 0054 0081              ldd R16,z+0
+ 0056 0E940000          xcall _ogpSendErrorMessage
+ 005A                   .dbline 101
+ 005A           ;    }
+ 005A 40C0              xjmp L4
+ 005C           L3:
+ 005C                   .dbline 103
+ 005C           ;    else
+ 005C           ;    {
+ 005C                   .dbline 104
+ 005C           ;       uint8 group = data[MSG_GROUP_OFFSET];
+ 005C FB01              movw R30,R22
+ 005E A180              ldd R10,z+1
+ 0060                   .dbline 105
+ 0060           ;       if (group < numGroups)
+ 0060 20900200          lds R2,_numGroups
+ 0064 A214              cp R10,R2
+ 0066 58F5              brsh L5
+ 0068           X1:
+ 0068                   .dbline 106
+ 0068           ;       {
+ 0068                   .dbline 108
+ 0068           ;          char buffer[64];
+ 0068           ;          const char* name = menuGroups[group].name;
+ 0068 85E0              ldi R24,5
+ 006A 8A9D              mul R24,R10
+ 006C F001              movw R30,R0
+ 006E 20900000          lds R2,_menuGroups
+ 0072 30900100          lds R3,_menuGroups+1
+ 0076 E20D              add R30,R2
+ 0078 F31D              adc R31,R3
+ 007A E790              elpm R14,Z+
+ 007C F690              elpm R15,Z
+ 007E                   .dbline 109
+ 007E           ;          int dlen = cstrlen(name) + 1;
+ 007E 8701              movw R16,R14
+ 0080 0E940000          xcall _cstrlen
+ 0084 C801              movw R24,R16
+ 0086 0196              adiw R24,1
+ 0088 6C01              movw R12,R24
+ 008A                   .dbline 111
+ 008A           ; 
+ 008A           ;          buffer[MSG_GROUP_OFFSET] = group;
+ 008A AE82              std y+6,R10
+ 008C                   .dbline 112
+ 008C           ;          buffer[MSG_DLEN_OFFSET]  = dlen;
+ 008C C886              std y+8,R12
+ 008E                   .dbline 113
+ 008E           ;          cstrcpy(&buffer[MSG_DATA_OFFSET], name);
+ 008E 9701              movw R18,R14
+ 0090 8E01              movw R16,R28
+ 0092 075F              subi R16,247  ; offset = 9
+ 0094 1F4F              sbci R17,255
+ 0096 0E940000          xcall _cstrcpy
+ 009A                   .dbline 114
+ 009A           ;          ogpSendReply(source, msg, MSG_DATA_OFFSET + dlen, buffer, OGP_OK);
+ 009A 2224              clr R2
+ 009C 2C82              std y+4,R2
+ 009E CE01              movw R24,R28
+ 00A0 0596              adiw R24,5
+ 00A2 9B83              std y+3,R25
+ 00A4 8A83              std y+2,R24
+ 00A6 C601              movw R24,R12
+ 00A8 0496              adiw R24,4
+ 00AA 9983              std y+1,R25
+ 00AC 8883              std y+0,R24
+ 00AE 242F              mov R18,R20
+ 00B0 FE01              movw R30,R28
+ 00B2 E15B              subi R30,177  ; addi 79
+ 00B4 FF4F              sbci R31,255
+ 00B6 0081              ldd R16,z+0
+ 00B8 0E940000          xcall _ogpSendReply
+ 00BC                   .dbline 115
+ 00BC           ;       }
+ 00BC 0FC0              xjmp L6
+ 00BE           L5:
+ 00BE                   .dbline 117
+ 00BE           ;       else
+ 00BE           ;       {
+ 00BE                   .dbline 118
+ 00BE           ;          ogpSendReply(source, msg, MSN_REQ_LEN, data, OGP_PARAM_NOTFOUND);
+ 00BE 81E1              ldi R24,17
+ 00C0 8C83              std y+4,R24
+ 00C2 7B83              std y+3,R23
+ 00C4 6A83              std y+2,R22
+ 00C6 82E0              ldi R24,2
+ 00C8 90E0              ldi R25,0
+ 00CA 9983              std y+1,R25
+ 00CC 8883              std y+0,R24
+ 00CE 242F              mov R18,R20
+ 00D0 FE01              movw R30,R28
+ 00D2 E15B              subi R30,177  ; addi 79
+ 00D4 FF4F              sbci R31,255
+ 00D6 0081              ldd R16,z+0
+ 00D8 0E940000          xcall _ogpSendReply
+ 00DC                   .dbline 119
+ 00DC           ;       }
+ 00DC           L6:
+ 00DC                   .dbline 120
+ 00DC           ;    }
+ 00DC           L4:
+ 00DC                   .dbline -2
+ 00DC           L2:
+ 00DC                   .dbline 0 ; func end
+ 00DC EF96              adiw R28,63
+ 00DE 2696              adiw R28,6  ; offset = 69
+ 00E0 0E940000          xcall pop_xgsetF0FC
+ 00E4 2496              adiw R28,4
+ 00E6 0895              ret
+ 00E8                   .dbsym l buffer 5 A[64:64]c
+ 00E8                   .dbsym r dlen 12 I
+ 00E8                   .dbsym r name 14 pkc
+ 00E8                   .dbsym r group 10 c
+ 00E8                   .dbsym r data 22 pc
+ 00E8                   .dbsym l len 85 i
+ 00E8                   .dbsym r msg 20 c
+ 00E8                   .dbsym r dest 10 c
+ 00E8                   .dbsym l source 79 c
+ 00E8                   .dbend
+ 00E8                   .dbfunc e rxGetMenuCount _rxGetMenuCount fV
+ 00E8           ;         buffer -> y+5
+ 00E8           ;          group -> R12
+ 00E8           ;           data -> R22,R23
+ 00E8           ;            len -> y+23
+ 00E8           ;            msg -> R20
+ 00E8           ;           dest -> R12
+ 00E8           ;         source -> R10
+                        .even
+ 00E8           _rxGetMenuCount::
+ 00E8 0E940000          xcall push_xgsetF03C
+ 00EC C22E              mov R12,R18
+ 00EE A02E              mov R10,R16
+ 00F0 2D97              sbiw R28,13
+ 00F2 4D89              ldd R20,y+21
+ 00F4 698D              ldd R22,y+25
+ 00F6 7A8D              ldd R23,y+26
+ 00F8                   .dbline -1
+ 00F8                   .dbline 129
+ 00F8           ; }
+ 00F8           ; 
+ 00F8           ; /**
+ 00F8           ;  *  handle the OGP_GET_MENU_COUNT message
+ 00F8           ;  *  sends a response containing the number of menus in the requested group
+ 00F8           ;  */
+ 00F8           ; void rxGetMenuCount(uint8 source, uint8 dest, uint8 msg,
+ 00F8           ;                     uint16 len, unsigned char *data)
+ 00F8           ; {
+ 00F8                   .dbline 130
+ 00F8           ;    dest &= OGP_ADDRESS_MASK;
+ 00F8 8C2D              mov R24,R12
+ 00FA 8F73              andi R24,63
+ 00FC C82E              mov R12,R24
+ 00FE                   .dbline 133
+ 00FE           ; 
+ 00FE           ;    // make sure message is long enough
+ 00FE           ;    if (len < MC_REQ_LEN)
+ 00FE 8F89              ldd R24,y+23
+ 0100 988D              ldd R25,y+24
+ 0102 8230              cpi R24,2
+ 0104 E0E0              ldi R30,0
+ 0106 9E07              cpc R25,R30
+ 0108 40F4              brsh L11
+ 010A           X2:
+ 010A                   .dbline 134
+ 010A           ;    {
+ 010A                   .dbline 135
+ 010A           ;       ogpSendErrorMessage(source, msg | OGP_RESPONSE, OGP_INVALID_LENGTH);
+ 010A 82E0              ldi R24,2
+ 010C 8883              std y+0,R24
+ 010E 242F              mov R18,R20
+ 0110 2068              ori R18,128
+ 0112 0A2D              mov R16,R10
+ 0114 0E940000          xcall _ogpSendErrorMessage
+ 0118                   .dbline 136
+ 0118           ;    }
+ 0118 2EC0              xjmp L12
+ 011A           L11:
+ 011A                   .dbline 138
+ 011A           ;    else
+ 011A           ;    {
+ 011A                   .dbline 139
+ 011A           ;       uint8 group = data[MSG_GROUP_OFFSET];
+ 011A FB01              movw R30,R22
+ 011C C180              ldd R12,z+1
+ 011E                   .dbline 140
+ 011E           ;       if (group < numGroups)
+ 011E 20900200          lds R2,_numGroups
+ 0122 C214              cp R12,R2
+ 0124 E0F4              brsh L13
+ 0126           X3:
+ 0126                   .dbline 141
+ 0126           ;       {
+ 0126                   .dbline 143
+ 0126           ;          char buffer[8];
+ 0126           ;          buffer[MSG_GROUP_OFFSET] = group;
+ 0126 CE82              std y+6,R12
+ 0128                   .dbline 144
+ 0128           ;          buffer[MSG_COUNT_OFFSET] = menuGroups[group].numMenus;
+ 0128 85E0              ldi R24,5
+ 012A 8C9D              mul R24,R12
+ 012C F001              movw R30,R0
+ 012E 20900000          lds R2,_menuGroups
+ 0132 30900100          lds R3,_menuGroups+1
+ 0136 E20D              add R30,R2
+ 0138 F31D              adc R31,R3
+ 013A 3496              adiw R30,4
+ 013C 2690              elpm R2,Z
+ 013E 2F82              std y+7,R2
+ 0140                   .dbline 145
+ 0140           ;          ogpSendReply(source, msg, MSG_COUNT_OFFSET + 1, buffer, OGP_OK);
+ 0140 2224              clr R2
+ 0142 2C82              std y+4,R2
+ 0144 CE01              movw R24,R28
+ 0146 0596              adiw R24,5
+ 0148 9B83              std y+3,R25
+ 014A 8A83              std y+2,R24
+ 014C 83E0              ldi R24,3
+ 014E 90E0              ldi R25,0
+ 0150 9983              std y+1,R25
+ 0152 8883              std y+0,R24
+ 0154 242F              mov R18,R20
+ 0156 0A2D              mov R16,R10
+ 0158 0E940000          xcall _ogpSendReply
+ 015C                   .dbline 146
+ 015C           ;       }
+ 015C 0CC0              xjmp L14
+ 015E           L13:
+ 015E                   .dbline 148
+ 015E           ;       else
+ 015E           ;       {
+ 015E                   .dbline 149
+ 015E           ;          ogpSendReply(source, msg, MC_REQ_LEN, data, OGP_PARAM_NOTFOUND);
+ 015E 81E1              ldi R24,17
+ 0160 8C83              std y+4,R24
+ 0162 7B83              std y+3,R23
+ 0164 6A83              std y+2,R22
+ 0166 82E0              ldi R24,2
+ 0168 90E0              ldi R25,0
+ 016A 9983              std y+1,R25
+ 016C 8883              std y+0,R24
+ 016E 242F              mov R18,R20
+ 0170 0A2D              mov R16,R10
+ 0172 0E940000          xcall _ogpSendReply
+ 0176                   .dbline 150
+ 0176           ;       }
+ 0176           L14:
+ 0176                   .dbline 151
+ 0176           ;    }
+ 0176           L12:
+ 0176                   .dbline -2
+ 0176           L10:
+ 0176                   .dbline 0 ; func end
+ 0176 2D96              adiw R28,13
+ 0178 0C940000          xjmp pop_xgsetF03C
+ 017C                   .dbsym l buffer 5 A[8:8]c
+ 017C                   .dbsym r group 12 c
+ 017C                   .dbsym r data 22 pc
+ 017C                   .dbsym l len 23 i
+ 017C                   .dbsym r msg 20 c
+ 017C                   .dbsym r dest 12 c
+ 017C                   .dbsym r source 10 c
+ 017C                   .dbend
+ 017C                   .dbfunc e rxGetMenuName _rxGetMenuName fV
+ 017C           ;            uid -> R22,R23
+ 017C           ;           name -> R20,R21
+ 017C           ;         buffer -> y+5
+ 017C           ;           dlen -> R12,R13
+ 017C           ;           menu -> R14
+ 017C           ;          group -> R10
+ 017C           ;           data -> y+87
+ 017C           ;            len -> y+85
+ 017C           ;            msg -> y+83
+ 017C           ;           dest -> R20
+ 017C           ;         source -> y+79
+                        .even
+ 017C           _rxGetMenuName::
+ 017C 0E940000          xcall push_arg4
+ 0180 0E940000          xcall push_xgsetF0FC
+ 0184 422F              mov R20,R18
+ 0186 EF97              sbiw R28,63
+ 0188 2697              sbiw R28,6  ; offset = 69
+ 018A                   .dbline -1
+ 018A                   .dbline 160
+ 018A           ; }
+ 018A           ; 
+ 018A           ; /**
+ 018A           ;  *  handle the OGP_GET_MENU_NAME message
+ 018A           ;  *  sends a response containing the name of the specified menu
+ 018A           ;  */
+ 018A           ; void rxGetMenuName(uint8 source, uint8 dest, uint8 msg,
+ 018A           ;                    uint16 len, unsigned char *data)
+ 018A           ; {
+ 018A                   .dbline 161
+ 018A           ;    dest &= OGP_ADDRESS_MASK;
+ 018A 4F73              andi R20,63
+ 018C                   .dbline 164
+ 018C           ; 
+ 018C           ;    // make sure message is long enough
+ 018C           ;    if (len < MN_REQ_LEN)
+ 018C FE01              movw R30,R28
+ 018E EB5A              subi R30,171  ; addi 85
+ 0190 FF4F              sbci R31,255
+ 0192 8081              ldd R24,z+0
+ 0194 9181              ldd R25,z+1
+ 0196 8330              cpi R24,3
+ 0198 E0E0              ldi R30,0
+ 019A 9E07              cpc R25,R30
+ 019C 70F4              brsh L18
+ 019E           X4:
+ 019E                   .dbline 165
+ 019E           ;    {
+ 019E                   .dbline 166
+ 019E           ;       ogpSendErrorMessage(source, msg | OGP_RESPONSE, OGP_INVALID_LENGTH);
+ 019E 82E0              ldi R24,2
+ 01A0 8883              std y+0,R24
+ 01A2 FE01              movw R30,R28
+ 01A4 ED5A              subi R30,173  ; addi 83
+ 01A6 FF4F              sbci R31,255
+ 01A8 2081              ldd R18,z+0
+ 01AA 2068              ori R18,128
+ 01AC FE01              movw R30,R28
+ 01AE E15B              subi R30,177  ; addi 79
+ 01B0 FF4F              sbci R31,255
+ 01B2 0081              ldd R16,z+0
+ 01B4 0E940000          xcall _ogpSendErrorMessage
+ 01B8                   .dbline 167
+ 01B8           ;    }
+ 01B8 87C0              xjmp L19
+ 01BA           L18:
+ 01BA                   .dbline 169
+ 01BA           ;    else
+ 01BA           ;    {
+ 01BA                   .dbline 170
+ 01BA           ;       uint8 group = data[MSG_GROUP_OFFSET];
+ 01BA DE01              movw R26,R28
+ 01BC A95A              subi R26,169  ; addi 87
+ 01BE BF4F              sbci R27,255
+ 01C0 ED91              ld R30,x+
+ 01C2 FC91              ld R31,x
+ 01C4 A180              ldd R10,z+1
+ 01C6                   .dbline 171
+ 01C6           ;       uint8 menu  = data[MSG_MENU_OFFSET];
+ 01C6 E280              ldd R14,z+2
+ 01C8                   .dbline 172
+ 01C8           ;       if (group < numGroups && menu < menuGroups[group].numMenus)
+ 01C8 20900200          lds R2,_numGroups
+ 01CC A214              cp R10,R2
+ 01CE 08F0              brlo X7
+ 01D0 64C0              xjmp L20
+ 01D2           X7:
+ 01D2           X5:
+ 01D2 85E0              ldi R24,5
+ 01D4 8A9D              mul R24,R10
+ 01D6 F001              movw R30,R0
+ 01D8 20900000          lds R2,_menuGroups
+ 01DC 30900100          lds R3,_menuGroups+1
+ 01E0 E20D              add R30,R2
+ 01E2 F31D              adc R31,R3
+ 01E4 3496              adiw R30,4
+ 01E6 2690              elpm R2,Z
+ 01E8 E214              cp R14,R2
+ 01EA 08F0              brlo X8
+ 01EC 56C0              xjmp L20
+ 01EE           X8:
+ 01EE           X6:
+ 01EE                   .dbline 173
+ 01EE           ;       {
+ 01EE                   .dbline 175
+ 01EE           ;          char buffer[64];
+ 01EE           ;          const char* name = menuGroups[group].menu[menu].name;
+ 01EE 8A9D              mul R24,R10
+ 01F0 F001              movw R30,R0
+ 01F2 20900000          lds R2,_menuGroups
+ 01F6 30900100          lds R3,_menuGroups+1
+ 01FA E20D              add R30,R2
+ 01FC F31D              adc R31,R3
+ 01FE 3296              adiw R30,2
+ 0200 2790              elpm R2,Z+
+ 0202 3690              elpm R3,Z
+ 0204 89E0              ldi R24,9
+ 0206 8E9D              mul R24,R14
+ 0208 F001              movw R30,R0
+ 020A E20D              add R30,R2
+ 020C F31D              adc R31,R3
+ 020E 4791              elpm R20,Z+
+ 0210 5691              elpm R21,Z
+ 0212                   .dbline 176
+ 0212           ;          int dlen = cstrlen(name) + 1;
+ 0212 8A01              movw R16,R20
+ 0214 0E940000          xcall _cstrlen
+ 0218 C801              movw R24,R16
+ 021A 0196              adiw R24,1
+ 021C 6C01              movw R12,R24
+ 021E                   .dbline 177
+ 021E           ;          int uid = menuGroups[group].menu[menu].uniqueId; //Ali-Add
+ 021E 85E0              ldi R24,5
+ 0220 8A9D              mul R24,R10
+ 0222 F001              movw R30,R0
+ 0224 20900000          lds R2,_menuGroups
+ 0228 30900100          lds R3,_menuGroups+1
+ 022C E20D              add R30,R2
+ 022E F31D              adc R31,R3
+ 0230 3296              adiw R30,2
+ 0232 2790              elpm R2,Z+
+ 0234 3690              elpm R3,Z
+ 0236 89E0              ldi R24,9
+ 0238 8E9D              mul R24,R14
+ 023A F001              movw R30,R0
+ 023C E20D              add R30,R2
+ 023E F31D              adc R31,R3
+ 0240 3796              adiw R30,7
+ 0242 6791              elpm R22,Z+
+ 0244 7691              elpm R23,Z
+ 0246                   .dbline 179
+ 0246           ;                 
+ 0246           ;          buffer[MSG_GROUP_OFFSET] = group;
+ 0246 AE82              std y+6,R10
+ 0248                   .dbline 180
+ 0248           ;          buffer[MSG_MENU_OFFSET]  = menu;
+ 0248 EF82              std y+7,R14
+ 024A                   .dbline 181
+ 024A           ;          buffer[MSG_DLEN_OFFSET]  = dlen;
+ 024A C886              std y+8,R12
+ 024C                   .dbline 182
+ 024C           ;          cstrcpy(&buffer[MSG_DATA_OFFSET], name);
+ 024C 9A01              movw R18,R20
+ 024E 8E01              movw R16,R28
+ 0250 075F              subi R16,247  ; offset = 9
+ 0252 1F4F              sbci R17,255
+ 0254 0E940000          xcall _cstrcpy
+ 0258                   .dbline 184
+ 0258           ;                //writeUint(uid, &buffer[MSG_DATA_OFFSET + dlen]); //Ali-Add
+ 0258           ;                buffer[MSG_DATA_OFFSET + dlen] = group; //Ali-Add
+ 0258 CE01              movw R24,R28
+ 025A 0996              adiw R24,9
+ 025C F601              movw R30,R12
+ 025E E80F              add R30,R24
+ 0260 F91F              adc R31,R25
+ 0262 A082              std z+0,R10
+ 0264                   .dbline 185
+ 0264           ;                buffer[MSG_DATA_OFFSET + dlen + 1] = menu;//Ali-Add
+ 0264 CE01              movw R24,R28
+ 0266 0A96              adiw R24,10
+ 0268 F601              movw R30,R12
+ 026A E80F              add R30,R24
+ 026C F91F              adc R31,R25
+ 026E E082              std z+0,R14
+ 0270                   .dbline 188
+ 0270           ;                   
+ 0270           ; //Ali-Rem         ogpSendReply(source, msg, MSG_DATA_OFFSET + dlen, buffer, OGP_OK);
+ 0270           ;          ogpSendReply(source, msg, MSG_DATA_OFFSET + dlen + 2, buffer, OGP_OK); //Ali-Add
+ 0270 2224              clr R2
+ 0272 2C82              std y+4,R2
+ 0274 CE01              movw R24,R28
+ 0276 0596              adiw R24,5
+ 0278 9B83              std y+3,R25
+ 027A 8A83              std y+2,R24
+ 027C C601              movw R24,R12
+ 027E 0696              adiw R24,6
+ 0280 9983              std y+1,R25
+ 0282 8883              std y+0,R24
+ 0284 FE01              movw R30,R28
+ 0286 ED5A              subi R30,173  ; addi 83
+ 0288 FF4F              sbci R31,255
+ 028A 2081              ldd R18,z+0
+ 028C FE01              movw R30,R28
+ 028E E15B              subi R30,177  ; addi 79
+ 0290 FF4F              sbci R31,255
+ 0292 0081              ldd R16,z+0
+ 0294 0E940000          xcall _ogpSendReply
+ 0298                   .dbline 189
+ 0298           ;       }
+ 0298 17C0              xjmp L21
+ 029A           L20:
+ 029A                   .dbline 191
+ 029A           ;       else
+ 029A           ;       {
+ 029A                   .dbline 192
+ 029A           ;          ogpSendReply(source, msg, MN_REQ_LEN, data, OGP_PARAM_NOTFOUND);
+ 029A 81E1              ldi R24,17
+ 029C 8C83              std y+4,R24
+ 029E FE01              movw R30,R28
+ 02A0 E95A              subi R30,169  ; addi 87
+ 02A2 FF4F              sbci R31,255
+ 02A4 0080              ldd R0,z+0
+ 02A6 1180              ldd R1,z+1
+ 02A8 1B82              std y+3,R1
+ 02AA 0A82              std y+2,R0
+ 02AC 83E0              ldi R24,3
+ 02AE 90E0              ldi R25,0
+ 02B0 9983              std y+1,R25
+ 02B2 8883              std y+0,R24
+ 02B4 FE01              movw R30,R28
+ 02B6 ED5A              subi R30,173  ; addi 83
+ 02B8 FF4F              sbci R31,255
+ 02BA 2081              ldd R18,z+0
+ 02BC FE01              movw R30,R28
+ 02BE E15B              subi R30,177  ; addi 79
+ 02C0 FF4F              sbci R31,255
+ 02C2 0081              ldd R16,z+0
+ 02C4 0E940000          xcall _ogpSendReply
+ 02C8                   .dbline 193
+ 02C8           ;       }
+ 02C8           L21:
+ 02C8                   .dbline 194
+ 02C8           ;    }
+ 02C8           L19:
+ 02C8                   .dbline -2
+ 02C8           L17:
+ 02C8                   .dbline 0 ; func end
+ 02C8 EF96              adiw R28,63
+ 02CA 2696              adiw R28,6  ; offset = 69
+ 02CC 0E940000          xcall pop_xgsetF0FC
+ 02D0 2496              adiw R28,4
+ 02D2 0895              ret
+ 02D4                   .dbsym r uid 22 I
+ 02D4                   .dbsym r name 20 pkc
+ 02D4                   .dbsym l buffer 5 A[64:64]c
+ 02D4                   .dbsym r dlen 12 I
+ 02D4                   .dbsym r menu 14 c
+ 02D4                   .dbsym r group 10 c
+ 02D4                   .dbsym l data 87 pc
+ 02D4                   .dbsym l len 85 i
+ 02D4                   .dbsym l msg 83 c
+ 02D4                   .dbsym r dest 20 c
+ 02D4                   .dbsym l source 79 c
+ 02D4                   .dbend
+ 02D4                   .dbfunc e rxGetMenuOids _rxGetMenuOids fV
+ 02D4           ;         buffer -> y+5
+ 02D4           ;          pmenu -> R10,R11
+ 02D4           ;       numItems -> R12
+ 02D4           ;             ix -> R14,R15
+ 02D4           ;           menu -> R14
+ 02D4           ;          group -> R20
+ 02D4           ;           data -> R22,R23
+ 02D4           ;            len -> y+281
+ 02D4           ;            msg -> y+279
+ 02D4           ;           dest -> R20
+ 02D4           ;         source -> y+275
+                        .even
+ 02D4           _rxGetMenuOids::
+ 02D4 0E940000          xcall push_arg4
+ 02D8 0E940000          xcall push_xgsetF0FC
+ 02DC 422F              mov R20,R18
+ 02DE EF97              sbiw R28,63
+ 02E0 EF97              sbiw R28,63
+ 02E2 EF97              sbiw R28,63
+ 02E4 EF97              sbiw R28,63
+ 02E6 2D97              sbiw R28,13  ; offset = 265
+ 02E8 FE01              movw R30,R28
+ 02EA E55E              subi R30,229  ; addi 283
+ 02EC FE4F              sbci R31,254
+ 02EE 6081              ldd R22,z+0
+ 02F0 7181              ldd R23,z+1
+ 02F2                   .dbline -1
+ 02F2                   .dbline 203
+ 02F2           ; }
+ 02F2           ; 
+ 02F2           ; /**
+ 02F2           ;  *  handle the OGP_GET_MENU_OIDS message
+ 02F2           ;  *  sends a response containing the OIDS for the specified menu
+ 02F2           ;  */
+ 02F2           ; void rxGetMenuOids(uint8 source, uint8 dest, uint8 msg,
+ 02F2           ;                    uint16 len, unsigned char *data)
+ 02F2           ; {
+ 02F2                   .dbline 204
+ 02F2           ;    dest &= OGP_ADDRESS_MASK;
+ 02F2 4F73              andi R20,63
+ 02F4                   .dbline 207
+ 02F4           ; 
+ 02F4           ;    // make sure message is long enough
+ 02F4           ;    if (len < MO_REQ_LEN)
+ 02F4 FE01              movw R30,R28
+ 02F6 E75E              subi R30,231  ; addi 281
+ 02F8 FE4F              sbci R31,254
+ 02FA 8081              ldd R24,z+0
+ 02FC 9181              ldd R25,z+1
+ 02FE 8330              cpi R24,3
+ 0300 E0E0              ldi R30,0
+ 0302 9E07              cpc R25,R30
+ 0304 70F4              brsh L29
+ 0306           X9:
+ 0306                   .dbline 208
+ 0306           ;    {
+ 0306                   .dbline 209
+ 0306           ;       ogpSendErrorMessage(source, msg | OGP_RESPONSE, OGP_INVALID_LENGTH);
+ 0306 82E0              ldi R24,2
+ 0308 8883              std y+0,R24
+ 030A FE01              movw R30,R28
+ 030C E95E              subi R30,233  ; addi 279
+ 030E FE4F              sbci R31,254
+ 0310 2081              ldd R18,z+0
+ 0312 2068              ori R18,128
+ 0314 FE01              movw R30,R28
+ 0316 ED5E              subi R30,237  ; addi 275
+ 0318 FE4F              sbci R31,254
+ 031A 0081              ldd R16,z+0
+ 031C 0E940000          xcall _ogpSendErrorMessage
+ 0320                   .dbline 210
+ 0320           ;    }
+ 0320 79C0              xjmp L30
+ 0322           L29:
+ 0322                   .dbline 212
+ 0322           ;    else
+ 0322           ;    {
+ 0322                   .dbline 213
+ 0322           ;       uint8 group = data[MSG_GROUP_OFFSET];
+ 0322 FB01              movw R30,R22
+ 0324 4181              ldd R20,z+1
+ 0326                   .dbline 214
+ 0326           ;       uint8 menu  = data[MSG_MENU_OFFSET];
+ 0326 E280              ldd R14,z+2
+ 0328                   .dbline 216
+ 0328           ; 
+ 0328           ;       if (group < numGroups && menu < menuGroups[group].numMenus)
+ 0328 20900200          lds R2,_numGroups
+ 032C 4215              cp R20,R2
+ 032E 08F0              brlo X14
+ 0330 5FC0              xjmp L31
+ 0332           X14:
+ 0332           X10:
+ 0332 85E0              ldi R24,5
+ 0334 849F              mul R24,R20
+ 0336 F001              movw R30,R0
+ 0338 20900000          lds R2,_menuGroups
+ 033C 30900100          lds R3,_menuGroups+1
+ 0340 E20D              add R30,R2
+ 0342 F31D              adc R31,R3
+ 0344 3496              adiw R30,4
+ 0346 2690              elpm R2,Z
+ 0348 E214              cp R14,R2
+ 034A 08F0              brlo X15
+ 034C 51C0              xjmp L31
+ 034E           X15:
+ 034E           X11:
+ 034E                   .dbline 217
+ 034E           ;       {
+ 034E                   .dbline 219
+ 034E           ;          char buffer[OGP_MTU];
+ 034E           ;          ParamMenu *pmenu = &menuGroups[group].menu[menu];
+ 034E 849F              mul R24,R20
+ 0350 F001              movw R30,R0
+ 0352 20900000          lds R2,_menuGroups
+ 0356 30900100          lds R3,_menuGroups+1
+ 035A E20D              add R30,R2
+ 035C F31D              adc R31,R3
+ 035E 3296              adiw R30,2
+ 0360 2790              elpm R2,Z+
+ 0362 3690              elpm R3,Z
+ 0364 89E0              ldi R24,9
+ 0366 8E9D              mul R24,R14
+ 0368 5001              movw R10,R0
+ 036A A20C              add R10,R2
+ 036C B31C              adc R11,R3
+ 036E                   .dbline 222
+ 036E           ;          int ix;
+ 036E           ; 
+ 036E           ;          uint8 numItems = pmenu->numItems;
+ 036E F501              movw R30,R10
+ 0370 3696              adiw R30,6
+ 0372 C690              elpm R12,Z
+ 0374                   .dbline 223
+ 0374           ;          if (numItems > MAX_MENU_ITEMS)
+ 0374 80E4              ldi R24,64
+ 0376 8C15              cp R24,R12
+ 0378 08F4              brsh L33
+ 037A           X12:
+ 037A                   .dbline 224
+ 037A           ;             numItems = MAX_MENU_ITEMS;
+ 037A C82E              mov R12,R24
+ 037C           L33:
+ 037C                   .dbline 226
+ 037C           ; 
+ 037C           ;          buffer[MSG_GROUP_OFFSET] = group;
+ 037C 4E83              std y+6,R20
+ 037E                   .dbline 227
+ 037E           ;          buffer[MSG_MENU_OFFSET]  = menu;
+ 037E EF82              std y+7,R14
+ 0380                   .dbline 228
+ 0380           ;          buffer[MSG_DLEN_OFFSET]  = numItems;
+ 0380 C886              std y+8,R12
+ 0382                   .dbline 230
+ 0382           ; 
+ 0382           ;          for (ix = 0; ix < numItems; ix++)
+ 0382 EE24              clr R14
+ 0384 FF24              clr R15
+ 0386 17C0              xjmp L41
+ 0388           L38:
+ 0388                   .dbline 231
+ 0388           ;          {
+ 0388                   .dbline 232
+ 0388           ;             writeUint(pmenu->items[ix], &buffer[MSG_DATA_OFFSET + 2 * ix]);
+ 0388 1701              movw R2,R14
+ 038A 220C              lsl R2
+ 038C 331C              rol R3
+ 038E 2101              movw R4,R2
+ 0390 CE01              movw R24,R28
+ 0392 0996              adiw R24,9
+ 0394 9101              movw R18,R2
+ 0396 280F              add R18,R24
+ 0398 391F              adc R19,R25
+ 039A F501              movw R30,R10
+ 039C 3496              adiw R30,4
+ 039E 2790              elpm R2,Z+
+ 03A0 3690              elpm R3,Z
+ 03A2 F201              movw R30,R4
+ 03A4 E20D              add R30,R2
+ 03A6 F31D              adc R31,R3
+ 03A8 0791              elpm R16,Z+
+ 03AA 1691              elpm R17,Z
+ 03AC 0E940000          xcall _writeUint
+ 03B0                   .dbline 233
+ 03B0           ;          }
+ 03B0           L39:
+ 03B0                   .dbline 230
+ 03B0 C701              movw R24,R14
+ 03B2 0196              adiw R24,1
+ 03B4 7C01              movw R14,R24
+ 03B6           L41:
+ 03B6                   .dbline 230
+ 03B6 2C2C              mov R2,R12
+ 03B8 3324              clr R3
+ 03BA E214              cp R14,R2
+ 03BC F304              cpc R15,R3
+ 03BE 24F3              brlt L38
+ 03C0           X13:
+ 03C0                   .dbline 234
+ 03C0           ;          ogpSendReply(source, msg, MSG_DATA_OFFSET + 2 * numItems,
+ 03C0 2224              clr R2
+ 03C2 2C82              std y+4,R2
+ 03C4 CE01              movw R24,R28
+ 03C6 0596              adiw R24,5
+ 03C8 9B83              std y+3,R25
+ 03CA 8A83              std y+2,R24
+ 03CC 8C2D              mov R24,R12
+ 03CE 9927              clr R25
+ 03D0 880F              lsl R24
+ 03D2 991F              rol R25
+ 03D4 0496              adiw R24,4
+ 03D6 9983              std y+1,R25
+ 03D8 8883              std y+0,R24
+ 03DA FE01              movw R30,R28
+ 03DC E95E              subi R30,233  ; addi 279
+ 03DE FE4F              sbci R31,254
+ 03E0 2081              ldd R18,z+0
+ 03E2 FE01              movw R30,R28
+ 03E4 ED5E              subi R30,237  ; addi 275
+ 03E6 FE4F              sbci R31,254
+ 03E8 0081              ldd R16,z+0
+ 03EA 0E940000          xcall _ogpSendReply
+ 03EE                   .dbline 236
+ 03EE           ;                       buffer, OGP_OK);
+ 03EE           ;       }
+ 03EE 12C0              xjmp L32
+ 03F0           L31:
+ 03F0                   .dbline 238
+ 03F0           ;       else
+ 03F0           ;       {
+ 03F0                   .dbline 239
+ 03F0           ;          ogpSendReply(source, msg, MO_REQ_LEN, data, OGP_PARAM_NOTFOUND);
+ 03F0 81E1              ldi R24,17
+ 03F2 8C83              std y+4,R24
+ 03F4 7B83              std y+3,R23
+ 03F6 6A83              std y+2,R22
+ 03F8 83E0              ldi R24,3
+ 03FA 90E0              ldi R25,0
+ 03FC 9983              std y+1,R25
+ 03FE 8883              std y+0,R24
+ 0400 FE01              movw R30,R28
+ 0402 E95E              subi R30,233  ; addi 279
+ 0404 FE4F              sbci R31,254
+ 0406 2081              ldd R18,z+0
+ 0408 FE01              movw R30,R28
+ 040A ED5E              subi R30,237  ; addi 275
+ 040C FE4F              sbci R31,254
+ 040E 0081              ldd R16,z+0
+ 0410 0E940000          xcall _ogpSendReply
+ 0414                   .dbline 240
+ 0414           ;       }
+ 0414           L32:
+ 0414                   .dbline 241
+ 0414           ;    }
+ 0414           L30:
+ 0414                   .dbline -2
+ 0414           L28:
+ 0414                   .dbline 0 ; func end
+ 0414 EF96              adiw R28,63
+ 0416 EF96              adiw R28,63
+ 0418 EF96              adiw R28,63
+ 041A EF96              adiw R28,63
+ 041C 2D96              adiw R28,13  ; offset = 265
+ 041E 0E940000          xcall pop_xgsetF0FC
+ 0422 2496              adiw R28,4
+ 0424 0895              ret
+ 0426                   .dbsym l buffer 5 A[260:260]c
+ 0426                   .dbsym r pmenu 10 pkS[sParamMenu]
+ 0426                   .dbsym r numItems 12 c
+ 0426                   .dbsym r ix 14 I
+ 0426                   .dbsym r menu 14 c
+ 0426                   .dbsym r group 20 c
+ 0426                   .dbsym r data 22 pc
+ 0426                   .dbsym l len 281 i
+ 0426                   .dbsym l msg 279 c
+ 0426                   .dbsym r dest 20 c
+ 0426                   .dbsym l source 275 c
+ 0426                   .dbend
+ 0426                   .dbfunc e rxGetMenuState _rxGetMenuState fV
+ 0426           ;         buffer -> y+5
+ 0426           ;          state -> R12
+ 0426           ;          pmenu -> R20,R21
+ 0426           ;           menu -> R14
+ 0426           ;          group -> R10
+ 0426           ;           data -> R22,R23
+ 0426           ;            len -> y+25
+ 0426           ;            msg -> y+23
+ 0426           ;           dest -> R20
+ 0426           ;         source -> y+19
+                        .even
+ 0426           _rxGetMenuState::
+ 0426 0E940000          xcall push_arg4
+ 042A 0E940000          xcall push_xgsetF0FC
+ 042E 422F              mov R20,R18
+ 0430 2997              sbiw R28,9
+ 0432 6B8D              ldd R22,y+27
+ 0434 7C8D              ldd R23,y+28
+ 0436                   .dbline -1
+ 0436                   .dbline 250
+ 0436           ; }
+ 0436           ; 
+ 0436           ; /**
+ 0436           ;  *  handle the OGP_GET_MENU_STATE message
+ 0436           ;  *  sends a response containing the visibility for the specified menu
+ 0436           ;  */
+ 0436           ; void rxGetMenuState(uint8 source, uint8 dest, uint8 msg,
+ 0436           ;                     uint16 len, unsigned char *data)
+ 0436           ; {
+ 0436                   .dbline 251
+ 0436           ;    dest &= OGP_ADDRESS_MASK;
+ 0436 4F73              andi R20,63
+ 0438                   .dbline 254
+ 0438           ; 
+ 0438           ;    // make sure message is long enough
+ 0438           ;    if (len < MO_REQ_LEN)
+ 0438 898D              ldd R24,y+25
+ 043A 9A8D              ldd R25,y+26
+ 043C 8330              cpi R24,3
+ 043E E0E0              ldi R30,0
+ 0440 9E07              cpc R25,R30
+ 0442 40F4              brsh L44
+ 0444           X16:
+ 0444                   .dbline 255
+ 0444           ;    {
+ 0444                   .dbline 256
+ 0444           ;       ogpSendErrorMessage(source, msg | OGP_RESPONSE, OGP_INVALID_LENGTH);
+ 0444 82E0              ldi R24,2
+ 0446 8883              std y+0,R24
+ 0448 2F89              ldd R18,y+23
+ 044A 2068              ori R18,128
+ 044C 0B89              ldd R16,y+19
+ 044E 0E940000          xcall _ogpSendErrorMessage
+ 0452                   .dbline 257
+ 0452           ;    }
+ 0452 56C0              xjmp L45
+ 0454           L44:
+ 0454                   .dbline 259
+ 0454           ;    else
+ 0454           ;    {
+ 0454                   .dbline 260
+ 0454           ;       uint8 group = data[MSG_GROUP_OFFSET];
+ 0454 FB01              movw R30,R22
+ 0456 A180              ldd R10,z+1
+ 0458                   .dbline 261
+ 0458           ;       uint8 menu  = data[MSG_MENU_OFFSET];
+ 0458 E280              ldd R14,z+2
+ 045A                   .dbline 263
+ 045A           ; 
+ 045A           ;       if (group < numGroups && menu < menuGroups[group].numMenus)
+ 045A 20900200          lds R2,_numGroups
+ 045E A214              cp R10,R2
+ 0460 08F0              brlo X20
+ 0462 42C0              xjmp L46
+ 0464           X20:
+ 0464           X17:
+ 0464 85E0              ldi R24,5
+ 0466 8A9D              mul R24,R10
+ 0468 F001              movw R30,R0
+ 046A 20900000          lds R2,_menuGroups
+ 046E 30900100          lds R3,_menuGroups+1
+ 0472 E20D              add R30,R2
+ 0474 F31D              adc R31,R3
+ 0476 3496              adiw R30,4
+ 0478 2690              elpm R2,Z
+ 047A E214              cp R14,R2
+ 047C 08F0              brlo X21
+ 047E 34C0              xjmp L46
+ 0480           X21:
+ 0480           X18:
+ 0480                   .dbline 264
+ 0480           ;       {
+ 0480                   .dbline 265
+ 0480           ;          ParamMenu *pmenu = &menuGroups[group].menu[menu];
+ 0480 8A9D              mul R24,R10
+ 0482 F001              movw R30,R0
+ 0484 20900000          lds R2,_menuGroups
+ 0488 30900100          lds R3,_menuGroups+1
+ 048C E20D              add R30,R2
+ 048E F31D              adc R31,R3
+ 0490 3296              adiw R30,2
+ 0492 2790              elpm R2,Z+
+ 0494 3690              elpm R3,Z
+ 0496 89E0              ldi R24,9
+ 0498 8E9D              mul R24,R14
+ 049A A001              movw R20,R0
+ 049C 420D              add R20,R2
+ 049E 531D              adc R21,R3
+ 04A0                   .dbline 267
+ 04A0           ;          char buffer[MSG_STATE_LENGTH];
+ 04A0           ;          uint8 state = OGP_MENU_NORMAL;
+ 04A0 82E0              ldi R24,2
+ 04A2 C82E              mov R12,R24
+ 04A4                   .dbline 269
+ 04A4           ; 
+ 04A4           ;          if (pmenu->getState != NULL)
+ 04A4 FA01              movw R30,R20
+ 04A6 3296              adiw R30,2
+ 04A8 2790              elpm R2,Z+
+ 04AA 3690              elpm R3,Z
+ 04AC 2220              tst R2
+ 04AE 11F4              brne X19
+ 04B0 3320              tst R3
+ 04B2 41F0              breq L48
+ 04B4           X19:
+ 04B4                   .dbline 270
+ 04B4           ;             state = pmenu->getState();
+ 04B4 FA01              movw R30,R20
+ 04B6 3296              adiw R30,2
+ 04B8 0790              elpm R0,Z+
+ 04BA 1690              elpm R1,Z
+ 04BC F001              movw R30,R0
+ 04BE 0E940000          xcall xicallx
+ 04C2 C02E              mov R12,R16
+ 04C4           L48:
+ 04C4                   .dbline 272
+ 04C4           ; 
+ 04C4           ;          buffer[MSG_GROUP_OFFSET] = group;
+ 04C4 AE82              std y+6,R10
+ 04C6                   .dbline 273
+ 04C6           ;          buffer[MSG_MENU_OFFSET]  = menu;
+ 04C6 EF82              std y+7,R14
+ 04C8                   .dbline 274
+ 04C8           ;          buffer[MSG_STATE_OFFSET] = state;
+ 04C8 C886              std y+8,R12
+ 04CA                   .dbline 275
+ 04CA           ;          ogpSendReply(source, msg, MSG_STATE_LENGTH, buffer, OGP_OK);
+ 04CA 2224              clr R2
+ 04CC 2C82              std y+4,R2
+ 04CE CE01              movw R24,R28
+ 04D0 0596              adiw R24,5
+ 04D2 9B83              std y+3,R25
+ 04D4 8A83              std y+2,R24
+ 04D6 84E0              ldi R24,4
+ 04D8 90E0              ldi R25,0
+ 04DA 9983              std y+1,R25
+ 04DC 8883              std y+0,R24
+ 04DE 2F89              ldd R18,y+23
+ 04E0 0B89              ldd R16,y+19
+ 04E2 0E940000          xcall _ogpSendReply
+ 04E6                   .dbline 276
+ 04E6           ;       }
+ 04E6 0CC0              xjmp L47
+ 04E8           L46:
+ 04E8                   .dbline 278
+ 04E8           ;       else
+ 04E8           ;       {
+ 04E8                   .dbline 279
+ 04E8           ;          ogpSendReply(source, msg, MN_REQ_LEN, data, OGP_PARAM_NOTFOUND);
+ 04E8 81E1              ldi R24,17
+ 04EA 8C83              std y+4,R24
+ 04EC 7B83              std y+3,R23
+ 04EE 6A83              std y+2,R22
+ 04F0 83E0              ldi R24,3
+ 04F2 90E0              ldi R25,0
+ 04F4 9983              std y+1,R25
+ 04F6 8883              std y+0,R24
+ 04F8 2F89              ldd R18,y+23
+ 04FA 0B89              ldd R16,y+19
+ 04FC 0E940000          xcall _ogpSendReply
+ 0500                   .dbline 280
+ 0500           ;       }
+ 0500           L47:
+ 0500                   .dbline 281
+ 0500           ;    }
+ 0500           L45:
+ 0500                   .dbline -2
+ 0500           L43:
+ 0500                   .dbline 0 ; func end
+ 0500 2996              adiw R28,9
+ 0502 0E940000          xcall pop_xgsetF0FC
+ 0506 2496              adiw R28,4
+ 0508 0895              ret
+ 050A                   .dbsym l buffer 5 A[4:4]c
+ 050A                   .dbsym r state 12 c
+ 050A                   .dbsym r pmenu 20 pkS[sParamMenu]
+ 050A                   .dbsym r menu 14 c
+ 050A                   .dbsym r group 10 c
+ 050A                   .dbsym r data 22 pc
+ 050A                   .dbsym l len 25 i
+ 050A                   .dbsym l msg 23 c
+ 050A                   .dbsym r dest 20 c
+ 050A                   .dbsym l source 19 c
+ 050A                   .dbend
+ 050A                   .dbfunc e sendMenuChangeTrap _sendMenuChangeTrap fV
+ 050A           ;         buffer -> y+4
+ 050A           ;     changeCode -> y+10
+ 050A           ;           menu -> R10
+ 050A           ;          group -> R12
+                        .even
+ 050A           _sendMenuChangeTrap::
+ 050A AA92              st -y,R10
+ 050C CA92              st -y,R12
+ 050E A22E              mov R10,R18
+ 0510 C02E              mov R12,R16
+ 0512 2897              sbiw R28,8
+ 0514                   .dbline -1
+ 0514                   .dbline 288
+ 0514           ; }
+ 0514           ; 
+ 0514           ; /**
+ 0514           ;  *  send an OGP_MENU_CHANGED trap indicating that a menu has changed
+ 0514           ;  */
+ 0514           ; void sendMenuChangeTrap(uint8 group, uint8 menu, uint8 changeCode)
+ 0514           ; {
+ 0514                   .dbline 292
+ 0514           ;    char buffer[MSG_STATE_LENGTH];
+ 0514           ; 
+ 0514           ;    // just format the message and send it
+ 0514           ;    buffer[0] = OGP_MENU_CHANGED;
+ 0514 83E0              ldi R24,3
+ 0516 8C83              std y+4,R24
+ 0518                   .dbline 293
+ 0518           ;    buffer[MSG_GROUP_OFFSET] = group;
+ 0518 CD82              std y+5,R12
+ 051A                   .dbline 294
+ 051A           ;    buffer[MSG_MENU_OFFSET]  = menu;
+ 051A AE82              std y+6,R10
+ 051C                   .dbline 295
+ 051C           ;    buffer[MSG_STATE_OFFSET] = changeCode;
+ 051C 0A84              ldd R0,y+10
+ 051E 0F82              std y+7,R0
+ 0520                   .dbline 297
+ 0520           ; 
+ 0520           ;    ogpSendMessage(OGP_ADDR_TRAP, OGP_TRAP, MSG_STATE_LENGTH, buffer);
+ 0520 CE01              movw R24,R28
+ 0522 0496              adiw R24,4
+ 0524 9B83              std y+3,R25
+ 0526 8A83              std y+2,R24
+ 0528 84E0              ldi R24,4
+ 052A 90E0              ldi R25,0
+ 052C 9983              std y+1,R25
+ 052E 8883              std y+0,R24
+ 0530 21E1              ldi R18,17
+ 0532 02E0              ldi R16,2
+ 0534 0E940000          xcall _ogpSendMessage
+ 0538                   .dbline -2
+ 0538           L53:
+ 0538                   .dbline 0 ; func end
+ 0538 2896              adiw R28,8
+ 053A C990              ld R12,y+
+ 053C A990              ld R10,y+
+ 053E 0895              ret
+ 0540                   .dbsym l buffer 4 A[4:4]c
+ 0540                   .dbsym l changeCode 10 c
+ 0540                   .dbsym r menu 10 c
+ 0540                   .dbsym r group 12 c
+ 0540                   .dbend
+ 0540           ; }

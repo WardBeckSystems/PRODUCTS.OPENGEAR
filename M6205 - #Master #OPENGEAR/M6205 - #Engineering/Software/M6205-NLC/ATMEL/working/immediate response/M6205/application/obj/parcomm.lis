@@ -1,0 +1,1950 @@
+                        .module parcomm.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\framework\parcomm.c
+ 0000                   .dbfunc s sendParamValue _sendParamValue fV
+ 0000                   .dbstruct 0 20 sParamType
+ 0000                   .dbfield 0 writeDesc pfc
+ 0000                   .dbfield 2 readValue pfc
+ 0000                   .dbfield 4 writeValue pfc
+ 0000                   .dbfield 6 readElement pfc
+ 0000                   .dbfield 8 writeElement pfc
+ 0000                   .dbfield 10 adjustValue pfV
+ 0000                   .dbfield 12 setDefault pfV
+ 0000                   .dbfield 14 toString pfpc
+ 0000                   .dbfield 16 getSize pfc
+ 0000                   .dbfield 18 type I
+ 0000                   .dbend
+ 0000                   .dbstruct 0 14 sParam
+ 0000                   .dbfield 0 name pkc
+ 0000                   .dbfield 2 oid i
+ 0000                   .dbfield 4 tag i
+ 0000                   .dbfield 6 access pfc
+ 0000                   .dbfield 8 precision c
+ 0000                   .dbfield 9 widget c
+ 0000                   .dbfield 10 impl pkS[sParamType]
+ 0000                   .dbfield 12 data pkV
+ 0000                   .dbend
+ 0000           ;           dlen -> R12
+ 0000           ;         buffer -> y+4
+ 0000           ;            msg -> y+270
+ 0000           ;           dest -> R10
+ 0000           ;          param -> R20,R21
+                        .even
+ 0000           _sendParamValue:
+ 0000 0E940000          xcall push_xgset303C
+ 0004 A22E              mov R10,R18
+ 0006 A801              movw R20,R16
+ 0008 EF97              sbiw R28,63
+ 000A EF97              sbiw R28,63
+ 000C EF97              sbiw R28,63
+ 000E EF97              sbiw R28,63
+ 0010 2C97              sbiw R28,12  ; offset = 264
+ 0012                   .dbline -1
+ 0012                   .dbline 62
+ 0012           ; // Filename: parcomm.c
+ 0012           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0012           ; //                                                                          
+ 0012           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0012           ; //                                                                          
+ 0012           ; // This file is distributed under the terms of the License Agreement made   
+ 0012           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0012           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0012           ; // If you do not intend to be bound by the License, then you must immediately
+ 0012           ; // cease to use this file and delete all copies of it from your system and/or
+ 0012           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0012           ; // License and the statements made herein, the provisions of the License shall
+ 0012           ; // govern.                                                                  
+ 0012           ; //                                                                          
+ 0012           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0012           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0012           ; // and creation of design files limited to openGear devices or technologies. 
+ 0012           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0012           ; // technologies is expressly prohibited and immediately terminates your     
+ 0012           ; // license. You are prohibited from reverse engineering this file and from  
+ 0012           ; // modifying it in any way without the express prior written consent of     
+ 0012           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0012           ; // you of this file must acknowledge in writing that it is the property of  
+ 0012           ; // Ross Video Ltd and used under license.                                   
+ 0012           ; //                                                                          
+ 0012           ; // This file is provided without any express or implied warranties, including,
+ 0012           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0012           ; // for a particular purpose. It is not intended for use in life support     
+ 0012           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0012           ; // prohibited.                                                              
+ 0012           ; //                                                                          
+ 0012           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0012           ; // of, or the results of the use of, the software and documentation in terms 
+ 0012           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0012           ; // rely on the software, documentation and results solely at your own risk. 
+ 0012           ; //                                                                          
+ 0012           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0012           ; //                                                                          
+ 0012           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:53 $                            
+ 0012           ; //                                                                          
+ 0012           ; // Description:
+ 0012           ; //      Handles OGP access to the parameter database.
+ 0012           ; 
+ 0012           ; 
+ 0012           ; // system includes
+ 0012           ; #include <stdio.h> //Ali-Add
+ 0012           ; #include <string.h>
+ 0012           ; 
+ 0012           ; #include "common/binio.h"
+ 0012           ; #include "common/ogp.h"
+ 0012           ; #include "common/clock.h"
+ 0012           ; 
+ 0012           ; #include "framework/parcomm.h"
+ 0012           ; #include "framework/parman.h"
+ 0012           ; #include "framework/logcomm.h" //Ali-Add
+ 0012           ; #include "framework/logman.h" //Ali-Add
+ 0012           ; 
+ 0012           ; /**
+ 0012           ;  *  send a parameter value to the control system
+ 0012           ;  */
+ 0012           ; static void sendParamValue(Param *param, uint8 dest, uint8 msg)
+ 0012           ; {
+ 0012                   .dbline 64
+ 0012           ;    char buffer[OGP_MTU];
+ 0012           ;    uint8 dlen = writeParamValue(param, &buffer[4]);
+ 0012 9E01              movw R18,R28
+ 0014 285F              subi R18,248  ; offset = 8
+ 0016 3F4F              sbci R19,255
+ 0018 8A01              movw R16,R20
+ 001A 0E940000          xcall _writeParamValue
+ 001E C02E              mov R12,R16
+ 0020                   .dbline 66
+ 0020           ; 
+ 0020           ;    buffer[0] = OGP_OK;
+ 0020 2224              clr R2
+ 0022 2C82              std y+4,R2
+ 0024                   .dbline 67
+ 0024           ;    writeUint(param->oid, &buffer[1]);
+ 0024 9E01              movw R18,R28
+ 0026 2B5F              subi R18,251  ; offset = 5
+ 0028 3F4F              sbci R19,255
+ 002A FA01              movw R30,R20
+ 002C 3296              adiw R30,2
+ 002E 0791              elpm R16,Z+
+ 0030 1691              elpm R17,Z
+ 0032 0E940000          xcall _writeUint
+ 0036                   .dbline 68
+ 0036           ;    buffer[3] = dlen;
+ 0036 CF82              std y+7,R12
+ 0038                   .dbline 70
+ 0038           ; 
+ 0038           ;    ogpSendMessage(dest, msg, dlen + 4, buffer);
+ 0038 CE01              movw R24,R28
+ 003A 0496              adiw R24,4
+ 003C 9B83              std y+3,R25
+ 003E 8A83              std y+2,R24
+ 0040 8C2D              mov R24,R12
+ 0042 9927              clr R25
+ 0044 0496              adiw R24,4
+ 0046 9983              std y+1,R25
+ 0048 8883              std y+0,R24
+ 004A FE01              movw R30,R28
+ 004C E25F              subi R30,242  ; addi 270
+ 004E FE4F              sbci R31,254
+ 0050 2081              ldd R18,z+0
+ 0052 0A2D              mov R16,R10
+ 0054 0E940000          xcall _ogpSendMessage
+ 0058                   .dbline -2
+ 0058           L2:
+ 0058                   .dbline 0 ; func end
+ 0058 EF96              adiw R28,63
+ 005A EF96              adiw R28,63
+ 005C EF96              adiw R28,63
+ 005E EF96              adiw R28,63
+ 0060 2C96              adiw R28,12  ; offset = 264
+ 0062 0C940000          xjmp pop_xgset303C
+ 0066                   .dbsym r dlen 12 c
+ 0066                   .dbsym l buffer 4 A[260:260]c
+ 0066                   .dbsym l msg 270 c
+ 0066                   .dbsym r dest 10 c
+ 0066                   .dbsym r param 20 pkS[sParam]
+ 0066                   .dbend
+ 0066                   .dbfunc s sendArrayElement _sendArrayElement fV
+ 0066           ;           dlen -> R10
+ 0066           ;         buffer -> y+4
+ 0066           ;            msg -> y+272
+ 0066           ;           dest -> y+270
+ 0066           ;          index -> R12
+ 0066           ;          param -> R20,R21
+                        .even
+ 0066           _sendArrayElement:
+ 0066 0E940000          xcall push_xgset303C
+ 006A C22E              mov R12,R18
+ 006C A801              movw R20,R16
+ 006E EF97              sbiw R28,63
+ 0070 EF97              sbiw R28,63
+ 0072 EF97              sbiw R28,63
+ 0074 EF97              sbiw R28,63
+ 0076 2C97              sbiw R28,12  ; offset = 264
+ 0078                   .dbline -1
+ 0078                   .dbline 77
+ 0078           ; }
+ 0078           ; 
+ 0078           ; /**
+ 0078           ;  *  send an element of an array parameter to the control system
+ 0078           ;  */
+ 0078           ; static void sendArrayElement(Param *param, uint8 index, uint8 dest, uint8 msg)
+ 0078           ; {
+ 0078                   .dbline 79
+ 0078           ;    char buffer[OGP_MTU];
+ 0078           ;    uint8 dlen = writeParamElement(param, index, &buffer[6]);
+ 0078 CE01              movw R24,R28
+ 007A 0A96              adiw R24,10
+ 007C 9983              std y+1,R25
+ 007E 8883              std y+0,R24
+ 0080 2C2D              mov R18,R12
+ 0082 8A01              movw R16,R20
+ 0084 0E940000          xcall _writeParamElement
+ 0088 A02E              mov R10,R16
+ 008A                   .dbline 82
+ 008A           ; 
+ 008A           ;    // return OK if something is written, otherwise send back an error
+ 008A           ;    if (dlen > 0)
+ 008A 80E0              ldi R24,0
+ 008C 8017              cp R24,R16
+ 008E 18F4              brsh L8
+ 0090           X0:
+ 0090                   .dbline 83
+ 0090           ;       buffer[0] = OGP_OK;
+ 0090 2224              clr R2
+ 0092 2C82              std y+4,R2
+ 0094 02C0              xjmp L9
+ 0096           L8:
+ 0096                   .dbline 85
+ 0096           ;    else
+ 0096           ;       buffer[0] = OGP_PARAM_BADINDEX;
+ 0096 85E1              ldi R24,21
+ 0098 8C83              std y+4,R24
+ 009A           L9:
+ 009A                   .dbline 87
+ 009A           ; 
+ 009A           ;    writeUint(param->oid, &buffer[1]);
+ 009A 9E01              movw R18,R28
+ 009C 2B5F              subi R18,251  ; offset = 5
+ 009E 3F4F              sbci R19,255
+ 00A0 FA01              movw R30,R20
+ 00A2 3296              adiw R30,2
+ 00A4 0791              elpm R16,Z+
+ 00A6 1691              elpm R17,Z
+ 00A8 0E940000          xcall _writeUint
+ 00AC                   .dbline 88
+ 00AC           ;    writeUint(index,      &buffer[3]);
+ 00AC 9E01              movw R18,R28
+ 00AE 295F              subi R18,249  ; offset = 7
+ 00B0 3F4F              sbci R19,255
+ 00B2 0C2D              mov R16,R12
+ 00B4 1127              clr R17
+ 00B6 0E940000          xcall _writeUint
+ 00BA                   .dbline 89
+ 00BA           ;    buffer[5] = dlen;
+ 00BA A986              std y+9,R10
+ 00BC                   .dbline 91
+ 00BC           ; 
+ 00BC           ;    ogpSendMessage(dest, msg, dlen + 6, buffer);
+ 00BC CE01              movw R24,R28
+ 00BE 0496              adiw R24,4
+ 00C0 9B83              std y+3,R25
+ 00C2 8A83              std y+2,R24
+ 00C4 8A2D              mov R24,R10
+ 00C6 9927              clr R25
+ 00C8 0696              adiw R24,6
+ 00CA 9983              std y+1,R25
+ 00CC 8883              std y+0,R24
+ 00CE FE01              movw R30,R28
+ 00D0 E05F              subi R30,240  ; addi 272
+ 00D2 FE4F              sbci R31,254
+ 00D4 2081              ldd R18,z+0
+ 00D6 FE01              movw R30,R28
+ 00D8 E25F              subi R30,242  ; addi 270
+ 00DA FE4F              sbci R31,254
+ 00DC 0081              ldd R16,z+0
+ 00DE 0E940000          xcall _ogpSendMessage
+ 00E2                   .dbline -2
+ 00E2           L6:
+ 00E2                   .dbline 0 ; func end
+ 00E2 EF96              adiw R28,63
+ 00E4 EF96              adiw R28,63
+ 00E6 EF96              adiw R28,63
+ 00E8 EF96              adiw R28,63
+ 00EA 2C96              adiw R28,12  ; offset = 264
+ 00EC 0C940000          xjmp pop_xgset303C
+ 00F0                   .dbsym r dlen 10 c
+ 00F0                   .dbsym l buffer 4 A[260:260]c
+ 00F0                   .dbsym l msg 272 c
+ 00F0                   .dbsym l dest 270 c
+ 00F0                   .dbsym r index 12 c
+ 00F0                   .dbsym r param 20 pkS[sParam]
+ 00F0                   .dbend
+ 00F0                   .dbfunc e rxGetNumParams _rxGetNumParams fV
+ 00F0           ;        message -> y+4
+ 00F0           ;           data -> y+18
+ 00F0           ;            len -> y+16
+ 00F0           ;            msg -> y+14
+ 00F0           ;           dest -> R20
+ 00F0           ;         source -> R10
+                        .even
+ 00F0           _rxGetNumParams::
+ 00F0 AA92              st -y,R10
+ 00F2 4A93              st -y,R20
+ 00F4 422F              mov R20,R18
+ 00F6 A02E              mov R10,R16
+ 00F8 2C97              sbiw R28,12
+ 00FA                   .dbline -1
+ 00FA                   .dbline 99
+ 00FA           ; }
+ 00FA           ; 
+ 00FA           ; /**
+ 00FA           ;  *  handle the OGP_GET_NUMPARAMS message
+ 00FA           ;  */
+ 00FA           ; void rxGetNumParams(uint8 source, uint8 dest, uint8 msg,
+ 00FA           ;                     uint16 len, unsigned char *data)
+ 00FA           ; {
+ 00FA                   .dbline 102
+ 00FA           ;    char message[8];
+ 00FA           ; 
+ 00FA           ;    len = 0;       // keep compiler happy
+ 00FA 0024              clr R0
+ 00FC 1124              clr R1
+ 00FE 198A              std y+17,R1
+ 0100 088A              std y+16,R0
+ 0102                   .dbline 103
+ 0102           ;    data = 0;      // keep compiler happy
+ 0102 1B8A              std y+19,R1
+ 0104 0A8A              std y+18,R0
+ 0106                   .dbline 104
+ 0106           ;    dest &= OGP_ADDRESS_MASK;
+ 0106 4F73              andi R20,63
+ 0108                   .dbline 106
+ 0108           ; 
+ 0108           ;    message[0] = OGP_OK;
+ 0108 2224              clr R2
+ 010A 2C82              std y+4,R2
+ 010C                   .dbline 107
+ 010C           ;    writeUint(getNumParams(), &message[1]);
+ 010C 0E940000          xcall _getNumParams
+ 0110 9E01              movw R18,R28
+ 0112 2B5F              subi R18,251  ; offset = 5
+ 0114 3F4F              sbci R19,255
+ 0116 0E940000          xcall _writeUint
+ 011A                   .dbline 108
+ 011A           ;    ogpSendMessage(source, msg | OGP_RESPONSE, 3, message);
+ 011A CE01              movw R24,R28
+ 011C 0496              adiw R24,4
+ 011E 9B83              std y+3,R25
+ 0120 8A83              std y+2,R24
+ 0122 83E0              ldi R24,3
+ 0124 90E0              ldi R25,0
+ 0126 9983              std y+1,R25
+ 0128 8883              std y+0,R24
+ 012A 2E85              ldd R18,y+14
+ 012C 2068              ori R18,128
+ 012E 0A2D              mov R16,R10
+ 0130 0E940000          xcall _ogpSendMessage
+ 0134                   .dbline -2
+ 0134           L13:
+ 0134                   .dbline 0 ; func end
+ 0134 2C96              adiw R28,12
+ 0136 4991              ld R20,y+
+ 0138 A990              ld R10,y+
+ 013A 0895              ret
+ 013C                   .dbsym l message 4 A[8:8]c
+ 013C                   .dbsym l data 18 pc
+ 013C                   .dbsym l len 16 i
+ 013C                   .dbsym l msg 14 c
+ 013C                   .dbsym r dest 20 c
+ 013C                   .dbsym r source 10 c
+ 013C                   .dbend
+ 013C                   .dbfunc e rxGetParamOids _rxGetParamOids fV
+ 013C           ;         buffer -> y+5
+ 013C           ;             ix -> R22
+ 013C           ;      numParams -> R10,R11
+ 013C           ;          start -> R14,R15
+ 013C           ;          count -> R20
+ 013C           ;           data -> R22,R23
+ 013C           ;            len -> y+281
+ 013C           ;            msg -> R12
+ 013C           ;           dest -> R20
+ 013C           ;         source -> y+275
+                        .even
+ 013C           _rxGetParamOids::
+ 013C 0E940000          xcall push_arg4
+ 0140 0E940000          xcall push_xgsetF0FC
+ 0144 422F              mov R20,R18
+ 0146 EF97              sbiw R28,63
+ 0148 EF97              sbiw R28,63
+ 014A EF97              sbiw R28,63
+ 014C EF97              sbiw R28,63
+ 014E 2D97              sbiw R28,13  ; offset = 265
+ 0150 FE01              movw R30,R28
+ 0152 E95E              subi R30,233  ; addi 279
+ 0154 FE4F              sbci R31,254
+ 0156 C080              ldd R12,z+0
+ 0158 FE01              movw R30,R28
+ 015A E55E              subi R30,229  ; addi 283
+ 015C FE4F              sbci R31,254
+ 015E 6081              ldd R22,z+0
+ 0160 7181              ldd R23,z+1
+ 0162                   .dbline -1
+ 0162                   .dbline 116
+ 0162           ; }
+ 0162           ; 
+ 0162           ; /**
+ 0162           ;  *  handle the OGP_GET_PARAMOIDS message
+ 0162           ;  */
+ 0162           ; void rxGetParamOids(uint8 source, uint8 dest, uint8 msg,
+ 0162           ;                     uint16 len, unsigned char *data)
+ 0162           ; {
+ 0162                   .dbline 117
+ 0162           ;    dest &= OGP_ADDRESS_MASK;
+ 0162 4F73              andi R20,63
+ 0164                   .dbline 120
+ 0164           ; 
+ 0164           ;    // make sure the message is long enough
+ 0164           ;    if (len < 4)
+ 0164 FE01              movw R30,R28
+ 0166 E75E              subi R30,231  ; addi 281
+ 0168 FE4F              sbci R31,254
+ 016A 8081              ldd R24,z+0
+ 016C 9181              ldd R25,z+1
+ 016E 8430              cpi R24,4
+ 0170 E0E0              ldi R30,0
+ 0172 9E07              cpc R25,R30
+ 0174 80F4              brsh L16
+ 0176           X1:
+ 0176                   .dbline 121
+ 0176           ;    {
+ 0176                   .dbline 122
+ 0176           ;       ogpSendReply(source, msg, 3, data, OGP_INVALID_LENGTH);
+ 0176 82E0              ldi R24,2
+ 0178 8C83              std y+4,R24
+ 017A 7B83              std y+3,R23
+ 017C 6A83              std y+2,R22
+ 017E 83E0              ldi R24,3
+ 0180 90E0              ldi R25,0
+ 0182 9983              std y+1,R25
+ 0184 8883              std y+0,R24
+ 0186 2C2D              mov R18,R12
+ 0188 FE01              movw R30,R28
+ 018A ED5E              subi R30,237  ; addi 275
+ 018C FE4F              sbci R31,254
+ 018E 0081              ldd R16,z+0
+ 0190 0E940000          xcall _ogpSendReply
+ 0194                   .dbline 123
+ 0194           ;    }
+ 0194 65C0              xjmp L17
+ 0196           L16:
+ 0196                   .dbline 126
+ 0196           ; 
+ 0196           ;    else
+ 0196           ;    {
+ 0196                   .dbline 128
+ 0196           ;       // read the starting index and the number to get
+ 0196           ;       uint16 numParams = getNumParams();
+ 0196 0E940000          xcall _getNumParams
+ 019A 5801              movw R10,R16
+ 019C                   .dbline 129
+ 019C           ;       uint16 start = readUint(&data[1]);
+ 019C 8B01              movw R16,R22
+ 019E 0F5F              subi R16,255  ; offset = 1
+ 01A0 1F4F              sbci R17,255
+ 01A2 0E940000          xcall _readUint
+ 01A6 7801              movw R14,R16
+ 01A8                   .dbline 130
+ 01A8           ;       uint8  count = data[3];
+ 01A8 FB01              movw R30,R22
+ 01AA 4381              ldd R20,z+3
+ 01AC                   .dbline 131
+ 01AC           ;       if (count == 0 || count > 128)
+ 01AC 4423              tst R20
+ 01AE 19F0              breq L20
+ 01B0           X2:
+ 01B0 80E8              ldi R24,128
+ 01B2 8417              cp R24,R20
+ 01B4 08F4              brsh L18
+ 01B6           X3:
+ 01B6           L20:
+ 01B6                   .dbline 132
+ 01B6           ;         count = 128;
+ 01B6 40E8              ldi R20,128
+ 01B8           L18:
+ 01B8                   .dbline 135
+ 01B8           ; 
+ 01B8           ;       // return error if not found
+ 01B8           ;       if (start >= numParams)
+ 01B8 EA14              cp R14,R10
+ 01BA FB04              cpc R15,R11
+ 01BC 80F0              brlo L21
+ 01BE           X4:
+ 01BE                   .dbline 136
+ 01BE           ;       {
+ 01BE                   .dbline 137
+ 01BE           ;          ogpSendReply(source, msg, 3, data, OGP_PARAM_NOTFOUND);
+ 01BE 81E1              ldi R24,17
+ 01C0 8C83              std y+4,R24
+ 01C2 7B83              std y+3,R23
+ 01C4 6A83              std y+2,R22
+ 01C6 83E0              ldi R24,3
+ 01C8 90E0              ldi R25,0
+ 01CA 9983              std y+1,R25
+ 01CC 8883              std y+0,R24
+ 01CE 2C2D              mov R18,R12
+ 01D0 FE01              movw R30,R28
+ 01D2 ED5E              subi R30,237  ; addi 275
+ 01D4 FE4F              sbci R31,254
+ 01D6 0081              ldd R16,z+0
+ 01D8 0E940000          xcall _ogpSendReply
+ 01DC                   .dbline 138
+ 01DC           ;       }
+ 01DC 41C0              xjmp L22
+ 01DE           L21:
+ 01DE                   .dbline 142
+ 01DE           ; 
+ 01DE           ;       // otherwise fill in the struct and return OK
+ 01DE           ;       else
+ 01DE           ;       {
+ 01DE                   .dbline 146
+ 01DE           ;          char buffer[OGP_MTU];
+ 01DE           ;          uint8 ix;
+ 01DE           ; 
+ 01DE           ;          if (start + count > numParams)
+ 01DE 242E              mov R2,R20
+ 01E0 3324              clr R3
+ 01E2 2701              movw R4,R14
+ 01E4 420C              add R4,R2
+ 01E6 531C              adc R5,R3
+ 01E8 A414              cp R10,R4
+ 01EA B504              cpc R11,R5
+ 01EC 18F4              brsh L23
+ 01EE           X5:
+ 01EE                   .dbline 147
+ 01EE           ;             count = numParams - start;
+ 01EE 4A2D              mov R20,R10
+ 01F0 4E19              sub R20,R14
+ 01F2 5F09              sbc R21,R15
+ 01F4           L23:
+ 01F4                   .dbline 149
+ 01F4           ; 
+ 01F4           ;          writeUint(start, &buffer[1]);
+ 01F4 9E01              movw R18,R28
+ 01F6 2A5F              subi R18,250  ; offset = 6
+ 01F8 3F4F              sbci R19,255
+ 01FA 8701              movw R16,R14
+ 01FC 0E940000          xcall _writeUint
+ 0200                   .dbline 150
+ 0200           ;          buffer[3] = count;
+ 0200 4887              std y+8,R20
+ 0202                   .dbline 152
+ 0202           ; 
+ 0202           ;          for (ix = 0; ix < count; ix++)
+ 0202 6627              clr R22
+ 0204 17C0              xjmp L30
+ 0206           L27:
+ 0206                   .dbline 153
+ 0206           ;          {
+ 0206                   .dbline 154
+ 0206           ;             writeUint(getParamByIndex(start + ix)->oid, &buffer[4 + 2 * ix]);
+ 0206 262E              mov R2,R22
+ 0208 3324              clr R3
+ 020A 8701              movw R16,R14
+ 020C 020D              add R16,R2
+ 020E 131D              adc R17,R3
+ 0210 0E940000          xcall _getParamByIndex
+ 0214 5801              movw R10,R16
+ 0216 CE01              movw R24,R28
+ 0218 0996              adiw R24,9
+ 021A 262F              mov R18,R22
+ 021C 3327              clr R19
+ 021E 220F              lsl R18
+ 0220 331F              rol R19
+ 0222 280F              add R18,R24
+ 0224 391F              adc R19,R25
+ 0226 F501              movw R30,R10
+ 0228 3296              adiw R30,2
+ 022A 0791              elpm R16,Z+
+ 022C 1691              elpm R17,Z
+ 022E 0E940000          xcall _writeUint
+ 0232                   .dbline 155
+ 0232           ;          }
+ 0232           L28:
+ 0232                   .dbline 152
+ 0232 6395              inc R22
+ 0234           L30:
+ 0234                   .dbline 152
+ 0234 6417              cp R22,R20
+ 0236 38F3              brlo L27
+ 0238           X6:
+ 0238                   .dbline 156
+ 0238           ;          ogpSendReply(source, msg, 4 + 2 * count, buffer, OGP_OK);
+ 0238 2224              clr R2
+ 023A 2C82              std y+4,R2
+ 023C CE01              movw R24,R28
+ 023E 0596              adiw R24,5
+ 0240 9B83              std y+3,R25
+ 0242 8A83              std y+2,R24
+ 0244 842F              mov R24,R20
+ 0246 9927              clr R25
+ 0248 880F              lsl R24
+ 024A 991F              rol R25
+ 024C 0496              adiw R24,4
+ 024E 9983              std y+1,R25
+ 0250 8883              std y+0,R24
+ 0252 2C2D              mov R18,R12
+ 0254 FE01              movw R30,R28
+ 0256 ED5E              subi R30,237  ; addi 275
+ 0258 FE4F              sbci R31,254
+ 025A 0081              ldd R16,z+0
+ 025C 0E940000          xcall _ogpSendReply
+ 0260                   .dbline 157
+ 0260           ;       }
+ 0260           L22:
+ 0260                   .dbline 158
+ 0260           ;    }
+ 0260           L17:
+ 0260                   .dbline -2
+ 0260           L15:
+ 0260                   .dbline 0 ; func end
+ 0260 EF96              adiw R28,63
+ 0262 EF96              adiw R28,63
+ 0264 EF96              adiw R28,63
+ 0266 EF96              adiw R28,63
+ 0268 2D96              adiw R28,13  ; offset = 265
+ 026A 0E940000          xcall pop_xgsetF0FC
+ 026E 2496              adiw R28,4
+ 0270 0895              ret
+ 0272                   .dbsym l buffer 5 A[260:260]c
+ 0272                   .dbsym r ix 22 c
+ 0272                   .dbsym r numParams 10 i
+ 0272                   .dbsym r start 14 i
+ 0272                   .dbsym r count 20 c
+ 0272                   .dbsym r data 22 pc
+ 0272                   .dbsym l len 281 i
+ 0272                   .dbsym r msg 12 c
+ 0272                   .dbsym r dest 20 c
+ 0272                   .dbsym l source 275 c
+ 0272                   .dbend
+ 0272                   .dbfunc e rxGetDescriptor _rxGetDescriptor fV
+ 0272           ;         buffer -> y+5
+ 0272           ;           dlen -> R14
+ 0272           ;            oid -> R14,R15
+ 0272           ;          param -> R14,R15
+ 0272           ;           data -> R20,R21
+ 0272           ;            len -> y+277
+ 0272           ;            msg -> R12
+ 0272           ;           dest -> R22
+ 0272           ;         source -> R10
+                        .even
+ 0272           _rxGetDescriptor::
+ 0272 0E940000          xcall push_xgsetF0FC
+ 0276 622F              mov R22,R18
+ 0278 A02E              mov R10,R16
+ 027A EF97              sbiw R28,63
+ 027C EF97              sbiw R28,63
+ 027E EF97              sbiw R28,63
+ 0280 EF97              sbiw R28,63
+ 0282 2D97              sbiw R28,13  ; offset = 265
+ 0284 FE01              movw R30,R28
+ 0286 ED5E              subi R30,237  ; addi 275
+ 0288 FE4F              sbci R31,254
+ 028A C080              ldd R12,z+0
+ 028C FE01              movw R30,R28
+ 028E E95E              subi R30,233  ; addi 279
+ 0290 FE4F              sbci R31,254
+ 0292 4081              ldd R20,z+0
+ 0294 5181              ldd R21,z+1
+ 0296                   .dbline -1
+ 0296                   .dbline 166
+ 0296           ; }
+ 0296           ; 
+ 0296           ; /**
+ 0296           ;  *  handle the OGP_GET_DESCRIPTOR message
+ 0296           ;  */
+ 0296           ; void rxGetDescriptor(uint8 source, uint8 dest, uint8 msg,
+ 0296           ;                      uint16 len, unsigned char *data)
+ 0296           ; {
+ 0296                   .dbline 167
+ 0296           ;    dest &= OGP_ADDRESS_MASK;
+ 0296 6F73              andi R22,63
+ 0298                   .dbline 170
+ 0298           ; 
+ 0298           ;    // make sure the message is long enough
+ 0298           ;    if (len < 3)
+ 0298 FE01              movw R30,R28
+ 029A EB5E              subi R30,235  ; addi 277
+ 029C FE4F              sbci R31,254
+ 029E 8081              ldd R24,z+0
+ 02A0 9181              ldd R25,z+1
+ 02A2 8330              cpi R24,3
+ 02A4 E0E0              ldi R30,0
+ 02A6 9E07              cpc R25,R30
+ 02A8 68F4              brsh L33
+ 02AA           X7:
+ 02AA                   .dbline 171
+ 02AA           ;    {
+ 02AA                   .dbline 172
+ 02AA           ;       ogpSendReply(source, msg, 3, data, OGP_INVALID_LENGTH);
+ 02AA 82E0              ldi R24,2
+ 02AC 8C83              std y+4,R24
+ 02AE 5B83              std y+3,R21
+ 02B0 4A83              std y+2,R20
+ 02B2 83E0              ldi R24,3
+ 02B4 90E0              ldi R25,0
+ 02B6 9983              std y+1,R25
+ 02B8 8883              std y+0,R24
+ 02BA 2C2D              mov R18,R12
+ 02BC 0A2D              mov R16,R10
+ 02BE 0E940000          xcall _ogpSendReply
+ 02C2                   .dbline 173
+ 02C2           ;    }
+ 02C2 2EC0              xjmp L34
+ 02C4           L33:
+ 02C4                   .dbline 176
+ 02C4           ; 
+ 02C4           ;    else
+ 02C4           ;    {
+ 02C4                   .dbline 178
+ 02C4           ;       // read the object ID and look up the param
+ 02C4           ;       uint16 oid = readUint(&data[1]);
+ 02C4 8A01              movw R16,R20
+ 02C6 0F5F              subi R16,255  ; offset = 1
+ 02C8 1F4F              sbci R17,255
+ 02CA 0E940000          xcall _readUint
+ 02CE                   .dbline 179
+ 02CE           ;       Param *param = getParamByOid(oid);
+ 02CE 0E940000          xcall _getParamByOid
+ 02D2 7801              movw R14,R16
+ 02D4                   .dbline 182
+ 02D4           ; 
+ 02D4           ;       // return error if not found
+ 02D4           ;       if (param == NULL)
+ 02D4 0030              cpi R16,0
+ 02D6 0107              cpc R16,R17
+ 02D8 69F4              brne L35
+ 02DA           X8:
+ 02DA                   .dbline 183
+ 02DA           ;       {
+ 02DA                   .dbline 184
+ 02DA           ;          ogpSendReply(source, msg, 3, data, OGP_PARAM_NOTFOUND);
+ 02DA 81E1              ldi R24,17
+ 02DC 8C83              std y+4,R24
+ 02DE 5B83              std y+3,R21
+ 02E0 4A83              std y+2,R20
+ 02E2 83E0              ldi R24,3
+ 02E4 90E0              ldi R25,0
+ 02E6 9983              std y+1,R25
+ 02E8 8883              std y+0,R24
+ 02EA 2C2D              mov R18,R12
+ 02EC 0A2D              mov R16,R10
+ 02EE 0E940000          xcall _ogpSendReply
+ 02F2                   .dbline 185
+ 02F2           ;       }
+ 02F2 16C0              xjmp L36
+ 02F4           L35:
+ 02F4                   .dbline 189
+ 02F4           ; 
+ 02F4           ;       // otherwise fill in the struct and return OK
+ 02F4           ;       else
+ 02F4           ;       {
+ 02F4                   .dbline 191
+ 02F4           ;          char buffer[OGP_MTU];
+ 02F4           ;          uint8 dlen = writeParamDescriptor(param, &buffer[1]);
+ 02F4 9E01              movw R18,R28
+ 02F6 2A5F              subi R18,250  ; offset = 6
+ 02F8 3F4F              sbci R19,255
+ 02FA 8701              movw R16,R14
+ 02FC 0E940000          xcall _writeParamDescriptor
+ 0300 E02E              mov R14,R16
+ 0302                   .dbline 192
+ 0302           ;          ogpSendReply(source, msg, dlen + 1, buffer, OGP_OK);
+ 0302 2224              clr R2
+ 0304 2C82              std y+4,R2
+ 0306 CE01              movw R24,R28
+ 0308 0596              adiw R24,5
+ 030A 9B83              std y+3,R25
+ 030C 8A83              std y+2,R24
+ 030E 8E2D              mov R24,R14
+ 0310 9927              clr R25
+ 0312 0196              adiw R24,1
+ 0314 9983              std y+1,R25
+ 0316 8883              std y+0,R24
+ 0318 2C2D              mov R18,R12
+ 031A 0A2D              mov R16,R10
+ 031C 0E940000          xcall _ogpSendReply
+ 0320                   .dbline 193
+ 0320           ;       }
+ 0320           L36:
+ 0320                   .dbline 194
+ 0320           ;    }
+ 0320           L34:
+ 0320                   .dbline -2
+ 0320           L32:
+ 0320                   .dbline 0 ; func end
+ 0320 EF96              adiw R28,63
+ 0322 EF96              adiw R28,63
+ 0324 EF96              adiw R28,63
+ 0326 EF96              adiw R28,63
+ 0328 2D96              adiw R28,13  ; offset = 265
+ 032A 0C940000          xjmp pop_xgsetF0FC
+ 032E                   .dbsym l buffer 5 A[260:260]c
+ 032E                   .dbsym r dlen 14 c
+ 032E                   .dbsym r oid 14 i
+ 032E                   .dbsym r param 14 pkS[sParam]
+ 032E                   .dbsym r data 20 pc
+ 032E                   .dbsym l len 277 i
+ 032E                   .dbsym r msg 12 c
+ 032E                   .dbsym r dest 22 c
+ 032E                   .dbsym r source 10 c
+ 032E                   .dbend
+ 032E                   .dbfunc e rxGetParamName _rxGetParamName fV
+ 032E           ;        namelen -> R14
+ 032E           ;         buffer -> y+5
+ 032E           ;            oid -> R14,R15
+ 032E           ;          param -> R20,R21
+ 032E           ;           data -> R22,R23
+ 032E           ;            len -> y+81
+ 032E           ;            msg -> R12
+ 032E           ;           dest -> R20
+ 032E           ;         source -> R10
+                        .even
+ 032E           _rxGetParamName::
+ 032E 0E940000          xcall push_xgsetF0FC
+ 0332 422F              mov R20,R18
+ 0334 A02E              mov R10,R16
+ 0336 EF97              sbiw R28,63
+ 0338 2697              sbiw R28,6  ; offset = 69
+ 033A FE01              movw R30,R28
+ 033C E15B              subi R30,177  ; addi 79
+ 033E FF4F              sbci R31,255
+ 0340 C080              ldd R12,z+0
+ 0342 FE01              movw R30,R28
+ 0344 ED5A              subi R30,173  ; addi 83
+ 0346 FF4F              sbci R31,255
+ 0348 6081              ldd R22,z+0
+ 034A 7181              ldd R23,z+1
+ 034C                   .dbline -1
+ 034C                   .dbline 202
+ 034C           ; }
+ 034C           ; 
+ 034C           ; /**
+ 034C           ;  *  handle the OGP_GET_PARAM_NAME message
+ 034C           ;  */
+ 034C           ; void rxGetParamName(uint8 source, uint8 dest, uint8 msg,
+ 034C           ;                     uint16 len, unsigned char *data)
+ 034C           ; {
+ 034C                   .dbline 203
+ 034C           ;    dest &= OGP_ADDRESS_MASK;
+ 034C 4F73              andi R20,63
+ 034E                   .dbline 206
+ 034E           ; 
+ 034E           ;    // make sure the message is long enough
+ 034E           ;    if (len < 3)
+ 034E FE01              movw R30,R28
+ 0350 EF5A              subi R30,175  ; addi 81
+ 0352 FF4F              sbci R31,255
+ 0354 8081              ldd R24,z+0
+ 0356 9181              ldd R25,z+1
+ 0358 8330              cpi R24,3
+ 035A E0E0              ldi R30,0
+ 035C 9E07              cpc R25,R30
+ 035E 68F4              brsh L39
+ 0360           X9:
+ 0360                   .dbline 207
+ 0360           ;    {
+ 0360                   .dbline 208
+ 0360           ;       ogpSendReply(source, msg, 3, data, OGP_INVALID_LENGTH);
+ 0360 82E0              ldi R24,2
+ 0362 8C83              std y+4,R24
+ 0364 7B83              std y+3,R23
+ 0366 6A83              std y+2,R22
+ 0368 83E0              ldi R24,3
+ 036A 90E0              ldi R25,0
+ 036C 9983              std y+1,R25
+ 036E 8883              std y+0,R24
+ 0370 2C2D              mov R18,R12
+ 0372 0A2D              mov R16,R10
+ 0374 0E940000          xcall _ogpSendReply
+ 0378                   .dbline 209
+ 0378           ;    }
+ 0378 41C0              xjmp L40
+ 037A           L39:
+ 037A                   .dbline 212
+ 037A           ; 
+ 037A           ;    else
+ 037A           ;    {
+ 037A                   .dbline 214
+ 037A           ;       // read the object ID and look up the param
+ 037A           ;       uint16 oid = readUint(&data[1]);
+ 037A 8B01              movw R16,R22
+ 037C 0F5F              subi R16,255  ; offset = 1
+ 037E 1F4F              sbci R17,255
+ 0380 0E940000          xcall _readUint
+ 0384 7801              movw R14,R16
+ 0386                   .dbline 215
+ 0386           ;       Param *param = getParamByOid(oid);
+ 0386 0E940000          xcall _getParamByOid
+ 038A A801              movw R20,R16
+ 038C                   .dbline 218
+ 038C           ; 
+ 038C           ;       // return error if not found
+ 038C           ;       if (param == NULL)
+ 038C 0030              cpi R16,0
+ 038E 0107              cpc R16,R17
+ 0390 69F4              brne L41
+ 0392           X10:
+ 0392                   .dbline 219
+ 0392           ;       {
+ 0392                   .dbline 220
+ 0392           ;          ogpSendReply(source, msg, 3, data, OGP_PARAM_NOTFOUND);
+ 0392 81E1              ldi R24,17
+ 0394 8C83              std y+4,R24
+ 0396 7B83              std y+3,R23
+ 0398 6A83              std y+2,R22
+ 039A 83E0              ldi R24,3
+ 039C 90E0              ldi R25,0
+ 039E 9983              std y+1,R25
+ 03A0 8883              std y+0,R24
+ 03A2 2C2D              mov R18,R12
+ 03A4 0A2D              mov R16,R10
+ 03A6 0E940000          xcall _ogpSendReply
+ 03AA                   .dbline 221
+ 03AA           ;       }
+ 03AA 28C0              xjmp L42
+ 03AC           L41:
+ 03AC                   .dbline 225
+ 03AC           ; 
+ 03AC           ;       // otherwise fill in the struct and return OK
+ 03AC           ;       else
+ 03AC           ;       {
+ 03AC                   .dbline 228
+ 03AC           ;          char buffer[64];
+ 03AC           ;          uint8 namelen;
+ 03AC           ;          writeUint(param->oid, &buffer[1]);
+ 03AC 9E01              movw R18,R28
+ 03AE 2A5F              subi R18,250  ; offset = 6
+ 03B0 3F4F              sbci R19,255
+ 03B2 FA01              movw R30,R20
+ 03B4 3296              adiw R30,2
+ 03B6 0791              elpm R16,Z+
+ 03B8 1691              elpm R17,Z
+ 03BA 0E940000          xcall _writeUint
+ 03BE                   .dbline 229
+ 03BE           ;          getParamName(param, &buffer[4]);
+ 03BE 9E01              movw R18,R28
+ 03C0 275F              subi R18,247  ; offset = 9
+ 03C2 3F4F              sbci R19,255
+ 03C4 8A01              movw R16,R20
+ 03C6 0E940000          xcall _getParamName
+ 03CA                   .dbline 230
+ 03CA           ;          namelen = strlen(&buffer[4]) + 1;
+ 03CA 8E01              movw R16,R28
+ 03CC 075F              subi R16,247  ; offset = 9
+ 03CE 1F4F              sbci R17,255
+ 03D0 0E940000          xcall _strlen
+ 03D4 A801              movw R20,R16
+ 03D6 CA01              movw R24,R20
+ 03D8 0196              adiw R24,1
+ 03DA E82E              mov R14,R24
+ 03DC                   .dbline 231
+ 03DC           ;          buffer[3] = namelen;
+ 03DC E886              std y+8,R14
+ 03DE                   .dbline 232
+ 03DE           ;          ogpSendReply(source, msg, 4 + namelen, buffer, OGP_OK);
+ 03DE 2224              clr R2
+ 03E0 2C82              std y+4,R2
+ 03E2 CE01              movw R24,R28
+ 03E4 0596              adiw R24,5
+ 03E6 9B83              std y+3,R25
+ 03E8 8A83              std y+2,R24
+ 03EA 8E2D              mov R24,R14
+ 03EC 9927              clr R25
+ 03EE 0496              adiw R24,4
+ 03F0 9983              std y+1,R25
+ 03F2 8883              std y+0,R24
+ 03F4 2C2D              mov R18,R12
+ 03F6 0A2D              mov R16,R10
+ 03F8 0E940000          xcall _ogpSendReply
+ 03FC                   .dbline 233
+ 03FC           ;       }
+ 03FC           L42:
+ 03FC                   .dbline 234
+ 03FC           ;    }
+ 03FC           L40:
+ 03FC                   .dbline -2
+ 03FC           L38:
+ 03FC                   .dbline 0 ; func end
+ 03FC EF96              adiw R28,63
+ 03FE 2696              adiw R28,6  ; offset = 69
+ 0400 0C940000          xjmp pop_xgsetF0FC
+ 0404                   .dbsym r namelen 14 c
+ 0404                   .dbsym l buffer 5 A[64:64]c
+ 0404                   .dbsym r oid 14 i
+ 0404                   .dbsym r param 20 pkS[sParam]
+ 0404                   .dbsym r data 22 pc
+ 0404                   .dbsym l len 81 i
+ 0404                   .dbsym r msg 12 c
+ 0404                   .dbsym r dest 20 c
+ 0404                   .dbsym r source 10 c
+ 0404                   .dbend
+ 0404                   .dbfunc e rxGetParam _rxGetParam fV
+ 0404           ;          param -> R10,R11
+ 0404           ;            oid -> R14,R15
+ 0404           ;           data -> R22,R23
+ 0404           ;            len -> y+17
+ 0404           ;            msg -> R20
+ 0404           ;           dest -> R10
+ 0404           ;         source -> R12
+                        .even
+ 0404           _rxGetParam::
+ 0404 0E940000          xcall push_xgsetF0FC
+ 0408 A22E              mov R10,R18
+ 040A C02E              mov R12,R16
+ 040C 2597              sbiw R28,5
+ 040E 4F85              ldd R20,y+15
+ 0410 6B89              ldd R22,y+19
+ 0412 7C89              ldd R23,y+20
+ 0414                   .dbline -1
+ 0414                   .dbline 242
+ 0414           ; }
+ 0414           ; 
+ 0414           ; /**
+ 0414           ;  *  handle the OGP_GET_PARAM message
+ 0414           ;  */
+ 0414           ; void rxGetParam(uint8 source, uint8 dest, uint8 msg,
+ 0414           ;                 uint16 len, unsigned char *data)
+ 0414           ; {
+ 0414                   .dbline 243
+ 0414           ;    dest &= OGP_ADDRESS_MASK;
+ 0414 8A2D              mov R24,R10
+ 0416 8F73              andi R24,63
+ 0418 A82E              mov R10,R24
+ 041A                   .dbline 246
+ 041A           ; 
+ 041A           ;    // make sure the message is long enough
+ 041A           ;    if (len < 3)
+ 041A 8989              ldd R24,y+17
+ 041C 9A89              ldd R25,y+18
+ 041E 8330              cpi R24,3
+ 0420 E0E0              ldi R30,0
+ 0422 9E07              cpc R25,R30
+ 0424 68F4              brsh L48
+ 0426           X11:
+ 0426                   .dbline 247
+ 0426           ;    {
+ 0426                   .dbline 248
+ 0426           ;       ogpSendReply(source, msg, 3, data, OGP_INVALID_LENGTH);
+ 0426 82E0              ldi R24,2
+ 0428 8C83              std y+4,R24
+ 042A 7B83              std y+3,R23
+ 042C 6A83              std y+2,R22
+ 042E 83E0              ldi R24,3
+ 0430 90E0              ldi R25,0
+ 0432 9983              std y+1,R25
+ 0434 8883              std y+0,R24
+ 0436 242F              mov R18,R20
+ 0438 0C2D              mov R16,R12
+ 043A 0E940000          xcall _ogpSendReply
+ 043E                   .dbline 249
+ 043E           ;    }
+ 043E 30C0              xjmp L49
+ 0440           L48:
+ 0440                   .dbline 252
+ 0440           ; 
+ 0440           ;    else
+ 0440           ;    {
+ 0440                   .dbline 254
+ 0440           ;       // read the object ID and look up the param
+ 0440           ;       uint16 oid = readUint(&data[1]);
+ 0440 8B01              movw R16,R22
+ 0442 0F5F              subi R16,255  ; offset = 1
+ 0444 1F4F              sbci R17,255
+ 0446 0E940000          xcall _readUint
+ 044A 7801              movw R14,R16
+ 044C                   .dbline 255
+ 044C           ;       Param *param = getParamByOid(oid);
+ 044C 0E940000          xcall _getParamByOid
+ 0450 5801              movw R10,R16
+ 0452                   .dbline 258
+ 0452           ; 
+ 0452           ; //Ali-Add Start
+ 0452           ;       if (oid == DATA_LOGGING_OID)
+ 0452 C701              movw R24,R14
+ 0454 8136              cpi R24,97
+ 0456 EFE0              ldi R30,15
+ 0458 9E07              cpc R25,R30
+ 045A 59F4              brne L50
+ 045C           X12:
+ 045C                   .dbline 259
+ 045C           ;         {
+ 045C                   .dbline 263
+ 045C           ;          //unsigned int t = getTickCount();
+ 045C           ; 
+ 045C           ;                //cprintf("request received: %.5u\n", t);
+ 045C           ;                rxLoggingData(data);
+ 045C 8B01              movw R16,R22
+ 045E 0E940000          xcall _rxLoggingData
+ 0462                   .dbline 265
+ 0462           ; 
+ 0462           ;                if (getCurrentAdd())
+ 0462 0E940000          xcall _getCurrentAdd
+ 0466 E02E              mov R14,R16
+ 0468 0023              tst R16
+ 046A D1F0              breq L51
+ 046C           X13:
+ 046C                   .dbline 266
+ 046C           ;                {  
+ 046C                   .dbline 268
+ 046C           ;                   //readNlcLoggingValues();
+ 046C           ;                   sendLoggingResponse();
+ 046C 0E940000          xcall _sendLoggingResponse
+ 0470                   .dbline 269
+ 0470           ;                }
+ 0470                   .dbline 275
+ 0470           ; /*             ogpSendMessage(0x00, //dest 
+ 0470           ;                         msg | 0x80, //msg type
+ 0470           ;                         len,  //len      
+ 0470           ;                         data  //data
+ 0470           ;                                           ); // */             
+ 0470           ;         }
+ 0470 17C0              xjmp L51
+ 0472           L50:
+ 0472                   .dbline 277
+ 0472           ;         else
+ 0472           ;         {
+ 0472                   .dbline 281
+ 0472           ; //Ali-Add End   
+ 0472           ;       
+ 0472           ;         // return error if not found
+ 0472           ;       if (param == NULL)
+ 0472 AA20              tst R10
+ 0474 79F4              brne L54
+ 0476 BB20              tst R11
+ 0478 69F4              brne L54
+ 047A           X14:
+ 047A                   .dbline 282
+ 047A           ;       {
+ 047A                   .dbline 283
+ 047A           ;          ogpSendReply(source, msg, 3, data, OGP_PARAM_NOTFOUND);
+ 047A 81E1              ldi R24,17
+ 047C 8C83              std y+4,R24
+ 047E 7B83              std y+3,R23
+ 0480 6A83              std y+2,R22
+ 0482 83E0              ldi R24,3
+ 0484 90E0              ldi R25,0
+ 0486 9983              std y+1,R25
+ 0488 8883              std y+0,R24
+ 048A 242F              mov R18,R20
+ 048C 0C2D              mov R16,R12
+ 048E 0E940000          xcall _ogpSendReply
+ 0492                   .dbline 284
+ 0492           ;       }
+ 0492 06C0              xjmp L55
+ 0494           L54:
+ 0494                   .dbline 288
+ 0494           ; 
+ 0494           ;       // otherwise fill in the struct and return OK
+ 0494           ;       else
+ 0494           ;       {
+ 0494                   .dbline 289
+ 0494           ;          sendParamValue(param, source, msg | OGP_RESPONSE);
+ 0494 842F              mov R24,R20
+ 0496 8068              ori R24,128
+ 0498 8883              std y+0,R24
+ 049A 2C2D              mov R18,R12
+ 049C 8501              movw R16,R10
+ 049E B0DD              xcall _sendParamValue
+ 04A0                   .dbline 290
+ 04A0           ;       }
+ 04A0           L55:
+ 04A0                   .dbline 291
+ 04A0           ;         } //Ali-Add
+ 04A0           L51:
+ 04A0                   .dbline 292
+ 04A0           ;    }
+ 04A0           L49:
+ 04A0                   .dbline -2
+ 04A0           L47:
+ 04A0                   .dbline 0 ; func end
+ 04A0 2596              adiw R28,5
+ 04A2 0C940000          xjmp pop_xgsetF0FC
+ 04A6                   .dbsym r param 10 pkS[sParam]
+ 04A6                   .dbsym r oid 14 i
+ 04A6                   .dbsym r data 22 pc
+ 04A6                   .dbsym l len 17 i
+ 04A6                   .dbsym r msg 20 c
+ 04A6                   .dbsym r dest 10 c
+ 04A6                   .dbsym r source 12 c
+ 04A6                   .dbend
+ 04A6                   .dbfunc e rxSetParam _rxSetParam fV
+ 04A6           ;           size -> R14
+ 04A6           ;             rc -> R14
+ 04A6           ;            oid -> R10,R11
+ 04A6           ;           data -> R22,R23
+ 04A6           ;            len -> y+17
+ 04A6           ;            msg -> R20
+ 04A6           ;           dest -> R10
+ 04A6           ;         source -> R12
+                        .even
+ 04A6           _rxSetParam::
+ 04A6 0E940000          xcall push_xgsetF0FC
+ 04AA A22E              mov R10,R18
+ 04AC C02E              mov R12,R16
+ 04AE 2597              sbiw R28,5
+ 04B0 4F85              ldd R20,y+15
+ 04B2 6B89              ldd R22,y+19
+ 04B4 7C89              ldd R23,y+20
+ 04B6                   .dbline -1
+ 04B6                   .dbline 300
+ 04B6           ; }
+ 04B6           ; 
+ 04B6           ; /**
+ 04B6           ;  *  handle the OGP_SET_PARAM message
+ 04B6           ;  */
+ 04B6           ; void rxSetParam(uint8 source, uint8 dest, uint8 msg,
+ 04B6           ;                 uint16 len, unsigned char *data)
+ 04B6           ; {
+ 04B6                   .dbline 301
+ 04B6           ;    dest &= OGP_ADDRESS_MASK;
+ 04B6 8A2D              mov R24,R10
+ 04B8 8F73              andi R24,63
+ 04BA A82E              mov R10,R24
+ 04BC                   .dbline 304
+ 04BC           ; 
+ 04BC           ;    // make sure the message is long enough
+ 04BC           ;    if (len < 4)
+ 04BC 8989              ldd R24,y+17
+ 04BE 9A89              ldd R25,y+18
+ 04C0 8430              cpi R24,4
+ 04C2 E0E0              ldi R30,0
+ 04C4 9E07              cpc R25,R30
+ 04C6 68F4              brsh L57
+ 04C8           X15:
+ 04C8                   .dbline 305
+ 04C8           ;    {
+ 04C8                   .dbline 306
+ 04C8           ;       ogpSendReply(source, msg, 3, data, OGP_INVALID_LENGTH);
+ 04C8 82E0              ldi R24,2
+ 04CA 8C83              std y+4,R24
+ 04CC 7B83              std y+3,R23
+ 04CE 6A83              std y+2,R22
+ 04D0 83E0              ldi R24,3
+ 04D2 90E0              ldi R25,0
+ 04D4 9983              std y+1,R25
+ 04D6 8883              std y+0,R24
+ 04D8 242F              mov R18,R20
+ 04DA 0C2D              mov R16,R12
+ 04DC 0E940000          xcall _ogpSendReply
+ 04E0                   .dbline 307
+ 04E0           ;    }
+ 04E0 28C0              xjmp L58
+ 04E2           L57:
+ 04E2                   .dbline 310
+ 04E2           ; 
+ 04E2           ;    else
+ 04E2           ;    {
+ 04E2                   .dbline 312
+ 04E2           ;       // read the object ID and look up the param
+ 04E2           ;       uint16 oid  = readUint(&data[1]);
+ 04E2 8B01              movw R16,R22
+ 04E4 0F5F              subi R16,255  ; offset = 1
+ 04E6 1F4F              sbci R17,255
+ 04E8 0E940000          xcall _readUint
+ 04EC 5801              movw R10,R16
+ 04EE                   .dbline 313
+ 04EE           ;       uint8 size  = data[3];
+ 04EE FB01              movw R30,R22
+ 04F0 E380              ldd R14,z+3
+ 04F2                   .dbline 314
+ 04F2           ;       uint8 rc = setParamValueAbs(oid, &data[4], size, PARAMSRC_REMOTE);
+ 04F2 83E0              ldi R24,3
+ 04F4 8A83              std y+2,R24
+ 04F6 E882              std y+0,R14
+ 04F8 9F01              movw R18,R30
+ 04FA 2C5F              subi R18,252  ; offset = 4
+ 04FC 3F4F              sbci R19,255
+ 04FE 0E940000          xcall _setParamValueAbs
+ 0502 E02E              mov R14,R16
+ 0504                   .dbline 317
+ 0504           ; 
+ 0504           ;       // if there is an error, send back the error code
+ 0504           ;       if (rc != OGP_OK)
+ 0504 0023              tst R16
+ 0506 61F0              breq L59
+ 0508           X16:
+ 0508                   .dbline 318
+ 0508           ;       {
+ 0508                   .dbline 319
+ 0508           ;          ogpSendReply(source, msg, 3, data, rc);
+ 0508 EC82              std y+4,R14
+ 050A 7B83              std y+3,R23
+ 050C 6A83              std y+2,R22
+ 050E 83E0              ldi R24,3
+ 0510 90E0              ldi R25,0
+ 0512 9983              std y+1,R25
+ 0514 8883              std y+0,R24
+ 0516 242F              mov R18,R20
+ 0518 0C2D              mov R16,R12
+ 051A 0E940000          xcall _ogpSendReply
+ 051E                   .dbline 320
+ 051E           ;       }
+ 051E 09C0              xjmp L60
+ 0520           L59:
+ 0520                   .dbline 324
+ 0520           ; 
+ 0520           ;       // otherwise send back the value
+ 0520           ;       else
+ 0520           ;       {
+ 0520                   .dbline 325
+ 0520           ;          sendParamValue(getParamByOid(oid), source, msg | OGP_RESPONSE);
+ 0520 8501              movw R16,R10
+ 0522 0E940000          xcall _getParamByOid
+ 0526 5801              movw R10,R16
+ 0528 842F              mov R24,R20
+ 052A 8068              ori R24,128
+ 052C 8883              std y+0,R24
+ 052E 2C2D              mov R18,R12
+ 0530 67DD              xcall _sendParamValue
+ 0532                   .dbline 326
+ 0532           ;       }
+ 0532           L60:
+ 0532                   .dbline 327
+ 0532           ;    }
+ 0532           L58:
+ 0532                   .dbline -2
+ 0532           L56:
+ 0532                   .dbline 0 ; func end
+ 0532 2596              adiw R28,5
+ 0534 0C940000          xjmp pop_xgsetF0FC
+ 0538                   .dbsym r size 14 c
+ 0538                   .dbsym r rc 14 c
+ 0538                   .dbsym r oid 10 i
+ 0538                   .dbsym r data 22 pc
+ 0538                   .dbsym l len 17 i
+ 0538                   .dbsym r msg 20 c
+ 0538                   .dbsym r dest 10 c
+ 0538                   .dbsym r source 12 c
+ 0538                   .dbend
+ 0538                   .dbfunc e rxSetRelative _rxSetRelative fV
+ 0538           ;          delta -> R14,R15
+ 0538           ;             rc -> R14
+ 0538           ;            oid -> R10,R11
+ 0538           ;           data -> R22,R23
+ 0538           ;            len -> y+17
+ 0538           ;            msg -> R20
+ 0538           ;           dest -> R10
+ 0538           ;         source -> R12
+                        .even
+ 0538           _rxSetRelative::
+ 0538 0E940000          xcall push_xgsetF0FC
+ 053C A22E              mov R10,R18
+ 053E C02E              mov R12,R16
+ 0540 2597              sbiw R28,5
+ 0542 4F85              ldd R20,y+15
+ 0544 6B89              ldd R22,y+19
+ 0546 7C89              ldd R23,y+20
+ 0548                   .dbline -1
+ 0548                   .dbline 335
+ 0548           ; }
+ 0548           ; 
+ 0548           ; /**
+ 0548           ;  *  handle the OGP_SET_RELATIVE message
+ 0548           ;  */
+ 0548           ; void rxSetRelative(uint8 source, uint8 dest, uint8 msg,
+ 0548           ;                    uint16 len, unsigned char *data)
+ 0548           ; {
+ 0548                   .dbline 336
+ 0548           ;    dest &= OGP_ADDRESS_MASK;
+ 0548 8A2D              mov R24,R10
+ 054A 8F73              andi R24,63
+ 054C A82E              mov R10,R24
+ 054E                   .dbline 339
+ 054E           ; 
+ 054E           ;    // make sure the message is long enough
+ 054E           ;    if (len < 6)
+ 054E 8989              ldd R24,y+17
+ 0550 9A89              ldd R25,y+18
+ 0552 8630              cpi R24,6
+ 0554 E0E0              ldi R30,0
+ 0556 9E07              cpc R25,R30
+ 0558 68F4              brsh L62
+ 055A           X17:
+ 055A                   .dbline 340
+ 055A           ;    {
+ 055A                   .dbline 341
+ 055A           ;       ogpSendReply(source, msg, 3, data, OGP_INVALID_LENGTH);
+ 055A 82E0              ldi R24,2
+ 055C 8C83              std y+4,R24
+ 055E 7B83              std y+3,R23
+ 0560 6A83              std y+2,R22
+ 0562 83E0              ldi R24,3
+ 0564 90E0              ldi R25,0
+ 0566 9983              std y+1,R25
+ 0568 8883              std y+0,R24
+ 056A 242F              mov R18,R20
+ 056C 0C2D              mov R16,R12
+ 056E 0E940000          xcall _ogpSendReply
+ 0572                   .dbline 342
+ 0572           ;    }
+ 0572 2AC0              xjmp L63
+ 0574           L62:
+ 0574                   .dbline 345
+ 0574           ; 
+ 0574           ;    else
+ 0574           ;    {
+ 0574                   .dbline 347
+ 0574           ;       // read the object ID and look up the param
+ 0574           ;       uint16 oid  = readUint(&data[1]);
+ 0574 8B01              movw R16,R22
+ 0576 0F5F              subi R16,255  ; offset = 1
+ 0578 1F4F              sbci R17,255
+ 057A 0E940000          xcall _readUint
+ 057E 5801              movw R10,R16
+ 0580                   .dbline 348
+ 0580           ;       int16 delta = readUint(&data[4]);
+ 0580 8B01              movw R16,R22
+ 0582 0C5F              subi R16,252  ; offset = 4
+ 0584 1F4F              sbci R17,255
+ 0586 0E940000          xcall _readUint
+ 058A 7801              movw R14,R16
+ 058C                   .dbline 349
+ 058C           ;       uint8 rc = setParamValueRel(oid, delta, PARAMSRC_REMOTE);
+ 058C 83E0              ldi R24,3
+ 058E 8883              std y+0,R24
+ 0590 9701              movw R18,R14
+ 0592 8501              movw R16,R10
+ 0594 0E940000          xcall _setParamValueRel
+ 0598 E02E              mov R14,R16
+ 059A                   .dbline 352
+ 059A           ; 
+ 059A           ;       // if there is an error, send back the error code
+ 059A           ;       if (rc != OGP_OK)
+ 059A 0023              tst R16
+ 059C 61F0              breq L64
+ 059E           X18:
+ 059E                   .dbline 353
+ 059E           ;       {
+ 059E                   .dbline 354
+ 059E           ;          ogpSendReply(source, msg, 3, data, rc);
+ 059E EC82              std y+4,R14
+ 05A0 7B83              std y+3,R23
+ 05A2 6A83              std y+2,R22
+ 05A4 83E0              ldi R24,3
+ 05A6 90E0              ldi R25,0
+ 05A8 9983              std y+1,R25
+ 05AA 8883              std y+0,R24
+ 05AC 242F              mov R18,R20
+ 05AE 0C2D              mov R16,R12
+ 05B0 0E940000          xcall _ogpSendReply
+ 05B4                   .dbline 355
+ 05B4           ;       }
+ 05B4 09C0              xjmp L65
+ 05B6           L64:
+ 05B6                   .dbline 359
+ 05B6           ; 
+ 05B6           ;       // otherwise send the value
+ 05B6           ;       else
+ 05B6           ;       {
+ 05B6                   .dbline 360
+ 05B6           ;          sendParamValue(getParamByOid(oid), source, msg | OGP_RESPONSE);
+ 05B6 8501              movw R16,R10
+ 05B8 0E940000          xcall _getParamByOid
+ 05BC 5801              movw R10,R16
+ 05BE 842F              mov R24,R20
+ 05C0 8068              ori R24,128
+ 05C2 8883              std y+0,R24
+ 05C4 2C2D              mov R18,R12
+ 05C6 1CDD              xcall _sendParamValue
+ 05C8                   .dbline 361
+ 05C8           ;       }
+ 05C8           L65:
+ 05C8                   .dbline 362
+ 05C8           ;    }
+ 05C8           L63:
+ 05C8                   .dbline -2
+ 05C8           L61:
+ 05C8                   .dbline 0 ; func end
+ 05C8 2596              adiw R28,5
+ 05CA 0C940000          xjmp pop_xgsetF0FC
+ 05CE                   .dbsym r delta 14 I
+ 05CE                   .dbsym r rc 14 c
+ 05CE                   .dbsym r oid 10 i
+ 05CE                   .dbsym r data 22 pc
+ 05CE                   .dbsym l len 17 i
+ 05CE                   .dbsym r msg 20 c
+ 05CE                   .dbsym r dest 10 c
+ 05CE                   .dbsym r source 12 c
+ 05CE                   .dbend
+ 05CE                   .dbfunc e rxGetArrayElement _rxGetArrayElement fV
+ 05CE           ;          index -> R12
+ 05CE           ;            oid -> R10,R11
+ 05CE           ;          param -> R10,R11
+ 05CE           ;           data -> R22,R23
+ 05CE           ;            len -> y+17
+ 05CE           ;            msg -> R20
+ 05CE           ;           dest -> R10
+ 05CE           ;         source -> R14
+                        .even
+ 05CE           _rxGetArrayElement::
+ 05CE 0E940000          xcall push_xgsetF0FC
+ 05D2 A22E              mov R10,R18
+ 05D4 E02E              mov R14,R16
+ 05D6 2597              sbiw R28,5
+ 05D8 4F85              ldd R20,y+15
+ 05DA 6B89              ldd R22,y+19
+ 05DC 7C89              ldd R23,y+20
+ 05DE                   .dbline -1
+ 05DE                   .dbline 371
+ 05DE           ; }
+ 05DE           ; 
+ 05DE           ; /**
+ 05DE           ;  *  handle the OGP_GET_ARRAY_ELEMENT message
+ 05DE           ;  *  sends a response containing the value of the requested parameter
+ 05DE           ;  */
+ 05DE           ; void rxGetArrayElement(uint8 source, uint8 dest, uint8 msg,
+ 05DE           ;                        uint16 len, unsigned char *data)
+ 05DE           ; {
+ 05DE                   .dbline 372
+ 05DE           ;    dest &= OGP_ADDRESS_MASK;
+ 05DE 8A2D              mov R24,R10
+ 05E0 8F73              andi R24,63
+ 05E2 A82E              mov R10,R24
+ 05E4                   .dbline 375
+ 05E4           ; 
+ 05E4           ;    // make sure the message is long enough
+ 05E4           ;    if (len < 5)
+ 05E4 8989              ldd R24,y+17
+ 05E6 9A89              ldd R25,y+18
+ 05E8 8530              cpi R24,5
+ 05EA E0E0              ldi R30,0
+ 05EC 9E07              cpc R25,R30
+ 05EE 68F4              brsh L67
+ 05F0           X19:
+ 05F0                   .dbline 376
+ 05F0           ;    {
+ 05F0                   .dbline 377
+ 05F0           ;       ogpSendReply(source, msg, 5, data, OGP_INVALID_LENGTH);
+ 05F0 82E0              ldi R24,2
+ 05F2 8C83              std y+4,R24
+ 05F4 7B83              std y+3,R23
+ 05F6 6A83              std y+2,R22
+ 05F8 85E0              ldi R24,5
+ 05FA 90E0              ldi R25,0
+ 05FC 9983              std y+1,R25
+ 05FE 8883              std y+0,R24
+ 0600 242F              mov R18,R20
+ 0602 0E2D              mov R16,R14
+ 0604 0E940000          xcall _ogpSendReply
+ 0608                   .dbline 378
+ 0608           ;    }
+ 0608 27C0              xjmp L68
+ 060A           L67:
+ 060A                   .dbline 381
+ 060A           ; 
+ 060A           ;    else
+ 060A           ;    {
+ 060A                   .dbline 383
+ 060A           ;       // read the object ID and look up the param
+ 060A           ;       uint16 oid   = readUint(&data[1]);
+ 060A 8B01              movw R16,R22
+ 060C 0F5F              subi R16,255  ; offset = 1
+ 060E 1F4F              sbci R17,255
+ 0610 0E940000          xcall _readUint
+ 0614 5801              movw R10,R16
+ 0616                   .dbline 384
+ 0616           ;       uint8  index = readUint(&data[3]);
+ 0616 8B01              movw R16,R22
+ 0618 0D5F              subi R16,253  ; offset = 3
+ 061A 1F4F              sbci R17,255
+ 061C 0E940000          xcall _readUint
+ 0620 C02E              mov R12,R16
+ 0622                   .dbline 385
+ 0622           ;       Param *param = getParamByOid(oid);
+ 0622 8501              movw R16,R10
+ 0624 0E940000          xcall _getParamByOid
+ 0628 5801              movw R10,R16
+ 062A                   .dbline 388
+ 062A           ; 
+ 062A           ;       // return error if not found
+ 062A           ;       if (param == NULL)
+ 062A 0030              cpi R16,0
+ 062C 0107              cpc R16,R17
+ 062E 69F4              brne L69
+ 0630           X20:
+ 0630                   .dbline 389
+ 0630           ;       {
+ 0630                   .dbline 390
+ 0630           ;          ogpSendReply(source, msg, 5, data, OGP_PARAM_NOTFOUND);
+ 0630 81E1              ldi R24,17
+ 0632 8C83              std y+4,R24
+ 0634 7B83              std y+3,R23
+ 0636 6A83              std y+2,R22
+ 0638 85E0              ldi R24,5
+ 063A 90E0              ldi R25,0
+ 063C 9983              std y+1,R25
+ 063E 8883              std y+0,R24
+ 0640 242F              mov R18,R20
+ 0642 0E2D              mov R16,R14
+ 0644 0E940000          xcall _ogpSendReply
+ 0648                   .dbline 391
+ 0648           ;       }
+ 0648 07C0              xjmp L70
+ 064A           L69:
+ 064A                   .dbline 395
+ 064A           ; 
+ 064A           ;       // otherwise fill in the struct and return OK
+ 064A           ;       else
+ 064A           ;       {
+ 064A                   .dbline 396
+ 064A           ;          sendArrayElement(param, index, source, msg | OGP_RESPONSE);
+ 064A 842F              mov R24,R20
+ 064C 8068              ori R24,128
+ 064E 8A83              std y+2,R24
+ 0650 E882              std y+0,R14
+ 0652 2C2D              mov R18,R12
+ 0654 8501              movw R16,R10
+ 0656 07DD              xcall _sendArrayElement
+ 0658                   .dbline 397
+ 0658           ;       }
+ 0658           L70:
+ 0658                   .dbline 398
+ 0658           ;    }
+ 0658           L68:
+ 0658                   .dbline -2
+ 0658           L66:
+ 0658                   .dbline 0 ; func end
+ 0658 2596              adiw R28,5
+ 065A 0C940000          xjmp pop_xgsetF0FC
+ 065E                   .dbsym r index 12 c
+ 065E                   .dbsym r oid 10 i
+ 065E                   .dbsym r param 10 pkS[sParam]
+ 065E                   .dbsym r data 22 pc
+ 065E                   .dbsym l len 17 i
+ 065E                   .dbsym r msg 20 c
+ 065E                   .dbsym r dest 10 c
+ 065E                   .dbsym r source 14 c
+ 065E                   .dbend
+ 065E                   .dbfunc e rxSetArrayElement _rxSetArrayElement fV
+ 065E           ;           size -> R14
+ 065E           ;             rc -> R14
+ 065E           ;          index -> R12,R13
+ 065E           ;            oid -> R10,R11
+ 065E           ;           data -> R22,R23
+ 065E           ;            len -> R10,R11
+ 065E           ;            msg -> R20
+ 065E           ;           dest -> R12
+ 065E           ;         source -> y+15
+                        .even
+ 065E           _rxSetArrayElement::
+ 065E 0E940000          xcall push_arg4
+ 0662 0E940000          xcall push_xgsetF0FC
+ 0666 C22E              mov R12,R18
+ 0668 2597              sbiw R28,5
+ 066A 4B89              ldd R20,y+19
+ 066C AD88              ldd R10,y+21
+ 066E BE88              ldd R11,y+22
+ 0670 6F89              ldd R22,y+23
+ 0672 788D              ldd R23,y+24
+ 0674                   .dbline -1
+ 0674                   .dbline 407
+ 0674           ; }
+ 0674           ; 
+ 0674           ; /**
+ 0674           ;  *  handle the OGP_SET_ARRAY_ELEMENT message
+ 0674           ;  *  sets the value of the specified parameter
+ 0674           ;  */
+ 0674           ; void rxSetArrayElement(uint8 source, uint8 dest, uint8 msg,
+ 0674           ;                        uint16 len, unsigned char *data)
+ 0674           ; {
+ 0674                   .dbline 408
+ 0674           ;    dest &= OGP_ADDRESS_MASK;
+ 0674 8C2D              mov R24,R12
+ 0676 8F73              andi R24,63
+ 0678 C82E              mov R12,R24
+ 067A                   .dbline 411
+ 067A           ; 
+ 067A           ;    // make sure the message is long enough
+ 067A           ;    if (len < 6 || len < 6 + (uint8) data[5])
+ 067A C501              movw R24,R10
+ 067C 8630              cpi R24,6
+ 067E E0E0              ldi R30,0
+ 0680 9E07              cpc R25,R30
+ 0682 38F0              brlo L74
+ 0684           X21:
+ 0684 FB01              movw R30,R22
+ 0686 8581              ldd R24,z+5
+ 0688 9927              clr R25
+ 068A 0696              adiw R24,6
+ 068C A816              cp R10,R24
+ 068E B906              cpc R11,R25
+ 0690 68F4              brsh L72
+ 0692           X22:
+ 0692           L74:
+ 0692                   .dbline 412
+ 0692           ;    {
+ 0692                   .dbline 413
+ 0692           ;       ogpSendReply(source, msg, 6, data, OGP_INVALID_LENGTH);
+ 0692 82E0              ldi R24,2
+ 0694 8C83              std y+4,R24
+ 0696 7B83              std y+3,R23
+ 0698 6A83              std y+2,R22
+ 069A 86E0              ldi R24,6
+ 069C 90E0              ldi R25,0
+ 069E 9983              std y+1,R25
+ 06A0 8883              std y+0,R24
+ 06A2 242F              mov R18,R20
+ 06A4 0F85              ldd R16,y+15
+ 06A6 0E940000          xcall _ogpSendReply
+ 06AA                   .dbline 414
+ 06AA           ;    }
+ 06AA 33C0              xjmp L73
+ 06AC           L72:
+ 06AC                   .dbline 417
+ 06AC           ; 
+ 06AC           ;    else
+ 06AC           ;    {
+ 06AC                   .dbline 419
+ 06AC           ;       // read the object ID and look up the param
+ 06AC           ;       uint16 oid    = readUint(&data[1]);
+ 06AC 8B01              movw R16,R22
+ 06AE 0F5F              subi R16,255  ; offset = 1
+ 06B0 1F4F              sbci R17,255
+ 06B2 0E940000          xcall _readUint
+ 06B6 5801              movw R10,R16
+ 06B8                   .dbline 420
+ 06B8           ;       uint16 index  = readUint(&data[3]);
+ 06B8 8B01              movw R16,R22
+ 06BA 0D5F              subi R16,253  ; offset = 3
+ 06BC 1F4F              sbci R17,255
+ 06BE 0E940000          xcall _readUint
+ 06C2 6801              movw R12,R16
+ 06C4                   .dbline 421
+ 06C4           ;       uint8 size    = data[5];
+ 06C4 FB01              movw R30,R22
+ 06C6 E580              ldd R14,z+5
+ 06C8                   .dbline 422
+ 06C8           ;       uint8 rc = setParamElement(oid, index, &data[6], size, PARAMSRC_REMOTE);
+ 06C8 83E0              ldi R24,3
+ 06CA 8C83              std y+4,R24
+ 06CC EA82              std y+2,R14
+ 06CE CF01              movw R24,R30
+ 06D0 0696              adiw R24,6
+ 06D2 9983              std y+1,R25
+ 06D4 8883              std y+0,R24
+ 06D6 2C2D              mov R18,R12
+ 06D8 8501              movw R16,R10
+ 06DA 0E940000          xcall _setParamElement
+ 06DE E02E              mov R14,R16
+ 06E0                   .dbline 425
+ 06E0           ; 
+ 06E0           ;       // if there is an error, send back the error code
+ 06E0           ;       if (rc != OGP_OK)
+ 06E0 0023              tst R16
+ 06E2 61F0              breq L75
+ 06E4           X23:
+ 06E4                   .dbline 426
+ 06E4           ;       {
+ 06E4                   .dbline 427
+ 06E4           ;          ogpSendReply(source, msg, 6, data, rc);
+ 06E4 EC82              std y+4,R14
+ 06E6 7B83              std y+3,R23
+ 06E8 6A83              std y+2,R22
+ 06EA 86E0              ldi R24,6
+ 06EC 90E0              ldi R25,0
+ 06EE 9983              std y+1,R25
+ 06F0 8883              std y+0,R24
+ 06F2 242F              mov R18,R20
+ 06F4 0F85              ldd R16,y+15
+ 06F6 0E940000          xcall _ogpSendReply
+ 06FA                   .dbline 428
+ 06FA           ;       }
+ 06FA 0BC0              xjmp L76
+ 06FC           L75:
+ 06FC                   .dbline 432
+ 06FC           ; 
+ 06FC           ;       // otherwise send back the value
+ 06FC           ;       else
+ 06FC           ;       {
+ 06FC                   .dbline 433
+ 06FC           ;          sendArrayElement(getParamByOid(oid), index, source, msg | OGP_RESPONSE);
+ 06FC 8501              movw R16,R10
+ 06FE 0E940000          xcall _getParamByOid
+ 0702 5801              movw R10,R16
+ 0704 842F              mov R24,R20
+ 0706 8068              ori R24,128
+ 0708 8A83              std y+2,R24
+ 070A 0F84              ldd R0,y+15
+ 070C 0882              std y+0,R0
+ 070E 2C2D              mov R18,R12
+ 0710 AADC              xcall _sendArrayElement
+ 0712                   .dbline 434
+ 0712           ;       }
+ 0712           L76:
+ 0712                   .dbline 435
+ 0712           ;    }
+ 0712           L73:
+ 0712                   .dbline -2
+ 0712           L71:
+ 0712                   .dbline 0 ; func end
+ 0712 2596              adiw R28,5
+ 0714 0E940000          xcall pop_xgsetF0FC
+ 0718 2496              adiw R28,4
+ 071A 0895              ret
+ 071C                   .dbsym r size 14 c
+ 071C                   .dbsym r rc 14 c
+ 071C                   .dbsym r index 12 i
+ 071C                   .dbsym r oid 10 i
+ 071C                   .dbsym r data 22 pc
+ 071C                   .dbsym r len 10 i
+ 071C                   .dbsym r msg 20 c
+ 071C                   .dbsym r dest 12 c
+ 071C                   .dbsym l source 15 c
+ 071C                   .dbend
+ 071C                   .dbfunc e reportToCan _reportToCan fV
+ 071C           ;         source -> R20
+ 071C           ;          param -> R10,R11
+                        .even
+ 071C           _reportToCan::
+ 071C 0E940000          xcall push_xgset300C
+ 0720 422F              mov R20,R18
+ 0722 5801              movw R10,R16
+ 0724 2197              sbiw R28,1
+ 0726                   .dbline -1
+ 0726                   .dbline 442
+ 0726           ; }
+ 0726           ; 
+ 0726           ; /**
+ 0726           ;  *  report a parameter change to the control system via OGP
+ 0726           ;  */
+ 0726           ; void reportToCan(Param* param, uint8 source)
+ 0726           ; {
+ 0726                   .dbline 443
+ 0726           ;    if (source != PARAMSRC_REMOTE)
+ 0726 4330              cpi R20,3
+ 0728 29F0              breq L78
+ 072A           X24:
+ 072A                   .dbline 444
+ 072A           ;    {
+ 072A                   .dbline 445
+ 072A           ;       sendParamValue(param, OGP_ADDR_TRAP, OGP_REPORT_PARAM);
+ 072A 80E1              ldi R24,16
+ 072C 8883              std y+0,R24
+ 072E 22E0              ldi R18,2
+ 0730 8501              movw R16,R10
+ 0732 66DC              xcall _sendParamValue
+ 0734                   .dbline 446
+ 0734           ;    }
+ 0734           L78:
+ 0734                   .dbline -2
+ 0734           L77:
+ 0734                   .dbline 0 ; func end
+ 0734 2196              adiw R28,1
+ 0736 0C940000          xjmp pop_xgset300C
+ 073A                   .dbsym r source 20 c
+ 073A                   .dbsym r param 10 pkS[sParam]
+ 073A                   .dbend
+ 073A                   .dbfunc e reportToBroadcast _reportToBroadcast fV
+ 073A           ;         source -> R20
+ 073A           ;          param -> R10,R11
+                        .even
+ 073A           _reportToBroadcast::
+ 073A 0E940000          xcall push_xgset300C
+ 073E 422F              mov R20,R18
+ 0740 5801              movw R10,R16
+ 0742 2197              sbiw R28,1
+ 0744                   .dbline -1
+ 0744                   .dbline 453
+ 0744           ; }
+ 0744           ; 
+ 0744           ; /**
+ 0744           ;  *  report a parameter change to the cards via OGP
+ 0744           ;  */
+ 0744           ; void reportToBroadcast(Param* param, uint8 source)
+ 0744           ; {
+ 0744                   .dbline 454
+ 0744           ;    if (source != PARAMSRC_REMOTE)
+ 0744 4330              cpi R20,3
+ 0746 29F0              breq L81
+ 0748           X25:
+ 0748                   .dbline 455
+ 0748           ;    {
+ 0748                   .dbline 456
+ 0748           ;       sendParamValue(param, OGP_ADDR_BCAST, OGP_REPORT_PARAM);
+ 0748 80E1              ldi R24,16
+ 074A 8883              std y+0,R24
+ 074C 2FE3              ldi R18,63
+ 074E 8501              movw R16,R10
+ 0750 57DC              xcall _sendParamValue
+ 0752                   .dbline 457
+ 0752           ;    }
+ 0752           L81:
+ 0752                   .dbline -2
+ 0752           L80:
+ 0752                   .dbline 0 ; func end
+ 0752 2196              adiw R28,1
+ 0754 0C940000          xjmp pop_xgset300C
+ 0758                   .dbsym r source 20 c
+ 0758                   .dbsym r param 10 pkS[sParam]
+ 0758                   .dbend
+ 0758                   .dbfunc e sendParamChangeTrap _sendParamChangeTrap fV
+ 0758           ;         buffer -> y+4
+ 0758           ;     changeCode -> R10
+ 0758           ;            oid -> R12,R13
+                        .even
+ 0758           _sendParamChangeTrap::
+ 0758 0E940000          xcall push_xgset003C
+ 075C A22E              mov R10,R18
+ 075E 6801              movw R12,R16
+ 0760 2897              sbiw R28,8
+ 0762                   .dbline -1
+ 0762                   .dbline 465
+ 0762           ; }
+ 0762           ; 
+ 0762           ; 
+ 0762           ; /**
+ 0762           ;  *  send an OGP_PARAM_CHANGED trap indicating that a param has changed
+ 0762           ;  */
+ 0762           ; void sendParamChangeTrap(ObjectID oid, uint8 changeCode)
+ 0762           ; {
+ 0762                   .dbline 469
+ 0762           ;    char buffer[4];
+ 0762           ; 
+ 0762           ;    // just format the message and send it
+ 0762           ;    buffer[0] = OGP_PARAM_CHANGED;
+ 0762 82E0              ldi R24,2
+ 0764 8C83              std y+4,R24
+ 0766                   .dbline 470
+ 0766           ;    writeUint(oid, &buffer[1]);
+ 0766 9E01              movw R18,R28
+ 0768 2B5F              subi R18,251  ; offset = 5
+ 076A 3F4F              sbci R19,255
+ 076C 8601              movw R16,R12
+ 076E 0E940000          xcall _writeUint
+ 0772                   .dbline 471
+ 0772           ;    buffer[3] = changeCode;
+ 0772 AF82              std y+7,R10
+ 0774                   .dbline 473
+ 0774           ; 
+ 0774           ;    ogpSendMessage(OGP_ADDR_TRAP, OGP_TRAP, 4, buffer);
+ 0774 CE01              movw R24,R28
+ 0776 0496              adiw R24,4
+ 0778 9B83              std y+3,R25
+ 077A 8A83              std y+2,R24
+ 077C 84E0              ldi R24,4
+ 077E 90E0              ldi R25,0
+ 0780 9983              std y+1,R25
+ 0782 8883              std y+0,R24
+ 0784 21E1              ldi R18,17
+ 0786 02E0              ldi R16,2
+ 0788 0E940000          xcall _ogpSendMessage
+ 078C                   .dbline -2
+ 078C           L83:
+ 078C                   .dbline 0 ; func end
+ 078C 2896              adiw R28,8
+ 078E 0C940000          xjmp pop_xgset003C
+ 0792                   .dbsym l buffer 4 A[4:4]c
+ 0792                   .dbsym r changeCode 10 c
+ 0792                   .dbsym r oid 12 i
+ 0792                   .dbend
+ 0792           ; }

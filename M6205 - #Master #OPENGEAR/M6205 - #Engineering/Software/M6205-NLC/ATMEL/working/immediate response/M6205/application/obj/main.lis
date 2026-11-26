@@ -1,0 +1,525 @@
+                        .module main.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\application\main.c
+                        .area lit(rom, con, rel)
+ 0000           _monParams:
+ 0000 600F              .word 3936
+ 0002 0100              .word 1
+ 0004                   .dbstruct 0 4 .4
+ 0004                   .dbfield 0 oid i
+ 0004                   .dbfield 2 interval i
+ 0004                   .dbend
+ 0004                   .dbsym s monParams _monParams A[4:1]kS[.4]
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\application\main.c
+ 0000                   .dbfunc e initPorts _initPorts fV
+                        .even
+ 0000           _initPorts::
+ 0000                   .dbline -1
+ 0000                   .dbline 80
+ 0000           ; /*******************************************************************************
+ 0000           ;  * FILENAME:
+ 0000           ;  *    main.c
+ 0000           ;  *
+ 0000           ;  * PROJECT:
+ 0000           ;  *    M6205
+ 0000           ;  *
+ 0000           ;  * FILE DESCRIPTION:
+ 0000           ;  *    Mainline application code for the M6205.
+ 0000           ;  *
+ 0000           ;  * REVISION HISTORY:
+ 0000           ;  *    Glenn Greig (26 August 2010)
+ 0000           ;  *      Created based on the OGP-SDK-AVR openGear AVR Software Development Kit,
+ 0000           ;  *      as licensed by Ross Video Limited.
+ 0000           ;  ******************************************************************************/
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; 
+ 0000           ; // system includes
+ 0000           ; #include <stdlib.h>
+ 0000           ; #include <stdio.h>
+ 0000           ; #include <string.h>
+ 0000           ; 
+ 0000           ; // includes from ZeusAVR common
+ 0000           ; #include "common/adclib.h"
+ 0000           ; #include "common/checkarg.h"
+ 0000           ; #include "common/clock.h"
+ 0000           ; #include "common/command.h"
+ 0000           ; #include "common/gearos.h"
+ 0000           ; #include "common/ogp.h"
+ 0000           ; #include "common/product.h"
+ 0000           ; #include "common/stackchk.h"
+ 0000           ; #include "common/timers.h"
+ 0000           ; #include "common/wdgavr.h"
+ 0000           ; #include "common/upgrade.h"
+ 0000           ; 
+ 0000           ; #include "framework/cansetup.h"
+ 0000           ; #include "framework/statmon.h"
+ 0000           ; 
+ 0000           ; // includes from this project
+ 0000           ; #include "altera.h"
+ 0000           ; #include "altspi.h"
+ 0000           ; #include "bits.h"
+ 0000           ; #include "cli.h"
+ 0000           ; #include "cs8416.h"
+ 0000           ; #include "dbmenus.h"
+ 0000           ; #include "dboids.h"
+ 0000           ; #include "dbparams.h"
+ 0000           ; #include "gs2970.h"
+ 0000           ; #include "gs2962.h"
+ 0000           ; #include "leds.h"
+ 0000           ; #include "settings.h"
+ 0000           ; #include "tasklist.h"
+ 0000           ; #include "util.h"
+ 0000           ; #include "dtsserial.h"
+ 0000           ; #include "boardtype.h"
+ 0000           ; #include "applogvals.h"
+ 0000           ; 
+ 0000           ; /** parameters to be monitored regularly */
+ 0000           ; static const MonitoredParam monParams[] =
+ 0000           ; {
+ 0000           ; #ifdef NLC_LOG
+ 0000           ;    {  OID_NLC_LOG_1,     1 },
+ 0000           ; #else
+ 0000           ;    {  OID_SDI_STATUS,    1 },   // report signal status every 1 seconds
+ 0000           ; #ifndef DOLBY_DECODER
+ 0000           ;    {  OID_DTS_STATUS,    1 },   // report signal status every 1 seconds
+ 0000           ; #else
+ 0000           ;    {  OID_DOLBY_STATUS,  1 },   // report signal status every 1 seconds
+ 0000           ; #endif
+ 0000           ; #endif
+ 0000           ; //Ali-Rem   {  OID_VOLTAGE,      30 },   // report voltage every 30 seconds
+ 0000           ; //Ali-Rem   {  OID_HEADROOM,     30 },   // report CPU headroom every 30 seconds
+ 0000           ; };
+ 0000           ; #define MON_COUNT  (sizeof(monParams) / sizeof(MonitoredParam))
+ 0000           ; 
+ 0000           ; /** initialize all ports */
+ 0000           ; void initPorts(void)
+ 0000           ; {
+ 0000                   .dbline 84
+ 0000           ;    // all ports are tri-stated on bootup (DDRx = 0, PORTx = 0)
+ 0000           ; 
+ 0000           ;    // Pins A[7:0] need pull-up to be able to read DIP switches
+ 0000           ;    PORTA = 0xFF;
+ 0000 8FEF              ldi R24,255
+ 0002 82B9              out 0x2,R24
+ 0004                   .dbline 85
+ 0004           ;    DDRA  = 0;
+ 0004 2224              clr R2
+ 0006 21B8              out 0x1,R2
+ 0008                   .dbline 88
+ 0008           ; 
+ 0008           ;    // PB3 is DSP_RESET (active low), PB4 and PB5 are serial outputs to FPGA
+ 0008           ;    PORTB = 0;
+ 0008 25B8              out 0x5,R2
+ 000A                   .dbline 91
+ 000A           ; //Ali-Rem   DDRB  = (BIT5 | BIT4 | BIT3);
+ 000A           ; #ifndef DOLBY_DECODER
+ 000A           ;    DDRB  = (BIT5 | BIT4 | BIT3 | BIT2 | BIT1 | BIT0); //Ali-Add
+ 000A 8FE3              ldi R24,63
+ 000C 84B9              out 0x4,R24
+ 000E                   .dbline 98
+ 000E           ; #else
+ 000E           ;    DDRB  = (BIT5 | BIT4 | BIT3 ); //Ali-Add
+ 000E           ; #endif
+ 000E           ; 
+ 000E           ;    // Pins C[7:4] need pull-up to be able to read DIP switches
+ 000E           ;    // DOLBY_RESET is on PC1, SD_RESET is on PC3
+ 000E           ;    PORTC = 0xF0;
+ 000E 80EF              ldi R24,240
+ 0010 88B9              out 0x8,R24
+ 0012                   .dbline 100
+ 0012           ; //Ali-Rem   DDRC  = (BIT1 | BIT3);
+ 0012           ;    DDRC  = (BIT1 | BIT2); //Ali-Add
+ 0012 86E0              ldi R24,6
+ 0014 87B9              out 0x7,R24
+ 0016                   .dbline 103
+ 0016           ;    // CS8416 reset on PD1 and SPI on PD[2:3]
+ 0016           ;    // CAN will look after its own pins
+ 0016           ;    PORTD = 0;
+ 0016 2BB8              out 0xb,R2
+ 0018                   .dbline 104
+ 0018           ;    DDRD  = (BIT3 | BIT2 | BIT1);
+ 0018 8EE0              ldi R24,14
+ 001A 8AB9              out 0xa,R24
+ 001C                   .dbline 107
+ 001C           ; 
+ 001C           ;    // FPGA serial clock, data and select on PE5, PE6 and PE7
+ 001C           ;    PORTE = 0;
+ 001C 2EB8              out 0xe,R2
+ 001E                   .dbline 109
+ 001E           ; //Ali-Rem   DDRE  = (BIT7 | BIT6 | BIT5);
+ 001E           ;    DDRE  = (BIT7 | BIT6 | BIT5 | BIT0); //Ali-Add
+ 001E 81EE              ldi R24,225
+ 0020 8DB9              out 0xd,R24
+ 0022                   .dbline 112
+ 0022           ; 
+ 0022           ;    // PF3 is output synch pulse to FPGA
+ 0022           ;    PORTF = 0;
+ 0022 21BA              out 0x11,R2
+ 0024                   .dbline 113
+ 0024           ;    DDRF  = (BIT3);
+ 0024 88E0              ldi R24,8
+ 0026 80BB              out 0x10,R24
+ 0028                   .dbline 117
+ 0028           ; 
+ 0028           ;    // FPGA reset (BIT3) and AES chip select (BIT0 and BIT1)
+ 0028           ; //Ali-Rem   PORTG = (BIT1 | BIT0);  // AES not selected
+ 0028           ;    PORTG = (BIT2 | BIT1 | BIT0);
+ 0028 87E0              ldi R24,7
+ 002A 84BB              out 0x14,R24
+ 002C                   .dbline 119
+ 002C           ; //Ali-Rem   DDRG  = (BIT3 | BIT1 | BIT0);
+ 002C           ;    DDRG  = (BIT3 | BIT2 | BIT1 | BIT0); //Ali-Add
+ 002C 8FE0              ldi R24,15
+ 002E 83BB              out 0x13,R24
+ 0030                   .dbline -2
+ 0030           L5:
+ 0030                   .dbline 0 ; func end
+ 0030 0895              ret
+ 0032                   .dbend
+ 0032                   .dbfunc e main _main fV
+ 0032           ;           temp -> R20
+                        .even
+ 0032           _main::
+ 0032 2597              sbiw R28,5
+ 0034                   .dbline -1
+ 0034                   .dbline 124
+ 0034           ; }
+ 0034           ; 
+ 0034           ; /** this is the main test loop */
+ 0034           ; void main(void)
+ 0034           ; {
+ 0034                   .dbline 125
+ 0034           ;    RAMPZ = 0;
+ 0034 2224              clr R2
+ 0036 2BBE              out 0x3b,R2
+ 0038                   .dbline 128
+ 0038           ;    
+ 0038           ;    // Set the watchdog to 1 second
+ 0038           ;    wdgEnable(WDT_1000MS);
+ 0038 06E0              ldi R16,6
+ 003A 0E940000          xcall _wdgEnable
+ 003E                   .dbline 131
+ 003E           ; 
+ 003E           ;    // turn on the power LED
+ 003E           ;    initPorts();
+ 003E E0DF              xcall _initPorts
+ 0040                   .dbline 134
+ 0040           ; 
+ 0040           ;    // Initialize the system clock
+ 0040           ;    clockInit();
+ 0040 0E940000          xcall _clockInit
+ 0044                   .dbline 137
+ 0044           ; 
+ 0044           ;    // initialize the CAN bus
+ 0044           ;    setupCan();
+ 0044 0E940000          xcall _setupCan
+ 0048                   .dbline 140
+ 0048           ; 
+ 0048           ;    // Enable interrupts
+ 0048           ;    SEI();
+ 0048 7894              sei
+ 004A 03C0              xjmp L8
+ 004C           L7:
+ 004C                   .dbline 144
+ 004C           ; 
+ 004C           ;    // wait up to 10 seconds for FPGA to load
+ 004C           ;    while (!isAlteraReady() && getSecond() < 10)
+ 004C           ;    {   
+ 004C                   .dbline 145
+ 004C           ;       updateClock();
+ 004C 0E940000          xcall _updateClock
+ 0050                   .dbline 146
+ 0050           ;         WDR();
+ 0050 A895              wdr
+ 0052                   .dbline 147
+ 0052           ;    }
+ 0052           L8:
+ 0052                   .dbline 143
+ 0052 0E940000          xcall _isAlteraReady
+ 0056 0023              tst R16
+ 0058 21F4              brne L10
+ 005A           X0:
+ 005A 0E940000          xcall _getSecond
+ 005E 0A30              cpi R16,10
+ 0060 A8F3              brlo L7
+ 0062           X1:
+ 0062           L10:
+ 0062                   .dbline 151
+ 0062           ; 
+ 0062           ;    // set CS, CLK and MOSI lines to HIGH for DTS SPI
+ 0062           ; #ifndef DOLBY_DECODER
+ 0062           ;    initDtsSpi();       
+ 0062 0E940000          xcall _initDtsSpi
+ 0066                   .dbline 155
+ 0066           ; #endif
+ 0066           ; 
+ 0066           ;    // if the FPGA is loaded, bring it out of reset
+ 0066           ;    if (isAlteraReady())
+ 0066 0E940000          xcall _isAlteraReady
+ 006A A02E              mov R10,R16
+ 006C 0023              tst R16
+ 006E A1F0              breq L11
+ 0070           X2:
+ 0070                   .dbline 156
+ 0070           ;    {
+ 0070                   .dbline 157
+ 0070           ;       enableAltera();
+ 0070 0E940000          xcall _enableAltera
+ 0074                   .dbline 158
+ 0074           ;       waitMillis(25);
+ 0074 09E1              ldi R16,25
+ 0076 10E0              ldi R17,0
+ 0078 0E940000          xcall _waitMillis
+ 007C                   .dbline 160
+ 007C           ;       // toggle it low to make sure it gets a negative edge
+ 007C           ;       disableAltera();
+ 007C 0E940000          xcall _disableAltera
+ 0080                   .dbline 161
+ 0080           ;       waitMillis(25);
+ 0080 09E1              ldi R16,25
+ 0082 10E0              ldi R17,0
+ 0084 0E940000          xcall _waitMillis
+ 0088                   .dbline 162
+ 0088           ;       enableAltera();
+ 0088 0E940000          xcall _enableAltera
+ 008C                   .dbline 163
+ 008C           ;       waitMillis(25);
+ 008C 09E1              ldi R16,25
+ 008E 10E0              ldi R17,0
+ 0090 0E940000          xcall _waitMillis
+ 0094                   .dbline 164
+ 0094           ;       alteraInitSpi();
+ 0094 0E940000          xcall _alteraInitSpi
+ 0098                   .dbline 165
+ 0098           ;    }
+ 0098           L11:
+ 0098                   .dbline 168
+ 0098           ;    
+ 0098           ;    // bring the serdes hardware out of reset
+ 0098           ;    {
+ 0098                   .dbline 170
+ 0098           ;       // bring the GS2970 out of reset
+ 0098           ;       uint8 temp = alteraRead(0x16);
+ 0098 06E1              ldi R16,22
+ 009A 0E940000          xcall _alteraRead
+ 009E A02E              mov R10,R16
+ 00A0 4A2D              mov R20,R10
+ 00A2                   .dbline 171
+ 00A2           ;       temp |= 0x10;
+ 00A2 4061              ori R20,16
+ 00A4                   .dbline 172
+ 00A4           ;       alteraWrite(ALTERA_REG_DES_RESET, temp);
+ 00A4 242F              mov R18,R20
+ 00A6 06E1              ldi R16,22
+ 00A8 0E940000          xcall _alteraWrite
+ 00AC                   .dbline 173
+ 00AC           ;       waitMillis(10);
+ 00AC 0AE0              ldi R16,10
+ 00AE 10E0              ldi R17,0
+ 00B0 0E940000          xcall _waitMillis
+ 00B4                   .dbline 176
+ 00B4           ; 
+ 00B4           ;       // bring the GS2962 out of reset
+ 00B4           ;       temp = alteraRead(0x14);
+ 00B4 04E1              ldi R16,20
+ 00B6 0E940000          xcall _alteraRead
+ 00BA A02E              mov R10,R16
+ 00BC 4A2D              mov R20,R10
+ 00BE                   .dbline 177
+ 00BE           ;       temp |= 0x10;
+ 00BE 4061              ori R20,16
+ 00C0                   .dbline 178
+ 00C0           ;       alteraWrite(ALTERA_REG_SER_RESET, temp);
+ 00C0 242F              mov R18,R20
+ 00C2 04E1              ldi R16,20
+ 00C4 0E940000          xcall _alteraWrite
+ 00C8                   .dbline 179
+ 00C8           ;       waitMillis(10);
+ 00C8 0AE0              ldi R16,10
+ 00CA 10E0              ldi R17,0
+ 00CC 0E940000          xcall _waitMillis
+ 00D0                   .dbline 182
+ 00D0           ; 
+ 00D0           ;       // put the fpga in loopback mode to get clock to lock up
+ 00D0           ;       alteraWrite(ALTERA_REG_FPGA_MODE, 0x01);  // put in loopback mode
+ 00D0 21E0              ldi R18,1
+ 00D2 0DE0              ldi R16,13
+ 00D4 0E940000          xcall _alteraWrite
+ 00D8                   .dbline 183
+ 00D8           ;       alteraWrite(ALTERA_REG_FPGA_MODE, 0x00);  // then back to normal mode
+ 00D8 2227              clr R18
+ 00DA 0DE0              ldi R16,13
+ 00DC 0E940000          xcall _alteraWrite
+ 00E0                   .dbline 184
+ 00E0           ;    }
+ 00E0                   .dbline 187
+ 00E0           ; 
+ 00E0           ;    // init the LED registers
+ 00E0           ;    initLeds();
+ 00E0 0E940000          xcall _initLeds
+ 00E4                   .dbline 190
+ 00E4           ;    
+ 00E4           ;    // enable and initialize the audio receivers
+ 00E4           ;    cs8416Reset();
+ 00E4 0E940000          xcall _cs8416Reset
+ 00E8                   .dbline 191
+ 00E8           ;    cs8416Enable();
+ 00E8 0E940000          xcall _cs8416Enable
+ 00EC                   .dbline 192
+ 00EC           ;    cs8416Init(1);
+ 00EC 01E0              ldi R16,1
+ 00EE 0E940000          xcall _cs8416Init
+ 00F2                   .dbline 193
+ 00F2           ;    cs8416Init(2);
+ 00F2 02E0              ldi R16,2
+ 00F4 0E940000          xcall _cs8416Init
+ 00F8                   .dbline 196
+ 00F8           ; 
+ 00F8           ;    // initialize the deserializer and serializer
+ 00F8           ;    gs2970Init();
+ 00F8 0E940000          xcall _gs2970Init
+ 00FC                   .dbline 197
+ 00FC           ;    gs2962Init();
+ 00FC 0E940000          xcall _gs2962Init
+ 0100                   .dbline 200
+ 0100           ; 
+ 0100           ;    // set up the product info
+ 0100           ;    setBaseProductInfo("Ward-Beck Systems",
+ 0100 81E0              ldi R24,1
+ 0102 8C83              std y+4,R24
+ 0104 80E0              ldi R24,<L16
+ 0106 90E0              ldi R25,>L16
+ 0108 9B83              std y+3,R25
+ 010A 8A83              std y+2,R24
+ 010C 80E0              ldi R24,<L15
+ 010E 90E0              ldi R25,>L15
+ 0110 9983              std y+1,R25
+ 0112 8883              std y+0,R24
+ 0114 20E0              ldi R18,<L14
+ 0116 30E0              ldi R19,>L14
+ 0118 00E0              ldi R16,<L13
+ 011A 10E0              ldi R17,>L13
+ 011C 0E940000          xcall _setBaseProductInfo
+ 0120                   .dbline 232
+ 0120           ; #ifdef DOLBY_DECODER
+ 0120           ;                       "M6205A-3G+DD",
+ 0120           ; #endif                                          
+ 0120           ; #ifdef DTS_UPMIX        
+ 0120           ;                                         "M6205A-3G+UM",
+ 0120           ; #endif
+ 0120           ; #ifdef DTS_MULTIMERGE
+ 0120           ;                       "M6205A-3G+MM",
+ 0120           ; #endif
+ 0120           ; #ifdef DTS_NLC
+ 0120           ;                                         "M6205A-3G+NLC",
+ 0120           ; #endif 
+ 0120           ; //                      "3GM6205-PTYPE",                                
+ 0120           ;       
+ 0120           ; #ifdef DOLBY_DECODER
+ 0120           ;                                         "SD/HD/3G SDI Embedded Audio Processor w/ Dolby Decoder", 
+ 0120           ; #endif
+ 0120           ; #ifdef DTS_UPMIX
+ 0120           ;                                         "SD/HD/3G SDI Embedded Audio Processor w/ DTS UpMix", 
+ 0120           ; #endif
+ 0120           ; #ifdef DTS_MULTIMERGE
+ 0120           ;                                         "SD/HD/3G SDI Embedded Audio Processor w/ DTS MultiMerge", 
+ 0120           ; #endif
+ 0120           ; #ifdef DTS_NLC
+ 0120           ;                                         "SD/HD/3G SDI Embedded Audio Processor w/ DTS NLC",
+ 0120           ; #endif                                           
+ 0120           ;                       "", // MIB base address
+ 0120           ;                       MAIN_SOFTWARE);
+ 0120           ; 
+ 0120           ;    // load routing settings from EEprom
+ 0120           ; #ifdef COMP_ROUT
+ 0120           ;    initRouting();
+ 0120 0E940000          xcall _initRouting
+ 0124                   .dbline 236
+ 0124           ; #endif
+ 0124           ; 
+ 0124           ;    // initialize the Dashboard parameter list
+ 0124           ;    initParams();
+ 0124 0E940000          xcall _initParams
+ 0128                   .dbline 240
+ 0128           ; 
+ 0128           ;    // initialize the logging values list
+ 0128           ; #ifdef NLC_LOG
+ 0128           ;    initLogVals();
+ 0128 0E940000          xcall _initLogVals
+ 012C                   .dbline 244
+ 012C           ; #endif
+ 012C           ; 
+ 012C           ;    // load settings from dips or EEprom
+ 012C           ;    initSettings();
+ 012C 0E940000          xcall _initSettings
+ 0130                   .dbline 247
+ 0130           ; 
+ 0130           ;    // send output audio routing values to FPGA
+ 0130           ;    writeMuxAudio2FPGA();
+ 0130 0E940000          xcall _writeMuxAudio2FPGA
+ 0134                   .dbline 250
+ 0134           ;    
+ 0134           ;    // send daughter board input audio routing values to FPGA
+ 0134           ;    writeDboardInputs2FPGA();
+ 0134 0E940000          xcall _writeDboardInputs2FPGA
+ 0138                   .dbline 253
+ 0138           ; 
+ 0138           ;    // initialize the Dashboard menus
+ 0138           ;    initMenus();
+ 0138 0E940000          xcall _initMenus
+ 013C                   .dbline 256
+ 013C           ; 
+ 013C           ;    // initialize the status monitor
+ 013C           ;    initStatusMonitor(monParams, MON_COUNT);
+ 013C 21E0              ldi R18,1
+ 013E 00E0              ldi R16,<_monParams
+ 0140 10E0              ldi R17,>_monParams
+ 0142 0E940000          xcall _initStatusMonitor
+ 0146                   .dbline 265
+ 0146           ; 
+ 0146           ;    // initialize the command line menu
+ 0146           ; #ifdef CLI_AVAILABLE
+ 0146           ;    initCli();
+ 0146           ; #endif   
+ 0146           ; //Ali-Rem   initStackCheck();
+ 0146           ; 
+ 0146           ;    // notify the control system that we have restarted
+ 0146           ;    ogpSendRestartTrap();
+ 0146 0E940000          xcall _ogpSendRestartTrap
+ 014A                   .dbline 271
+ 014A           ; 
+ 014A           ;    // send a startup banner
+ 014A           ;    //showVersion(0, NULL);
+ 014A           ; 
+ 014A           ;    // Initialize the OS
+ 014A           ;    initTaskList();
+ 014A 0E940000          xcall _initTaskList
+ 014E                   .dbline 274
+ 014E           ; 
+ 014E           ;    // now just run the OS
+ 014E           ;    osRun();
+ 014E 0E940000          xcall _osRun
+ 0152                   .dbline -2
+ 0152           L6:
+ 0152                   .dbline 0 ; func end
+ 0152 2596              adiw R28,5
+ 0154 0895              ret
+ 0156                   .dbsym r temp 20 c
+ 0156                   .dbend
+                        .area lit(rom, con, rel)
+ 0004           L16:
+ 0004 00                .byte 0
+ 0005           L15:
+ 0005 53442F48442F33472053444920456D62  .byte 'S,'D,47,'H,'D,47,51,'G,32,'S,'D,'I,32,'E,'m,'b
+ 0015 656464656420417564696F2050726F63  .byte 'e,'d,'d,'e,'d,32,'A,'u,'d,'i,'o,32,'P,'r,'o,'c
+ 0025 6573736F7220772F20445453204E4C43  .byte 'e,'s,'s,'o,'r,32,'w,47,32,'D,'T,'S,32,'N,'L,'C
+ 0035 00                .byte 0
+ 0036           L14:
+ 0036 4D36323035412D33472B4E4C4300      .byte 'M,54,50,48,53,'A,45,51,'G,43,'N,'L,'C,0
+ 0044           L13:
+ 0044 576172642D4265636B2053797374656D  .byte 'W,'a,'r,'d,45,'B,'e,'c,'k,32,'S,'y,'s,'t,'e,'m
+ 0054 7300              .byte 's,0
+ 0056           ; }

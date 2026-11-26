@@ -1,0 +1,1269 @@
+                        .module intarray.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\params\intarray.c
+ 0000                   .dbfunc s getIntArrayIndex _getIntArrayIndex fI
+ 0000                   .dbstruct 0 11 sIntConstraintType
+ 0000                   .dbfield 0 type c
+ 0000                   .dbfield 1 isValid pfc
+ 0000                   .dbfield 3 toString pfpc
+ 0000                   .dbfield 5 adjust pfI
+ 0000                   .dbfield 7 encodePart pfc
+ 0000                   .dbfield 9 encode pfc
+ 0000                   .dbend
+ 0000                   .dbstruct 0 6 sIntConstraint
+ 0000                   .dbfield 0 impl pkS[sIntConstraintType]
+ 0000                   .dbfield 2 length I
+ 0000                   .dbfield 4 cdata pkV
+ 0000                   .dbend
+ 0000                   .dbstruct 0 11 sIntArray
+ 0000                   .dbfield 0 dval I
+ 0000                   .dbfield 2 length c
+ 0000                   .dbfield 3 getIndex pfI
+ 0000                   .dbfield 5 get pfI
+ 0000                   .dbfield 7 set pfV
+ 0000                   .dbfield 9 constraint pkS[sIntConstraint]
+ 0000                   .dbend
+ 0000           ;          index -> R20,R21
+ 0000           ;          param -> R22,R23
+                        .even
+ 0000           _getIntArrayIndex:
+ 0000 0E940000          xcall push_xgsetF000
+ 0004 B801              movw R22,R16
+ 0006                   .dbline -1
+ 0006                   .dbline 58
+ 0006           ; // Filename: intarray.c
+ 0006           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0006           ; //                                                                          
+ 0006           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0006           ; //                                                                          
+ 0006           ; // This file is distributed under the terms of the License Agreement made   
+ 0006           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0006           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0006           ; // If you do not intend to be bound by the License, then you must immediately
+ 0006           ; // cease to use this file and delete all copies of it from your system and/or
+ 0006           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0006           ; // License and the statements made herein, the provisions of the License shall
+ 0006           ; // govern.                                                                  
+ 0006           ; //                                                                          
+ 0006           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0006           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0006           ; // and creation of design files limited to openGear devices or technologies. 
+ 0006           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0006           ; // technologies is expressly prohibited and immediately terminates your     
+ 0006           ; // license. You are prohibited from reverse engineering this file and from  
+ 0006           ; // modifying it in any way without the express prior written consent of     
+ 0006           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0006           ; // you of this file must acknowledge in writing that it is the property of  
+ 0006           ; // Ross Video Ltd and used under license.                                   
+ 0006           ; //                                                                          
+ 0006           ; // This file is provided without any express or implied warranties, including,
+ 0006           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0006           ; // for a particular purpose. It is not intended for use in life support     
+ 0006           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0006           ; // prohibited.                                                              
+ 0006           ; //                                                                          
+ 0006           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0006           ; // of, or the results of the use of, the software and documentation in terms 
+ 0006           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0006           ; // rely on the software, documentation and results solely at your own risk. 
+ 0006           ; //                                                                          
+ 0006           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0006           ; //                                                                          
+ 0006           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:57 $                            
+ 0006           ; //                                                                          
+ 0006           ; // Description:
+ 0006           ; //      Parameter database - integer array parameter
+ 0006           ; 
+ 0006           ; 
+ 0006           ; #include <stdio.h>
+ 0006           ; #include <string.h>
+ 0006           ; 
+ 0006           ; #include "common/binio.h"
+ 0006           ; #include "params/intarray.h"
+ 0006           ; #include "params/paramdef.h"
+ 0006           ; 
+ 0006           ; /**
+ 0006           ;  *  return the current value of the array index
+ 0006           ;  *  as determined by getIndex()
+ 0006           ;  *  returns 0 if out of range
+ 0006           ;  */
+ 0006           ; static int getIntArrayIndex(IntArray* param)
+ 0006           ; {
+ 0006                   .dbline 59
+ 0006           ;    int index = 0;
+ 0006 4427              clr R20
+ 0008 5527              clr R21
+ 000A                   .dbline 60
+ 000A           ;    if (param->getIndex != NULL)
+ 000A FB01              movw R30,R22
+ 000C 3396              adiw R30,3
+ 000E 2790              elpm R2,Z+
+ 0010 3690              elpm R3,Z
+ 0012 2220              tst R2
+ 0014 11F4              brne X0
+ 0016 3320              tst R3
+ 0018 41F0              breq L2
+ 001A           X0:
+ 001A                   .dbline 61
+ 001A           ;       index = param->getIndex();
+ 001A FB01              movw R30,R22
+ 001C 3396              adiw R30,3
+ 001E 0790              elpm R0,Z+
+ 0020 1690              elpm R1,Z
+ 0022 F001              movw R30,R0
+ 0024 0E940000          xcall xicallx
+ 0028 A801              movw R20,R16
+ 002A           L2:
+ 002A                   .dbline 62
+ 002A           ;    if (index < 0 || index >= param->length)
+ 002A 4030              cpi R20,0
+ 002C E0E0              ldi R30,0
+ 002E 5E07              cpc R21,R30
+ 0030 3CF0              brlt L6
+ 0032           X1:
+ 0032 FB01              movw R30,R22
+ 0034 3296              adiw R30,2
+ 0036 2690              elpm R2,Z
+ 0038 3324              clr R3
+ 003A 4215              cp R20,R2
+ 003C 5305              cpc R21,R3
+ 003E 14F0              brlt L4
+ 0040           X2:
+ 0040           L6:
+ 0040                   .dbline 63
+ 0040           ;       index = 0;
+ 0040 4427              clr R20
+ 0042 5527              clr R21
+ 0044           L4:
+ 0044                   .dbline 64
+ 0044           ;    return index;
+ 0044 8A01              movw R16,R20
+ 0046                   .dbline -2
+ 0046           L1:
+ 0046                   .dbline 0 ; func end
+ 0046 0C940000          xjmp pop_xgsetF000
+ 004A                   .dbsym r index 20 I
+ 004A                   .dbsym r param 22 pkS[sIntArray]
+ 004A                   .dbend
+ 004A                   .dbfunc s getIntArrayElement _getIntArrayElement fI
+ 004A           ;          index -> R10,R11
+ 004A           ;          param -> R20,R21
+                        .even
+ 004A           _getIntArrayElement:
+ 004A 0E940000          xcall push_xgset300C
+ 004E 5901              movw R10,R18
+ 0050 A801              movw R20,R16
+ 0052                   .dbline -1
+ 0052                   .dbline 71
+ 0052           ; }
+ 0052           ; 
+ 0052           ; /**
+ 0052           ;  *   get an array element as an int
+ 0052           ;  */
+ 0052           ; static int getIntArrayElement(IntArray* param, int index)
+ 0052           ; {
+ 0052                   .dbline 72
+ 0052           ;    if (param->get != NULL)
+ 0052 FA01              movw R30,R20
+ 0054 3596              adiw R30,5
+ 0056 2790              elpm R2,Z+
+ 0058 3690              elpm R3,Z
+ 005A 2220              tst R2
+ 005C 11F4              brne X3
+ 005E 3320              tst R3
+ 0060 49F0              breq L8
+ 0062           X3:
+ 0062                   .dbline 73
+ 0062           ;       return param->get(index);
+ 0062 8501              movw R16,R10
+ 0064 FA01              movw R30,R20
+ 0066 3596              adiw R30,5
+ 0068 0790              elpm R0,Z+
+ 006A 1690              elpm R1,Z
+ 006C F001              movw R30,R0
+ 006E 0E940000          xcall xicallx
+ 0072 03C0              xjmp L7
+ 0074           L8:
+ 0074                   .dbline 75
+ 0074           ;    else
+ 0074           ;       return param->dval;
+ 0074 FA01              movw R30,R20
+ 0076 0791              elpm R16,Z+
+ 0078 1691              elpm R17,Z
+ 007A                   .dbline -2
+ 007A           L7:
+ 007A                   .dbline 0 ; func end
+ 007A 0C940000          xjmp pop_xgset300C
+ 007E                   .dbsym r index 10 I
+ 007E                   .dbsym r param 20 pkS[sIntArray]
+ 007E                   .dbend
+ 007E                   .dbfunc s getIntArrayElementString _getIntArrayElementString fpc
+ 007E           ;            val -> R12,R13
+ 007E           ;     constraint -> R14,R15
+ 007E           ;           buff -> R10,R11
+ 007E           ;          index -> R12,R13
+ 007E           ;          param -> R20,R21
+                        .even
+ 007E           _getIntArrayElementString:
+ 007E 0E940000          xcall push_xgset30FC
+ 0082 6901              movw R12,R18
+ 0084 A801              movw R20,R16
+ 0086 2297              sbiw R28,2
+ 0088 AA84              ldd R10,y+10
+ 008A BB84              ldd R11,y+11
+ 008C                   .dbline -1
+ 008C                   .dbline 82
+ 008C           ; }
+ 008C           ; 
+ 008C           ; /**
+ 008C           ;  *   get an array element as a string
+ 008C           ;  */
+ 008C           ; static char* getIntArrayElementString(IntArray* param, int index, char* buff)
+ 008C           ; {
+ 008C                   .dbline 83
+ 008C           ;    IntConstraint *constraint = param->constraint;
+ 008C FA01              movw R30,R20
+ 008E 3996              adiw R30,9
+ 0090 E790              elpm R14,Z+
+ 0092 F690              elpm R15,Z
+ 0094                   .dbline 84
+ 0094           ;    int val = getIntArrayElement(param, index);
+ 0094 9601              movw R18,R12
+ 0096 8A01              movw R16,R20
+ 0098 D8DF              xcall _getIntArrayElement
+ 009A 6801              movw R12,R16
+ 009C                   .dbline 86
+ 009C           ; 
+ 009C           ;    if (constraint != NULL)
+ 009C EE20              tst R14
+ 009E 11F4              brne X4
+ 00A0 FF20              tst R15
+ 00A2 91F0              breq L11
+ 00A4           X4:
+ 00A4                   .dbline 87
+ 00A4           ;       constraint->impl->toString(param->constraint, val, buff);
+ 00A4 B982              std y+1,R11
+ 00A6 A882              std y+0,R10
+ 00A8 9601              movw R18,R12
+ 00AA FA01              movw R30,R20
+ 00AC 3996              adiw R30,9
+ 00AE 0791              elpm R16,Z+
+ 00B0 1691              elpm R17,Z
+ 00B2 F701              movw R30,R14
+ 00B4 0790              elpm R0,Z+
+ 00B6 1690              elpm R1,Z
+ 00B8 F001              movw R30,R0
+ 00BA 3396              adiw R30,3
+ 00BC 0790              elpm R0,Z+
+ 00BE 1690              elpm R1,Z
+ 00C0 F001              movw R30,R0
+ 00C2 0E940000          xcall xicallx
+ 00C6 07C0              xjmp L12
+ 00C8           L11:
+ 00C8                   .dbline 90
+ 00C8           ; 
+ 00C8           ;    else
+ 00C8           ;       csprintf(buff, "%d", val);
+ 00C8 D982              std y+1,R13
+ 00CA C882              std y+0,R12
+ 00CC 20E0              ldi R18,<L13
+ 00CE 30E0              ldi R19,>L13
+ 00D0 8501              movw R16,R10
+ 00D2 0E940000          xcall _csprintf
+ 00D6           L12:
+ 00D6                   .dbline 92
+ 00D6           ; 
+ 00D6           ;    return buff;
+ 00D6 8501              movw R16,R10
+ 00D8                   .dbline -2
+ 00D8           L10:
+ 00D8                   .dbline 0 ; func end
+ 00D8 2296              adiw R28,2
+ 00DA 0C940000          xjmp pop_xgset30FC
+ 00DE                   .dbsym r val 12 I
+ 00DE                   .dbsym r constraint 14 pkS[sIntConstraint]
+ 00DE                   .dbsym r buff 10 pc
+ 00DE                   .dbsym r index 12 I
+ 00DE                   .dbsym r param 20 pkS[sIntArray]
+ 00DE                   .dbend
+ 00DE                   .dbfunc s setIntArrayElement _setIntArrayElement fc
+ 00DE           ;     constraint -> R14,R15
+ 00DE           ;            val -> R12,R13
+ 00DE           ;          index -> R10,R11
+ 00DE           ;          param -> R20,R21
+                        .even
+ 00DE           _setIntArrayElement:
+ 00DE 0E940000          xcall push_xgset30FC
+ 00E2 5901              movw R10,R18
+ 00E4 A801              movw R20,R16
+ 00E6 C884              ldd R12,y+8
+ 00E8 D984              ldd R13,y+9
+ 00EA                   .dbline -1
+ 00EA                   .dbline 99
+ 00EA           ; }
+ 00EA           ; 
+ 00EA           ; /**
+ 00EA           ;  *   set the value of the specified array element
+ 00EA           ;  */
+ 00EA           ; static boolean setIntArrayElement(IntArray* param, int index, int val)
+ 00EA           ; {
+ 00EA                   .dbline 100
+ 00EA           ;    IntConstraint *constraint = param->constraint;
+ 00EA FA01              movw R30,R20
+ 00EC 3996              adiw R30,9
+ 00EE E790              elpm R14,Z+
+ 00F0 F690              elpm R15,Z
+ 00F2                   .dbline 103
+ 00F2           ; 
+ 00F2           ;    // if the value does not meet the constraint, reject it
+ 00F2           ;    if (constraint != NULL && !constraint->impl->isValid(constraint, val))
+ 00F2 EE20              tst R14
+ 00F4 11F4              brne X5
+ 00F6 FF20              tst R15
+ 00F8 81F0              breq L15
+ 00FA           X5:
+ 00FA 9601              movw R18,R12
+ 00FC 8701              movw R16,R14
+ 00FE F701              movw R30,R14
+ 0100 0790              elpm R0,Z+
+ 0102 1690              elpm R1,Z
+ 0104 F001              movw R30,R0
+ 0106 3196              adiw R30,1
+ 0108 0790              elpm R0,Z+
+ 010A 1690              elpm R1,Z
+ 010C F001              movw R30,R0
+ 010E 0E940000          xcall xicallx
+ 0112 0023              tst R16
+ 0114 11F4              brne L15
+ 0116           X6:
+ 0116                   .dbline 104
+ 0116           ;    {
+ 0116                   .dbline 105
+ 0116           ;       return FALSE;
+ 0116 0027              clr R16
+ 0118 14C0              xjmp L14
+ 011A           L15:
+ 011A                   .dbline 109
+ 011A           ;    }
+ 011A           ; 
+ 011A           ;    // if there is no set function, we cannot set it
+ 011A           ;    else if (param->set == NULL)
+ 011A FA01              movw R30,R20
+ 011C 3796              adiw R30,7
+ 011E 2790              elpm R2,Z+
+ 0120 3690              elpm R3,Z
+ 0122 2220              tst R2
+ 0124 21F4              brne L17
+ 0126 3320              tst R3
+ 0128 11F4              brne L17
+ 012A           X7:
+ 012A                   .dbline 110
+ 012A           ;    {
+ 012A                   .dbline 111
+ 012A           ;       return FALSE;
+ 012A 0027              clr R16
+ 012C 0AC0              xjmp L14
+ 012E           L17:
+ 012E                   .dbline 116
+ 012E           ;    }
+ 012E           ; 
+ 012E           ;    // everything OK - set the value
+ 012E           ;    else
+ 012E           ;    {
+ 012E                   .dbline 117
+ 012E           ;       param->set(index, val);
+ 012E 9601              movw R18,R12
+ 0130 8501              movw R16,R10
+ 0132 FA01              movw R30,R20
+ 0134 3796              adiw R30,7
+ 0136 0790              elpm R0,Z+
+ 0138 1690              elpm R1,Z
+ 013A F001              movw R30,R0
+ 013C 0E940000          xcall xicallx
+ 0140                   .dbline 118
+ 0140           ;       return TRUE;
+ 0140 01E0              ldi R16,1
+ 0142                   .dbline -2
+ 0142           L14:
+ 0142                   .dbline 0 ; func end
+ 0142 0C940000          xjmp pop_xgset30FC
+ 0146                   .dbsym r constraint 14 pkS[sIntConstraint]
+ 0146                   .dbsym r val 12 I
+ 0146                   .dbsym r index 10 I
+ 0146                   .dbsym r param 20 pkS[sIntArray]
+ 0146                   .dbend
+ 0146                   .dbfunc s nudgeIntArrayElement _nudgeIntArrayElement fI
+ 0146           ;     constraint -> R22,R23
+ 0146           ;            val -> R12,R13
+ 0146           ;          delta -> R14,R15
+ 0146           ;          index -> R10,R11
+ 0146           ;          param -> R20,R21
+                        .even
+ 0146           _nudgeIntArrayElement:
+ 0146 0E940000          xcall push_xgsetF0FC
+ 014A 5901              movw R10,R18
+ 014C A801              movw R20,R16
+ 014E 2297              sbiw R28,2
+ 0150 EC84              ldd R14,y+12
+ 0152 FD84              ldd R15,y+13
+ 0154                   .dbline -1
+ 0154                   .dbline 126
+ 0154           ;    }
+ 0154           ; }
+ 0154           ; 
+ 0154           ; /**
+ 0154           ;  *   adjust the value of an element up or down by delta
+ 0154           ;  */
+ 0154           ; static int nudgeIntArrayElement(IntArray* param, int index, int delta)
+ 0154           ; {
+ 0154                   .dbline 127
+ 0154           ;    IntConstraint *constraint = param->constraint;
+ 0154 FA01              movw R30,R20
+ 0156 3996              adiw R30,9
+ 0158 6791              elpm R22,Z+
+ 015A 7691              elpm R23,Z
+ 015C                   .dbline 128
+ 015C           ;    int val = getIntArrayElement(param, index);
+ 015C 9501              movw R18,R10
+ 015E 8A01              movw R16,R20
+ 0160 74DF              xcall _getIntArrayElement
+ 0162 6801              movw R12,R16
+ 0164                   .dbline 130
+ 0164           ; 
+ 0164           ;    if (constraint != NULL)
+ 0164 6030              cpi R22,0
+ 0166 6707              cpc R22,R23
+ 0168 99F0              breq L20
+ 016A           X8:
+ 016A                   .dbline 131
+ 016A           ;       val = constraint->impl->adjust(param->constraint, val, delta);
+ 016A F982              std y+1,R15
+ 016C E882              std y+0,R14
+ 016E 9601              movw R18,R12
+ 0170 FA01              movw R30,R20
+ 0172 3996              adiw R30,9
+ 0174 0791              elpm R16,Z+
+ 0176 1691              elpm R17,Z
+ 0178 FB01              movw R30,R22
+ 017A 0790              elpm R0,Z+
+ 017C 1690              elpm R1,Z
+ 017E F001              movw R30,R0
+ 0180 3596              adiw R30,5
+ 0182 0790              elpm R0,Z+
+ 0184 1690              elpm R1,Z
+ 0186 F001              movw R30,R0
+ 0188 0E940000          xcall xicallx
+ 018C 6801              movw R12,R16
+ 018E 02C0              xjmp L21
+ 0190           L20:
+ 0190                   .dbline 133
+ 0190           ;    else
+ 0190           ;       val += delta;
+ 0190 CE0C              add R12,R14
+ 0192 DF1C              adc R13,R15
+ 0194           L21:
+ 0194                   .dbline 135
+ 0194           ; 
+ 0194           ;    if (param->set != NULL)
+ 0194 FA01              movw R30,R20
+ 0196 3796              adiw R30,7
+ 0198 2790              elpm R2,Z+
+ 019A 3690              elpm R3,Z
+ 019C 2220              tst R2
+ 019E 11F4              brne X9
+ 01A0 3320              tst R3
+ 01A2 49F0              breq L22
+ 01A4           X9:
+ 01A4                   .dbline 136
+ 01A4           ;       param->set(index, val);
+ 01A4 9601              movw R18,R12
+ 01A6 8501              movw R16,R10
+ 01A8 FA01              movw R30,R20
+ 01AA 3796              adiw R30,7
+ 01AC 0790              elpm R0,Z+
+ 01AE 1690              elpm R1,Z
+ 01B0 F001              movw R30,R0
+ 01B2 0E940000          xcall xicallx
+ 01B6           L22:
+ 01B6                   .dbline 138
+ 01B6           ; 
+ 01B6           ;    return getIntArrayElement(param, index);
+ 01B6 9501              movw R18,R10
+ 01B8 8A01              movw R16,R20
+ 01BA 47DF              xcall _getIntArrayElement
+ 01BC 5801              movw R10,R16
+ 01BE                   .dbline -2
+ 01BE           L19:
+ 01BE                   .dbline 0 ; func end
+ 01BE 2296              adiw R28,2
+ 01C0 0C940000          xjmp pop_xgsetF0FC
+ 01C4                   .dbsym r constraint 22 pkS[sIntConstraint]
+ 01C4                   .dbsym r val 12 I
+ 01C4                   .dbsym r delta 14 I
+ 01C4                   .dbsym r index 10 I
+ 01C4                   .dbsym r param 20 pkS[sIntArray]
+ 01C4                   .dbend
+ 01C4                   .dbfunc s defaultIntArray _defaultIntArray fV
+ 01C4           ;           dval -> R12,R13
+ 01C4           ;             ix -> R10
+ 01C4           ;          param -> R20,R21
+                        .even
+ 01C4           _defaultIntArray:
+ 01C4 0E940000          xcall push_xgset303C
+ 01C8 A801              movw R20,R16
+ 01CA                   .dbline -1
+ 01CA                   .dbline 145
+ 01CA           ; }
+ 01CA           ; 
+ 01CA           ; /**
+ 01CA           ;  *   set the parameter to its default value
+ 01CA           ;  */
+ 01CA           ; static void defaultIntArray(IntArray* param)
+ 01CA           ; {
+ 01CA                   .dbline 146
+ 01CA           ;    if (param->set != NULL)
+ 01CA FA01              movw R30,R20
+ 01CC 3796              adiw R30,7
+ 01CE 2790              elpm R2,Z+
+ 01D0 3690              elpm R3,Z
+ 01D2 2220              tst R2
+ 01D4 11F4              brne X10
+ 01D6 3320              tst R3
+ 01D8 A9F0              breq L25
+ 01DA           X10:
+ 01DA                   .dbline 147
+ 01DA           ;    {
+ 01DA                   .dbline 148
+ 01DA           ;       int dval = param->dval;
+ 01DA FA01              movw R30,R20
+ 01DC C790              elpm R12,Z+
+ 01DE D690              elpm R13,Z
+ 01E0                   .dbline 150
+ 01E0           ;       uint8 ix;
+ 01E0           ;       for (ix = 0; ix < param->length; ix++)
+ 01E0 AA24              clr R10
+ 01E2 0BC0              xjmp L30
+ 01E4           L27:
+ 01E4                   .dbline 151
+ 01E4           ;       { 
+ 01E4                   .dbline 152
+ 01E4           ;          param->set(ix, dval);
+ 01E4 9601              movw R18,R12
+ 01E6 0A2D              mov R16,R10
+ 01E8 1127              clr R17
+ 01EA FA01              movw R30,R20
+ 01EC 3796              adiw R30,7
+ 01EE 0790              elpm R0,Z+
+ 01F0 1690              elpm R1,Z
+ 01F2 F001              movw R30,R0
+ 01F4 0E940000          xcall xicallx
+ 01F8                   .dbline 153
+ 01F8           ;       }
+ 01F8           L28:
+ 01F8                   .dbline 150
+ 01F8 A394              inc R10
+ 01FA           L30:
+ 01FA                   .dbline 150
+ 01FA FA01              movw R30,R20
+ 01FC 3296              adiw R30,2
+ 01FE 2690              elpm R2,Z
+ 0200 A214              cp R10,R2
+ 0202 80F3              brlo L27
+ 0204           X11:
+ 0204                   .dbline 154
+ 0204           ;    }
+ 0204           L25:
+ 0204                   .dbline -2
+ 0204           L24:
+ 0204                   .dbline 0 ; func end
+ 0204 0C940000          xjmp pop_xgset303C
+ 0208                   .dbsym r dval 12 I
+ 0208                   .dbsym r ix 10 c
+ 0208                   .dbsym r param 20 pkS[sIntArray]
+ 0208                   .dbend
+ 0208                   .dbfunc s encodeIntArray _encodeIntArray fc
+ 0208                   .dbstruct 0 20 sParamType
+ 0208                   .dbfield 0 writeDesc pfc
+ 0208                   .dbfield 2 readValue pfc
+ 0208                   .dbfield 4 writeValue pfc
+ 0208                   .dbfield 6 readElement pfc
+ 0208                   .dbfield 8 writeElement pfc
+ 0208                   .dbfield 10 adjustValue pfV
+ 0208                   .dbfield 12 setDefault pfV
+ 0208                   .dbfield 14 toString pfpc
+ 0208                   .dbfield 16 getSize pfc
+ 0208                   .dbfield 18 type I
+ 0208                   .dbend
+ 0208                   .dbstruct 0 14 sParam
+ 0208                   .dbfield 0 name pkc
+ 0208                   .dbfield 2 oid i
+ 0208                   .dbfield 4 tag i
+ 0208                   .dbfield 6 access pfc
+ 0208                   .dbfield 8 precision c
+ 0208                   .dbfield 9 widget c
+ 0208                   .dbfield 10 impl pkS[sParamType]
+ 0208                   .dbfield 12 data pkV
+ 0208                   .dbend
+ 0208           ;         iarray -> R22,R23
+ 0208           ;     constraint -> R10,R11
+ 0208           ;         buffer -> R20,R21
+ 0208           ;          param -> R22,R23
+                        .even
+ 0208           _encodeIntArray:
+ 0208 0E940000          xcall push_xgsetF00C
+ 020C A901              movw R20,R18
+ 020E B801              movw R22,R16
+ 0210                   .dbline -1
+ 0210                   .dbline 162
+ 0210           ; }
+ 0210           ; 
+ 0210           ; /**
+ 0210           ;  *  encode the constraint info to the specified byte array
+ 0210           ;  *  implements ParamType.writeDesc().
+ 0210           ;  */
+ 0210           ; static uint8 encodeIntArray(Param *param, char* buffer)
+ 0210           ; {
+ 0210                   .dbline 163
+ 0210           ;    IntArray *iarray = (IntArray*) param->data;
+ 0210 FB01              movw R30,R22
+ 0212 3C96              adiw R30,12
+ 0214 6791              elpm R22,Z+
+ 0216 7691              elpm R23,Z
+ 0218                   .dbline 164
+ 0218           ;    IntConstraint *constraint = iarray->constraint;
+ 0218 FB01              movw R30,R22
+ 021A 3996              adiw R30,9
+ 021C A790              elpm R10,Z+
+ 021E B690              elpm R11,Z
+ 0220                   .dbline 165
+ 0220           ;    if (constraint != NULL)
+ 0220 AA20              tst R10
+ 0222 11F4              brne X12
+ 0224 BB20              tst R11
+ 0226 69F0              breq L32
+ 0228           X12:
+ 0228                   .dbline 166
+ 0228           ;    {
+ 0228                   .dbline 167
+ 0228           ;       return constraint->impl->encode(constraint, buffer);
+ 0228 9A01              movw R18,R20
+ 022A 8501              movw R16,R10
+ 022C F501              movw R30,R10
+ 022E 0790              elpm R0,Z+
+ 0230 1690              elpm R1,Z
+ 0232 F001              movw R30,R0
+ 0234 3996              adiw R30,9
+ 0236 0790              elpm R0,Z+
+ 0238 1690              elpm R1,Z
+ 023A F001              movw R30,R0
+ 023C 0E940000          xcall xicallx
+ 0240 05C0              xjmp L31
+ 0242           L32:
+ 0242                   .dbline 170
+ 0242           ;    }
+ 0242           ;    else
+ 0242           ;    {
+ 0242                   .dbline 171
+ 0242           ;       buffer[0] = 0;
+ 0242 2224              clr R2
+ 0244 FA01              movw R30,R20
+ 0246 2082              std z+0,R2
+ 0248                   .dbline 172
+ 0248           ;       buffer[1] = 0;
+ 0248 2182              std z+1,R2
+ 024A                   .dbline 173
+ 024A           ;       return 2;
+ 024A 02E0              ldi R16,2
+ 024C                   .dbline -2
+ 024C           L31:
+ 024C                   .dbline 0 ; func end
+ 024C 0C940000          xjmp pop_xgsetF00C
+ 0250                   .dbsym r iarray 22 pkS[sIntArray]
+ 0250                   .dbsym r constraint 10 pkS[sIntConstraint]
+ 0250                   .dbsym r buffer 20 pc
+ 0250                   .dbsym r param 22 pkS[sParam]
+ 0250                   .dbend
+ 0250                   .dbfunc s readIntArrayFromBuffer _readIntArrayFromBuffer fc
+ 0250           ;          value -> R22,R23
+ 0250           ;         length -> R12
+ 0250           ;         iarray -> R20,R21
+ 0250           ;             ix -> R10
+ 0250           ;            len -> y+10
+ 0250           ;         buffer -> R14,R15
+ 0250           ;          param -> R20,R21
+                        .even
+ 0250           _readIntArrayFromBuffer:
+ 0250 0E940000          xcall push_xgsetF0FC
+ 0254 7901              movw R14,R18
+ 0256 A801              movw R20,R16
+ 0258                   .dbline -1
+ 0258                   .dbline 182
+ 0258           ;    }
+ 0258           ; }
+ 0258           ; 
+ 0258           ; /**
+ 0258           ;  *  read the param value from the specified byte array
+ 0258           ;  *  implements ParamType.readValue().
+ 0258           ;  */
+ 0258           ; static boolean readIntArrayFromBuffer(Param *param, char* buffer, uint8 len)
+ 0258           ; {
+ 0258                   .dbline 183
+ 0258           ;    IntArray* iarray = (IntArray*) param->data;
+ 0258 FA01              movw R30,R20
+ 025A 3C96              adiw R30,12
+ 025C 4791              elpm R20,Z+
+ 025E 5691              elpm R21,Z
+ 0260                   .dbline 184
+ 0260           ;    uint8 length = iarray->length;
+ 0260 FA01              movw R30,R20
+ 0262 3296              adiw R30,2
+ 0264 C690              elpm R12,Z
+ 0266                   .dbline 188
+ 0266           ;    uint8 ix;
+ 0266           ;    
+ 0266           ;    // if there is no set function, we cannot set
+ 0266           ;    if (iarray->set == NULL)
+ 0266 FA01              movw R30,R20
+ 0268 3796              adiw R30,7
+ 026A 2790              elpm R2,Z+
+ 026C 3690              elpm R3,Z
+ 026E 2220              tst R2
+ 0270 21F4              brne L35
+ 0272 3320              tst R3
+ 0274 11F4              brne L35
+ 0276           X13:
+ 0276                   .dbline 189
+ 0276           ;    {
+ 0276                   .dbline 190
+ 0276           ;       return FALSE;
+ 0276 0027              clr R16
+ 0278 20C0              xjmp L34
+ 027A           L35:
+ 027A                   .dbline 194
+ 027A           ;    }
+ 027A           ;    
+ 027A           ;    // check if there is enough data
+ 027A           ;    if (len < length * INT16_PARAM_SIZE)
+ 027A 2C2C              mov R2,R12
+ 027C 220C              lsl R2
+ 027E 0A84              ldd R0,y+10
+ 0280 0214              cp R0,R2
+ 0282 10F4              brsh L37
+ 0284           X14:
+ 0284                   .dbline 195
+ 0284           ;    {
+ 0284                   .dbline 196
+ 0284           ;       return FALSE;
+ 0284 0027              clr R16
+ 0286 19C0              xjmp L34
+ 0288           L37:
+ 0288                   .dbline 203
+ 0288           ;    }
+ 0288           ; 
+ 0288           ;    // make sure all elements are valid
+ 0288           ; 
+ 0288           ;    // set all elements
+ 0288           ;    else
+ 0288           ;    {
+ 0288                   .dbline 204
+ 0288           ;       for (ix = 0; ix < length; ix++)
+ 0288 AA24              clr R10
+ 028A 14C0              xjmp L42
+ 028C           L39:
+ 028C                   .dbline 205
+ 028C           ;       {
+ 028C                   .dbline 206
+ 028C           ;          int value = readUint(&buffer[2 * ix]);
+ 028C 0A2D              mov R16,R10
+ 028E 1127              clr R17
+ 0290 000F              lsl R16
+ 0292 111F              rol R17
+ 0294 0E0D              add R16,R14
+ 0296 1F1D              adc R17,R15
+ 0298 0E940000          xcall _readUint
+ 029C B801              movw R22,R16
+ 029E                   .dbline 207
+ 029E           ;          iarray->set(ix, value);
+ 029E 9B01              movw R18,R22
+ 02A0 0A2D              mov R16,R10
+ 02A2 1127              clr R17
+ 02A4 FA01              movw R30,R20
+ 02A6 3796              adiw R30,7
+ 02A8 0790              elpm R0,Z+
+ 02AA 1690              elpm R1,Z
+ 02AC F001              movw R30,R0
+ 02AE 0E940000          xcall xicallx
+ 02B2                   .dbline 208
+ 02B2           ;       }
+ 02B2           L40:
+ 02B2                   .dbline 204
+ 02B2 A394              inc R10
+ 02B4           L42:
+ 02B4                   .dbline 204
+ 02B4 AC14              cp R10,R12
+ 02B6 50F3              brlo L39
+ 02B8           X15:
+ 02B8                   .dbline 209
+ 02B8           ;       return TRUE;
+ 02B8 01E0              ldi R16,1
+ 02BA                   .dbline -2
+ 02BA           L34:
+ 02BA                   .dbline 0 ; func end
+ 02BA 0C940000          xjmp pop_xgsetF0FC
+ 02BE                   .dbsym r value 22 I
+ 02BE                   .dbsym r length 12 c
+ 02BE                   .dbsym r iarray 20 pkS[sIntArray]
+ 02BE                   .dbsym r ix 10 c
+ 02BE                   .dbsym l len 10 c
+ 02BE                   .dbsym r buffer 14 pc
+ 02BE                   .dbsym r param 20 pkS[sParam]
+ 02BE                   .dbend
+ 02BE                   .dbfunc s writeIntArrayToBuffer _writeIntArrayToBuffer fc
+ 02BE           ;          value -> R22,R23
+ 02BE           ;         length -> R10
+ 02BE           ;         iarray -> R20,R21
+ 02BE           ;             ix -> R12
+ 02BE           ;         buffer -> R14,R15
+ 02BE           ;          param -> R20,R21
+                        .even
+ 02BE           _writeIntArrayToBuffer:
+ 02BE 0E940000          xcall push_xgsetF0FC
+ 02C2 7901              movw R14,R18
+ 02C4 A801              movw R20,R16
+ 02C6                   .dbline -1
+ 02C6                   .dbline 218
+ 02C6           ;    }
+ 02C6           ; }
+ 02C6           ; 
+ 02C6           ; /**
+ 02C6           ;  *  write the param value to the specified byte array
+ 02C6           ;  *  implements ParamType.writeValue().
+ 02C6           ;  */
+ 02C6           ; static uint8 writeIntArrayToBuffer(Param *param, char* buffer)
+ 02C6           ; {
+ 02C6                   .dbline 219
+ 02C6           ;    IntArray* iarray = (IntArray*) param->data;
+ 02C6 FA01              movw R30,R20
+ 02C8 3C96              adiw R30,12
+ 02CA 4791              elpm R20,Z+
+ 02CC 5691              elpm R21,Z
+ 02CE                   .dbline 220
+ 02CE           ;    uint8 length = iarray->length;
+ 02CE FA01              movw R30,R20
+ 02D0 3296              adiw R30,2
+ 02D2 A690              elpm R10,Z
+ 02D4                   .dbline 223
+ 02D4           ;    uint8 ix;
+ 02D4           ;    
+ 02D4           ;    for (ix = 0; ix < length; ix++)
+ 02D4 CC24              clr R12
+ 02D6 0EC0              xjmp L47
+ 02D8           L44:
+ 02D8                   .dbline 224
+ 02D8           ;    {
+ 02D8                   .dbline 225
+ 02D8           ;       int value = getIntArrayElement(iarray, ix);
+ 02D8 2C2D              mov R18,R12
+ 02DA 3327              clr R19
+ 02DC 8A01              movw R16,R20
+ 02DE B5DE              xcall _getIntArrayElement
+ 02E0 B801              movw R22,R16
+ 02E2                   .dbline 226
+ 02E2           ;       writeUint(value, &buffer[2 * ix]); 
+ 02E2 2C2D              mov R18,R12
+ 02E4 3327              clr R19
+ 02E6 220F              lsl R18
+ 02E8 331F              rol R19
+ 02EA 2E0D              add R18,R14
+ 02EC 3F1D              adc R19,R15
+ 02EE 0E940000          xcall _writeUint
+ 02F2                   .dbline 227
+ 02F2           ;    }
+ 02F2           L45:
+ 02F2                   .dbline 223
+ 02F2 C394              inc R12
+ 02F4           L47:
+ 02F4                   .dbline 223
+ 02F4 CA14              cp R12,R10
+ 02F6 80F3              brlo L44
+ 02F8           X16:
+ 02F8                   .dbline 229
+ 02F8           ; 
+ 02F8           ;    return INT16_PARAM_SIZE * length;
+ 02F8 0A2D              mov R16,R10
+ 02FA 000F              lsl R16
+ 02FC                   .dbline -2
+ 02FC           L43:
+ 02FC                   .dbline 0 ; func end
+ 02FC 0C940000          xjmp pop_xgsetF0FC
+ 0300                   .dbsym r value 22 I
+ 0300                   .dbsym r length 10 c
+ 0300                   .dbsym r iarray 20 pkS[sIntArray]
+ 0300                   .dbsym r ix 12 c
+ 0300                   .dbsym r buffer 14 pc
+ 0300                   .dbsym r param 20 pkS[sParam]
+ 0300                   .dbend
+ 0300                   .dbfunc s readIntArrayElement _readIntArrayElement fc
+ 0300           ;          value -> R12,R13
+ 0300           ;         iarray -> R20,R21
+ 0300           ;            len -> y+10
+ 0300           ;         buffer -> y+8
+ 0300           ;          index -> R10
+ 0300           ;          param -> R20,R21
+                        .even
+ 0300           _readIntArrayElement:
+ 0300 0E940000          xcall push_xgset303C
+ 0304 A22E              mov R10,R18
+ 0306 A801              movw R20,R16
+ 0308 2297              sbiw R28,2
+ 030A                   .dbline -1
+ 030A                   .dbline 237
+ 030A           ; }
+ 030A           ; 
+ 030A           ; /**
+ 030A           ;  *  read the specified array element from the byte array
+ 030A           ;  *  implements ParamType.readElement().
+ 030A           ;  */
+ 030A           ; static boolean readIntArrayElement(Param *param, uint8 index, char* buffer, uint8 len)
+ 030A           ; {
+ 030A                   .dbline 238
+ 030A           ;    IntArray* iarray = (IntArray*) param->data;
+ 030A FA01              movw R30,R20
+ 030C 3C96              adiw R30,12
+ 030E 4791              elpm R20,Z+
+ 0310 5691              elpm R21,Z
+ 0312                   .dbline 241
+ 0312           ; 
+ 0312           ;    // make sure there is enough data and index is in range   
+ 0312           ;    if (len >= INT16_PARAM_SIZE && index < iarray->length)
+ 0312 8A85              ldd R24,y+10
+ 0314 8230              cpi R24,2
+ 0316 88F0              brlo L49
+ 0318           X17:
+ 0318 FA01              movw R30,R20
+ 031A 3296              adiw R30,2
+ 031C 2690              elpm R2,Z
+ 031E A214              cp R10,R2
+ 0320 60F4              brsh L49
+ 0322           X18:
+ 0322                   .dbline 242
+ 0322           ;    {
+ 0322                   .dbline 243
+ 0322           ;       int value = readUint(buffer);
+ 0322 0885              ldd R16,y+8
+ 0324 1985              ldd R17,y+9
+ 0326 0E940000          xcall _readUint
+ 032A 6801              movw R12,R16
+ 032C                   .dbline 244
+ 032C           ;       return setIntArrayElement(iarray, index, value);
+ 032C D982              std y+1,R13
+ 032E C882              std y+0,R12
+ 0330 2A2D              mov R18,R10
+ 0332 3327              clr R19
+ 0334 8A01              movw R16,R20
+ 0336 D3DE              xcall _setIntArrayElement
+ 0338 01C0              xjmp L48
+ 033A           L49:
+ 033A                   .dbline 247
+ 033A           ;    }
+ 033A           ;    else
+ 033A           ;       return FALSE;
+ 033A 0027              clr R16
+ 033C                   .dbline -2
+ 033C           L48:
+ 033C                   .dbline 0 ; func end
+ 033C 2296              adiw R28,2
+ 033E 0C940000          xjmp pop_xgset303C
+ 0342                   .dbsym r value 12 I
+ 0342                   .dbsym r iarray 20 pkS[sIntArray]
+ 0342                   .dbsym l len 10 c
+ 0342                   .dbsym l buffer 8 pc
+ 0342                   .dbsym r index 10 c
+ 0342                   .dbsym r param 20 pkS[sParam]
+ 0342                   .dbend
+ 0342                   .dbfunc s writeIntArrayElement _writeIntArrayElement fc
+ 0342           ;          value -> R10,R11
+ 0342           ;         iarray -> R20,R21
+ 0342           ;         buffer -> y+4
+ 0342           ;          index -> R10
+ 0342           ;          param -> R20,R21
+                        .even
+ 0342           _writeIntArrayElement:
+ 0342 0E940000          xcall push_xgset300C
+ 0346 A22E              mov R10,R18
+ 0348 A801              movw R20,R16
+ 034A                   .dbline -1
+ 034A                   .dbline 255
+ 034A           ; }
+ 034A           ; 
+ 034A           ; /**
+ 034A           ;  *  write the specified array element to the byte array
+ 034A           ;  *  implements ParamType.writeElement().
+ 034A           ;  */
+ 034A           ; static boolean writeIntArrayElement(Param *param, uint8 index, char* buffer)
+ 034A           ; {
+ 034A                   .dbline 256
+ 034A           ;    IntArray* iarray = (IntArray*) param->data;
+ 034A FA01              movw R30,R20
+ 034C 3C96              adiw R30,12
+ 034E 4791              elpm R20,Z+
+ 0350 5691              elpm R21,Z
+ 0352                   .dbline 259
+ 0352           ; 
+ 0352           ;    // make sure that the index is in range   
+ 0352           ;    if (index < iarray->length)
+ 0352 FA01              movw R30,R20
+ 0354 3296              adiw R30,2
+ 0356 2690              elpm R2,Z
+ 0358 A214              cp R10,R2
+ 035A 58F4              brsh L52
+ 035C           X19:
+ 035C                   .dbline 260
+ 035C           ;    {
+ 035C                   .dbline 261
+ 035C           ;       int value = getIntArrayElement(iarray, index);
+ 035C 2A2D              mov R18,R10
+ 035E 3327              clr R19
+ 0360 8A01              movw R16,R20
+ 0362 73DE              xcall _getIntArrayElement
+ 0364 5801              movw R10,R16
+ 0366                   .dbline 262
+ 0366           ;       writeUint(value, buffer);
+ 0366 2C81              ldd R18,y+4
+ 0368 3D81              ldd R19,y+5
+ 036A 0E940000          xcall _writeUint
+ 036E                   .dbline 263
+ 036E           ;       return INT16_PARAM_SIZE;
+ 036E 02E0              ldi R16,2
+ 0370 01C0              xjmp L51
+ 0372           L52:
+ 0372                   .dbline 266
+ 0372           ;    }
+ 0372           ;    else
+ 0372           ;       return 0;
+ 0372 0027              clr R16
+ 0374                   .dbline -2
+ 0374           L51:
+ 0374                   .dbline 0 ; func end
+ 0374 0C940000          xjmp pop_xgset300C
+ 0378                   .dbsym r value 10 I
+ 0378                   .dbsym r iarray 20 pkS[sIntArray]
+ 0378                   .dbsym l buffer 4 pc
+ 0378                   .dbsym r index 10 c
+ 0378                   .dbsym r param 20 pkS[sParam]
+ 0378                   .dbend
+ 0378                   .dbfunc s setIntArrayRelative _setIntArrayRelative fV
+ 0378           ;          index -> R12,R13
+ 0378           ;         iarray -> R10,R11
+ 0378           ;          delta -> R14,R15
+ 0378           ;          param -> R20,R21
+                        .even
+ 0378           _setIntArrayRelative:
+ 0378 0E940000          xcall push_xgset30FC
+ 037C 7901              movw R14,R18
+ 037E A801              movw R20,R16
+ 0380 2297              sbiw R28,2
+ 0382                   .dbline -1
+ 0382                   .dbline 276
+ 0382           ; }
+ 0382           ; 
+ 0382           ; /**
+ 0382           ;  *  adjust the param value up or down the specified number of steps
+ 0382           ;  *  implements ParamType.adjustValue().
+ 0382           ;  *
+ 0382           ;  *  this adjusts the element selected by getIntArrayIndex() 
+ 0382           ;  */
+ 0382           ; static void setIntArrayRelative(Param *param, int delta)
+ 0382           ; {
+ 0382                   .dbline 277
+ 0382           ;    IntArray* iarray = (IntArray*) param->data;
+ 0382 FA01              movw R30,R20
+ 0384 3C96              adiw R30,12
+ 0386 A790              elpm R10,Z+
+ 0388 B690              elpm R11,Z
+ 038A                   .dbline 278
+ 038A           ;    int index = getIntArrayIndex(iarray);
+ 038A 8501              movw R16,R10
+ 038C 39DE              xcall _getIntArrayIndex
+ 038E 6801              movw R12,R16
+ 0390                   .dbline 279
+ 0390           ;    nudgeIntArrayElement(iarray, index, delta);
+ 0390 F982              std y+1,R15
+ 0392 E882              std y+0,R14
+ 0394 9601              movw R18,R12
+ 0396 8501              movw R16,R10
+ 0398 D6DE              xcall _nudgeIntArrayElement
+ 039A                   .dbline -2
+ 039A           L54:
+ 039A                   .dbline 0 ; func end
+ 039A 2296              adiw R28,2
+ 039C 0C940000          xjmp pop_xgset30FC
+ 03A0                   .dbsym r index 12 I
+ 03A0                   .dbsym r iarray 10 pkS[sIntArray]
+ 03A0                   .dbsym r delta 14 I
+ 03A0                   .dbsym r param 20 pkS[sParam]
+ 03A0                   .dbend
+ 03A0                   .dbfunc s setIntArrayToDefault _setIntArrayToDefault fV
+ 03A0           ;          param -> R20,R21
+                        .even
+ 03A0           _setIntArrayToDefault:
+ 03A0 4A93              st -y,R20
+ 03A2 5A93              st -y,R21
+ 03A4 A801              movw R20,R16
+ 03A6                   .dbline -1
+ 03A6                   .dbline 287
+ 03A6           ; }
+ 03A6           ; 
+ 03A6           ; /**
+ 03A6           ;  *  set the parameter to its default value
+ 03A6           ;  *  implements ParamType.setDefault().
+ 03A6           ;  */
+ 03A6           ; static void setIntArrayToDefault(Param *param)
+ 03A6           ; {
+ 03A6                   .dbline 288
+ 03A6           ;    defaultIntArray((IntArray*) param->data);
+ 03A6 FA01              movw R30,R20
+ 03A8 3C96              adiw R30,12
+ 03AA 0791              elpm R16,Z+
+ 03AC 1691              elpm R17,Z
+ 03AE 0ADF              xcall _defaultIntArray
+ 03B0                   .dbline -2
+ 03B0           L55:
+ 03B0                   .dbline 0 ; func end
+ 03B0 5991              ld R21,y+
+ 03B2 4991              ld R20,y+
+ 03B4 0895              ret
+ 03B6                   .dbsym r param 20 pkS[sParam]
+ 03B6                   .dbend
+ 03B6                   .dbfunc s getIntArrayToString _getIntArrayToString fpc
+ 03B6           ;          index -> R12,R13
+ 03B6           ;         iarray -> R10,R11
+ 03B6           ;         buffer -> R14,R15
+ 03B6           ;          param -> R20,R21
+                        .even
+ 03B6           _getIntArrayToString:
+ 03B6 0E940000          xcall push_xgset30FC
+ 03BA 7901              movw R14,R18
+ 03BC A801              movw R20,R16
+ 03BE 2297              sbiw R28,2
+ 03C0                   .dbline -1
+ 03C0                   .dbline 298
+ 03C0           ; }
+ 03C0           ; 
+ 03C0           ; /**
+ 03C0           ;  *  write the value as a formatted string
+ 03C0           ;  *  implements ParamType.toString().
+ 03C0           ;  *
+ 03C0           ;  *  this displays the element selected by getIntArrayIndex() 
+ 03C0           ;  */
+ 03C0           ; static char* getIntArrayToString(Param *param, char *buffer)
+ 03C0           ; {
+ 03C0                   .dbline 299
+ 03C0           ;    IntArray* iarray = (IntArray*) param->data;
+ 03C0 FA01              movw R30,R20
+ 03C2 3C96              adiw R30,12
+ 03C4 A790              elpm R10,Z+
+ 03C6 B690              elpm R11,Z
+ 03C8                   .dbline 300
+ 03C8           ;    int index = getIntArrayIndex(iarray);
+ 03C8 8501              movw R16,R10
+ 03CA 1ADE              xcall _getIntArrayIndex
+ 03CC 6801              movw R12,R16
+ 03CE                   .dbline 301
+ 03CE           ;    return getIntArrayElementString(iarray, index, buffer);
+ 03CE F982              std y+1,R15
+ 03D0 E882              std y+0,R14
+ 03D2 9601              movw R18,R12
+ 03D4 8501              movw R16,R10
+ 03D6 53DE              xcall _getIntArrayElementString
+ 03D8                   .dbline -2
+ 03D8           L56:
+ 03D8                   .dbline 0 ; func end
+ 03D8 2296              adiw R28,2
+ 03DA 0C940000          xjmp pop_xgset30FC
+ 03DE                   .dbsym r index 12 I
+ 03DE                   .dbsym r iarray 10 pkS[sIntArray]
+ 03DE                   .dbsym r buffer 14 pc
+ 03DE                   .dbsym r param 20 pkS[sParam]
+ 03DE                   .dbend
+ 03DE                   .dbfunc s getIntArraySize _getIntArraySize fc
+ 03DE           ;         iarray -> R20,R21
+ 03DE           ;          param -> R16,R17
+                        .even
+ 03DE           _getIntArraySize:
+ 03DE 4A93              st -y,R20
+ 03E0 5A93              st -y,R21
+ 03E2                   .dbline -1
+ 03E2                   .dbline 309
+ 03E2           ; }
+ 03E2           ; 
+ 03E2           ; /**
+ 03E2           ;  *  get the data size
+ 03E2           ;  *  implements ParamType.getSize().
+ 03E2           ;  */
+ 03E2           ; static uint8 getIntArraySize(Param *param)
+ 03E2           ; {
+ 03E2                   .dbline 310
+ 03E2           ;    IntArray* iarray = (IntArray*) param->data;
+ 03E2 F801              movw R30,R16
+ 03E4 3C96              adiw R30,12
+ 03E6 4791              elpm R20,Z+
+ 03E8 5691              elpm R21,Z
+ 03EA                   .dbline 311
+ 03EA           ;    return INT16_PARAM_SIZE * iarray->length; 
+ 03EA FA01              movw R30,R20
+ 03EC 3296              adiw R30,2
+ 03EE 0691              elpm R16,Z
+ 03F0 000F              lsl R16
+ 03F2                   .dbline -2
+ 03F2           L57:
+ 03F2                   .dbline 0 ; func end
+ 03F2 5991              ld R21,y+
+ 03F4 4991              ld R20,y+
+ 03F6 0895              ret
+ 03F8                   .dbsym r iarray 20 pkS[sIntArray]
+ 03F8                   .dbsym r param 16 pkS[sParam]
+ 03F8                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           _intArrayType::
+ 0000 1000              .word PL_encodeIntArray
+ 0002 0E00              .word PL_readIntArrayFromBuffer
+ 0004 0C00              .word PL_writeIntArrayToBuffer
+ 0006 0A00              .word PL_readIntArrayElement
+ 0008 0800              .word PL_writeIntArrayElement
+ 000A 0600              .word PL_setIntArrayRelative
+ 000C 0400              .word PL_setIntArrayToDefault
+ 000E 0200              .word PL_getIntArrayToString
+ 0010 0000              .word PL_getIntArraySize
+ 0012 0C00              .word 12
+ 0014                   .dbsym e intArrayType _intArrayType kS[sParamType]
+ 0014           L13:
+ 0014 256400            .byte 37,'d,0
+ 0017           ; }
+ 0017           ; 
+ 0017           ; /**
+ 0017           ;  *  Create a ParamType instance implementing IntArray
+ 0017           ;  */
+ 0017           ; ParamType intArrayType =
+ 0017           ; {
+ 0017           ;    encodeIntArray,
+ 0017           ;    readIntArrayFromBuffer,
+ 0017           ;    writeIntArrayToBuffer,
+ 0017           ;    readIntArrayElement,
+ 0017           ;    writeIntArrayElement,
+ 0017           ;    setIntArrayRelative,
+ 0017           ;    setIntArrayToDefault,
+ 0017           ;    getIntArrayToString,
+ 0017           ;    getIntArraySize,
+ 0017           ;    INT16_ARRAY_TYPE,
+ 0017           ; };
+                        .area  func_lit
+ 0000 EF01      PL_getIntArraySize:     .word `_getIntArraySize
+ 0002 DB01      PL_getIntArrayToString: .word `_getIntArrayToString
+ 0004 D001      PL_setIntArrayToDefault:        .word `_setIntArrayToDefault
+ 0006 BC01      PL_setIntArrayRelative: .word `_setIntArrayRelative
+ 0008 A101      PL_writeIntArrayElement:        .word `_writeIntArrayElement
+ 000A 8001      PL_readIntArrayElement: .word `_readIntArrayElement
+ 000C 5F01      PL_writeIntArrayToBuffer:       .word `_writeIntArrayToBuffer
+ 000E 2801      PL_readIntArrayFromBuffer:      .word `_readIntArrayFromBuffer
+ 0010 0401      PL_encodeIntArray:      .word `_encodeIntArray

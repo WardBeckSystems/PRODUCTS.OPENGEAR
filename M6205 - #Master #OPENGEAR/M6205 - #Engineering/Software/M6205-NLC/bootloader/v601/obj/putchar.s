@@ -1,0 +1,204 @@
+	.module putchar.c
+	.area text(rom, con, rel)
+	.dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\bootloader\v601\common\putchar.c
+	.area data(ram, con, rel)
+	.dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\bootloader\v601\common\putchar.c
+_count:
+	.blkb 1
+	.area idata
+	.byte 0
+	.area data(ram, con, rel)
+	.dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\bootloader\v601\common\putchar.c
+	.dbsym s count _count c
+	.area text(rom, con, rel)
+	.dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\bootloader\v601\common\putchar.c
+	.dbfunc e putchar _putchar fI
+;           data -> R20
+	.even
+_putchar::
+	st -y,R20
+	mov R20,R16
+	sbiw R28,4
+	.dbline -1
+	.dbline 64
+; // Filename: putchar.c
+; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the Bootloader
+; //                                                                          
+; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+; //                                                                          
+; // This file is distributed under the terms of the License Agreement made   
+; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+; // this file by you constitutes your agreement to be bound by the License.  
+; // If you do not intend to be bound by the License, then you must immediately
+; // cease to use this file and delete all copies of it from your system and/or
+; // equipment. In the event of any conflict or inconsistency between the      
+; // License and the statements made herein, the provisions of the License shall
+; // govern.                                                                  
+; //                                                                          
+; // This file is owned and controlled by and the property of Ross Video Ltd. 
+; // and may be reproduced by you solely for design, simulation, implementation
+; // and creation of design files limited to openGear devices or technologies. 
+; // Any unauthorized use, including use with non-openGear devices or          
+; // technologies is expressly prohibited and immediately terminates your     
+; // license. You are prohibited from reverse engineering this file and from  
+; // modifying it in any way without the express prior written consent of     
+; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+; // you of this file must acknowledge in writing that it is the property of  
+; // Ross Video Ltd and used under license.                                   
+; //                                                                          
+; // This file is provided without any express or implied warranties, including,
+; // but not limited to, the implied warranties of merchantability and fitness
+; // for a particular purpose. It is not intended for use in life support     
+; // appliances, devices, or systems. Use in such applications is expressly   
+; // prohibited.                                                              
+; //                                                                          
+; // Ross Video Inc. makes no guarantee or representations regarding the use  
+; // of, or the results of the use of, the software and documentation in terms 
+; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+; // rely on the software, documentation and results solely at your own risk. 
+; //                                                                          
+; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+; //                                                                          
+; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:41 $                            
+; //                                                                          
+; // Description:
+; //      Implements putchar for the Zeus AVR.
+; //      This simply redirects output to the CAN bus.
+; 
+; 
+; #include "common/candrv.h"
+; #include "common/canmsg.h"
+; 
+; // carriage return / line feed for output
+; #define CR_CHAR  0x0d
+; #define LF_CHAR  0x0a
+; 
+; #define MBUFSIZE 79
+; static char count = 0;
+; static unsigned char msgbuf[MBUFSIZE + 1];
+; 
+; /**
+;  *  Routes debug output to CAN.
+;  *  Basically, this just buffers up characters from putchar
+;  *  and sends a CAN message when the buffer is full or when
+;  *  a CR or LF is received.
+;  */
+; int putchar(char data)
+; {
+	.dbline 66
+;    // translate LF to CR
+;    if (data == LF_CHAR)
+	cpi R20,10
+	brne L2
+X0:
+	.dbline 67
+;       data = CR_CHAR;
+	ldi R20,13
+L2:
+	.dbline 69
+;     
+;    if (count == 0)
+	lds R2,_count
+	tst R2
+	brne L4
+X1:
+	.dbline 70
+;    {
+	.dbline 71
+;       if (data == '>' || data == CR_CHAR)
+	cpi R20,62
+	breq L8
+X2:
+	cpi R20,13
+	brne L6
+X3:
+L8:
+	.dbline 72
+;          return data;
+	mov R16,R20
+	clr R17
+	xjmp L1
+L6:
+	.dbline 73
+;    } 
+L4:
+	.dbline 75
+; 
+;    msgbuf[count++] = data;
+	lds R2,_count
+	clr R3
+	mov R24,R2
+	subi R24,255    ; addi 1
+	sts _count,R24
+	ldi R24,<_msgbuf
+	ldi R25,>_msgbuf
+	mov R30,R2
+	clr R31
+	add R30,R24
+	adc R31,R25
+	std z+0,R20
+	.dbline 77
+;    
+;    if (data == CR_CHAR || count >= MBUFSIZE)
+	cpi R20,13
+	breq L11
+X4:
+	lds R24,_count
+	cpi R24,79
+	brlo L9
+X5:
+L11:
+	.dbline 78
+;    {
+	.dbline 79
+;       msgbuf[count++] = 0;
+	lds R2,_count
+	clr R3
+	mov R24,R2
+	subi R24,255    ; addi 1
+	sts _count,R24
+	ldi R24,<_msgbuf
+	ldi R25,>_msgbuf
+	mov R30,R2
+	clr R31
+	add R30,R24
+	adc R31,R25
+	clr R2
+	std z+0,R2
+	.dbline 80
+;       canSend(CANADDR_TRAP, CANMSG_PRINT, count, msgbuf);
+	std y+3,R25
+	std y+2,R24
+	lds R2,_count
+	clr R3
+	std y+1,R3
+	std y+0,R2
+	clr R18
+	ldi R16,1
+	xcall _canSend
+	.dbline 81
+;       count = 0;
+	clr R2
+	sts _count,R2
+	.dbline 82
+;    }
+L9:
+	.dbline 84
+; 
+;    return data;
+	mov R16,R20
+	clr R17
+	.dbline -2
+L1:
+	.dbline 0 ; func end
+	adiw R28,4
+	ld R20,y+
+	ret
+	.dbsym r data 20 c
+	.dbend
+	.area bss(ram, con, rel)
+	.dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\bootloader\v601\common\putchar.c
+_msgbuf:
+	.blkb 80
+	.dbsym s msgbuf _msgbuf A[80:80]c
+; }

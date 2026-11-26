@@ -1,0 +1,633 @@
+                        .module cs8416.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\application\cs8416.c
+                        .area lit(rom, con, rel)
+ 0000           _selector::
+ 0000 0002              .byte 0,2
+ 0002 01                .byte 1
+ 0003                   .dbsym e selector _selector A[3:3]kc
+ 0003           _maxDevice::
+ 0003 02                .byte 2
+ 0004                   .dbsym e maxDevice _maxDevice kc
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\application\cs8416.c
+ 0000                   .dbfunc s aesWriteByte _aesWriteByte fV
+ 0000           ;             ix -> R20
+ 0000           ;           data -> R16
+                        .even
+ 0000           _aesWriteByte:
+ 0000 4A93              st -y,R20
+ 0002                   .dbline -1
+ 0002                   .dbline 62
+ 0002           ; /*******************************************************************************
+ 0002           ;  * FILENAME:
+ 0002           ;  *    cs8416.c
+ 0002           ;  *
+ 0002           ;  * PROJECT:
+ 0002           ;  *    M6205
+ 0002           ;  *
+ 0002           ;  * FILE DESCRIPTION:
+ 0002           ;  *    Serial Peripheral Interface to CS8416 audio receivers.
+ 0002           ;  *    This is based on the description provided in the CS8416 datasheet,
+ 0002           ;  *    Cirrus document DS578F3, section 12.1 SPI mode, page 33.
+ 0002           ;  *
+ 0002           ;  *    The interface is set up for two devices with separate CS on PORTG.
+ 0002           ;  *    It could be readily extended to multiple devices.
+ 0002           ;  *
+ 0002           ;  * REVISION HISTORY:
+ 0002           ;  *    Glenn Greig (12 August 2010)
+ 0002           ;  *       Created.
+ 0002           ;  ******************************************************************************/
+ 0002           ; 
+ 0002           ; #include <ioCAN128v.h>
+ 0002           ; #include <macros.h>
+ 0002           ; #include <stdio.h>
+ 0002           ; 
+ 0002           ; #include "cs8416.h"
+ 0002           ; #include "bits.h"
+ 0002           ; #include "util.h"
+ 0002           ; #include "common/types.h"
+ 0002           ; 
+ 0002           ; // reset for both chips is on PD1
+ 0002           ; #define AES_ENABLE           (PORTD |= BIT1)
+ 0002           ; #define AES_DISABLE          (PORTD &= ~BIT1)
+ 0002           ; 
+ 0002           ; // chip select on PORTG, active LOW
+ 0002           ; #define AES_SELECT(device)   (PORTG &= ~(selector[device]))
+ 0002           ; #define AES_DESELECT(device) (PORTG |= (selector[device]))
+ 0002           ; 
+ 0002           ; // device 1 on PG1, device 2 on PG0, default (device 0) does no CS
+ 0002           ; const uint8 selector[3] = { 0x00, 0x02, 0x01 };
+ 0002           ; const uint8 maxDevice = 2;
+ 0002           ; 
+ 0002           ; // Definition of IO pins
+ 0002           ; #define AES_SCLK_HIGH   (PORTD |= BIT3)   // SCLK on PD3
+ 0002           ; #define AES_SCLK_LOW    (PORTD &= ~BIT3)
+ 0002           ; 
+ 0002           ; #define AES_MOSI_HIGH   (PORTD |= BIT2)   // serial data out on PD2
+ 0002           ; #define AES_MOSI_LOW    (PORTD &= ~BIT2)
+ 0002           ; 
+ 0002           ; #define AES_MISO_READ_1   (PIND & BIT4)     // serial data in on PD4
+ 0002           ; #define AES_MISO_READ_2   (PINC & BIT0)
+ 0002           ; 
+ 0002           ; #define AES_READ_FLAG    0x21             // device tag, bit 0 high to read
+ 0002           ; #define AES_WRITE_FLAG   0x20             // device tag, bit 0 low to write
+ 0002           ; 
+ 0002           ; #define AES_ADDR_MASK    0x7F             // limit address to 7 bits
+ 0002           ; 
+ 0002           ; /**
+ 0002           ;  *  write an 8-bit value to the selected device.
+ 0002           ;  *  assumes device is selected, clock is low
+ 0002           ;  */
+ 0002           ; static void aesWriteByte(uint8 data)
+ 0002           ; {
+ 0002                   .dbline 66
+ 0002           ;    uint8 ix;
+ 0002           ; 
+ 0002           ;    // clock in data on rising edge, MSB first
+ 0002           ;    for (ix = 0; ix < 8; ix++)
+ 0002 4427              clr R20
+ 0004 09C0              xjmp L5
+ 0006           L2:
+ 0006                   .dbline 67
+ 0006           ;    {
+ 0006                   .dbline 68
+ 0006           ;       if ((data & BIT7) != 0)
+ 0006 07FF              sbrs R16,7
+ 0008 02C0              rjmp L6
+ 000A           X0:
+ 000A                   .dbline 69
+ 000A           ;          AES_MOSI_HIGH;
+ 000A 5A9A              sbi 0xb,2
+ 000C 01C0              xjmp L7
+ 000E           L6:
+ 000E                   .dbline 71
+ 000E           ;       else
+ 000E           ;          AES_MOSI_LOW;
+ 000E 5A98              cbi 0xb,2
+ 0010           L7:
+ 0010                   .dbline 73
+ 0010           ; 
+ 0010           ;       data <<= 1;
+ 0010 000F              lsl R16
+ 0012                   .dbline 75
+ 0012           ; 
+ 0012           ;       AES_SCLK_HIGH;
+ 0012 5B9A              sbi 0xb,3
+ 0014                   .dbline 76
+ 0014           ;       AES_SCLK_LOW;
+ 0014 5B98              cbi 0xb,3
+ 0016                   .dbline 77
+ 0016           ;    }
+ 0016           L3:
+ 0016                   .dbline 66
+ 0016 4395              inc R20
+ 0018           L5:
+ 0018                   .dbline 66
+ 0018 4830              cpi R20,8
+ 001A A8F3              brlo L2
+ 001C           X1:
+ 001C                   .dbline -2
+ 001C           L1:
+ 001C                   .dbline 0 ; func end
+ 001C 4991              ld R20,y+
+ 001E 0895              ret
+ 0020                   .dbsym r ix 20 c
+ 0020                   .dbsym r data 16 c
+ 0020                   .dbend
+ 0020                   .dbfunc s aesReadByte _aesReadByte fc
+ 0020           ;           data -> R20
+ 0020           ;             ix -> R22
+ 0020           ;         device -> R16
+                        .even
+ 0020           _aesReadByte:
+ 0020 4A93              st -y,R20
+ 0022 6A93              st -y,R22
+ 0024                   .dbline -1
+ 0024                   .dbline 85
+ 0024           ; }
+ 0024           ; 
+ 0024           ; /**
+ 0024           ;  *  read an 8-bit value from the selected device.
+ 0024           ;  *  assumes device is selected, clock is low, memory address already set
+ 0024           ;  */
+ 0024           ; static uint8 aesReadByte(uint8 device)
+ 0024           ; {
+ 0024                   .dbline 87
+ 0024           ;    uint8 ix;
+ 0024           ;    uint8 data = 0;
+ 0024 4427              clr R20
+ 0026                   .dbline 91
+ 0026           ; 
+ 0026           ;    // MSB of output is ready following trailing edge of last write cycle
+ 0026           ;    // Therefore, we should read before cycling the clock
+ 0026           ;    for (ix = 0; ix < 8; ix++)
+ 0026 6627              clr R22
+ 0028 11C0              xjmp L12
+ 002A           L9:
+ 002A                   .dbline 92
+ 002A           ;    {
+ 002A                   .dbline 93
+ 002A           ;       data <<= 1;
+ 002A 440F              lsl R20
+ 002C                   .dbline 95
+ 002C           ; 
+ 002C           ;       if (device == 1)
+ 002C 0130              cpi R16,1
+ 002E 29F4              brne L13
+ 0030           X2:
+ 0030                   .dbline 96
+ 0030           ;         {
+ 0030                   .dbline 97
+ 0030           ;          if (AES_MISO_READ_1 != 0)
+ 0030 4C9B              sbis 0x9,4
+ 0032 02C0              rjmp L15
+ 0034           X3:
+ 0034                   .dbline 98
+ 0034           ;             data |= 0x01;
+ 0034 4160              ori R20,1
+ 0036 07C0              xjmp L14
+ 0038           L15:
+ 0038                   .dbline 100
+ 0038           ;          else
+ 0038           ;             data |= 0x00;
+ 0038                   .dbline 101
+ 0038           ;       }
+ 0038 06C0              xjmp L14
+ 003A           L13:
+ 003A                   .dbline 102
+ 003A           ;         else if (device == 2)
+ 003A 0230              cpi R16,2
+ 003C 21F4              brne L17
+ 003E           X4:
+ 003E                   .dbline 103
+ 003E           ;         {
+ 003E                   .dbline 104
+ 003E           ;          if (AES_MISO_READ_2 != 0)
+ 003E 309B              sbis 0x6,0
+ 0040 02C0              rjmp L19
+ 0042           X5:
+ 0042                   .dbline 105
+ 0042           ;             data |= 0x01;
+ 0042 4160              ori R20,1
+ 0044 00C0              xjmp L20
+ 0046           L19:
+ 0046                   .dbline 107
+ 0046           ;          else
+ 0046           ;             data |= 0x00;
+ 0046           L20:
+ 0046                   .dbline 108
+ 0046           ;       }
+ 0046           L17:
+ 0046           L14:
+ 0046                   .dbline 111
+ 0046           ;         
+ 0046           ;          
+ 0046           ;       AES_SCLK_HIGH;
+ 0046 5B9A              sbi 0xb,3
+ 0048                   .dbline 112
+ 0048           ;       AES_SCLK_LOW;
+ 0048 5B98              cbi 0xb,3
+ 004A                   .dbline 113
+ 004A           ;    }
+ 004A           L10:
+ 004A                   .dbline 91
+ 004A 6395              inc R22
+ 004C           L12:
+ 004C                   .dbline 91
+ 004C 6830              cpi R22,8
+ 004E 68F3              brlo L9
+ 0050           X6:
+ 0050                   .dbline 114
+ 0050           ;    return data;
+ 0050 042F              mov R16,R20
+ 0052                   .dbline -2
+ 0052           L8:
+ 0052                   .dbline 0 ; func end
+ 0052 6991              ld R22,y+
+ 0054 4991              ld R20,y+
+ 0056 0895              ret
+ 0058                   .dbsym r data 20 c
+ 0058                   .dbsym r ix 22 c
+ 0058                   .dbsym r device 16 c
+ 0058                   .dbend
+ 0058                   .dbfunc e cs8416Write _cs8416Write fV
+ 0058           ;           data -> y+2
+ 0058           ;           addr -> R20
+ 0058           ;         device -> R10
+                        .even
+ 0058           _cs8416Write::
+ 0058 AA92              st -y,R10
+ 005A 4A93              st -y,R20
+ 005C 422F              mov R20,R18
+ 005E A02E              mov R10,R16
+ 0060                   .dbline -1
+ 0060                   .dbline 126
+ 0060           ; }
+ 0060           ; 
+ 0060           ; /**
+ 0060           ;  *  write an 8-bit register on the selected cs8416 device.
+ 0060           ;  *
+ 0060           ;  *  Params:
+ 0060           ;  *     device - device to be selected
+ 0060           ;  *     addr   - address on device
+ 0060           ;  *     data   - value to be written
+ 0060           ;  */
+ 0060           ; void cs8416Write(uint8 device, uint8 addr, uint8 data)
+ 0060           ; {
+ 0060                   .dbline 127
+ 0060           ;    if (device > maxDevice)
+ 0060 E0E0              ldi R30,<_maxDevice
+ 0062 F0E0              ldi R31,>_maxDevice
+ 0064 2690              elpm R2,Z
+ 0066 3324              clr R3
+ 0068 4A2C              mov R4,R10
+ 006A 5524              clr R5
+ 006C 2414              cp R2,R4
+ 006E 3504              cpc R3,R5
+ 0070 0CF4              brge L22
+ 0072           X7:
+ 0072                   .dbline 128
+ 0072           ;       device = 0;
+ 0072 AA24              clr R10
+ 0074           L22:
+ 0074                   .dbline 130
+ 0074           ;       
+ 0074           ;    AES_SELECT(device);
+ 0074 80E0              ldi R24,<_selector
+ 0076 90E0              ldi R25,>_selector
+ 0078 EA2D              mov R30,R10
+ 007A FF27              clr R31
+ 007C E80F              add R30,R24
+ 007E F91F              adc R31,R25
+ 0080 2690              elpm R2,Z
+ 0082 2094              com R2
+ 0084 34B2              in R3,0x14
+ 0086 3220              and R3,R2
+ 0088 34BA              out 0x14,R3
+ 008A                   .dbline 131
+ 008A           ;    aesWriteByte(AES_WRITE_FLAG);
+ 008A 00E2              ldi R16,32
+ 008C B9DF              xcall _aesWriteByte
+ 008E                   .dbline 132
+ 008E           ;    aesWriteByte(addr & AES_ADDR_MASK);
+ 008E 042F              mov R16,R20
+ 0090 0F77              andi R16,127
+ 0092 B6DF              xcall _aesWriteByte
+ 0094                   .dbline 133
+ 0094           ;    aesWriteByte(data);
+ 0094 0A81              ldd R16,y+2
+ 0096 B4DF              xcall _aesWriteByte
+ 0098                   .dbline 134
+ 0098           ;    AES_DESELECT(device);
+ 0098 80E0              ldi R24,<_selector
+ 009A 90E0              ldi R25,>_selector
+ 009C EA2D              mov R30,R10
+ 009E FF27              clr R31
+ 00A0 E80F              add R30,R24
+ 00A2 F91F              adc R31,R25
+ 00A4 2690              elpm R2,Z
+ 00A6 34B2              in R3,0x14
+ 00A8 3228              or R3,R2
+ 00AA 34BA              out 0x14,R3
+ 00AC                   .dbline -2
+ 00AC           L21:
+ 00AC                   .dbline 0 ; func end
+ 00AC 4991              ld R20,y+
+ 00AE A990              ld R10,y+
+ 00B0 0895              ret
+ 00B2                   .dbsym l data 2 c
+ 00B2                   .dbsym r addr 20 c
+ 00B2                   .dbsym r device 10 c
+ 00B2                   .dbend
+ 00B2                   .dbfunc e cs8416Read _cs8416Read fc
+ 00B2           ;           data -> R10
+ 00B2           ;           addr -> R20
+ 00B2           ;         device -> R12
+                        .even
+ 00B2           _cs8416Read::
+ 00B2 0E940000          xcall push_xgset303C
+ 00B6 422F              mov R20,R18
+ 00B8 C02E              mov R12,R16
+ 00BA                   .dbline -1
+ 00BA                   .dbline 148
+ 00BA           ; }
+ 00BA           ; 
+ 00BA           ; /**
+ 00BA           ;  *  read an 8-bit register on the selected cs8416 device.
+ 00BA           ;  *
+ 00BA           ;  *  Params:
+ 00BA           ;  *     device - device to be selected
+ 00BA           ;  *     addr   - address on device
+ 00BA           ;  *
+ 00BA           ;  *  Return:
+ 00BA           ;  *     value read from the specified device and address
+ 00BA           ;  */
+ 00BA           ; uint8 cs8416Read(uint8 device, uint8 addr)
+ 00BA           ; {
+ 00BA                   .dbline 151
+ 00BA           ;    uint8 data;
+ 00BA           ;    
+ 00BA           ;    if (device > maxDevice)
+ 00BA E0E0              ldi R30,<_maxDevice
+ 00BC F0E0              ldi R31,>_maxDevice
+ 00BE 2690              elpm R2,Z
+ 00C0 3324              clr R3
+ 00C2 4C2C              mov R4,R12
+ 00C4 5524              clr R5
+ 00C6 2414              cp R2,R4
+ 00C8 3504              cpc R3,R5
+ 00CA 0CF4              brge L25
+ 00CC           X8:
+ 00CC                   .dbline 152
+ 00CC           ;       device = 0;
+ 00CC CC24              clr R12
+ 00CE           L25:
+ 00CE                   .dbline 155
+ 00CE           ; 
+ 00CE           ;    // set the MAP (memory address pointer) using a partial write (no data)      
+ 00CE           ;    AES_SELECT(device);
+ 00CE 80E0              ldi R24,<_selector
+ 00D0 90E0              ldi R25,>_selector
+ 00D2 EC2D              mov R30,R12
+ 00D4 FF27              clr R31
+ 00D6 E80F              add R30,R24
+ 00D8 F91F              adc R31,R25
+ 00DA 2690              elpm R2,Z
+ 00DC 2094              com R2
+ 00DE 34B2              in R3,0x14
+ 00E0 3220              and R3,R2
+ 00E2 34BA              out 0x14,R3
+ 00E4                   .dbline 156
+ 00E4           ;    aesWriteByte(AES_WRITE_FLAG);
+ 00E4 00E2              ldi R16,32
+ 00E6 8CDF              xcall _aesWriteByte
+ 00E8                   .dbline 157
+ 00E8           ;    aesWriteByte(addr & AES_ADDR_MASK);
+ 00E8 042F              mov R16,R20
+ 00EA 0F77              andi R16,127
+ 00EC 89DF              xcall _aesWriteByte
+ 00EE                   .dbline 158
+ 00EE           ;    AES_DESELECT(device);
+ 00EE 80E0              ldi R24,<_selector
+ 00F0 90E0              ldi R25,>_selector
+ 00F2 EC2D              mov R30,R12
+ 00F4 FF27              clr R31
+ 00F6 E80F              add R30,R24
+ 00F8 F91F              adc R31,R25
+ 00FA 2690              elpm R2,Z
+ 00FC 34B2              in R3,0x14
+ 00FE 3228              or R3,R2
+ 0100 34BA              out 0x14,R3
+ 0102                   .dbline 161
+ 0102           ; 
+ 0102           ;    // set the read flag and start clocking in data      
+ 0102           ;    AES_SELECT(device);
+ 0102 EC2D              mov R30,R12
+ 0104 FF27              clr R31
+ 0106 E80F              add R30,R24
+ 0108 F91F              adc R31,R25
+ 010A 2690              elpm R2,Z
+ 010C 2094              com R2
+ 010E 34B2              in R3,0x14
+ 0110 3220              and R3,R2
+ 0112 34BA              out 0x14,R3
+ 0114                   .dbline 162
+ 0114           ;    aesWriteByte(AES_READ_FLAG);
+ 0114 01E2              ldi R16,33
+ 0116 74DF              xcall _aesWriteByte
+ 0118                   .dbline 163
+ 0118           ;    data = aesReadByte(device);
+ 0118 0C2D              mov R16,R12
+ 011A 82DF              xcall _aesReadByte
+ 011C A02E              mov R10,R16
+ 011E                   .dbline 164
+ 011E           ;    AES_DESELECT(device);
+ 011E 80E0              ldi R24,<_selector
+ 0120 90E0              ldi R25,>_selector
+ 0122 EC2D              mov R30,R12
+ 0124 FF27              clr R31
+ 0126 E80F              add R30,R24
+ 0128 F91F              adc R31,R25
+ 012A 2690              elpm R2,Z
+ 012C 34B2              in R3,0x14
+ 012E 3228              or R3,R2
+ 0130 34BA              out 0x14,R3
+ 0132                   .dbline 166
+ 0132           ; 
+ 0132           ;    return data;
+ 0132                   .dbline -2
+ 0132           L24:
+ 0132                   .dbline 0 ; func end
+ 0132 0C940000          xjmp pop_xgset303C
+ 0136                   .dbsym r data 10 c
+ 0136                   .dbsym r addr 20 c
+ 0136                   .dbsym r device 12 c
+ 0136                   .dbend
+ 0136                   .dbfunc e cs8416Enable _cs8416Enable fV
+                        .even
+ 0136           _cs8416Enable::
+ 0136                   .dbline -1
+ 0136                   .dbline 173
+ 0136           ; }
+ 0136           ; 
+ 0136           ; /**
+ 0136           ;  *  enable the cs8416 devices.
+ 0136           ;  */
+ 0136           ; void cs8416Enable(void)
+ 0136           ; {
+ 0136                   .dbline 174
+ 0136           ;    AES_ENABLE;
+ 0136 599A              sbi 0xb,1
+ 0138                   .dbline -2
+ 0138           L27:
+ 0138                   .dbline 0 ; func end
+ 0138 0895              ret
+ 013A                   .dbend
+ 013A                   .dbfunc e cs8416Disable _cs8416Disable fV
+                        .even
+ 013A           _cs8416Disable::
+ 013A                   .dbline -1
+ 013A                   .dbline 181
+ 013A           ; }
+ 013A           ; 
+ 013A           ; /**
+ 013A           ;  *  disable the cs8416 devices.
+ 013A           ;  */
+ 013A           ; void cs8416Disable(void)
+ 013A           ; {
+ 013A                   .dbline 182
+ 013A           ;    AES_DISABLE;
+ 013A 5998              cbi 0xb,1
+ 013C                   .dbline -2
+ 013C           L28:
+ 013C                   .dbline 0 ; func end
+ 013C 0895              ret
+ 013E                   .dbend
+ 013E                   .dbfunc e cs8416Reset _cs8416Reset fV
+                        .even
+ 013E           _cs8416Reset::
+ 013E                   .dbline -1
+ 013E                   .dbline 189
+ 013E           ; }
+ 013E           ; 
+ 013E           ; /**
+ 013E           ;  *  reset the cs8416 devices.
+ 013E           ;  */
+ 013E           ; void cs8416Reset(void)
+ 013E           ; {
+ 013E                   .dbline 190
+ 013E           ;    AES_DISABLE;
+ 013E 5998              cbi 0xb,1
+ 0140                   .dbline 192
+ 0140           ; 
+ 0140           ;  wait(3000);
+ 0140 08EB              ldi R16,3000
+ 0142 1BE0              ldi R17,11
+ 0144 0E940000          xcall _wait
+ 0148                   .dbline 193
+ 0148           ;  wait(3000);
+ 0148 08EB              ldi R16,3000
+ 014A 1BE0              ldi R17,11
+ 014C 0E940000          xcall _wait
+ 0150                   .dbline 194
+ 0150           ;  wait(3000);
+ 0150 08EB              ldi R16,3000
+ 0152 1BE0              ldi R17,11
+ 0154 0E940000          xcall _wait
+ 0158                   .dbline 195
+ 0158           ;  wait(3000);
+ 0158 08EB              ldi R16,3000
+ 015A 1BE0              ldi R17,11
+ 015C 0E940000          xcall _wait
+ 0160                   .dbline 196
+ 0160           ;  wait(3000);
+ 0160 08EB              ldi R16,3000
+ 0162 1BE0              ldi R17,11
+ 0164 0E940000          xcall _wait
+ 0168                   .dbline 198
+ 0168           ; 
+ 0168           ;    AES_ENABLE;
+ 0168 599A              sbi 0xb,1
+ 016A                   .dbline -2
+ 016A           L29:
+ 016A                   .dbline 0 ; func end
+ 016A 0895              ret
+ 016C                   .dbend
+ 016C                   .dbfunc e cs8416Init _cs8416Init fV
+ 016C           ;         device -> R10
+                        .even
+ 016C           _cs8416Init::
+ 016C AA92              st -y,R10
+ 016E A02E              mov R10,R16
+ 0170 2197              sbiw R28,1
+ 0172                   .dbline -1
+ 0172                   .dbline 207
+ 0172           ; }
+ 0172           ; 
+ 0172           ; /**
+ 0172           ;  *  Set up the registers on the specified device.
+ 0172           ;  *  See datasheet starting on page 36.
+ 0172           ;  *  These values taken from original WBS code for M6205.
+ 0172           ;  */
+ 0172           ; void cs8416Init(uint8 device)
+ 0172           ; {
+ 0172                   .dbline 208
+ 0172           ;    cs8416Write(device, 0x00, 0x00); // reg 0 - default
+ 0172 2224              clr R2
+ 0174 2882              std y+0,R2
+ 0176 2227              clr R18
+ 0178 0A2D              mov R16,R10
+ 017A 6EDF              xcall _cs8416Write
+ 017C                   .dbline 209
+ 017C           ;    cs8416Write(device, 0x01, 0x04); // reg 1 - mute on receive error
+ 017C 84E0              ldi R24,4
+ 017E 8883              std y+0,R24
+ 0180 21E0              ldi R18,1
+ 0182 0A2D              mov R16,R10
+ 0184 69DF              xcall _cs8416Write
+ 0186                   .dbline 210
+ 0186           ;    cs8416Write(device, 0x02, 0x0B); // reg 2 - GPO0 pass through
+ 0186 8BE0              ldi R24,11
+ 0188 8883              std y+0,R24
+ 018A 22E0              ldi R18,2
+ 018C 0A2D              mov R16,R10
+ 018E 64DF              xcall _cs8416Write
+ 0190                   .dbline 211
+ 0190           ;    cs8416Write(device, 0x03, 0xBB); // reg 3 - GPO2/1 AES PASS THROUGHS
+ 0190 8BEB              ldi R24,187
+ 0192 8883              std y+0,R24
+ 0194 23E0              ldi R18,3
+ 0196 0A2D              mov R16,R10
+ 0198 5FDF              xcall _cs8416Write
+ 019A                   .dbline 212
+ 019A           ;    cs8416Write(device, 0x04, 0x80); // reg 4 - bit 7 high to run
+ 019A 80E8              ldi R24,128
+ 019C 8883              std y+0,R24
+ 019E 24E0              ldi R18,4
+ 01A0 0A2D              mov R16,R10
+ 01A2 5ADF              xcall _cs8416Write
+ 01A4                   .dbline 213
+ 01A4           ;    cs8416Write(device, 0x05, 0x80); // reg 5 - Master Mode - I2S output
+ 01A4 80E8              ldi R24,128
+ 01A6 8883              std y+0,R24
+ 01A8 25E0              ldi R18,5
+ 01AA 0A2D              mov R16,R10
+ 01AC 55DF              xcall _cs8416Write
+ 01AE                   .dbline 214
+ 01AE           ;    cs8416Write(device, 0x06, 0x10); // reg 6 - Error Mask
+ 01AE 80E1              ldi R24,16
+ 01B0 8883              std y+0,R24
+ 01B2 26E0              ldi R18,6
+ 01B4 0A2D              mov R16,R10
+ 01B6 50DF              xcall _cs8416Write
+ 01B8                   .dbline -2
+ 01B8           L30:
+ 01B8                   .dbline 0 ; func end
+ 01B8 2196              adiw R28,1
+ 01BA A990              ld R10,y+
+ 01BC 0895              ret
+ 01BE                   .dbsym r device 10 c
+ 01BE                   .dbend
+ 01BE           ; }
+ 01BE           ; 

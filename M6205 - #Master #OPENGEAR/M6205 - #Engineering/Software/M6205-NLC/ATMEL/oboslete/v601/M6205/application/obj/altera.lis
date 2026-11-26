@@ -1,0 +1,679 @@
+                        .module altera.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\v601\M6205\application\altera.c
+ 0000                   .dbfunc s alteraRWRegByte _alteraRWRegByte fc
+ 0000           ;             ix -> R22
+ 0000           ;          idata -> R20
+ 0000           ;          odata -> R16
+                        .even
+ 0000           _alteraRWRegByte:
+ 0000 4A93              st -y,R20
+ 0002 6A93              st -y,R22
+ 0004                   .dbline -1
+ 0004                   .dbline 52
+ 0004           ; /*******************************************************************************
+ 0004           ;  * FILENAME:
+ 0004           ;  *    altera.c
+ 0004           ;  *
+ 0004           ;  * PROJECT:
+ 0004           ;  *    M6205
+ 0004           ;  *
+ 0004           ;  * FILE DESCRIPTION:
+ 0004           ;  *    Altera FPGA - Signal Registry Interface.
+ 0004           ;  *
+ 0004           ;  * REVISION HISTORY:
+ 0004           ;  *    Glenn Greig (24 August 2010)
+ 0004           ;  *       Created.
+ 0004           ;  *    Glenn Greig (24 October 2010)
+ 0004           ;  *       Most of this file is now obsolete.
+ 0004           ;  *       The only functions still used are:
+ 0004           ;  *         isAlteraReady(), disableAltera(), enableAltera().
+ 0004           ;  ******************************************************************************/
+ 0004           ; 
+ 0004           ; #include <ioCAN128v.h>
+ 0004           ; #include <macros.h>
+ 0004           ; 
+ 0004           ; #include "altera.h"
+ 0004           ; #include "util.h"
+ 0004           ; 
+ 0004           ; // Altera FPGA reset, M6205 Issue 5
+ 0004           ; #define ALTERA_RESET_PORT  PORTG
+ 0004           ; #define ALTERA_RESET_DDR   DDRG
+ 0004           ; #define ALTERA_RESET_PIN   BIT3
+ 0004           ; 
+ 0004           ; // Altera FPGA program done, M6205 Issue 5
+ 0004           ; #define ALTERA_READY_PORT  PING
+ 0004           ; #define ALTERA_READY_DDR   DDRG
+ 0004           ; #define ALTERA_READY_PIN   BIT4
+ 0004           ; 
+ 0004           ; // FPGA registry IO pins for M6205 Issue 5
+ 0004           ; #define ALTERA_FSYNCH_LOW    PORTF &= ~BIT3
+ 0004           ; #define ALTERA_FSYNCH_HIGH   PORTF |= BIT3
+ 0004           ; 
+ 0004           ; #define ALTERA_CLOCK_LOW     PORTB &= ~BIT4      
+ 0004           ; #define ALTERA_CLOCK_HIGH    PORTB |= BIT4
+ 0004           ; #define ALTERA_WRITE_LOW     PORTB &= ~BIT5
+ 0004           ; #define ALTERA_WRITE_HIGH    PORTB |= BIT5
+ 0004           ; #define ALTERA_DATA_READ     PINB & BIT6
+ 0004           ; 
+ 0004           ; #define BIT_COUNTER     8
+ 0004           ; 
+ 0004           ; /**
+ 0004           ;  *  single byte read/write to the fpga.
+ 0004           ;  */
+ 0004           ; static uint8 alteraRWRegByte(uint8 odata)
+ 0004           ; {
+ 0004                   .dbline 54
+ 0004           ;    uint8 ix;
+ 0004           ;    uint8 idata = 0;
+ 0004 4427              clr R20
+ 0006                   .dbline 56
+ 0006           ; 
+ 0006           ;    for (ix = 0; ix < 8; ix++)
+ 0006 6627              clr R22
+ 0008 0EC0              xjmp L5
+ 000A           L2:
+ 000A                   .dbline 57
+ 000A           ;    {
+ 000A                   .dbline 59
+ 000A           ;       // clock out data on leading edge, MSB first
+ 000A           ;       if ((odata & BIT7) != 0)
+ 000A 07FF              sbrs R16,7
+ 000C 02C0              rjmp L6
+ 000E           X0:
+ 000E                   .dbline 60
+ 000E           ;          ALTERA_WRITE_HIGH;
+ 000E 2D9A              sbi 0x5,5
+ 0010 01C0              xjmp L7
+ 0012           L6:
+ 0012                   .dbline 62
+ 0012           ;       else
+ 0012           ;          ALTERA_WRITE_LOW;
+ 0012 2D98              cbi 0x5,5
+ 0014           L7:
+ 0014                   .dbline 64
+ 0014           ; 
+ 0014           ;       odata <<= 1;
+ 0014 000F              lsl R16
+ 0016                   .dbline 71
+ 0016           ; 
+ 0016           ;       // DEBUG: should cycle the clock here
+ 0016           ;       // ALTERA_CLOCK_HIGH;
+ 0016           ;       // ALTERA_CLOCK_LOW;
+ 0016           ; 
+ 0016           ;       // clock in data following trailing edge, MSB first
+ 0016           ;       idata <<= 1;
+ 0016 440F              lsl R20
+ 0018                   .dbline 72
+ 0018           ;       if ((ALTERA_DATA_READ) != 0)
+ 0018 1E9B              sbis 0x3,6
+ 001A 02C0              rjmp L8
+ 001C           X1:
+ 001C                   .dbline 73
+ 001C           ;          idata |= 0x01;
+ 001C 4160              ori R20,1
+ 001E 00C0              xjmp L9
+ 0020           L8:
+ 0020                   .dbline 75
+ 0020           ;       else
+ 0020           ;          idata |= 0x00;
+ 0020           L9:
+ 0020                   .dbline 78
+ 0020           ; 
+ 0020           ;       // DEBUG: but it seems we have to do it here...
+ 0020           ;       ALTERA_CLOCK_HIGH;
+ 0020 2C9A              sbi 0x5,4
+ 0022                   .dbline 79
+ 0022           ;       ALTERA_CLOCK_LOW;
+ 0022 2C98              cbi 0x5,4
+ 0024                   .dbline 80
+ 0024           ;    }
+ 0024           L3:
+ 0024                   .dbline 56
+ 0024 6395              inc R22
+ 0026           L5:
+ 0026                   .dbline 56
+ 0026 6830              cpi R22,8
+ 0028 80F3              brlo L2
+ 002A           X2:
+ 002A                   .dbline 81
+ 002A           ;    return idata;
+ 002A 042F              mov R16,R20
+ 002C                   .dbline -2
+ 002C           L1:
+ 002C                   .dbline 0 ; func end
+ 002C 6991              ld R22,y+
+ 002E 4991              ld R20,y+
+ 0030 0895              ret
+ 0032                   .dbsym r ix 22 c
+ 0032                   .dbsym r idata 20 c
+ 0032                   .dbsym r odata 16 c
+ 0032                   .dbend
+ 0032                   .dbfunc e alteraSwapSignalReg _alteraSwapSignalReg fV
+ 0032           ;           last -> R14,R15
+ 0032           ;             ix -> R20,R21
+ 0032           ;         insize -> R22,R23
+ 0032           ;         inbuff -> R12,R13
+ 0032           ;        outsize -> R10,R11
+ 0032           ;        outbuff -> y+10
+                        .even
+ 0032           _alteraSwapSignalReg::
+ 0032 0E940000          xcall push_arg4
+ 0036 0E940000          xcall push_xgsetF0FC
+ 003A 5901              movw R10,R18
+ 003C CE84              ldd R12,y+14
+ 003E DF84              ldd R13,y+15
+ 0040 6889              ldd R22,y+16
+ 0042 7989              ldd R23,y+17
+ 0044                   .dbline -1
+ 0044                   .dbline 89
+ 0044           ; }
+ 0044           ; 
+ 0044           ; /**
+ 0044           ;  *  simultaneous read/write of the entire signal registry
+ 0044           ;  *  2010/10/24 - deprecated - this interface is no longer used
+ 0044           ;  */
+ 0044           ; void alteraSwapSignalReg(char *outbuff, int outsize, char* inbuff, int insize)
+ 0044           ; {
+ 0044                   .dbline 91
+ 0044           ;    uint16 ix;
+ 0044           ;    int last = (insize < outsize ? insize : outsize);
+ 0044 6A15              cp R22,R10
+ 0046 7B05              cpc R23,R11
+ 0048 14F4              brge L11
+ 004A           X3:
+ 004A 7B01              movw R14,R22
+ 004C 01C0              xjmp L12
+ 004E           L11:
+ 004E 7501              movw R14,R10
+ 0050           L12:
+ 0050                   .dbline 94
+ 0050           ;    
+ 0050           ;    // make sure pins are confugured correctly
+ 0050           ;    alteraInitRegIO();
+ 0050 8CD0              xcall _alteraInitRegIO
+ 0052                   .dbline 97
+ 0052           ; 
+ 0052           ;    // pulse the sync line high   
+ 0052           ;    ALTERA_FSYNCH_HIGH;
+ 0052 8B9A              sbi 0x11,3
+ 0054                   .dbline 98
+ 0054           ;    NOP();
+ 0054 0000              nop
+ 0056                   .dbline 99
+ 0056           ;    ALTERA_FSYNCH_LOW;
+ 0056 8B98              cbi 0x11,3
+ 0058                   .dbline 102
+ 0058           ;  
+ 0058           ;    // do a bidirectional transfer for overlapping bytes   
+ 0058           ;    for (ix = 0; ix < last; ix++)
+ 0058 4427              clr R20
+ 005A 5527              clr R21
+ 005C 0EC0              xjmp L16
+ 005E           L13:
+ 005E                   .dbline 103
+ 005E           ;    {
+ 005E                   .dbline 104
+ 005E           ;       inbuff[ix] = alteraRWRegByte(outbuff[ix]);
+ 005E FA01              movw R30,R20
+ 0060 0A84              ldd R0,y+10
+ 0062 1B84              ldd R1,y+11
+ 0064 E00D              add R30,R0
+ 0066 F11D              adc R31,R1
+ 0068 0081              ldd R16,z+0
+ 006A CADF              xcall _alteraRWRegByte
+ 006C FA01              movw R30,R20
+ 006E EC0D              add R30,R12
+ 0070 FD1D              adc R31,R13
+ 0072 0083              std z+0,R16
+ 0074                   .dbline 105
+ 0074           ;       WDR();
+ 0074 A895              wdr
+ 0076                   .dbline 106
+ 0076           ;    }
+ 0076           L14:
+ 0076                   .dbline 102
+ 0076 4F5F              subi R20,255  ; offset = 1
+ 0078 5F4F              sbci R21,255
+ 007A           L16:
+ 007A                   .dbline 102
+ 007A 4E15              cp R20,R14
+ 007C 5F05              cpc R21,R15
+ 007E 78F3              brlo L13
+ 0080           X4:
+ 0080                   .dbline 109
+ 0080           ; 
+ 0080           ;    // single-direction transfer if insize > outsize   
+ 0080           ;    for (ix = last; ix < insize; ix++)
+ 0080 A701              movw R20,R14
+ 0082 09C0              xjmp L20
+ 0084           L17:
+ 0084                   .dbline 110
+ 0084           ;    {
+ 0084                   .dbline 111
+ 0084           ;       inbuff[ix] = alteraRWRegByte(0);
+ 0084 0027              clr R16
+ 0086 BCDF              xcall _alteraRWRegByte
+ 0088 FA01              movw R30,R20
+ 008A EC0D              add R30,R12
+ 008C FD1D              adc R31,R13
+ 008E 0083              std z+0,R16
+ 0090                   .dbline 112
+ 0090           ;       WDR();
+ 0090 A895              wdr
+ 0092                   .dbline 113
+ 0092           ;    }
+ 0092           L18:
+ 0092                   .dbline 109
+ 0092 4F5F              subi R20,255  ; offset = 1
+ 0094 5F4F              sbci R21,255
+ 0096           L20:
+ 0096                   .dbline 109
+ 0096 4617              cp R20,R22
+ 0098 5707              cpc R21,R23
+ 009A A0F3              brlo L17
+ 009C           X5:
+ 009C                   .dbline 116
+ 009C           ; 
+ 009C           ;    // single-direction transfer if insize < outsize   
+ 009C           ;    for (ix = last; ix < outsize; ix++)
+ 009C A701              movw R20,R14
+ 009E 0AC0              xjmp L24
+ 00A0           L21:
+ 00A0                   .dbline 117
+ 00A0           ;    {
+ 00A0                   .dbline 118
+ 00A0           ;       alteraRWRegByte(outbuff[ix]);
+ 00A0 FA01              movw R30,R20
+ 00A2 0A84              ldd R0,y+10
+ 00A4 1B84              ldd R1,y+11
+ 00A6 E00D              add R30,R0
+ 00A8 F11D              adc R31,R1
+ 00AA 0081              ldd R16,z+0
+ 00AC A9DF              xcall _alteraRWRegByte
+ 00AE                   .dbline 119
+ 00AE           ;       WDR();
+ 00AE A895              wdr
+ 00B0                   .dbline 120
+ 00B0           ;    }
+ 00B0           L22:
+ 00B0                   .dbline 116
+ 00B0 4F5F              subi R20,255  ; offset = 1
+ 00B2 5F4F              sbci R21,255
+ 00B4           L24:
+ 00B4                   .dbline 116
+ 00B4 4A15              cp R20,R10
+ 00B6 5B05              cpc R21,R11
+ 00B8 98F3              brlo L21
+ 00BA           X6:
+ 00BA                   .dbline 123
+ 00BA           ; 
+ 00BA           ;    // leave output in known state
+ 00BA           ;    ALTERA_WRITE_LOW;
+ 00BA 2D98              cbi 0x5,5
+ 00BC                   .dbline -2
+ 00BC           L10:
+ 00BC                   .dbline 0 ; func end
+ 00BC 0E940000          xcall pop_xgsetF0FC
+ 00C0 2496              adiw R28,4
+ 00C2 0895              ret
+ 00C4                   .dbsym r last 14 I
+ 00C4                   .dbsym r ix 20 i
+ 00C4                   .dbsym r insize 22 I
+ 00C4                   .dbsym r inbuff 12 pc
+ 00C4                   .dbsym r outsize 10 I
+ 00C4                   .dbsym l outbuff 10 pc
+ 00C4                   .dbend
+ 00C4                   .dbfunc e alteraSwapFullReg _alteraSwapFullReg fV
+ 00C4           ;           last -> R14,R15
+ 00C4           ;             ix -> R20,R21
+ 00C4           ;         insize -> R22,R23
+ 00C4           ;         inbuff -> R12,R13
+ 00C4           ;        outsize -> R10,R11
+ 00C4           ;        outbuff -> y+10
+                        .even
+ 00C4           _alteraSwapFullReg::
+ 00C4 0E940000          xcall push_arg4
+ 00C8 0E940000          xcall push_xgsetF0FC
+ 00CC 5901              movw R10,R18
+ 00CE CE84              ldd R12,y+14
+ 00D0 DF84              ldd R13,y+15
+ 00D2 6889              ldd R22,y+16
+ 00D4 7989              ldd R23,y+17
+ 00D6                   .dbline -1
+ 00D6                   .dbline 132
+ 00D6           ; }
+ 00D6           ; 
+ 00D6           ; /**
+ 00D6           ;  *  simultaneous read/write of the entire signal registry
+ 00D6           ;  *  this version transfers 440 bytes
+ 00D6           ;  *  2010/10/24 - deprecated - this interface is no longer used
+ 00D6           ;  */
+ 00D6           ; void alteraSwapFullReg(char *outbuff, int outsize, char* inbuff, int insize)
+ 00D6           ; {
+ 00D6                   .dbline 134
+ 00D6           ;    uint16 ix;
+ 00D6           ;    int last = (insize < outsize ? insize : outsize);
+ 00D6 6A15              cp R22,R10
+ 00D8 7B05              cpc R23,R11
+ 00DA 14F4              brge L26
+ 00DC           X7:
+ 00DC 7B01              movw R14,R22
+ 00DE 01C0              xjmp L27
+ 00E0           L26:
+ 00E0 7501              movw R14,R10
+ 00E2           L27:
+ 00E2                   .dbline 137
+ 00E2           ;    
+ 00E2           ;    // make sure pins are confugured correctly
+ 00E2           ;    alteraInitRegIO();
+ 00E2 43D0              xcall _alteraInitRegIO
+ 00E4                   .dbline 140
+ 00E4           ; 
+ 00E4           ;    // pulse the sync line high   
+ 00E4           ;    ALTERA_FSYNCH_HIGH;
+ 00E4 8B9A              sbi 0x11,3
+ 00E6                   .dbline 141
+ 00E6           ;    NOP();
+ 00E6 0000              nop
+ 00E8                   .dbline 142
+ 00E8           ;    ALTERA_FSYNCH_LOW;
+ 00E8 8B98              cbi 0x11,3
+ 00EA                   .dbline 145
+ 00EA           ;  
+ 00EA           ;    // do a bidirectional transfer for overlapping bytes   
+ 00EA           ;    for (ix = 0; ix < last; ix++)
+ 00EA 4427              clr R20
+ 00EC 5527              clr R21
+ 00EE 0EC0              xjmp L31
+ 00F0           L28:
+ 00F0                   .dbline 146
+ 00F0           ;    {
+ 00F0                   .dbline 147
+ 00F0           ;       inbuff[ix] = alteraRWRegByte(outbuff[ix]);
+ 00F0 FA01              movw R30,R20
+ 00F2 0A84              ldd R0,y+10
+ 00F4 1B84              ldd R1,y+11
+ 00F6 E00D              add R30,R0
+ 00F8 F11D              adc R31,R1
+ 00FA 0081              ldd R16,z+0
+ 00FC 81DF              xcall _alteraRWRegByte
+ 00FE FA01              movw R30,R20
+ 0100 EC0D              add R30,R12
+ 0102 FD1D              adc R31,R13
+ 0104 0083              std z+0,R16
+ 0106                   .dbline 148
+ 0106           ;       WDR();
+ 0106 A895              wdr
+ 0108                   .dbline 149
+ 0108           ;    }
+ 0108           L29:
+ 0108                   .dbline 145
+ 0108 4F5F              subi R20,255  ; offset = 1
+ 010A 5F4F              sbci R21,255
+ 010C           L31:
+ 010C                   .dbline 145
+ 010C 4E15              cp R20,R14
+ 010E 5F05              cpc R21,R15
+ 0110 78F3              brlo L28
+ 0112           X8:
+ 0112                   .dbline 152
+ 0112           ; 
+ 0112           ;    // single-direction transfer if insize > outsize   
+ 0112           ;    for (ix = last; ix < insize; ix++)
+ 0112 A701              movw R20,R14
+ 0114 09C0              xjmp L35
+ 0116           L32:
+ 0116                   .dbline 153
+ 0116           ;    {
+ 0116                   .dbline 154
+ 0116           ;       inbuff[ix] = alteraRWRegByte(0);
+ 0116 0027              clr R16
+ 0118 73DF              xcall _alteraRWRegByte
+ 011A FA01              movw R30,R20
+ 011C EC0D              add R30,R12
+ 011E FD1D              adc R31,R13
+ 0120 0083              std z+0,R16
+ 0122                   .dbline 155
+ 0122           ;       WDR();
+ 0122 A895              wdr
+ 0124                   .dbline 156
+ 0124           ;    }
+ 0124           L33:
+ 0124                   .dbline 152
+ 0124 4F5F              subi R20,255  ; offset = 1
+ 0126 5F4F              sbci R21,255
+ 0128           L35:
+ 0128                   .dbline 152
+ 0128 4617              cp R20,R22
+ 012A 5707              cpc R21,R23
+ 012C A0F3              brlo L32
+ 012E           X9:
+ 012E                   .dbline 159
+ 012E           ; 
+ 012E           ;    // single-direction transfer if insize < outsize   
+ 012E           ;    for (ix = last; ix < outsize; ix++)
+ 012E A701              movw R20,R14
+ 0130 0AC0              xjmp L39
+ 0132           L36:
+ 0132                   .dbline 160
+ 0132           ;    {
+ 0132                   .dbline 161
+ 0132           ;       alteraRWRegByte(outbuff[ix]);
+ 0132 FA01              movw R30,R20
+ 0134 0A84              ldd R0,y+10
+ 0136 1B84              ldd R1,y+11
+ 0138 E00D              add R30,R0
+ 013A F11D              adc R31,R1
+ 013C 0081              ldd R16,z+0
+ 013E 60DF              xcall _alteraRWRegByte
+ 0140                   .dbline 162
+ 0140           ;       WDR();
+ 0140 A895              wdr
+ 0142                   .dbline 163
+ 0142           ;    }
+ 0142           L37:
+ 0142                   .dbline 159
+ 0142 4F5F              subi R20,255  ; offset = 1
+ 0144 5F4F              sbci R21,255
+ 0146           L39:
+ 0146                   .dbline 159
+ 0146 4A15              cp R20,R10
+ 0148 5B05              cpc R21,R11
+ 014A 98F3              brlo L36
+ 014C           X10:
+ 014C                   .dbline 166
+ 014C           ; 
+ 014C           ;    // finish off the 440-byte transfer   
+ 014C           ;    for (; ix < 440; ix++)
+ 014C 05C0              xjmp L43
+ 014E           L40:
+ 014E                   .dbline 167
+ 014E           ;    {
+ 014E                   .dbline 168
+ 014E           ;       alteraRWRegByte(0);
+ 014E 0027              clr R16
+ 0150 57DF              xcall _alteraRWRegByte
+ 0152                   .dbline 169
+ 0152           ;       WDR();
+ 0152 A895              wdr
+ 0154                   .dbline 170
+ 0154           ;    }
+ 0154           L41:
+ 0154                   .dbline 166
+ 0154 4F5F              subi R20,255  ; offset = 1
+ 0156 5F4F              sbci R21,255
+ 0158           L43:
+ 0158                   .dbline 166
+ 0158 483B              cpi R20,184
+ 015A E1E0              ldi R30,1
+ 015C 5E07              cpc R21,R30
+ 015E B8F3              brlo L40
+ 0160           X11:
+ 0160                   .dbline 173
+ 0160           ; 
+ 0160           ;    // leave output in known state
+ 0160           ;    ALTERA_WRITE_LOW;
+ 0160 2D98              cbi 0x5,5
+ 0162                   .dbline -2
+ 0162           L25:
+ 0162                   .dbline 0 ; func end
+ 0162 0E940000          xcall pop_xgsetF0FC
+ 0166 2496              adiw R28,4
+ 0168 0895              ret
+ 016A                   .dbsym r last 14 I
+ 016A                   .dbsym r ix 20 i
+ 016A                   .dbsym r insize 22 I
+ 016A                   .dbsym r inbuff 12 pc
+ 016A                   .dbsym r outsize 10 I
+ 016A                   .dbsym l outbuff 10 pc
+ 016A                   .dbend
+ 016A                   .dbfunc e alteraInitRegIO _alteraInitRegIO fV
+                        .even
+ 016A           _alteraInitRegIO::
+ 016A                   .dbline -1
+ 016A                   .dbline 181
+ 016A           ; }
+ 016A           ; 
+ 016A           ; /**
+ 016A           ;  *  initialize the io pins to talk to the altera
+ 016A           ;  *  2010/10/24 - deprecated - this interface is no longer used
+ 016A           ;  */
+ 016A           ; void alteraInitRegIO(void)
+ 016A           ; {
+ 016A                   .dbline 183
+ 016A           ;    // sync signal on PF3
+ 016A           ;    ALTERA_FSYNCH_LOW;
+ 016A 8B98              cbi 0x11,3
+ 016C                   .dbline 184
+ 016C           ;    DDRF |= BIT3;
+ 016C 839A              sbi 0x10,3
+ 016E                   .dbline 186
+ 016E           ;    // serial clock out on PB4
+ 016E           ;    ALTERA_CLOCK_LOW;
+ 016E 2C98              cbi 0x5,4
+ 0170                   .dbline 187
+ 0170           ;    DDRB |= BIT4;
+ 0170 249A              sbi 0x4,4
+ 0172                   .dbline 189
+ 0172           ;    // serial data out on PB5
+ 0172           ;    ALTERA_WRITE_LOW;
+ 0172 2D98              cbi 0x5,5
+ 0174                   .dbline 190
+ 0174           ;    DDRB |= BIT5;
+ 0174 259A              sbi 0x4,5
+ 0176                   .dbline 192
+ 0176           ;    // serial data in on PB6 
+ 0176           ;    DDRB &= ~BIT6;
+ 0176 2698              cbi 0x4,6
+ 0178                   .dbline 193
+ 0178           ;    PORTB |= BIT6;
+ 0178 2E9A              sbi 0x5,6
+ 017A                   .dbline -2
+ 017A           L44:
+ 017A                   .dbline 0 ; func end
+ 017A 0895              ret
+ 017C                   .dbend
+ 017C                   .dbfunc e isAlteraReady _isAlteraReady fc
+                        .even
+ 017C           _isAlteraReady::
+ 017C                   .dbline -1
+ 017C                   .dbline 200
+ 017C           ; }
+ 017C           ; 
+ 017C           ; /**
+ 017C           ;  *  take the fpga out of reset
+ 017C           ;  */
+ 017C           ; uint8 isAlteraReady(void)
+ 017C           ; {
+ 017C                   .dbline 201
+ 017C           ;    return ALTERA_READY_PORT & ALTERA_READY_PIN;
+ 017C 02B3              in R16,0x12
+ 017E 0071              andi R16,16
+ 0180                   .dbline -2
+ 0180           L45:
+ 0180                   .dbline 0 ; func end
+ 0180 0895              ret
+ 0182                   .dbend
+ 0182                   .dbfunc e enableAltera _enableAltera fV
+                        .even
+ 0182           _enableAltera::
+ 0182                   .dbline -1
+ 0182                   .dbline 208
+ 0182           ; }
+ 0182           ; 
+ 0182           ; /**
+ 0182           ;  *  take the fpga out of reset
+ 0182           ;  */
+ 0182           ; void enableAltera(void)
+ 0182           ; {
+ 0182                   .dbline 209
+ 0182           ;    ALTERA_RESET_PORT |= ALTERA_RESET_PIN;
+ 0182 A39A              sbi 0x14,3
+ 0184                   .dbline 210
+ 0184           ;    ALTERA_RESET_DDR  |= ALTERA_RESET_PIN;
+ 0184 9B9A              sbi 0x13,3
+ 0186                   .dbline -2
+ 0186           L46:
+ 0186                   .dbline 0 ; func end
+ 0186 0895              ret
+ 0188                   .dbend
+ 0188                   .dbfunc e disableAltera _disableAltera fV
+                        .even
+ 0188           _disableAltera::
+ 0188                   .dbline -1
+ 0188                   .dbline 217
+ 0188           ; }
+ 0188           ; 
+ 0188           ; /**
+ 0188           ;  *  put the Altera fpga in reset
+ 0188           ;  */
+ 0188           ; void disableAltera(void)
+ 0188           ; {
+ 0188                   .dbline 218
+ 0188           ;    ALTERA_RESET_PORT &= ~ALTERA_RESET_PIN;
+ 0188 A398              cbi 0x14,3
+ 018A                   .dbline 219
+ 018A           ;    ALTERA_RESET_DDR  |= ALTERA_RESET_PIN;
+ 018A 9B9A              sbi 0x13,3
+ 018C                   .dbline -2
+ 018C           L47:
+ 018C                   .dbline 0 ; func end
+ 018C 0895              ret
+ 018E                   .dbend
+ 018E                   .dbfunc e resetAltera _resetAltera fV
+ 018E           ;          delay -> R10,R11
+                        .even
+ 018E           _resetAltera::
+ 018E AA92              st -y,R10
+ 0190 BA92              st -y,R11
+ 0192 5801              movw R10,R16
+ 0194                   .dbline -1
+ 0194                   .dbline 226
+ 0194           ; }
+ 0194           ; 
+ 0194           ; /**
+ 0194           ;  *  put the Altera fpga in reset for the specified delay
+ 0194           ;  */
+ 0194           ; void resetAltera(unsigned int delay)
+ 0194           ; {
+ 0194                   .dbline 227
+ 0194           ;    disableAltera();
+ 0194 F9DF              xcall _disableAltera
+ 0196                   .dbline 228
+ 0196           ;    wait(delay);
+ 0196 8501              movw R16,R10
+ 0198 0E940000          xcall _wait
+ 019C                   .dbline 229
+ 019C           ;    enableAltera();
+ 019C F2DF              xcall _enableAltera
+ 019E                   .dbline -2
+ 019E           L48:
+ 019E                   .dbline 0 ; func end
+ 019E B990              ld R11,y+
+ 01A0 A990              ld R10,y+
+ 01A2 0895              ret
+ 01A4                   .dbsym r delay 10 i
+ 01A4                   .dbend
+ 01A4           ; }
+ 01A4           ; 

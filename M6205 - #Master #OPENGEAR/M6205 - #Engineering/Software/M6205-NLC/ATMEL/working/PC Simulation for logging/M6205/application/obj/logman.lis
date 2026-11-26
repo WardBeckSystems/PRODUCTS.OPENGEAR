@@ -1,0 +1,1417 @@
+                        .module logman.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 0000           _sendVal:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 0001                   .dbsym s sendVal _sendVal c
+ 0001           _logvals:
+ 0001                   .blkb 2
+                        .area idata
+ 0001 0000              .word 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 0003                   .dbstruct 0 6 sLogValType
+ 0003                   .dbfield 0 readValue pfc
+ 0003                   .dbfield 2 writeValue pfc
+ 0003                   .dbfield 4 getSize pfc
+ 0003                   .dbend
+ 0003                   .dbstruct 0 5 sLogVal
+ 0003                   .dbfield 0 addr c
+ 0003                   .dbfield 1 impl pkS[sLogValType]
+ 0003                   .dbfield 3 data pkV
+ 0003                   .dbend
+ 0003                   .dbsym s logvals _logvals pkpkS[sLogVal]
+ 0003           _numLogVals:
+ 0003                   .blkb 2
+                        .area idata
+ 0003 0000              .word 0
+                        .area data(ram, con, rel)
+ 0005                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 0005                   .dbsym s numLogVals _numLogVals I
+ 0005           _currentAdd:
+ 0005                   .blkb 1
+                        .area idata
+ 0005 00                .byte 0
+                        .area data(ram, con, rel)
+ 0006                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 0006                   .dbsym s currentAdd _currentAdd c
+ 0006           _logTaskId:
+ 0006                   .blkb 1
+                        .area idata
+ 0006 FF                .byte 255
+                        .area data(ram, con, rel)
+ 0007                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 0007                   .dbsym s logTaskId _logTaskId c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 0000                   .dbfunc s clearReplyList _clearReplyList fV
+ 0000           ;              i -> R16
+                        .even
+ 0000           _clearReplyList:
+ 0000                   .dbline -1
+ 0000                   .dbline 45
+ 0000           ; #include <stdlib.h>
+ 0000           ; #include <stdio.h>
+ 0000           ; #include <string.h>
+ 0000           ; 
+ 0000           ; #include "common/binio.h"
+ 0000           ; #include "common/ogp.h"
+ 0000           ; #include "common/gearos.h"
+ 0000           ; #include "common/types.h"
+ 0000           ; #include "common/clock.h"
+ 0000           ; #include "common/candrv.h"
+ 0000           ; 
+ 0000           ; #include "params/oids.h"
+ 0000           ; #include "params/paramdef.h"
+ 0000           ; 
+ 0000           ; #include "framework/logman.h"
+ 0000           ; #include "framework/logcomm.h"
+ 0000           ; 
+ 0000           ; static char sendVal = 0; //temporary
+ 0000           ; 
+ 0000           ; 
+ 0000           ; 
+ 0000           ; // the array of logvals to be managed
+ 0000           ; static LogVal * const *logvals = NULL;
+ 0000           ; // the number of logvals to be managed
+ 0000           ; static int numLogVals  = 0;
+ 0000           ; 
+ 0000           ; #define MAX_LOG_ADDRESS    20
+ 0000           ; // this is the list of addresses that should be sent out.
+ 0000           ; // every time a request comes to the card, it adds the addresses
+ 0000           ; // to this list(without redundancy). The list will be cleared
+ 0000           ; // after sending the response
+ 0000           ; static unsigned char replyList[MAX_LOG_ADDRESS];
+ 0000           ; 
+ 0000           ; // this is the index on the reply list which is empty 
+ 0000           ; // it also is the number of addresses added to the reply list
+ 0000           ; static uint8 currentAdd = 0;
+ 0000           ; 
+ 0000           ; // task id used to signal task in GearOS
+ 0000           ; static uint8 logTaskId = NO_TASKID;
+ 0000           ; 
+ 0000           ; /** 
+ 0000           ;  * sets all the values in reply list to 0 and resets the currentAdd 
+ 0000           ;  */ 
+ 0000           ; static void clearReplyList(void)
+ 0000           ; {
+ 0000                   .dbline 48
+ 0000           ;    uint8 i;
+ 0000           ;    
+ 0000           ;    for (i = 0; i < currentAdd; i++)
+ 0000 0027              clr R16
+ 0002 09C0              xjmp L8
+ 0004           L5:
+ 0004                   .dbline 49
+ 0004           ;       replyList[i] = 0;
+ 0004 80E0              ldi R24,<_replyList
+ 0006 90E0              ldi R25,>_replyList
+ 0008 E02F              mov R30,R16
+ 000A FF27              clr R31
+ 000C E80F              add R30,R24
+ 000E F91F              adc R31,R25
+ 0010 2224              clr R2
+ 0012 2082              std z+0,R2
+ 0014           L6:
+ 0014                   .dbline 48
+ 0014 0395              inc R16
+ 0016           L8:
+ 0016                   .dbline 48
+ 0016 20900500          lds R2,_currentAdd
+ 001A 0215              cp R16,R2
+ 001C 98F3              brlo L5
+ 001E           X0:
+ 001E                   .dbline 50
+ 001E           ;    currentAdd = 0;
+ 001E 2224              clr R2
+ 0020 20920500          sts _currentAdd,R2
+ 0024                   .dbline -2
+ 0024           L4:
+ 0024                   .dbline 0 ; func end
+ 0024 0895              ret
+ 0026                   .dbsym r i 16 c
+ 0026                   .dbend
+ 0026                   .dbfunc e addAddressToReplyList _addAddressToReplyList fV
+ 0026           ;      addrFound -> R20
+ 0026           ;              i -> R12
+ 0026           ;           addr -> R10
+                        .even
+ 0026           _addAddressToReplyList::
+ 0026 0E940000          xcall push_xgset303C
+ 002A A02E              mov R10,R16
+ 002C 2297              sbiw R28,2
+ 002E                   .dbline -1
+ 002E                   .dbline 58
+ 002E           ; }
+ 002E           ; 
+ 002E           ; /** 
+ 002E           ;  * adds an address to the array that holds all 
+ 002E           ;  * the addresses that need to be replied 
+ 002E           ;  */
+ 002E           ; void addAddressToReplyList(uint8 addr)
+ 002E           ; {
+ 002E                   .dbline 60
+ 002E           ;    uint8 i;
+ 002E           ;    uint8 addrFound = 0;
+ 002E 4427              clr R20
+ 0030                   .dbline 62
+ 0030           ;    
+ 0030           ;    for (i = 0; i < currentAdd; i++)
+ 0030 CC24              clr R12
+ 0032 0CC0              xjmp L13
+ 0034           L10:
+ 0034                   .dbline 63
+ 0034           ;    {
+ 0034                   .dbline 64
+ 0034           ;       if (replyList[i] == addr)
+ 0034 80E0              ldi R24,<_replyList
+ 0036 90E0              ldi R25,>_replyList
+ 0038 EC2D              mov R30,R12
+ 003A FF27              clr R31
+ 003C E80F              add R30,R24
+ 003E F91F              adc R31,R25
+ 0040 2080              ldd R2,z+0
+ 0042 2A14              cp R2,R10
+ 0044 11F4              brne L14
+ 0046           X1:
+ 0046                   .dbline 65
+ 0046           ;         {
+ 0046                   .dbline 66
+ 0046           ;                addrFound = 1;
+ 0046 41E0              ldi R20,1
+ 0048                   .dbline 68
+ 0048           ;                //cprintf("address %X was already index %d\n", addr, i);
+ 0048           ;                break;
+ 0048 05C0              xjmp L12
+ 004A           L14:
+ 004A                   .dbline 70
+ 004A           ;         }
+ 004A           ;    }
+ 004A           L11:
+ 004A                   .dbline 62
+ 004A C394              inc R12
+ 004C           L13:
+ 004C                   .dbline 62
+ 004C 20900500          lds R2,_currentAdd
+ 0050 C214              cp R12,R2
+ 0052 80F3              brlo L10
+ 0054           X2:
+ 0054           L12:
+ 0054                   .dbline 72
+ 0054           ;    
+ 0054           ;    if (currentAdd < MAX_LOG_ADDRESS)
+ 0054 80910500          lds R24,_currentAdd
+ 0058 8431              cpi R24,20
+ 005A 78F4              brsh L16
+ 005C           X3:
+ 005C                   .dbline 73
+ 005C           ;    {
+ 005C                   .dbline 74
+ 005C           ;       if  (!addrFound)
+ 005C 4423              tst R20
+ 005E B9F4              brne L17
+ 0060           X4:
+ 0060                   .dbline 75
+ 0060           ;         {
+ 0060                   .dbline 76
+ 0060           ;            replyList[currentAdd++] = addr;
+ 0060 282E              mov R2,R24
+ 0062 3324              clr R3
+ 0064 8F5F              subi R24,255    ; addi 1
+ 0066 80930500          sts _currentAdd,R24
+ 006A 80E0              ldi R24,<_replyList
+ 006C 90E0              ldi R25,>_replyList
+ 006E E22D              mov R30,R2
+ 0070 FF27              clr R31
+ 0072 E80F              add R30,R24
+ 0074 F91F              adc R31,R25
+ 0076 A082              std z+0,R10
+ 0078                   .dbline 78
+ 0078           ;          //cprintf("address %X was added to index %d\n", addr, currentAdd - 1);
+ 0078           ;         }      
+ 0078                   .dbline 79
+ 0078           ;    }    
+ 0078 0AC0              xjmp L17
+ 007A           L16:
+ 007A                   .dbline 81
+ 007A           ;    else
+ 007A           ;    {
+ 007A                   .dbline 82
+ 007A           ;       cprintf("no room for adding address %X\n",addr,i);
+ 007A 2C2C              mov R2,R12
+ 007C 3324              clr R3
+ 007E 3982              std y+1,R3
+ 0080 2882              std y+0,R2
+ 0082 2A2D              mov R18,R10
+ 0084 3327              clr R19
+ 0086 00E0              ldi R16,<L20
+ 0088 10E0              ldi R17,>L20
+ 008A 0E940000          xcall _cprintf
+ 008E                   .dbline 83
+ 008E           ;    }   
+ 008E           L17:
+ 008E                   .dbline -2
+ 008E           L9:
+ 008E                   .dbline 0 ; func end
+ 008E 2296              adiw R28,2
+ 0090 0C940000          xjmp pop_xgset303C
+ 0094                   .dbsym r addrFound 20 c
+ 0094                   .dbsym r i 12 c
+ 0094                   .dbsym r addr 10 c
+ 0094                   .dbend
+ 0094                   .dbfunc e initLogValManager _initLogValManager fV
+ 0094           ;          count -> R18,R19
+ 0094           ;         larray -> R16,R17
+                        .even
+ 0094           _initLogValManager::
+ 0094                   .dbline -1
+ 0094                   .dbline 90
+ 0094           ; }
+ 0094           ;    
+ 0094           ; /**
+ 0094           ;  *  initialize the logval manager by providing an array of LogVals
+ 0094           ;  */
+ 0094           ; void initLogValManager(LogVal * const *larray, int count)
+ 0094           ; {
+ 0094                   .dbline 91
+ 0094           ;    logvals = larray;
+ 0094 10930200          sts _logvals+1,R17
+ 0098 00930100          sts _logvals,R16
+ 009C                   .dbline 92
+ 009C           ;    numLogVals = count;
+ 009C 30930400          sts _numLogVals+1,R19
+ 00A0 20930300          sts _numLogVals,R18
+ 00A4                   .dbline -2
+ 00A4           L21:
+ 00A4                   .dbline 0 ; func end
+ 00A4 0895              ret
+ 00A6                   .dbsym r count 18 I
+ 00A6                   .dbsym r larray 16 pkpkS[sLogVal]
+ 00A6                   .dbend
+ 00A6                   .dbfunc e getLogValByAddress _getLogValByAddress fpkS[sLogVal]
+ 00A6           ;             ix -> R20,R21
+ 00A6           ;           addr -> R16
+                        .even
+ 00A6           _getLogValByAddress::
+ 00A6 4A93              st -y,R20
+ 00A8 5A93              st -y,R21
+ 00AA                   .dbline -1
+ 00AA                   .dbline 99
+ 00AA           ; }
+ 00AA           ; 
+ 00AA           ; /**
+ 00AA           ;  *  return a pointer to the logval with the specified addr
+ 00AA           ;  */
+ 00AA           ; LogVal* getLogValByAddress(uint8 addr)
+ 00AA           ; {
+ 00AA                   .dbline 101
+ 00AA           ;    int ix;
+ 00AA           ;    for (ix = 0; ix < numLogVals; ix++)
+ 00AA 4427              clr R20
+ 00AC 5527              clr R21
+ 00AE 1DC0              xjmp L26
+ 00B0           L23:
+ 00B0                   .dbline 102
+ 00B0           ;    {
+ 00B0                   .dbline 103
+ 00B0           ;       if (logvals[ix]->addr == addr)
+ 00B0 20900100          lds R2,_logvals
+ 00B4 30900200          lds R3,_logvals+1
+ 00B8 FA01              movw R30,R20
+ 00BA EE0F              lsl R30
+ 00BC FF1F              rol R31
+ 00BE E20D              add R30,R2
+ 00C0 F31D              adc R31,R3
+ 00C2 0790              elpm R0,Z+
+ 00C4 1690              elpm R1,Z
+ 00C6 F001              movw R30,R0
+ 00C8 2690              elpm R2,Z
+ 00CA 2016              cp R2,R16
+ 00CC 61F4              brne L27
+ 00CE           X5:
+ 00CE                   .dbline 104
+ 00CE           ;          return logvals[ix];
+ 00CE 20900100          lds R2,_logvals
+ 00D2 30900200          lds R3,_logvals+1
+ 00D6 FA01              movw R30,R20
+ 00D8 EE0F              lsl R30
+ 00DA FF1F              rol R31
+ 00DC E20D              add R30,R2
+ 00DE F31D              adc R31,R3
+ 00E0 0791              elpm R16,Z+
+ 00E2 1691              elpm R17,Z
+ 00E4 0BC0              xjmp L22
+ 00E6           L27:
+ 00E6                   .dbline 105
+ 00E6           ;    }
+ 00E6           L24:
+ 00E6                   .dbline 101
+ 00E6 4F5F              subi R20,255  ; offset = 1
+ 00E8 5F4F              sbci R21,255
+ 00EA           L26:
+ 00EA                   .dbline 101
+ 00EA 20900300          lds R2,_numLogVals
+ 00EE 30900400          lds R3,_numLogVals+1
+ 00F2 4215              cp R20,R2
+ 00F4 5305              cpc R21,R3
+ 00F6 E4F2              brlt L23
+ 00F8           X6:
+ 00F8                   .dbline 106
+ 00F8           ;    return NULL;
+ 00F8 0027              clr R16
+ 00FA 1127              clr R17
+ 00FC                   .dbline -2
+ 00FC           L22:
+ 00FC                   .dbline 0 ; func end
+ 00FC 5991              ld R21,y+
+ 00FE 4991              ld R20,y+
+ 0100 0895              ret
+ 0102                   .dbsym r ix 20 I
+ 0102                   .dbsym r addr 16 c
+ 0102                   .dbend
+ 0102                   .dbfunc e setLogValValueAbs _setLogValValueAbs fc
+ 0102           ;       accepted -> R10
+ 0102           ;         logval -> R10,R11
+ 0102           ;           dlen -> y+5
+ 0102           ;           data -> R12,R13
+ 0102           ;           addr -> R10
+                        .even
+ 0102           _setLogValValueAbs::
+ 0102 0E940000          xcall push_xgset003C
+ 0106 6901              movw R12,R18
+ 0108 A02E              mov R10,R16
+ 010A 2197              sbiw R28,1
+ 010C                   .dbline -1
+ 010C                   .dbline 118
+ 010C           ; }
+ 010C           ; 
+ 010C           ; /**
+ 010C           ;  *  @brief set the value of the specified logval
+ 010C           ;  *  @logval addr - address for the logval to change
+ 010C           ;  *  @logval data - byte array containing the binary encoded logval value
+ 010C           ;  *  @logval dlen - length of the data array
+ 010C           ;  *  @param source - who is changing the logval
+ 010C           ;  *  @return - returns OGP_OK on success, or an error code
+ 010C           ;  */
+ 010C           ; uint8 setLogValValueAbs(uint8 addr, char* data, uint8 dlen)
+ 010C           ; {
+ 010C                   .dbline 119
+ 010C           ;    LogVal *logval = getLogValByAddress(addr);
+ 010C 0A2D              mov R16,R10
+ 010E CBDF              xcall _getLogValByAddress
+ 0110 5801              movw R10,R16
+ 0112                   .dbline 122
+ 0112           ; 
+ 0112           ;    // return error if not found
+ 0112           ;    if (logval == NULL)
+ 0112 0030              cpi R16,0
+ 0114 0107              cpc R16,R17
+ 0116 11F4              brne L30
+ 0118           X7:
+ 0118                   .dbline 123
+ 0118           ;    {
+ 0118                   .dbline 124
+ 0118           ;       return OGP_PARAM_NOTFOUND;
+ 0118 01E1              ldi R16,17
+ 011A 0CC0              xjmp L29
+ 011C           L30:
+ 011C                   .dbline 129
+ 011C           ;    }
+ 011C           ; 
+ 011C           ;    // otherwise fill in the struct and return OK
+ 011C           ;    else
+ 011C           ;    {
+ 011C                   .dbline 130
+ 011C           ;       boolean accepted = readLogValValue(logval, data, dlen);
+ 011C 0D80              ldd R0,y+5
+ 011E 0882              std y+0,R0
+ 0120 9601              movw R18,R12
+ 0122 8501              movw R16,R10
+ 0124 0E940000          xcall _readLogValValue
+ 0128 A02E              mov R10,R16
+ 012A                   .dbline 131
+ 012A           ;       if (accepted)
+ 012A 0023              tst R16
+ 012C 11F0              breq L32
+ 012E           X8:
+ 012E                   .dbline 132
+ 012E           ;       {
+ 012E                   .dbline 133
+ 012E           ;          return OGP_OK;
+ 012E 0027              clr R16
+ 0130 01C0              xjmp L29
+ 0132           L32:
+ 0132                   .dbline 136
+ 0132           ;       }
+ 0132           ;       else
+ 0132           ;       {
+ 0132                   .dbline 137
+ 0132           ;          return OGP_PARAM_BADVAL;
+ 0132 02E1              ldi R16,18
+ 0134                   .dbline -2
+ 0134           L29:
+ 0134                   .dbline 0 ; func end
+ 0134 2196              adiw R28,1
+ 0136 0C940000          xjmp pop_xgset003C
+ 013A                   .dbsym r accepted 10 c
+ 013A                   .dbsym r logval 10 pkS[sLogVal]
+ 013A                   .dbsym l dlen 5 c
+ 013A                   .dbsym r data 12 pc
+ 013A                   .dbsym r addr 10 c
+ 013A                   .dbend
+ 013A                   .dbfunc s sendLoggingResponse _sendLoggingResponse fV
+ 013A           ;         logval -> R12,R13
+ 013A           ;           addr -> R14
+ 013A           ;           data -> y+2
+ 013A           ;              i -> R10
+ 013A           ;       indexAdd -> R20
+                        .even
+ 013A           _sendLoggingResponse:
+ 013A 0E940000          xcall push_xgset30FC
+ 013E EF97              sbiw R28,63
+ 0140 EF97              sbiw R28,63
+ 0142 EF97              sbiw R28,63
+ 0144 EF97              sbiw R28,63
+ 0146 2A97              sbiw R28,10  ; offset = 262
+ 0148                   .dbline -1
+ 0148                   .dbline 148
+ 0148           ;       }
+ 0148           ;    }
+ 0148           ; }
+ 0148           ; 
+ 0148           ; /** 
+ 0148           ;  * this function looks at the reply list and sends out the information
+ 0148           ;  * for all the addresses which are in the reply list
+ 0148           ;  * in the end it clears the reply list for next round 
+ 0148           ;  */
+ 0148           ; static void sendLoggingResponse(void)
+ 0148           ; {
+ 0148                   .dbline 153
+ 0148           ;    unsigned char data[260];
+ 0148           ;    unsigned char i;
+ 0148           ;    unsigned char indexAdd;
+ 0148           ;    
+ 0148           ;    data[0] = 0x00;                                                                     //rc
+ 0148 2224              clr R2
+ 014A 2A82              std y+2,R2
+ 014C                   .dbline 154
+ 014C           ;    writeUint(DATA_LOGGING_OID, &data[1]);                              //oid
+ 014C 9E01              movw R18,R28
+ 014E 2D5F              subi R18,253  ; offset = 3
+ 0150 3F4F              sbci R19,255
+ 0152 01E6              ldi R16,3937
+ 0154 1FE0              ldi R17,15
+ 0156 0E940000          xcall _writeUint
+ 015A                   .dbline 155
+ 015A           ;    writeUlong(SYNC_VAL, &data[SYNC_ADDRESS]);                  //sync1
+ 015A CE01              movw R24,R28
+ 015C 0696              adiw R24,6
+ 015E 9983              std y+1,R25
+ 0160 8883              std y+0,R24
+ 0162 04EB              ldi R16,180
+ 0164 1AEC              ldi R17,202
+ 0166 25EB              ldi R18,181
+ 0168 3EEF              ldi R19,254
+ 016A 0E940000          xcall _writeUlong
+ 016E                   .dbline 156
+ 016E           ;    data[COUNT_ADDRESS] =  currentAdd;                                  //number of adds
+ 016E 20900500          lds R2,_currentAdd
+ 0172 2A86              std y+10,R2
+ 0174                   .dbline 157
+ 0174           ;    indexAdd = COUNT_ADDRESS + 1;
+ 0174 49E0              ldi R20,9
+ 0176                   .dbline 159
+ 0176           ;    
+ 0176           ;    for (i = 0; i < currentAdd; i++)
+ 0176 AA24              clr R10
+ 0178 2DC0              xjmp L41
+ 017A           L38:
+ 017A                   .dbline 160
+ 017A           ;    {
+ 017A                   .dbline 161
+ 017A           ;       uint8 addr = replyList[i];
+ 017A 80E0              ldi R24,<_replyList
+ 017C 90E0              ldi R25,>_replyList
+ 017E EA2D              mov R30,R10
+ 0180 FF27              clr R31
+ 0182 E80F              add R30,R24
+ 0184 F91F              adc R31,R25
+ 0186 E080              ldd R14,z+0
+ 0188                   .dbline 162
+ 0188           ;         LogVal *logval = getLogValByAddress(addr);
+ 0188 0E2D              mov R16,R14
+ 018A 8DDF              xcall _getLogValByAddress
+ 018C 6801              movw R12,R16
+ 018E                   .dbline 164
+ 018E           ;         
+ 018E           ;         if (logval != NULL)
+ 018E 0030              cpi R16,0
+ 0190 0107              cpc R16,R17
+ 0192 F9F0              breq L42
+ 0194           X9:
+ 0194                   .dbline 165
+ 0194           ;         {
+ 0194                   .dbline 166
+ 0194           ;            data[indexAdd] = addr;                                                          //addr i
+ 0194 CE01              movw R24,R28
+ 0196 0296              adiw R24,2
+ 0198 E42F              mov R30,R20
+ 019A FF27              clr R31
+ 019C E80F              add R30,R24
+ 019E F91F              adc R31,R25
+ 01A0 E082              std z+0,R14
+ 01A2                   .dbline 169
+ 01A2           ; //             data[indexAdd + 1] = getLogValSize(logval);             //len  i
+ 01A2           ; //       writeLogValValue(logval, &data[indexAdd + 2]);      //data i
+ 01A2           ;                data[indexAdd + 1] = writeLogValValue(logval, &data[indexAdd + 2]);
+ 01A2 CE01              movw R24,R28
+ 01A4 0496              adiw R24,4
+ 01A6 242F              mov R18,R20
+ 01A8 3327              clr R19
+ 01AA 280F              add R18,R24
+ 01AC 391F              adc R19,R25
+ 01AE 0E940000          xcall _writeLogValValue
+ 01B2 CE01              movw R24,R28
+ 01B4 0396              adiw R24,3
+ 01B6 E42F              mov R30,R20
+ 01B8 FF27              clr R31
+ 01BA E80F              add R30,R24
+ 01BC F91F              adc R31,R25
+ 01BE 0083              std z+0,R16
+ 01C0                   .dbline 170
+ 01C0           ;                indexAdd = indexAdd + data[indexAdd + 1] + 2;
+ 01C0 CE01              movw R24,R28
+ 01C2 0396              adiw R24,3
+ 01C4 E42F              mov R30,R20
+ 01C6 FF27              clr R31
+ 01C8 E80F              add R30,R24
+ 01CA F91F              adc R31,R25
+ 01CC 2080              ldd R2,z+0
+ 01CE 420D              add R20,R2
+ 01D0 4E5F              subi R20,254    ; addi 2
+ 01D2                   .dbline 171
+ 01D2           ;         }
+ 01D2           L42:
+ 01D2                   .dbline 172
+ 01D2           ;    }
+ 01D2           L39:
+ 01D2                   .dbline 159
+ 01D2 A394              inc R10
+ 01D4           L41:
+ 01D4                   .dbline 159
+ 01D4 20900500          lds R2,_currentAdd
+ 01D8 A214              cp R10,R2
+ 01DA 08F4              brsh X11
+ 01DC CECF              xjmp L38
+ 01DE           X11:
+ 01DE           X10:
+ 01DE                   .dbline 174
+ 01DE           ;    
+ 01DE           ;    writeUlong(SYNC_VAL, &data[indexAdd]);                               //sync2
+ 01DE CE01              movw R24,R28
+ 01E0 0296              adiw R24,2
+ 01E2 242E              mov R2,R20
+ 01E4 3324              clr R3
+ 01E6 280E              add R2,R24
+ 01E8 391E              adc R3,R25
+ 01EA 3982              std y+1,R3
+ 01EC 2882              std y+0,R2
+ 01EE 04EB              ldi R16,180
+ 01F0 1AEC              ldi R17,202
+ 01F2 25EB              ldi R18,181
+ 01F4 3EEF              ldi R19,254
+ 01F6 0E940000          xcall _writeUlong
+ 01FA                   .dbline 175
+ 01FA           ;    data[LEN_ADDRESS] = indexAdd;                                                //len            
+ 01FA 4D83              std y+5,R20
+ 01FC                   .dbline 177
+ 01FC           ; 
+ 01FC           ;    clearReplyList();
+ 01FC 01DF              xcall _clearReplyList
+ 01FE                   .dbline 178
+ 01FE           ;    txLoggingData(data);
+ 01FE 8E01              movw R16,R28
+ 0200 0E5F              subi R16,254  ; offset = 2
+ 0202 1F4F              sbci R17,255
+ 0204 0E940000          xcall _txLoggingData
+ 0208                   .dbline -2
+ 0208           L34:
+ 0208                   .dbline 0 ; func end
+ 0208 EF96              adiw R28,63
+ 020A EF96              adiw R28,63
+ 020C EF96              adiw R28,63
+ 020E EF96              adiw R28,63
+ 0210 2A96              adiw R28,10  ; offset = 262
+ 0212 0C940000          xjmp pop_xgset30FC
+ 0216                   .dbsym r logval 12 pkS[sLogVal]
+ 0216                   .dbsym r addr 14 c
+ 0216                   .dbsym l data 2 A[260:260]c
+ 0216                   .dbsym r i 10 c
+ 0216                   .dbsym r indexAdd 20 c
+ 0216                   .dbend
+ 0216                   .dbfunc e initLogTask _initLogTask fV
+ 0216           ;         taskid -> R16
+                        .even
+ 0216           _initLogTask::
+ 0216                   .dbline -1
+ 0216                   .dbline 187
+ 0216           ;    //cprintf("response sent\n");
+ 0216           ; }
+ 0216           ; 
+ 0216           ; /**
+ 0216           ;  *  Initializes the task to run with gearos.
+ 0216           ;  *  This saves the taskid so the task can be signalled. 
+ 0216           ;  */
+ 0216           ; void initLogTask(uint8 taskid)
+ 0216           ; {
+ 0216                   .dbline 188
+ 0216           ;    logTaskId = taskid;
+ 0216 00930600          sts _logTaskId,R16
+ 021A                   .dbline -2
+ 021A           L48:
+ 021A                   .dbline 0 ; func end
+ 021A 0895              ret
+ 021C                   .dbsym r taskid 16 c
+ 021C                   .dbend
+ 021C                   .dbfunc e signalLogTask _signalLogTask fV
+                        .even
+ 021C           _signalLogTask::
+ 021C                   .dbline -1
+ 021C                   .dbline 195
+ 021C           ; }
+ 021C           ; 
+ 021C           ; /**
+ 021C           ;  *  Signals the task to execute.
+ 021C           ;  */
+ 021C           ; void signalLogTask(void)
+ 021C           ; {
+ 021C                   .dbline 196
+ 021C           ;    osSignal(logTaskId);
+ 021C 00910600          lds R16,_logTaskId
+ 0220 0E940000          xcall _osSignal
+ 0224                   .dbline -2
+ 0224           L49:
+ 0224                   .dbline 0 ; func end
+ 0224 0895              ret
+ 0226                   .dbend
+ 0226                   .dbfunc e waitMillisAli _waitMillisAli fV
+ 0226           ;          start -> R10,R11
+ 0226           ;          delay -> R12,R13
+                        .even
+ 0226           _waitMillisAli::
+ 0226 0E940000          xcall push_xgset003C
+ 022A 6801              movw R12,R16
+ 022C                   .dbline -1
+ 022C                   .dbline 201
+ 022C           ; }
+ 022C           ; 
+ 022C           ; //temporary start
+ 022C           ; void waitMillisAli(unsigned int delay)
+ 022C           ; {
+ 022C                   .dbline 202
+ 022C           ;    uint16 start = getTickCount();
+ 022C 0E940000          xcall _getTickCount
+ 0230 5801              movw R10,R16
+ 0232 01C0              xjmp L52
+ 0234           L51:
+ 0234                   .dbline 204
+ 0234           ;    while (getTickCount() - start < delay)
+ 0234           ;       WDR();
+ 0234 A895              wdr
+ 0236           L52:
+ 0236                   .dbline 203
+ 0236 0E940000          xcall _getTickCount
+ 023A 1801              movw R2,R16
+ 023C 2A18              sub R2,R10
+ 023E 3B08              sbc R3,R11
+ 0240 2C14              cp R2,R12
+ 0242 3D04              cpc R3,R13
+ 0244 B8F3              brlo L51
+ 0246           X12:
+ 0246                   .dbline -2
+ 0246           L50:
+ 0246                   .dbline 0 ; func end
+ 0246 0C940000          xjmp pop_xgset003C
+ 024A                   .dbsym r start 10 i
+ 024A                   .dbsym r delay 12 i
+ 024A                   .dbend
+ 024A                   .dbfunc e sendLogRequest1 _sendLogRequest1 fV
+ 024A           ;            len -> R20,R21
+ 024A           ;            src -> R10
+ 024A           ;          delta -> R12,R13
+ 024A           ;           data -> y+6
+ 024A           ;          time2 -> R12,R13
+ 024A           ;          time1 -> R14,R15
+                        .even
+ 024A           _sendLogRequest1::
+ 024A 0E940000          xcall push_xgset30FC
+ 024E 6901              movw R12,R18
+ 0250 7801              movw R14,R16
+ 0252 A197              sbiw R28,33
+ 0254                   .dbline -1
+ 0254                   .dbline 208
+ 0254           ; }
+ 0254           ; 
+ 0254           ; void sendLogRequest1 (unsigned int time1, unsigned int time2)
+ 0254           ; {
+ 0254                   .dbline 211
+ 0254           ;    unsigned char data[27];
+ 0254           ;    //unsigned char data[31];
+ 0254           ;    unsigned char src = getOgpLocalAddr();
+ 0254 0E940000          xcall _getOgpLocalAddr
+ 0258 A02E              mov R10,R16
+ 025A                   .dbline 213
+ 025A           ;    unsigned int len;
+ 025A           ;    unsigned int delta = time1 - time2;
+ 025A 1701              movw R2,R14
+ 025C 2C18              sub R2,R12
+ 025E 3D08              sbc R3,R13
+ 0260 6101              movw R12,R2
+ 0262                   .dbline 215
+ 0262           ;      
+ 0262           ;    data[ 0] = 0x00; // return code
+ 0262 2224              clr R2
+ 0264 2E82              std y+6,R2
+ 0266                   .dbline 216
+ 0266           ;    data[ 1] = 0x0F; // oid[1]
+ 0266 8FE0              ldi R24,15
+ 0268 8F83              std y+7,R24
+ 026A                   .dbline 217
+ 026A           ;    data[ 2] = 0x61; // oid[0]
+ 026A 81E6              ldi R24,97
+ 026C 8887              std y+8,R24
+ 026E                   .dbline 219
+ 026E           ;         
+ 026E           ;    data[ 3] = 0x15; // dlen
+ 026E 85E1              ldi R24,21
+ 0270 8987              std y+9,R24
+ 0272                   .dbline 222
+ 0272           ; //   data[ 3] = 0x1B; // dlen
+ 0272           ;         
+ 0272           ;    data[ 4] = 0xFE; // Log protocol SYNC
+ 0272 8EEF              ldi R24,254
+ 0274 8A87              std y+10,R24
+ 0276                   .dbline 223
+ 0276           ;    data[ 5] = 0xB5;
+ 0276 85EB              ldi R24,181
+ 0278 8B87              std y+11,R24
+ 027A                   .dbline 224
+ 027A           ;    data[ 6] = 0xCA;
+ 027A 8AEC              ldi R24,202
+ 027C 8C87              std y+12,R24
+ 027E                   .dbline 225
+ 027E           ;    data[ 7] = 0xB4; // End of SYNC
+ 027E 84EB              ldi R24,180
+ 0280 8D87              std y+13,R24
+ 0282                   .dbline 227
+ 0282           ;         
+ 0282           ;    data[ 8] = 0x02; // Address Request length
+ 0282 82E0              ldi R24,2
+ 0284 8E87              std y+14,R24
+ 0286                   .dbline 230
+ 0286           ; //   data[ 8] = 0x05; // Address Request length
+ 0286           ;         
+ 0286           ;    data[ 9] = 0x01; //first address 01
+ 0286 81E0              ldi R24,1
+ 0288 8F87              std y+15,R24
+ 028A                   .dbline 231
+ 028A           ;    data[10] = 0x08;
+ 028A 88E0              ldi R24,8
+ 028C 888B              std y+16,R24
+ 028E                   .dbline 232
+ 028E           ;    data[11] = time1 >> 8;
+ 028E 1701              movw R2,R14
+ 0290 232C              mov R2,R3
+ 0292 3324              clr R3
+ 0294 298A              std y+17,R2
+ 0296                   .dbline 233
+ 0296           ;    data[12] = time1;
+ 0296 EA8A              std y+18,R14
+ 0298                   .dbline 234
+ 0298           ;    data[13] = delta >> 8;
+ 0298 1601              movw R2,R12
+ 029A 232C              mov R2,R3
+ 029C 3324              clr R3
+ 029E 2B8A              std y+19,R2
+ 02A0                   .dbline 235
+ 02A0           ;    data[14] = delta;
+ 02A0 CC8A              std y+20,R12
+ 02A2                   .dbline 236
+ 02A2           ;    data[15] = 0;
+ 02A2 2224              clr R2
+ 02A4 2D8A              std y+21,R2
+ 02A6                   .dbline 237
+ 02A6           ;    data[16] = 0;
+ 02A6 2E8A              std y+22,R2
+ 02A8                   .dbline 238
+ 02A8           ;    data[17] = 0;
+ 02A8 2F8A              std y+23,R2
+ 02AA                   .dbline 239
+ 02AA           ;    data[18] = 0;
+ 02AA 288E              std y+24,R2
+ 02AC                   .dbline 241
+ 02AC           ;         
+ 02AC           ;    data[19] = 0x06; // third address 06
+ 02AC 86E0              ldi R24,6
+ 02AE 898F              std y+25,R24
+ 02B0                   .dbline 242
+ 02B0           ;    data[20] = 0x00;
+ 02B0 2A8E              std y+26,R2
+ 02B2                   .dbline 255
+ 02B2           ; 
+ 02B2           ; /*   data[23] = 0x07; // forth address 07
+ 02B2           ;    data[24] = 0x00; 
+ 02B2           ; 
+ 02B2           ;    data[25] = 0x08; // fifth address 08
+ 02B2           ;    data[26] = 0x00;
+ 02B2           ; 
+ 02B2           ;    data[27] = 0xFE;
+ 02B2           ;    data[28] = 0xB5;
+ 02B2           ;    data[29] = 0xCA;
+ 02B2           ;    data[30] = 0xB4; */
+ 02B2           ; 
+ 02B2           ;    data[21] = 0xFE;
+ 02B2 8EEF              ldi R24,254
+ 02B4 8B8F              std y+27,R24
+ 02B6                   .dbline 256
+ 02B6           ;    data[22] = 0xB5;
+ 02B6 85EB              ldi R24,181
+ 02B8 8C8F              std y+28,R24
+ 02BA                   .dbline 257
+ 02BA           ;    data[23] = 0xCA;
+ 02BA 8AEC              ldi R24,202
+ 02BC 8D8F              std y+29,R24
+ 02BE                   .dbline 258
+ 02BE           ;    data[24] = 0xB4;
+ 02BE 84EB              ldi R24,180
+ 02C0 8E8F              std y+30,R24
+ 02C2                   .dbline 260
+ 02C2           ; 
+ 02C2           ;    len = data[3] + 4;
+ 02C2 4985              ldd R20,y+9
+ 02C4 5527              clr R21
+ 02C6 4C5F              subi R20,252  ; offset = 4
+ 02C8 5F4F              sbci R21,255
+ 02CA                   .dbline 262
+ 02CA           ; 
+ 02CA           ;    canSend(
+ 02CA CE01              movw R24,R28
+ 02CC 0696              adiw R24,6
+ 02CE 9D83              std y+5,R25
+ 02D0 8C83              std y+4,R24
+ 02D2 5B83              std y+3,R21
+ 02D4 4A83              std y+2,R20
+ 02D6 89E4              ldi R24,73
+ 02D8 8883              std y+0,R24
+ 02DA 2AE1              ldi R18,26
+ 02DC 0E940000          xcall _canSend
+ 02E0                   .dbline -2
+ 02E0           L54:
+ 02E0                   .dbline 0 ; func end
+ 02E0 A196              adiw R28,33
+ 02E2 0C940000          xjmp pop_xgset30FC
+ 02E6                   .dbsym r len 20 i
+ 02E6                   .dbsym r src 10 c
+ 02E6                   .dbsym r delta 12 i
+ 02E6                   .dbsym l data 6 A[27:27]c
+ 02E6                   .dbsym r time2 12 i
+ 02E6                   .dbsym r time1 14 i
+ 02E6                   .dbend
+ 02E6                   .dbfunc e sendLogRequest2 _sendLogRequest2 fV
+ 02E6           ;            len -> R20,R21
+ 02E6           ;            src -> R10
+ 02E6           ;          delta -> R12,R13
+ 02E6           ;           data -> y+6
+ 02E6           ;          time2 -> R12,R13
+ 02E6           ;          time1 -> R14,R15
+                        .even
+ 02E6           _sendLogRequest2::
+ 02E6 0E940000          xcall push_xgset30FC
+ 02EA 6901              movw R12,R18
+ 02EC 7801              movw R14,R16
+ 02EE A197              sbiw R28,33
+ 02F0                   .dbline -1
+ 02F0                   .dbline 272
+ 02F0           ;              src,       // source address
+ 02F0           ;                0x1A,      // destination address
+ 02F0           ;                0x49,      // message type
+ 02F0           ;                len,       // message length
+ 02F0           ;                data           // message body
+ 02F0           ;                 );   
+ 02F0           ; }
+ 02F0           ; 
+ 02F0           ; void sendLogRequest2 (unsigned int time1, unsigned int time2)
+ 02F0           ; {
+ 02F0                   .dbline 274
+ 02F0           ;    unsigned char data[27];
+ 02F0           ;    unsigned char src = getOgpLocalAddr();
+ 02F0 0E940000          xcall _getOgpLocalAddr
+ 02F4 A02E              mov R10,R16
+ 02F6                   .dbline 276
+ 02F6           ;    unsigned int len;
+ 02F6           ;    unsigned int delta = time1 - time2;
+ 02F6 1701              movw R2,R14
+ 02F8 2C18              sub R2,R12
+ 02FA 3D08              sbc R3,R13
+ 02FC 6101              movw R12,R2
+ 02FE                   .dbline 278
+ 02FE           ;      
+ 02FE           ;    data[ 0] = 0x00; // return code
+ 02FE 2224              clr R2
+ 0300 2E82              std y+6,R2
+ 0302                   .dbline 279
+ 0302           ;    data[ 1] = 0x0F; // oid[1]
+ 0302 8FE0              ldi R24,15
+ 0304 8F83              std y+7,R24
+ 0306                   .dbline 280
+ 0306           ;    data[ 2] = 0x61; // oid[0]
+ 0306 81E6              ldi R24,97
+ 0308 8887              std y+8,R24
+ 030A                   .dbline 282
+ 030A           ;         
+ 030A           ;    data[ 3] = 0x17; // dlen
+ 030A 87E1              ldi R24,23
+ 030C 8987              std y+9,R24
+ 030E                   .dbline 284
+ 030E           ;         
+ 030E           ;    data[ 4] = 0xFE; // Log protocol SYNC
+ 030E 8EEF              ldi R24,254
+ 0310 8A87              std y+10,R24
+ 0312                   .dbline 285
+ 0312           ;    data[ 5] = 0xB5;
+ 0312 85EB              ldi R24,181
+ 0314 8B87              std y+11,R24
+ 0316                   .dbline 286
+ 0316           ;    data[ 6] = 0xCA;
+ 0316 8AEC              ldi R24,202
+ 0318 8C87              std y+12,R24
+ 031A                   .dbline 287
+ 031A           ;    data[ 7] = 0xB4; // End of SYNC
+ 031A 84EB              ldi R24,180
+ 031C 8D87              std y+13,R24
+ 031E                   .dbline 289
+ 031E           ;         
+ 031E           ;    data[ 8] = 0x03; // Address Request length
+ 031E 83E0              ldi R24,3
+ 0320 8E87              std y+14,R24
+ 0322                   .dbline 291
+ 0322           ;         
+ 0322           ;    data[ 9] = 0x01; //first address 01
+ 0322 81E0              ldi R24,1
+ 0324 8F87              std y+15,R24
+ 0326                   .dbline 292
+ 0326           ;    data[10] = 0x08;
+ 0326 88E0              ldi R24,8
+ 0328 888B              std y+16,R24
+ 032A                   .dbline 293
+ 032A           ;    data[11] = time1 >> 8;
+ 032A 1701              movw R2,R14
+ 032C 232C              mov R2,R3
+ 032E 3324              clr R3
+ 0330 298A              std y+17,R2
+ 0332                   .dbline 294
+ 0332           ;    data[12] = time1;
+ 0332 EA8A              std y+18,R14
+ 0334                   .dbline 295
+ 0334           ;    data[13] = delta >> 8;
+ 0334 1601              movw R2,R12
+ 0336 232C              mov R2,R3
+ 0338 3324              clr R3
+ 033A 2B8A              std y+19,R2
+ 033C                   .dbline 296
+ 033C           ;    data[14] = delta;
+ 033C CC8A              std y+20,R12
+ 033E                   .dbline 297
+ 033E           ;    data[15] = 0;
+ 033E 2224              clr R2
+ 0340 2D8A              std y+21,R2
+ 0342                   .dbline 298
+ 0342           ;    data[16] = 0;
+ 0342 2E8A              std y+22,R2
+ 0344                   .dbline 299
+ 0344           ;    data[17] = 0;
+ 0344 2F8A              std y+23,R2
+ 0346                   .dbline 300
+ 0346           ;    data[18] = 0;
+ 0346 288E              std y+24,R2
+ 0348                   .dbline 302
+ 0348           ;         
+ 0348           ;    data[19] = 0x07; // second address 07
+ 0348 87E0              ldi R24,7
+ 034A 898F              std y+25,R24
+ 034C                   .dbline 303
+ 034C           ;    data[20] = 0x00; 
+ 034C 2A8E              std y+26,R2
+ 034E                   .dbline 305
+ 034E           ; 
+ 034E           ;    data[21] = 0x08; // third address 08
+ 034E 88E0              ldi R24,8
+ 0350 8B8F              std y+27,R24
+ 0352                   .dbline 306
+ 0352           ;    data[22] = 0x00;
+ 0352 2C8E              std y+28,R2
+ 0354                   .dbline 308
+ 0354           ; 
+ 0354           ;    data[23] = 0xFE;
+ 0354 8EEF              ldi R24,254
+ 0356 8D8F              std y+29,R24
+ 0358                   .dbline 309
+ 0358           ;    data[24] = 0xB5;
+ 0358 85EB              ldi R24,181
+ 035A 8E8F              std y+30,R24
+ 035C                   .dbline 310
+ 035C           ;    data[25] = 0xCA;
+ 035C 8AEC              ldi R24,202
+ 035E 8F8F              std y+31,R24
+ 0360                   .dbline 311
+ 0360           ;    data[26] = 0xB4;
+ 0360 84EB              ldi R24,180
+ 0362 88A3              std y+32,R24
+ 0364                   .dbline 313
+ 0364           ; 
+ 0364           ;    len = data[3] + 4;
+ 0364 4985              ldd R20,y+9
+ 0366 5527              clr R21
+ 0368 4C5F              subi R20,252  ; offset = 4
+ 036A 5F4F              sbci R21,255
+ 036C                   .dbline 315
+ 036C           ; 
+ 036C           ;    canSend(
+ 036C CE01              movw R24,R28
+ 036E 0696              adiw R24,6
+ 0370 9D83              std y+5,R25
+ 0372 8C83              std y+4,R24
+ 0374 5B83              std y+3,R21
+ 0376 4A83              std y+2,R20
+ 0378 89E4              ldi R24,73
+ 037A 8883              std y+0,R24
+ 037C 2AE1              ldi R18,26
+ 037E 0E940000          xcall _canSend
+ 0382                   .dbline -2
+ 0382           L80:
+ 0382                   .dbline 0 ; func end
+ 0382 A196              adiw R28,33
+ 0384 0C940000          xjmp pop_xgset30FC
+ 0388                   .dbsym r len 20 i
+ 0388                   .dbsym r src 10 c
+ 0388                   .dbsym r delta 12 i
+ 0388                   .dbsym l data 6 A[27:27]c
+ 0388                   .dbsym r time2 12 i
+ 0388                   .dbsym r time1 14 i
+ 0388                   .dbend
+ 0388                   .dbfunc e sendLogRequest3 _sendLogRequest3 fV
+ 0388           ;            len -> R20,R21
+ 0388           ;            src -> R10
+ 0388           ;          delta -> R12,R13
+ 0388           ;           data -> y+6
+ 0388           ;          time2 -> R12,R13
+ 0388           ;          time1 -> R14,R15
+                        .even
+ 0388           _sendLogRequest3::
+ 0388 0E940000          xcall push_xgset30FC
+ 038C 6901              movw R12,R18
+ 038E 7801              movw R14,R16
+ 0390 6F97              sbiw R28,31
+ 0392                   .dbline -1
+ 0392                   .dbline 325
+ 0392           ;              src,       // source address
+ 0392           ;                0x1A,      // destination address
+ 0392           ;                0x49,      // message type
+ 0392           ;                len,       // message length
+ 0392           ;                data           // message body
+ 0392           ;                 );   
+ 0392           ; }
+ 0392           ; 
+ 0392           ; void sendLogRequest3 (unsigned int time1, unsigned int time2)
+ 0392           ; {
+ 0392                   .dbline 327
+ 0392           ;    unsigned char data[25];
+ 0392           ;    unsigned char src = getOgpLocalAddr();
+ 0392 0E940000          xcall _getOgpLocalAddr
+ 0396 A02E              mov R10,R16
+ 0398                   .dbline 329
+ 0398           ;    unsigned int len;
+ 0398           ;    unsigned int delta = time1 - time2;
+ 0398 1701              movw R2,R14
+ 039A 2C18              sub R2,R12
+ 039C 3D08              sbc R3,R13
+ 039E 6101              movw R12,R2
+ 03A0                   .dbline 331
+ 03A0           ;      
+ 03A0           ;    data[ 0] = 0x00; // return code
+ 03A0 2224              clr R2
+ 03A2 2E82              std y+6,R2
+ 03A4                   .dbline 332
+ 03A4           ;    data[ 1] = 0x0F; // oid[1]
+ 03A4 8FE0              ldi R24,15
+ 03A6 8F83              std y+7,R24
+ 03A8                   .dbline 333
+ 03A8           ;    data[ 2] = 0x61; // oid[0]
+ 03A8 81E6              ldi R24,97
+ 03AA 8887              std y+8,R24
+ 03AC                   .dbline 335
+ 03AC           ;         
+ 03AC           ;    data[ 3] = 0x15; // dlen
+ 03AC 85E1              ldi R24,21
+ 03AE 8987              std y+9,R24
+ 03B0                   .dbline 337
+ 03B0           ;         
+ 03B0           ;    data[ 4] = 0xFE; // Log protocol SYNC
+ 03B0 8EEF              ldi R24,254
+ 03B2 8A87              std y+10,R24
+ 03B4                   .dbline 338
+ 03B4           ;    data[ 5] = 0xB5;
+ 03B4 85EB              ldi R24,181
+ 03B6 8B87              std y+11,R24
+ 03B8                   .dbline 339
+ 03B8           ;    data[ 6] = 0xCA;
+ 03B8 8AEC              ldi R24,202
+ 03BA 8C87              std y+12,R24
+ 03BC                   .dbline 340
+ 03BC           ;    data[ 7] = 0xB4; // End of SYNC
+ 03BC 84EB              ldi R24,180
+ 03BE 8D87              std y+13,R24
+ 03C0                   .dbline 342
+ 03C0           ;         
+ 03C0           ;    data[ 8] = 0x02; // Address Request length
+ 03C0 82E0              ldi R24,2
+ 03C2 8E87              std y+14,R24
+ 03C4                   .dbline 344
+ 03C4           ;         
+ 03C4           ;    data[ 9] = 0x01; //first address 01
+ 03C4 81E0              ldi R24,1
+ 03C6 8F87              std y+15,R24
+ 03C8                   .dbline 345
+ 03C8           ;    data[10] = 0x08;
+ 03C8 88E0              ldi R24,8
+ 03CA 888B              std y+16,R24
+ 03CC                   .dbline 346
+ 03CC           ;    data[11] = time1 >> 8;
+ 03CC 1701              movw R2,R14
+ 03CE 232C              mov R2,R3
+ 03D0 3324              clr R3
+ 03D2 298A              std y+17,R2
+ 03D4                   .dbline 347
+ 03D4           ;    data[12] = time1;
+ 03D4 EA8A              std y+18,R14
+ 03D6                   .dbline 348
+ 03D6           ;    data[13] = delta >> 8;
+ 03D6 1601              movw R2,R12
+ 03D8 232C              mov R2,R3
+ 03DA 3324              clr R3
+ 03DC 2B8A              std y+19,R2
+ 03DE                   .dbline 349
+ 03DE           ;    data[14] = delta;
+ 03DE CC8A              std y+20,R12
+ 03E0                   .dbline 350
+ 03E0           ;    data[15] = 0;
+ 03E0 2224              clr R2
+ 03E2 2D8A              std y+21,R2
+ 03E4                   .dbline 351
+ 03E4           ;    data[16] = 0;
+ 03E4 2E8A              std y+22,R2
+ 03E6                   .dbline 352
+ 03E6           ;    data[17] = 0;
+ 03E6 2F8A              std y+23,R2
+ 03E8                   .dbline 353
+ 03E8           ;    data[18] = 0;
+ 03E8 288E              std y+24,R2
+ 03EA                   .dbline 355
+ 03EA           ;         
+ 03EA           ;    data[19] = 0x02; // second address 02
+ 03EA 82E0              ldi R24,2
+ 03EC 898F              std y+25,R24
+ 03EE                   .dbline 356
+ 03EE           ;    data[20] = 0x00; 
+ 03EE 2A8E              std y+26,R2
+ 03F0                   .dbline 358
+ 03F0           ; 
+ 03F0           ;    data[21] = 0xFE;
+ 03F0 8EEF              ldi R24,254
+ 03F2 8B8F              std y+27,R24
+ 03F4                   .dbline 359
+ 03F4           ;    data[22] = 0xB5;
+ 03F4 85EB              ldi R24,181
+ 03F6 8C8F              std y+28,R24
+ 03F8                   .dbline 360
+ 03F8           ;    data[23] = 0xCA;
+ 03F8 8AEC              ldi R24,202
+ 03FA 8D8F              std y+29,R24
+ 03FC                   .dbline 361
+ 03FC           ;    data[24] = 0xB4;
+ 03FC 84EB              ldi R24,180
+ 03FE 8E8F              std y+30,R24
+ 0400                   .dbline 363
+ 0400           ; 
+ 0400           ;    len = data[3] + 4;
+ 0400 4985              ldd R20,y+9
+ 0402 5527              clr R21
+ 0404 4C5F              subi R20,252  ; offset = 4
+ 0406 5F4F              sbci R21,255
+ 0408                   .dbline 365
+ 0408           ; 
+ 0408           ;    canSend(
+ 0408 CE01              movw R24,R28
+ 040A 0696              adiw R24,6
+ 040C 9D83              std y+5,R25
+ 040E 8C83              std y+4,R24
+ 0410 5B83              std y+3,R21
+ 0412 4A83              std y+2,R20
+ 0414 89E4              ldi R24,73
+ 0416 8883              std y+0,R24
+ 0418 2AE1              ldi R18,26
+ 041A 0E940000          xcall _canSend
+ 041E                   .dbline -2
+ 041E           L108:
+ 041E                   .dbline 0 ; func end
+ 041E 6F96              adiw R28,31
+ 0420 0C940000          xjmp pop_xgset30FC
+ 0424                   .dbsym r len 20 i
+ 0424                   .dbsym r src 10 c
+ 0424                   .dbsym r delta 12 i
+ 0424                   .dbsym l data 6 A[25:25]c
+ 0424                   .dbsym r time2 12 i
+ 0424                   .dbsym r time1 14 i
+ 0424                   .dbend
+ 0424                   .dbfunc e setSendVal _setSendVal fV
+ 0424           ;            val -> R16
+                        .even
+ 0424           _setSendVal::
+ 0424                   .dbline -1
+ 0424                   .dbline 375
+ 0424           ;              src,       // source address
+ 0424           ;                0x1A,      // destination address
+ 0424           ;                0x49,      // message type
+ 0424           ;                len,       // message length
+ 0424           ;                data           // message body
+ 0424           ;                 );   
+ 0424           ; }
+ 0424           ; 
+ 0424           ; void setSendVal (char val)
+ 0424           ; {
+ 0424                   .dbline 376
+ 0424           ;    sendVal = val;
+ 0424 00930000          sts _sendVal,R16
+ 0428                   .dbline -2
+ 0428           L134:
+ 0428                   .dbline 0 ; func end
+ 0428 0895              ret
+ 042A                   .dbsym r val 16 c
+ 042A                   .dbend
+                        .area data(ram, con, rel)
+ 0007                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 0007           L138:
+ 0007                   .blkb 2
+                        .area idata
+ 0007 0000              .word 0
+                        .area data(ram, con, rel)
+ 0009                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 0009           L139:
+ 0009                   .blkb 2
+                        .area idata
+ 0009 0000              .word 0
+                        .area data(ram, con, rel)
+ 000B                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 000B           L140:
+ 000B                   .blkb 2
+                        .area idata
+ 000B 0000              .word 0
+                        .area data(ram, con, rel)
+ 000D                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+                        .area text(rom, con, rel)
+ 042A                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 042A                   .dbfunc e LogTask _LogTask fV
+ 042A                   .dbsym s t3p L140 i
+ 042A                   .dbsym s t2p L139 i
+ 042A                   .dbsym s t1p L138 i
+ 042A           ;              t -> R10,R11
+                        .even
+ 042A           _LogTask::
+ 042A AA92              st -y,R10
+ 042C BA92              st -y,R11
+ 042E                   .dbline -1
+ 042E                   .dbline 384
+ 042E           ; }
+ 042E           ; //temporary end
+ 042E           ; 
+ 042E           ; /**
+ 042E           ;  * main logging task
+ 042E           ;  */
+ 042E           ; void LogTask(void)
+ 042E           ; {
+ 042E                   .dbline 385
+ 042E           ;    if (sendVal == 1)
+ 042E 80910000          lds R24,_sendVal
+ 0432 8130              cpi R24,1
+ 0434 61F4              brne L136
+ 0436           X13:
+ 0436                   .dbline 386
+ 0436           ;    {
+ 0436                   .dbline 387
+ 0436           ;       unsigned int t = getTickCount();
+ 0436 0E940000          xcall _getTickCount
+ 043A 5801              movw R10,R16
+ 043C                   .dbline 392
+ 043C           ;       static unsigned int t1p = 0;
+ 043C           ;         static unsigned int t2p = 0;
+ 043C           ;       static unsigned int t3p = 0;
+ 043C           ;               
+ 043C           ;         sendLogRequest1(t, t1p);
+ 043C 20910700          lds R18,L138
+ 0440 30910800          lds R19,L138+1
+ 0444 02DF              xcall _sendLogRequest1
+ 0446                   .dbline 394
+ 0446           ;    
+ 0446           ;       t1p = t;
+ 0446 B0920800          sts L138+1,R11
+ 044A A0920700          sts L138,R10
+ 044E                   .dbline 411
+ 044E           ;         
+ 044E           ;         //waitMillisAli(50);
+ 044E           ;    
+ 044E           ;       //t = getTickCount();
+ 044E           ; 
+ 044E           ;       //sendLogRequest2(t, t2p);
+ 044E           ;         
+ 044E           ;         //t2p = t;
+ 044E           ; 
+ 044E           ;         //waitMillisAli(150);
+ 044E           ;    
+ 044E           ;       //t = getTickCount();
+ 044E           ; 
+ 044E           ;       //sendLogRequest3(t, t3p);
+ 044E           ;         
+ 044E           ;         //t3p = t;
+ 044E           ;    }    
+ 044E           L136:
+ 044E                   .dbline -2
+ 044E           L135:
+ 044E                   .dbline 0 ; func end
+ 044E B990              ld R11,y+
+ 0450 A990              ld R10,y+
+ 0452 0895              ret
+ 0454                   .dbsym r t 10 i
+ 0454                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053GATMEL\backup11\M6205\zeuslib\framework\logman.c
+ 0000           _replyList:
+ 0000                   .blkb 20
+ 0014                   .dbsym s replyList _replyList A[20:20]c
+                        .area lit(rom, con, rel)
+ 0000           L20:
+ 0000 6E6F20726F6F6D20666F722061646469  .byte 'n,'o,32,'r,'o,'o,'m,32,'f,'o,'r,32,'a,'d,'d,'i
+ 0010 6E6720616464726573732025580A00    .byte 'n,'g,32,'a,'d,'d,'r,'e,'s,'s,32,37,'X,10,0
+ 001F           ;    //cprintf("LogTask Int , %.5u\n", t);
+ 001F           ;    //if (currentAdd)
+ 001F           ;    //   sendLoggingResponse();
+ 001F           ;    //waitMillisAli(100);
+ 001F           ;    
+ 001F           ;    //t = getTickCount();
+ 001F           ;    //cprintf("LogTask Out , %.5u\n", t);        
+ 001F           ; }

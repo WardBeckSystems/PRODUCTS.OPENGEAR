@@ -1,0 +1,389 @@
+                        .module statmon.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+ 0000           _params:
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+ 0002                   .dbstruct 0 4 .1
+ 0002                   .dbfield 0 oid i
+ 0002                   .dbfield 2 interval i
+ 0002                   .dbend
+ 0002                   .dbsym s params _params pkS[.1]
+ 0002           _numPars:
+ 0002                   .blkb 1
+                        .area idata
+ 0002 00                .byte 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+ 0003                   .dbsym s numPars _numPars c
+ 0003           _broadcastParams:
+ 0003                   .blkb 2
+                        .area idata
+ 0003 0000              .word 0
+                        .area data(ram, con, rel)
+ 0005                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+ 0005                   .dbsym s broadcastParams _broadcastParams pkS[.1]
+ 0005           _numBroadcastPars:
+ 0005                   .blkb 1
+                        .area idata
+ 0005 00                .byte 0
+                        .area data(ram, con, rel)
+ 0006                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+ 0006                   .dbsym s numBroadcastPars _numBroadcastPars c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+ 0000                   .dbfunc e initStatusMonitor _initStatusMonitor fV
+ 0000           ;          npars -> R18
+ 0000           ;          mpars -> R16,R17
+                        .even
+ 0000           _initStatusMonitor::
+ 0000                   .dbline -1
+ 0000                   .dbline 59
+ 0000           ; // Filename: statmon.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:53 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Status monitoring thread.
+ 0000           ; 
+ 0000           ;  
+ 0000           ; #include "common/types.h"
+ 0000           ; #include "framework/parman.h"
+ 0000           ; #include "framework/statmon.h"
+ 0000           ; #include "framework/logman.h" //Ali-Add
+ 0000           ; 
+ 0000           ; static const MonitoredParam *params = NULL;
+ 0000           ; static uint8 numPars = 0;
+ 0000           ; static const MonitoredParam *broadcastParams = NULL;
+ 0000           ; static uint8 numBroadcastPars = 0;
+ 0000           ;  
+ 0000           ; /**
+ 0000           ;  *  initialize the list of parameters to be monitored
+ 0000           ;  */
+ 0000           ; void initStatusMonitor(const MonitoredParam *mpars, uint8 npars)
+ 0000           ; {
+ 0000                   .dbline 60
+ 0000           ;    numPars = 0;
+ 0000 2224              clr R2
+ 0002 20920200          sts _numPars,R2
+ 0006                   .dbline 61
+ 0006           ;    params = mpars;
+ 0006 10930100          sts _params+1,R17
+ 000A 00930000          sts _params,R16
+ 000E                   .dbline 62
+ 000E           ;    if (params != NULL)
+ 000E 0030              cpi R16,0
+ 0010 0107              cpc R16,R17
+ 0012 11F0              breq L3
+ 0014           X0:
+ 0014                   .dbline 63
+ 0014           ;       numPars = npars;
+ 0014 20930200          sts _numPars,R18
+ 0018           L3:
+ 0018                   .dbline -2
+ 0018           L2:
+ 0018                   .dbline 0 ; func end
+ 0018 0895              ret
+ 001A                   .dbsym r npars 18 c
+ 001A                   .dbsym r mpars 16 pkS[.1]
+ 001A                   .dbend
+ 001A                   .dbfunc e initStatusBroadcast _initStatusBroadcast fV
+ 001A           ;          npars -> R18
+ 001A           ;          mpars -> R16,R17
+                        .even
+ 001A           _initStatusBroadcast::
+ 001A                   .dbline -1
+ 001A                   .dbline 68
+ 001A           ; }
+ 001A           ; 
+ 001A           ; /** initialize the list of parameters to be broadcasted */
+ 001A           ; void initStatusBroadcast(const MonitoredParam *mpars, uint8 npars)
+ 001A           ; {
+ 001A                   .dbline 69
+ 001A           ;    numBroadcastPars = 0;
+ 001A 2224              clr R2
+ 001C 20920500          sts _numBroadcastPars,R2
+ 0020                   .dbline 70
+ 0020           ;    broadcastParams = mpars;
+ 0020 10930400          sts _broadcastParams+1,R17
+ 0024 00930300          sts _broadcastParams,R16
+ 0028                   .dbline 71
+ 0028           ;    if (broadcastParams != NULL)
+ 0028 0030              cpi R16,0
+ 002A 0107              cpc R16,R17
+ 002C 11F0              breq L6
+ 002E           X1:
+ 002E                   .dbline 72
+ 002E           ;       numBroadcastPars = npars;
+ 002E 20930500          sts _numBroadcastPars,R18
+ 0032           L6:
+ 0032                   .dbline -2
+ 0032           L5:
+ 0032                   .dbline 0 ; func end
+ 0032 0895              ret
+ 0034                   .dbsym r npars 18 c
+ 0034                   .dbsym r mpars 16 pkS[.1]
+ 0034                   .dbend
+                        .area data(ram, con, rel)
+ 0006                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+ 0006           L9:
+ 0006                   .blkb 2
+                        .area idata
+ 0006 0000              .word 0
+                        .area data(ram, con, rel)
+ 0008                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+                        .area text(rom, con, rel)
+ 0034                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+ 0034                   .dbfunc e reportStatus _reportStatus fV
+ 0034                   .dbsym s tick L9 i
+ 0034           ;       interval -> R12,R13
+ 0034           ;             ix -> R10
+                        .even
+ 0034           _reportStatus::
+ 0034 0E940000          xcall push_xgset003C
+ 0038                   .dbline -1
+ 0038                   .dbline 79
+ 0038           ; }
+ 0038           ; 
+ 0038           ; /**
+ 0038           ;  *  task to report status periodically from the installed list
+ 0038           ;  */
+ 0038           ; void reportStatus(void)
+ 0038           ; {
+ 0038                   .dbline 83
+ 0038           ;    static uint16 tick = 0;
+ 0038           ;    uint8 ix;
+ 0038           ;    
+ 0038           ;    tick++;
+ 0038 80910600          lds R24,L9
+ 003C 90910700          lds R25,L9+1
+ 0040 0196              adiw R24,1
+ 0042 90930700          sts L9+1,R25
+ 0046 80930600          sts L9,R24
+ 004A                   .dbline 87
+ 004A           ; 
+ 004A           ;    //signalLogTask(); //Ali-Add   
+ 004A           ; 
+ 004A           ;    for (ix = 0; ix < numPars; ix++)
+ 004A AA24              clr R10
+ 004C 2EC0              xjmp L13
+ 004E           L10:
+ 004E                   .dbline 88
+ 004E           ;    {
+ 004E                   .dbline 89
+ 004E           ;       uint16 interval = params[ix].interval;
+ 004E 20900000          lds R2,_params
+ 0052 30900100          lds R3,_params+1
+ 0056 EA2D              mov R30,R10
+ 0058 FF27              clr R31
+ 005A EE0F              lsl R30
+ 005C FF1F              rol R31
+ 005E EE0F              lsl R30
+ 0060 FF1F              rol R31
+ 0062 E20D              add R30,R2
+ 0064 F31D              adc R31,R3
+ 0066 3296              adiw R30,2
+ 0068 C790              elpm R12,Z+
+ 006A D690              elpm R13,Z
+ 006C                   .dbline 90
+ 006C           ;       if (interval > 0 && tick % interval == 0)
+ 006C CC20              tst R12
+ 006E 11F4              brne X2
+ 0070 DD20              tst R13
+ 0072 D1F0              breq L14
+ 0074           X2:
+ 0074 00910600          lds R16,L9
+ 0078 10910700          lds R17,L9+1
+ 007C 9601              movw R18,R12
+ 007E 0E940000          xcall mod16u
+ 0082 0030              cpi R16,0
+ 0084 0107              cpc R16,R17
+ 0086 81F4              brne L14
+ 0088           X3:
+ 0088                   .dbline 91
+ 0088           ;          reportParamValue(params[ix].oid);
+ 0088 20900000          lds R2,_params
+ 008C 30900100          lds R3,_params+1
+ 0090 EA2D              mov R30,R10
+ 0092 FF27              clr R31
+ 0094 EE0F              lsl R30
+ 0096 FF1F              rol R31
+ 0098 EE0F              lsl R30
+ 009A FF1F              rol R31
+ 009C E20D              add R30,R2
+ 009E F31D              adc R31,R3
+ 00A0 0791              elpm R16,Z+
+ 00A2 1691              elpm R17,Z
+ 00A4 0E940000          xcall _reportParamValue
+ 00A8           L14:
+ 00A8                   .dbline 92
+ 00A8           ;    }
+ 00A8           L11:
+ 00A8                   .dbline 87
+ 00A8 A394              inc R10
+ 00AA           L13:
+ 00AA                   .dbline 87
+ 00AA 20900200          lds R2,_numPars
+ 00AE A214              cp R10,R2
+ 00B0 08F4              brsh X5
+ 00B2 CDCF              xjmp L10
+ 00B4           X5:
+ 00B4           X4:
+ 00B4                   .dbline -2
+ 00B4           L8:
+ 00B4                   .dbline 0 ; func end
+ 00B4 0C940000          xjmp pop_xgset003C
+ 00B8                   .dbsym r interval 12 i
+ 00B8                   .dbsym r ix 10 c
+ 00B8                   .dbend
+                        .area data(ram, con, rel)
+ 0008                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+ 0008           L17:
+ 0008                   .blkb 2
+                        .area idata
+ 0008 0000              .word 0
+                        .area data(ram, con, rel)
+ 000A                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+                        .area text(rom, con, rel)
+ 00B8                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\framework\statmon.c
+ 00B8                   .dbfunc e reportStatusToBroadcast _reportStatusToBroadcast fV
+ 00B8                   .dbsym s broadcastTick L17 i
+ 00B8           ;       interval -> R12,R13
+ 00B8           ;             ix -> R10
+                        .even
+ 00B8           _reportStatusToBroadcast::
+ 00B8 0E940000          xcall push_xgset003C
+ 00BC                   .dbline -1
+ 00BC                   .dbline 97
+ 00BC           ; }
+ 00BC           ; 
+ 00BC           ; /** task to report status to OGP_ADDR_BCAST periodically from the installed list */
+ 00BC           ; void reportStatusToBroadcast(void)
+ 00BC           ; {
+ 00BC                   .dbline 101
+ 00BC           ;    static uint16 broadcastTick = 0;
+ 00BC           ;    uint8 ix;
+ 00BC           ;    
+ 00BC           ;    broadcastTick++;
+ 00BC 80910800          lds R24,L17
+ 00C0 90910900          lds R25,L17+1
+ 00C4 0196              adiw R24,1
+ 00C6 90930900          sts L17+1,R25
+ 00CA 80930800          sts L17,R24
+ 00CE                   .dbline 103
+ 00CE           ;       
+ 00CE           ;    for (ix = 0; ix < numBroadcastPars; ix++)
+ 00CE AA24              clr R10
+ 00D0 2EC0              xjmp L21
+ 00D2           L18:
+ 00D2                   .dbline 104
+ 00D2           ;    {  
+ 00D2                   .dbline 105
+ 00D2           ;       uint16 interval = broadcastParams[ix].interval;
+ 00D2 20900300          lds R2,_broadcastParams
+ 00D6 30900400          lds R3,_broadcastParams+1
+ 00DA EA2D              mov R30,R10
+ 00DC FF27              clr R31
+ 00DE EE0F              lsl R30
+ 00E0 FF1F              rol R31
+ 00E2 EE0F              lsl R30
+ 00E4 FF1F              rol R31
+ 00E6 E20D              add R30,R2
+ 00E8 F31D              adc R31,R3
+ 00EA 3296              adiw R30,2
+ 00EC C790              elpm R12,Z+
+ 00EE D690              elpm R13,Z
+ 00F0                   .dbline 106
+ 00F0           ;       if (interval > 0 && broadcastTick % interval == 0)
+ 00F0 CC20              tst R12
+ 00F2 11F4              brne X6
+ 00F4 DD20              tst R13
+ 00F6 D1F0              breq L22
+ 00F8           X6:
+ 00F8 00910800          lds R16,L17
+ 00FC 10910900          lds R17,L17+1
+ 0100 9601              movw R18,R12
+ 0102 0E940000          xcall mod16u
+ 0106 0030              cpi R16,0
+ 0108 0107              cpc R16,R17
+ 010A 81F4              brne L22
+ 010C           X7:
+ 010C                   .dbline 107
+ 010C           ;          reportParamValueToBroadcast(broadcastParams[ix].oid);
+ 010C 20900300          lds R2,_broadcastParams
+ 0110 30900400          lds R3,_broadcastParams+1
+ 0114 EA2D              mov R30,R10
+ 0116 FF27              clr R31
+ 0118 EE0F              lsl R30
+ 011A FF1F              rol R31
+ 011C EE0F              lsl R30
+ 011E FF1F              rol R31
+ 0120 E20D              add R30,R2
+ 0122 F31D              adc R31,R3
+ 0124 0791              elpm R16,Z+
+ 0126 1691              elpm R17,Z
+ 0128 0E940000          xcall _reportParamValueToBroadcast
+ 012C           L22:
+ 012C                   .dbline 108
+ 012C           ;    }
+ 012C           L19:
+ 012C                   .dbline 103
+ 012C A394              inc R10
+ 012E           L21:
+ 012E                   .dbline 103
+ 012E 20900500          lds R2,_numBroadcastPars
+ 0132 A214              cp R10,R2
+ 0134 08F4              brsh X9
+ 0136 CDCF              xjmp L18
+ 0138           X9:
+ 0138           X8:
+ 0138                   .dbline -2
+ 0138           L16:
+ 0138                   .dbline 0 ; func end
+ 0138 0C940000          xjmp pop_xgset003C
+ 013C                   .dbsym r interval 12 i
+ 013C                   .dbsym r ix 10 c
+ 013C                   .dbend
+ 013C           ; }
+ 013C           ; 

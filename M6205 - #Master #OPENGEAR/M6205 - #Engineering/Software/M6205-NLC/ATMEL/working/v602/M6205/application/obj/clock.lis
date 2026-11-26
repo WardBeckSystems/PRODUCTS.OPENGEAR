@@ -1,0 +1,569 @@
+                        .module clock.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+                        .area vector(rom, abs)
+                        .org 64
+ 0040 0C940D00          jmp _timer_isr
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+ 0000           _subsec:
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+ 0002                   .dbsym s subsec _subsec i
+ 0002           _tickCount:
+ 0002                   .blkb 2
+                        .area idata
+ 0002 0000              .word 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+ 0004                   .dbsym s tickCount _tickCount i
+ 0004           _sectick:
+ 0004                   .blkb 1
+                        .area idata
+ 0004 00                .byte 0
+                        .area data(ram, con, rel)
+ 0005                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+ 0005                   .dbsym s sectick _sectick c
+ 0005           _tickFunc:
+ 0005                   .blkb 2
+                        .area idata
+ 0005 0000              .word 0
+                        .area data(ram, con, rel)
+ 0007                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+ 0007                   .dbsym s tickFunc _tickFunc pfV
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+ 0000                   .dbfunc e clockInit _clockInit fV
+                        .even
+ 0000           _clockInit::
+ 0000                   .dbline -1
+ 0000                   .dbline 71
+ 0000           ; // Filename: clock.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:47 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      API for a simple system clock on the AVR.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #define USE_TIMER0
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; 
+ 0000           ; #include "common/types.h"
+ 0000           ; #include "common/clock.h"
+ 0000           ; 
+ 0000           ; #pragma interrupt_handler timer_isr:iv_TIMER0_COMP
+ 0000           ; 
+ 0000           ; #define TICS_PER_SEC 1000   // one millisecond timer interval
+ 0000           ; #define TIMER_COUNT TCNT0   // for accurate system time
+ 0000           ; #define TIMER_TICK  8       // 8 microseconds per count
+ 0000           ; 
+ 0000           ; // stores the time in seconds
+ 0000           ; //Ali-Rem static unsigned long bootTime = 0;      // boot time in UT seconds
+ 0000           ; //Ali-Rem static unsigned long secSinceBoot = 0;  // time since boot in seconds
+ 0000           ; static unsigned int subsec = 0;         // millisecond counter
+ 0000           ; static unsigned int tickCount = 0;      // wrapping millisecond tick counter
+ 0000           ; static unsigned char sectick = 0;       // wrapping second tick counter
+ 0000           ; static ActionFunc tickFunc = NULL;      // function to call every clock tick
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  initialize the clock and set up the timer
+ 0000           ;  */
+ 0000           ; void clockInit(void)
+ 0000           ; {
+ 0000                   .dbline 73
+ 0000           ;    // configure the timer mode
+ 0000           ;    TCCR0A  = BIT(WGM01);
+ 0000 88E0              ldi R24,8
+ 0002 84BD              out 0x24,R24
+ 0004                   .dbline 76
+ 0004           ; 
+ 0004           ;    // set the counter rate to CLK/64 = 125 kHz
+ 0004           ;    TCCR0A |= BIT(CS01) | BIT(CS00);
+ 0004 84B5              in R24,0x24
+ 0006 8360              ori R24,3
+ 0008 84BD              out 0x24,R24
+ 000A                   .dbline 79
+ 000A           ; 
+ 000A           ;    // interrupt when count == 125 (every 1 millisecond)
+ 000A           ;    OCR0   = 124;
+ 000A 8CE7              ldi R24,124
+ 000C 87BD              out 0x27,R24
+ 000E                   .dbline 82
+ 000E           ; 
+ 000E           ;    // clear the counter
+ 000E           ;    TCNT0  = 0;
+ 000E 2224              clr R2
+ 0010 26BC              out 0x26,R2
+ 0012                   .dbline 85
+ 0012           ; 
+ 0012           ;    // enable output compare match interrupt
+ 0012           ;    TIMSK0 = BIT(OCIE0A);
+ 0012 82E0              ldi R24,2
+ 0014 80936E00          sts 110,R24
+ 0018                   .dbline -2
+ 0018           L2:
+ 0018                   .dbline 0 ; func end
+ 0018 0895              ret
+ 001A                   .dbend
+ 001A                   .dbfunc e timer_isr _timer_isr fV
+                        .even
+ 001A           _timer_isr::
+ 001A 0A92              st -y,R0
+ 001C 1A92              st -y,R1
+ 001E 2A92              st -y,R2
+ 0020 3A92              st -y,R3
+ 0022 4A92              st -y,R4
+ 0024 5A92              st -y,R5
+ 0026 6A92              st -y,R6
+ 0028 7A92              st -y,R7
+ 002A 8A92              st -y,R8
+ 002C 9A92              st -y,R9
+ 002E 0A93              st -y,R16
+ 0030 1A93              st -y,R17
+ 0032 2A93              st -y,R18
+ 0034 3A93              st -y,R19
+ 0036 8A93              st -y,R24
+ 0038 9A93              st -y,R25
+ 003A AA93              st -y,R26
+ 003C BA93              st -y,R27
+ 003E EA93              st -y,R30
+ 0040 FA93              st -y,R31
+ 0042 0FB6              in R0,0x3f
+ 0044 0A92              st -y,R0
+ 0046                   .dbline -1
+ 0046                   .dbline 92
+ 0046           ; }
+ 0046           ; 
+ 0046           ; /**
+ 0046           ;  *  Basic Timer interrupt service routine.
+ 0046           ;  */
+ 0046           ; void timer_isr(void)
+ 0046           ; {
+ 0046                   .dbline 93
+ 0046           ;    tickCount++;
+ 0046 80910200          lds R24,_tickCount
+ 004A 90910300          lds R25,_tickCount+1
+ 004E 0196              adiw R24,1
+ 0050 90930300          sts _tickCount+1,R25
+ 0054 80930200          sts _tickCount,R24
+ 0058                   .dbline 94
+ 0058           ;    subsec++;
+ 0058 80910000          lds R24,_subsec
+ 005C 90910100          lds R25,_subsec+1
+ 0060 0196              adiw R24,1
+ 0062 90930100          sts _subsec+1,R25
+ 0066 80930000          sts _subsec,R24
+ 006A                   .dbline 97
+ 006A           ; 
+ 006A           ; //Ali-Add Start
+ 006A           ;    if (tickFunc != NULL)
+ 006A 20900500          lds R2,_tickFunc
+ 006E 30900600          lds R3,_tickFunc+1
+ 0072 2220              tst R2
+ 0074 11F4              brne X0
+ 0076 3320              tst R3
+ 0078 19F0              breq L4
+ 007A           X0:
+ 007A                   .dbline 98
+ 007A           ;       tickFunc();
+ 007A F101              movw R30,R2
+ 007C 0E940000          xcall xicallx
+ 0080           L4:
+ 0080                   .dbline -2
+ 0080           L3:
+ 0080                   .dbline 0 ; func end
+ 0080 0990              ld R0,y+
+ 0082 0FBE              out 0x3f,R0
+ 0084 F991              ld R31,y+
+ 0086 E991              ld R30,y+
+ 0088 B991              ld R27,y+
+ 008A A991              ld R26,y+
+ 008C 9991              ld R25,y+
+ 008E 8991              ld R24,y+
+ 0090 3991              ld R19,y+
+ 0092 2991              ld R18,y+
+ 0094 1991              ld R17,y+
+ 0096 0991              ld R16,y+
+ 0098 9990              ld R9,y+
+ 009A 8990              ld R8,y+
+ 009C 7990              ld R7,y+
+ 009E 6990              ld R6,y+
+ 00A0 5990              ld R5,y+
+ 00A2 4990              ld R4,y+
+ 00A4 3990              ld R3,y+
+ 00A6 2990              ld R2,y+
+ 00A8 1990              ld R1,y+
+ 00AA 0990              ld R0,y+
+ 00AC 1895              reti
+ 00AE                   .dbend
+ 00AE                   .dbfunc s getSubsec _getSubsec fi
+ 00AE           ;       saveSREG -> R18
+ 00AE           ;      subSec_ui -> R16,R17
+                        .even
+ 00AE           _getSubsec:
+ 00AE                   .dbline -1
+ 00AE                   .dbline 106
+ 00AE           ; //Ali-Add End           
+ 00AE           ; }
+ 00AE           ; 
+ 00AE           ; /**
+ 00AE           ;  *  get the subsec in millisecond
+ 00AE           ;  */
+ 00AE           ; static unsigned int getSubsec(void)
+ 00AE           ; {
+ 00AE                   .dbline 108
+ 00AE           ;    unsigned int subSec_ui;
+ 00AE           ;    char saveSREG = SREG;
+ 00AE 2FB7              in R18,0x3f
+ 00B0                   .dbline 109
+ 00B0           ;    CLI();
+ 00B0 F894              cli
+ 00B2                   .dbline 110
+ 00B2           ;    subSec_ui = subsec;
+ 00B2 00910000          lds R16,_subsec
+ 00B6 10910100          lds R17,_subsec+1
+ 00BA                   .dbline 111
+ 00BA           ;    SREG = saveSREG;
+ 00BA 2FBF              out 0x3f,R18
+ 00BC                   .dbline 112
+ 00BC           ;    return subSec_ui;
+ 00BC                   .dbline -2
+ 00BC           L6:
+ 00BC                   .dbline 0 ; func end
+ 00BC 0895              ret
+ 00BE                   .dbsym r saveSREG 18 c
+ 00BE                   .dbsym r subSec_ui 16 i
+ 00BE                   .dbend
+ 00BE                   .dbfunc s resetSubsec _resetSubsec fV
+ 00BE           ;       saveSREG -> R16
+                        .even
+ 00BE           _resetSubsec:
+ 00BE                   .dbline -1
+ 00BE                   .dbline 119
+ 00BE           ; }
+ 00BE           ; 
+ 00BE           ; /**
+ 00BE           ;  *  reset the subsec
+ 00BE           ;  */
+ 00BE           ; static void resetSubsec(void)
+ 00BE           ; {
+ 00BE                   .dbline 120
+ 00BE           ;    char saveSREG = SREG;
+ 00BE 0FB7              in R16,0x3f
+ 00C0                   .dbline 121
+ 00C0           ;    CLI();
+ 00C0 F894              cli
+ 00C2                   .dbline 122
+ 00C2           ;    subsec = 0;
+ 00C2 2224              clr R2
+ 00C4 3324              clr R3
+ 00C6 30920100          sts _subsec+1,R3
+ 00CA 20920000          sts _subsec,R2
+ 00CE                   .dbline 123
+ 00CE           ;    SREG = saveSREG;
+ 00CE 0FBF              out 0x3f,R16
+ 00D0                   .dbline -2
+ 00D0           L7:
+ 00D0                   .dbline 0 ; func end
+ 00D0 0895              ret
+ 00D2                   .dbsym r saveSREG 16 c
+ 00D2                   .dbend
+ 00D2                   .dbfunc e getTickCount _getTickCount fi
+ 00D2           ;       saveSREG -> R18
+ 00D2           ;          count -> R16,R17
+                        .even
+ 00D2           _getTickCount::
+ 00D2                   .dbline -1
+ 00D2                   .dbline 130
+ 00D2           ; }
+ 00D2           ; 
+ 00D2           ; /**
+ 00D2           ;  *  get the processor time in milliseconds
+ 00D2           ;  */
+ 00D2           ; unsigned int getTickCount(void)
+ 00D2           ; {
+ 00D2                   .dbline 132
+ 00D2           ;    unsigned int count;
+ 00D2           ;    char saveSREG = SREG;
+ 00D2 2FB7              in R18,0x3f
+ 00D4                   .dbline 133
+ 00D4           ;    CLI();
+ 00D4 F894              cli
+ 00D6                   .dbline 134
+ 00D6           ;    count = tickCount;
+ 00D6 00910200          lds R16,_tickCount
+ 00DA 10910300          lds R17,_tickCount+1
+ 00DE                   .dbline 135
+ 00DE           ;    SREG = saveSREG;
+ 00DE 2FBF              out 0x3f,R18
+ 00E0                   .dbline 136
+ 00E0           ;    return count;
+ 00E0                   .dbline -2
+ 00E0           L8:
+ 00E0                   .dbline 0 ; func end
+ 00E0 0895              ret
+ 00E2                   .dbsym r saveSREG 18 c
+ 00E2                   .dbsym r count 16 i
+ 00E2                   .dbend
+                        .area data(ram, con, rel)
+ 0007                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+ 0007           L10:
+ 0007                   .blkb 2
+                        .area idata
+ 0007 0000              .word 0
+                        .area data(ram, con, rel)
+ 0009                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+                        .area text(rom, con, rel)
+ 00E2                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\v602\M6205\zeuslib\common\clock.c
+ 00E2                   .dbfunc e updateClock _updateClock fV
+ 00E2                   .dbsym s prevTick L10 i
+ 00E2           ;      subSec_ui -> R20,R21
+ 00E2           ;          ticks -> R10,R11
+                        .even
+ 00E2           _updateClock::
+ 00E2 0E940000          xcall push_xgset300C
+ 00E6                   .dbline -1
+ 00E6                   .dbline 143
+ 00E6           ; }
+ 00E6           ; 
+ 00E6           ; /**
+ 00E6           ;  *  Update the clock parameters.
+ 00E6           ;  */
+ 00E6           ; void updateClock(void)
+ 00E6           ; {
+ 00E6                   .dbline 145
+ 00E6           ;    static uint16 prevTick = 0;
+ 00E6           ;    uint16 ticks = getTickCount();
+ 00E6 F5DF              xcall _getTickCount
+ 00E8 5801              movw R10,R16
+ 00EA                   .dbline 146
+ 00EA           ;    uint16 subSec_ui = getSubsec();
+ 00EA E1DF              xcall _getSubsec
+ 00EC A801              movw R20,R16
+ 00EE 0EC0              xjmp L12
+ 00F0           L11:
+ 00F0                   .dbline 149
+ 00F0           ; 
+ 00F0           ;    while (ticks != prevTick)
+ 00F0           ;    {
+ 00F0                   .dbline 151
+ 00F0           ;       //prevTick++;
+ 00F0           ;       prevTick = ticks;
+ 00F0 B0920800          sts L10+1,R11
+ 00F4 A0920700          sts L10,R10
+ 00F8                   .dbline 154
+ 00F8           ; 
+ 00F8           ;       // every second, increment the main counter and wake up main
+ 00F8           ;       if (subSec_ui >= TICS_PER_SEC)
+ 00F8 483E              cpi R20,232
+ 00FA E3E0              ldi R30,3
+ 00FC 5E07              cpc R21,R30
+ 00FE 30F0              brlo L14
+ 0100           X1:
+ 0100                   .dbline 155
+ 0100           ;       {
+ 0100                   .dbline 157
+ 0100           ;          //Ali-Rem secSinceBoot++;
+ 0100           ;          sectick++;
+ 0100 80910400          lds R24,_sectick
+ 0104 8F5F              subi R24,255    ; addi 1
+ 0106 80930400          sts _sectick,R24
+ 010A                   .dbline 158
+ 010A           ;          resetSubsec();
+ 010A D9DF              xcall _resetSubsec
+ 010C                   .dbline 159
+ 010C           ;       }
+ 010C           L14:
+ 010C                   .dbline 163
+ 010C           ; 
+ 010C           ; /*Ali-Rem Start       if (tickFunc != NULL)
+ 010C           ;          tickFunc(); //Ali-Rem End */
+ 010C           ;    }
+ 010C           L12:
+ 010C                   .dbline 148
+ 010C 20900700          lds R2,L10
+ 0110 30900800          lds R3,L10+1
+ 0114 A214              cp R10,R2
+ 0116 B304              cpc R11,R3
+ 0118 59F7              brne L11
+ 011A           X2:
+ 011A                   .dbline -2
+ 011A           L9:
+ 011A                   .dbline 0 ; func end
+ 011A 0C940000          xjmp pop_xgset300C
+ 011E                   .dbsym r subSec_ui 20 i
+ 011E                   .dbsym r ticks 10 i
+ 011E                   .dbend
+ 011E                   .dbfunc e setTickHandler _setTickHandler fV
+ 011E           ;        handler -> R16,R17
+                        .even
+ 011E           _setTickHandler::
+ 011E                   .dbline -1
+ 011E                   .dbline 170
+ 011E           ; }
+ 011E           ; 
+ 011E           ; /**
+ 011E           ;  * Install a function to be called every clock tick.
+ 011E           ;  */
+ 011E           ; void setTickHandler(ActionFunc handler)
+ 011E           ; {
+ 011E                   .dbline 171
+ 011E           ;    tickFunc = handler;
+ 011E 10930600          sts _tickFunc+1,R17
+ 0122 00930500          sts _tickFunc,R16
+ 0126                   .dbline -2
+ 0126           L16:
+ 0126                   .dbline 0 ; func end
+ 0126 0895              ret
+ 0128                   .dbsym r handler 16 pfV
+ 0128                   .dbend
+ 0128                   .dbfunc e getSecond _getSecond fc
+                        .even
+ 0128           _getSecond::
+ 0128                   .dbline -1
+ 0128                   .dbline 179
+ 0128           ; }
+ 0128           ; 
+ 0128           ; /**
+ 0128           ;  *  read the tick count in seconds.
+ 0128           ;  *  this wraps every 256 seconds but is useful for detecting timeouts.
+ 0128           ;  */
+ 0128           ; unsigned char getSecond(void)
+ 0128           ; {
+ 0128                   .dbline 180
+ 0128           ;    return sectick;
+ 0128 00910400          lds R16,_sectick
+ 012C                   .dbline -2
+ 012C           L17:
+ 012C                   .dbline 0 ; func end
+ 012C 0895              ret
+ 012E                   .dbend
+ 012E           ; }
+ 012E           ; 
+ 012E           ; /**
+ 012E           ;  *  Set the clock to the nearest second.
+ 012E           ;  *  We just set the boot time, which is used as the offset in getClock().
+ 012E           ;  */
+ 012E           ; /* Ali-Rem Start void setClock(unsigned long time)
+ 012E           ; {
+ 012E           ;    bootTime = time - getUpTime();
+ 012E           ; } //Ali-Rem End */
+ 012E           ; 
+ 012E           ; /**
+ 012E           ;  *  read the clock time to the nearest second
+ 012E           ;  */
+ 012E           ; /*Ali-Rem Start unsigned long getClock(void)
+ 012E           ; {
+ 012E           ;    return bootTime + getUpTime();
+ 012E           ; } //Ali-Rem End */
+ 012E           ; 
+ 012E           ; /**
+ 012E           ;  *  read the time since bootup to the nearest second
+ 012E           ;  */
+ 012E           ; /*Ali-Rem Start unsigned long getUpTime(void)
+ 012E           ; {
+ 012E           ;    return secSinceBoot;
+ 012E           ; }//Ali-Rem End */
+ 012E           ; 
+ 012E           ; /**
+ 012E           ;  * retrieve the full clock reading into the structure provided
+ 012E           ;  */
+ 012E           ; /*Ali-Rem Start clock_t *getSystemTime(clock_t* info)
+ 012E           ; {
+ 012E           ;    unsigned long time; // seconds
+ 012E           ;    unsigned int  subs; // milliseconds
+ 012E           ;    unsigned int  frac; // timer counts
+ 012E           ; 
+ 012E           ;    // critical section to retrieve clock info
+ 012E           ;    if (info)
+ 012E           ;    {
+ 012E           ;       // critical section to retrieve clock info
+ 012E           ;       char saveSREG = SREG;
+ 012E           ;       updateClock();
+ 012E           ;       CLI();
+ 012E           ;       frac = TIMER_COUNT;
+ 012E           ;       time = secSinceBoot;
+ 012E           ;       subs = subsec;
+ 012E           ;       SREG = saveSREG;
+ 012E           ; 
+ 012E           ;       // save the info into the structure
+ 012E           ;       info->seconds = time + bootTime;
+ 012E           ;       info->micros  = subs * 1000L + frac * TIMER_TICK;
+ 012E           ;    }
+ 012E           ;    return info;
+ 012E           ; }//Ali-Rem End */
+ 012E           ; 
+ 012E           ; /**
+ 012E           ;  * find the time elapsed since start
+ 012E           ;  * start and timer may point to the same structure
+ 012E           ;  * returns pointer to timer
+ 012E           ;  */
+ 012E           ; /*Ali-Rem Start
+ 012E           ; clock_t *getElapsedTime(clock_t* timer, clock_t* start)
+ 012E           ; {
+ 012E           ;    clock_t now;
+ 012E           ; 
+ 012E           ;    if (timer != NULL && start != NULL)
+ 012E           ;    {
+ 012E           ;       getSystemTime(&now);
+ 012E           ;       timer->seconds = now.seconds - start->seconds;
+ 012E           ;       timer->micros  = now.micros  - start->micros;
+ 012E           ;       if (timer->micros < 0)
+ 012E           ;       {
+ 012E           ;          timer->micros += 1000000;
+ 012E           ;          timer->seconds--;
+ 012E           ;       }
+ 012E           ;    }
+ 012E           ;    else if (timer != NULL)
+ 012E           ;    {
+ 012E           ;       timer->seconds = 0;
+ 012E           ;       timer->micros  = 0;
+ 012E           ;    }
+ 012E           ; 
+ 012E           ;    return timer;
+ 012E           ; } //Ali-Rem End */
+ 012E           ; 

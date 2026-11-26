@@ -1,0 +1,630 @@
+                        .module gearos.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\common\gearos.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\common\gearos.c
+ 0000           _taskmax:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\common\gearos.c
+ 0001                   .dbsym s taskmax _taskmax c
+ 0001           _tasks:
+ 0001                   .blkb 2
+                        .area idata
+ 0001 0000              .word 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\common\gearos.c
+ 0003                   .dbstruct 0 1 .2
+ 0003                   .dbfield 0 signal F[0:1]
+ 0003                   .dbfield 0 reserved F[1:7]
+ 0003                   .dbend
+ 0003                   .dbstruct 0 5 .3
+ 0003                   .dbfield 0 init pfV
+ 0003                   .dbfield 2 run pfV
+ 0003                   .dbfield 4 event S[.2]
+ 0003                   .dbend
+ 0003                   .dbsym s tasks _tasks pS[.3]
+ 0003           _idletask:
+ 0003                   .blkb 2
+                        .area idata
+ 0003 0000              .word 0
+                        .area data(ram, con, rel)
+ 0005                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\common\gearos.c
+ 0005                   .dbsym s idletask _idletask pfV
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-NLC\ATMEL\working\M6205\zeuslib\common\gearos.c
+ 0000                   .dbfunc s osIdleTask _osIdleTask fV
+                        .even
+ 0000           _osIdleTask:
+ 0000                   .dbline -1
+ 0000                   .dbline 81
+ 0000           ; // Filename: gearos.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:47 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Simple non-pre-emptive task scheduler for Zeus AVR products.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; 
+ 0000           ; #include "common/clock.h"
+ 0000           ; #include "common/gearos.h"
+ 0000           ; 
+ 0000           ; /*** VARIABLE DECLARATIONS    ***/
+ 0000           ; static uint8       taskmax = 0;        // number of tasks in application
+ 0000           ; static OsTask      *tasks = NULL;      // where is list of tasks
+ 0000           ; static TaskHandler idletask = NULL;    // extra task to run during idle task
+ 0000           ; 
+ 0000           ; /*****************************************************************************
+ 0000           ;  * NAME:
+ 0000           ;  *    osIdleTask
+ 0000           ;  *
+ 0000           ;  * SYNOPSYS:
+ 0000           ;  *    void osIdleTask(void)
+ 0000           ;  *
+ 0000           ;  * DESCRIPTION:
+ 0000           ;  *    Generic idle task which is run if there is nothing else to run.
+ 0000           ;  *    It can also run an application-specific idle task which is
+ 0000           ;  *    installed using setIdleTask(). 
+ 0000           ;  *
+ 0000           ;  * PARAMETERS:
+ 0000           ;  *    none
+ 0000           ;  *
+ 0000           ;  * OUTPUTS:
+ 0000           ;  *    none
+ 0000           ;  *
+ 0000           ;  * REVISION HISTORY:
+ 0000           ;  *    Scot Browne (10 Jan 2005)
+ 0000           ;  *        Created.
+ 0000           ;  *    Glenn Greig (30 Jun 2005)
+ 0000           ;  *        Integrated with other framework code.
+ 0000           ;  ****************************************************************************/
+ 0000           ; static void osIdleTask(void)
+ 0000           ; {
+ 0000                   .dbline 83
+ 0000           ;    // if there is an application-specific idle function, call it
+ 0000           ;    if (idletask != NULL)
+ 0000 20900300          lds R2,_idletask
+ 0004 30900400          lds R3,_idletask+1
+ 0008 2220              tst R2
+ 000A 11F4              brne X0
+ 000C 3320              tst R3
+ 000E 19F0              breq L5
+ 0010           X0:
+ 0010                   .dbline 84
+ 0010           ;        idletask();
+ 0010 F101              movw R30,R2
+ 0012 0E940000          xcall xicallx
+ 0016           L5:
+ 0016                   .dbline 87
+ 0016           ; 
+ 0016           ;    // kick the watchdog
+ 0016           ;    WDR();
+ 0016 A895              wdr
+ 0018                   .dbline -2
+ 0018           L4:
+ 0018                   .dbline 0 ; func end
+ 0018 0895              ret
+ 001A                   .dbend
+ 001A                   .dbfunc s osGetTask _osGetTask fpfV
+ 001A           ;             ix -> R16
+                        .even
+ 001A           _osGetTask:
+ 001A                   .dbline -1
+ 001A                   .dbline 114
+ 001A           ; }
+ 001A           ; 
+ 001A           ; /*****************************************************************************
+ 001A           ;  * NAME:
+ 001A           ;  *    osGetTask
+ 001A           ;  *
+ 001A           ;  * SYNOPSYS:
+ 001A           ;  *    void osGetTask (void)
+ 001A           ;  *
+ 001A           ;  * DESCRIPTION:
+ 001A           ;  *    This function will return next task that needs to run.
+ 001A           ;  *    If no task is ready, it will return the idle task.
+ 001A           ;  *
+ 001A           ;  * PARAMETERS:
+ 001A           ;  *    none
+ 001A           ;  *
+ 001A           ;  * OUTPUTS:
+ 001A           ;  *    returns the task to run.
+ 001A           ;  *
+ 001A           ;  * REVISION HISTORY:
+ 001A           ;  *    Scot Browne (10 Jan 2005)
+ 001A           ;  *        Created.
+ 001A           ;  *    Glenn Greig (30 Jun 2005)
+ 001A           ;  *        Integrated with other framework code.
+ 001A           ;  ****************************************************************************/
+ 001A           ; static TaskHandler osGetTask(void)
+ 001A           ; {
+ 001A                   .dbline 117
+ 001A           ;    uint8 ix;  // loop variable
+ 001A           ;    
+ 001A           ;    for (ix = 0; ix < taskmax; ix++)
+ 001A 0027              clr R16
+ 001C 23C0              xjmp L11
+ 001E           L8:
+ 001E                   .dbline 118
+ 001E           ;    {
+ 001E                   .dbline 120
+ 001E           ;       // if the task is signalled, clear the event and run the task
+ 001E           ;       if (tasks[ix].event.signal)
+ 001E 85E0              ldi R24,5
+ 0020 809F              mul R24,R16
+ 0022 F001              movw R30,R0
+ 0024 20900100          lds R2,_tasks
+ 0028 30900200          lds R3,_tasks+1
+ 002C E20D              add R30,R2
+ 002E F31D              adc R31,R3
+ 0030 8481              ldd R24,z+4
+ 0032 8170              andi R24,1
+ 0034 B1F0              breq L12
+ 0036           X1:
+ 0036                   .dbline 121
+ 0036           ;       {
+ 0036                   .dbline 122
+ 0036           ;          tasks[ix].event.signal = FALSE;
+ 0036 85E0              ldi R24,5
+ 0038 809F              mul R24,R16
+ 003A C001              movw R24,R0
+ 003C 820D              add R24,R2
+ 003E 931D              adc R25,R3
+ 0040 0496              adiw R24,4
+ 0042 FC01              movw R30,R24
+ 0044 8081              ldd R24,z+0
+ 0046 8E7F              andi R24,254
+ 0048 8083              std z+0,R24
+ 004A                   .dbline 123
+ 004A           ;          return tasks[ix].run;
+ 004A 85E0              ldi R24,5
+ 004C 809F              mul R24,R16
+ 004E F001              movw R30,R0
+ 0050 20900100          lds R2,_tasks
+ 0054 30900200          lds R3,_tasks+1
+ 0058 E20D              add R30,R2
+ 005A F31D              adc R31,R3
+ 005C 0281              ldd R16,z+2
+ 005E 1381              ldd R17,z+3
+ 0060 07C0              xjmp L7
+ 0062           L12:
+ 0062                   .dbline 125
+ 0062           ;       }
+ 0062           ;    }
+ 0062           L9:
+ 0062                   .dbline 117
+ 0062 0395              inc R16
+ 0064           L11:
+ 0064                   .dbline 117
+ 0064 20900000          lds R2,_taskmax
+ 0068 0215              cp R16,R2
+ 006A C8F2              brlo L8
+ 006C           X2:
+ 006C                   .dbline 128
+ 006C           ;    
+ 006C           ;    // if nobody is ready, just run the idle task
+ 006C           ;    return osIdleTask;
+ 006C 00E0              ldi R16,<PL_osIdleTask
+ 006E 10E0              ldi R17,>PL_osIdleTask
+ 0070                   .dbline -2
+ 0070           L7:
+ 0070                   .dbline 0 ; func end
+ 0070 0895              ret
+ 0072                   .dbsym r ix 16 c
+ 0072                   .dbend
+ 0072                   .dbfunc e osInit _osInit fV
+ 0072           ;           init -> R12,R13
+ 0072           ;             ix -> R10
+ 0072           ;       numtasks -> R10
+ 0072           ;       tasklist -> R12,R13
+                        .even
+ 0072           _osInit::
+ 0072 0E940000          xcall push_xgset003C
+ 0076 A22E              mov R10,R18
+ 0078 6801              movw R12,R16
+ 007A                   .dbline -1
+ 007A                   .dbline 153
+ 007A           ; }
+ 007A           ; 
+ 007A           ; /*****************************************************************************
+ 007A           ;  * NAME:
+ 007A           ;  *    osInit
+ 007A           ;  *
+ 007A           ;  * SYNOPSYS:
+ 007A           ;  *    void osInit (void)
+ 007A           ;  *
+ 007A           ;  * DESCRIPTION:
+ 007A           ;  *    This function sets up the os and calls all task initializers.
+ 007A           ;  *
+ 007A           ;  * PARAMETERS:
+ 007A           ;  *    tasklist - the array of tasks to run
+ 007A           ;  *    numtasks - the number of tasks in tasklist
+ 007A           ;  *
+ 007A           ;  * OUTPUTS:
+ 007A           ;  *    none
+ 007A           ;  *
+ 007A           ;  * REVISION HISTORY:
+ 007A           ;  *    Scot Browne (10 Jan 2005)
+ 007A           ;  *        Created.
+ 007A           ;  ****************************************************************************/
+ 007A           ; void osInit(OsTask *tasklist, uint8 numtasks)
+ 007A           ; {
+ 007A                   .dbline 157
+ 007A           ;    uint8 ix;  // loop variable
+ 007A           ;    
+ 007A           ;    // save the task list
+ 007A           ;    tasks   = tasklist;
+ 007A D0920200          sts _tasks+1,R13
+ 007E C0920100          sts _tasks,R12
+ 0082                   .dbline 158
+ 0082           ;    taskmax = numtasks;
+ 0082 A0920000          sts _taskmax,R10
+ 0086                   .dbline 161
+ 0086           ; 
+ 0086           ;    // initialize all tasks
+ 0086           ;    for (ix = 0; ix < taskmax; ix++)
+ 0086 AA24              clr R10
+ 0088 14C0              xjmp L18
+ 008A           L15:
+ 008A                   .dbline 162
+ 008A           ;    {
+ 008A                   .dbline 163
+ 008A           ;       InitHandler init = tasks[ix].init;
+ 008A 85E0              ldi R24,5
+ 008C 8A9D              mul R24,R10
+ 008E F001              movw R30,R0
+ 0090 20900100          lds R2,_tasks
+ 0094 30900200          lds R3,_tasks+1
+ 0098 E20D              add R30,R2
+ 009A F31D              adc R31,R3
+ 009C C080              ldd R12,z+0
+ 009E D180              ldd R13,z+1
+ 00A0                   .dbline 164
+ 00A0           ;       if (init != NULL)
+ 00A0 CC20              tst R12
+ 00A2 11F4              brne X3
+ 00A4 DD20              tst R13
+ 00A6 21F0              breq L19
+ 00A8           X3:
+ 00A8                   .dbline 165
+ 00A8           ;          init(ix);
+ 00A8 0A2D              mov R16,R10
+ 00AA F601              movw R30,R12
+ 00AC 0E940000          xcall xicallx
+ 00B0           L19:
+ 00B0                   .dbline 166
+ 00B0           ;    }
+ 00B0           L16:
+ 00B0                   .dbline 161
+ 00B0 A394              inc R10
+ 00B2           L18:
+ 00B2                   .dbline 161
+ 00B2 20900000          lds R2,_taskmax
+ 00B6 A214              cp R10,R2
+ 00B8 40F3              brlo L15
+ 00BA           X4:
+ 00BA                   .dbline -2
+ 00BA           L14:
+ 00BA                   .dbline 0 ; func end
+ 00BA 0C940000          xjmp pop_xgset003C
+ 00BE                   .dbsym r init 12 pfV
+ 00BE                   .dbsym r ix 10 c
+ 00BE                   .dbsym r numtasks 10 c
+ 00BE                   .dbsym r tasklist 12 pS[.3]
+ 00BE                   .dbend
+ 00BE                   .dbfunc e osSetIdleTask _osSetIdleTask fV
+ 00BE           ;        settask -> R16,R17
+                        .even
+ 00BE           _osSetIdleTask::
+ 00BE                   .dbline -1
+ 00BE                   .dbline 190
+ 00BE           ; }
+ 00BE           ; 
+ 00BE           ; /*****************************************************************************
+ 00BE           ;  * NAME:
+ 00BE           ;  *    osSetIdleTask
+ 00BE           ;  *
+ 00BE           ;  * SYNOPSYS:
+ 00BE           ;  *    void osSetIdleTask(TaskHandler settask);
+ 00BE           ;  *
+ 00BE           ;  * DESCRIPTION:
+ 00BE           ;  *    This function sets up idle task to run any function requesteed
+ 00BE           ;  *
+ 00BE           ;  * PARAMETERS:
+ 00BE           ;  *
+ 00BE           ;  * OUTPUTS: void
+ 00BE           ;  *
+ 00BE           ;  * EXTERNAL VARIABLES MODIFIED:
+ 00BE           ;  *
+ 00BE           ;  * REVISION HISTORY:
+ 00BE           ;  *    Scot Browne (10 Jan 2005)
+ 00BE           ;  *        Created.
+ 00BE           ;  ****************************************************************************/
+ 00BE           ; void  osSetIdleTask(TaskHandler settask)
+ 00BE           ; {
+ 00BE                   .dbline 191
+ 00BE           ;    idletask = settask;
+ 00BE 10930400          sts _idletask+1,R17
+ 00C2 00930300          sts _idletask,R16
+ 00C6                   .dbline -2
+ 00C6           L21:
+ 00C6                   .dbline 0 ; func end
+ 00C6 0895              ret
+ 00C8                   .dbsym r settask 16 pfV
+ 00C8                   .dbend
+ 00C8                   .dbfunc e osSignal _osSignal fV
+ 00C8           ;          cSREG -> R10
+ 00C8           ;           task -> R16
+                        .even
+ 00C8           _osSignal::
+ 00C8 AA92              st -y,R10
+ 00CA                   .dbline -1
+ 00CA                   .dbline 215
+ 00CA           ; }
+ 00CA           ; 
+ 00CA           ; /*****************************************************************************
+ 00CA           ;  * NAME:
+ 00CA           ;  *    osSignal
+ 00CA           ;  *
+ 00CA           ;  * SYNOPSYS:
+ 00CA           ;  *    void osSignal (uint8 task)
+ 00CA           ;  *
+ 00CA           ;  * DESCRIPTION:
+ 00CA           ;  *    This function notifies OS that task should run.
+ 00CA           ;  *
+ 00CA           ;  * PARAMETERS:
+ 00CA           ;  *
+ 00CA           ;  * OUTPUTS: void
+ 00CA           ;  *
+ 00CA           ;  * EXTERNAL VARIABLES MODIFIED:
+ 00CA           ;  *
+ 00CA           ;  * REVISION HISTORY:
+ 00CA           ;  *    Scot Browne (25 Feb 2005)
+ 00CA           ;  *        Created.
+ 00CA           ;  ****************************************************************************/
+ 00CA           ; void osSignal(uint8 task)
+ 00CA           ; {
+ 00CA                   .dbline 216
+ 00CA           ;    if (task < taskmax)
+ 00CA 20900000          lds R2,_taskmax
+ 00CE 0215              cp R16,R2
+ 00D0 88F4              brsh L23
+ 00D2           X5:
+ 00D2                   .dbline 217
+ 00D2           ;    {
+ 00D2                   .dbline 218
+ 00D2           ;       uint8 cSREG = SREG;                // save status register
+ 00D2 AFB6              in R10,0x3f
+ 00D4                   .dbline 219
+ 00D4           ;       CLI();                             // no interruptions during updates
+ 00D4 F894              cli
+ 00D6                   .dbline 220
+ 00D6           ;       tasks[task].event.signal = TRUE;   // task set ready to run
+ 00D6 85E0              ldi R24,5
+ 00D8 809F              mul R24,R16
+ 00DA C001              movw R24,R0
+ 00DC 20900100          lds R2,_tasks
+ 00E0 30900200          lds R3,_tasks+1
+ 00E4 820D              add R24,R2
+ 00E6 931D              adc R25,R3
+ 00E8 0496              adiw R24,4
+ 00EA FC01              movw R30,R24
+ 00EC 8081              ldd R24,z+0
+ 00EE 8160              ori R24,1
+ 00F0 8083              std z+0,R24
+ 00F2                   .dbline 221
+ 00F2           ;       SREG = cSREG;                      // restore status register
+ 00F2 AFBE              out 0x3f,R10
+ 00F4                   .dbline 222
+ 00F4           ;    }
+ 00F4           L23:
+ 00F4                   .dbline -2
+ 00F4           L22:
+ 00F4                   .dbline 0 ; func end
+ 00F4 A990              ld R10,y+
+ 00F6 0895              ret
+ 00F8                   .dbsym r cSREG 10 c
+ 00F8                   .dbsym r task 16 c
+ 00F8                   .dbend
+ 00F8                   .dbfunc e osGetTaskID _osGetTaskID fc
+ 00F8           ;        taskptr -> R12,R13
+ 00F8           ;             ix -> R10
+ 00F8           ;           task -> R16,R17
+                        .even
+ 00F8           _osGetTaskID::
+ 00F8 0E940000          xcall push_xgset003C
+ 00FC                   .dbline -1
+ 00FC                   .dbline 245
+ 00FC           ; }
+ 00FC           ; 
+ 00FC           ; /*****************************************************************************
+ 00FC           ;  * NAME:
+ 00FC           ;  *    osGetTaskID
+ 00FC           ;  *
+ 00FC           ;  * SYNOPSYS:
+ 00FC           ;  *    uint8 osGetTaskID(TaskHandler task)
+ 00FC           ;  *
+ 00FC           ;  * DESCRIPTION:
+ 00FC           ;  *    This function finds the task id for the specified task function.
+ 00FC           ;  *
+ 00FC           ;  * PARAMETERS:
+ 00FC           ;  *
+ 00FC           ;  * OUTPUTS:
+ 00FC           ;  *    Returns the task ID, or NO_TASKID if not found.
+ 00FC           ;  *
+ 00FC           ;  * REVISION HISTORY:
+ 00FC           ;  *    Scot Browne (25 Feb 2005)
+ 00FC           ;  *        Created.
+ 00FC           ;  ****************************************************************************/
+ 00FC           ; uint8 osGetTaskID(TaskHandler task)
+ 00FC           ; {
+ 00FC                   .dbline 247
+ 00FC           ;    uint8 ix;  // loop variable
+ 00FC           ;    const int *taskptr = (const int *)task;
+ 00FC 6801              movw R12,R16
+ 00FE                   .dbline 249
+ 00FE           ;    
+ 00FE           ;    for (ix = 0; ix < taskmax; ix++ )
+ 00FE AA24              clr R10
+ 0100 17C0              xjmp L29
+ 0102           L26:
+ 0102                   .dbline 250
+ 0102           ;    {
+ 0102                   .dbline 252
+ 0102           ;       // return the task id if the task and function match
+ 0102           ;       if (*taskptr == *(const int *)tasks[ix].run)
+ 0102 85E0              ldi R24,5
+ 0104 8A9D              mul R24,R10
+ 0106 F001              movw R30,R0
+ 0108 20900100          lds R2,_tasks
+ 010C 30900200          lds R3,_tasks+1
+ 0110 E20D              add R30,R2
+ 0112 F31D              adc R31,R3
+ 0114 A281              ldd R26,z+2
+ 0116 B381              ldd R27,z+3
+ 0118 FD01              movw R30,R26
+ 011A 2790              elpm R2,Z+
+ 011C 3690              elpm R3,Z
+ 011E F601              movw R30,R12
+ 0120 4790              elpm R4,Z+
+ 0122 5690              elpm R5,Z
+ 0124 4214              cp R4,R2
+ 0126 5304              cpc R5,R3
+ 0128 11F4              brne L30
+ 012A           X6:
+ 012A                   .dbline 253
+ 012A           ;          return ix;
+ 012A 0A2D              mov R16,R10
+ 012C 06C0              xjmp L25
+ 012E           L30:
+ 012E                   .dbline 254
+ 012E           ;    }
+ 012E           L27:
+ 012E                   .dbline 249
+ 012E A394              inc R10
+ 0130           L29:
+ 0130                   .dbline 249
+ 0130 20900000          lds R2,_taskmax
+ 0134 A214              cp R10,R2
+ 0136 28F3              brlo L26
+ 0138           X7:
+ 0138                   .dbline 257
+ 0138           ; 
+ 0138           ;    // not found
+ 0138           ;    return NO_TASKID;
+ 0138 0FEF              ldi R16,255
+ 013A                   .dbline -2
+ 013A           L25:
+ 013A                   .dbline 0 ; func end
+ 013A 0C940000          xjmp pop_xgset003C
+ 013E                   .dbsym r taskptr 12 pkI
+ 013E                   .dbsym r ix 10 c
+ 013E                   .dbsym r task 16 pfV
+ 013E                   .dbend
+ 013E                   .dbfunc e osRun _osRun fV
+ 013E           ;           task -> R10,R11
+                        .even
+ 013E           _osRun::
+ 013E AA92              st -y,R10
+ 0140 BA92              st -y,R11
+ 0142                   .dbline -1
+ 0142                   .dbline 282
+ 0142           ; }
+ 0142           ; 
+ 0142           ; /*****************************************************************************
+ 0142           ;  * NAME:
+ 0142           ;  *    osRun
+ 0142           ;  *
+ 0142           ;  * SYNOPSYS:
+ 0142           ;  *    void osRun(void)
+ 0142           ;  *
+ 0142           ;  * DESCRIPTION:
+ 0142           ;  *    This is an infinite loop to run the OS.
+ 0142           ;  *    Once called, it never returns.
+ 0142           ;  *
+ 0142           ;  * PARAMETERS:
+ 0142           ;  *
+ 0142           ;  * OUTPUTS: void
+ 0142           ;  *
+ 0142           ;  * EXTERNAL VARIABLES MODIFIED:
+ 0142           ;  *
+ 0142           ;  * REVISION HISTORY:
+ 0142           ;  *    Glenn Greig (03 July 2005)
+ 0142           ;  *        Created.
+ 0142           ;  ****************************************************************************/
+ 0142           ; void osRun(void)
+ 0142           ; {
+ 0142                   .dbline 283
+ 0142           ;    for (;;)
+ 0142           L33:
+ 0142                   .dbline 284
+ 0142           ;    {
+ 0142                   .dbline 285
+ 0142           ;       TaskHandler task = osGetTask();
+ 0142 6BDF              xcall _osGetTask
+ 0144 5801              movw R10,R16
+ 0146                   .dbline 286
+ 0146           ;       task();
+ 0146 F501              movw R30,R10
+ 0148 0E940000          xcall xicallx
+ 014C                   .dbline 287
+ 014C           ;       updateClock(); 
+ 014C 0E940000          xcall _updateClock
+ 0150                   .dbline 288
+ 0150           ;    }
+ 0150                   .dbline 283
+ 0150                   .dbline 283
+ 0150 F8CF              xjmp L33
+ 0152           X8:
+ 0152                   .dbline -2
+ 0152           L32:
+ 0152                   .dbline 0 ; func end
+ 0152 B990              ld R11,y+
+ 0154 A990              ld R10,y+
+ 0156 0895              ret
+ 0158                   .dbsym r task 10 pfV
+ 0158                   .dbend
+ 0158           ; }
+                        .area  func_lit
+ 0000 0000      PL_osIdleTask:  .word `_osIdleTask
