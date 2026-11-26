@@ -1,0 +1,558 @@
+                        .module Self_Programming.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ward-Beck\Products\OPENGE~1\D62XX\D6204A\Software\atmel\v103\Self_Programming.c
+ 0000                   .dbfunc e VerifyFlashPage _VerifyFlashPage fc
+ 0000           ; StartMemoryAdr -> R10,R11
+ 0000           ;    AddressHigh -> R12
+ 0000           ;      AddressLo -> R10
+ 0000           ;       spmcrval -> R20
+ 0000           ;       iCounter -> R22,R23
+ 0000           ;    pucDataPage -> y+12
+ 0000           ;  flashStartAdr -> y+8
+                        .even
+ 0000           _VerifyFlashPage::
+ 0000 0E940000          xcall push_arg4
+ 0004 0E940000          xcall push_xgsetF03C
+ 0008                   .dbline -1
+ 0008                   .dbline 18
+ 0008           ; #include <ioCAN128v.h>
+ 0008           ; #include <macros.h>
+ 0008           ; #include "Self_Programming.h"
+ 0008           ; 
+ 0008           ; unsigned char ReadFlashByte(long int flashAdr);
+ 0008           ; unsigned char ReadFlashPage(long int flashStartAdr, unsigned char *pucDataPage);
+ 0008           ; unsigned char VerifyFlashPage(long int flashStartAdr, unsigned char *pucDataPage);
+ 0008           ; unsigned char WriteFlashByte(long int flashAdr, unsigned char ucData);
+ 0008           ; unsigned char WriteFlashPage(long int flashStartAdr, unsigned char *pucDataPage);
+ 0008           ; unsigned char FlashRecovery(void);
+ 0008           ; void Do_Spm(unsigned char spmcrtemp);
+ 0008           ; 
+ 0008           ; //#pragma text:bootloader
+ 0008           ; /******************************************************/
+ 0008           ; // z is the address pointer
+ 0008           ; // y is the data pointer
+ 0008           ; unsigned char VerifyFlashPage(long int flashStartAdr, unsigned char *pucDataPage)
+ 0008           ; {
+ 0008                   .dbline 22
+ 0008           ;  
+ 0008           ;  int StartMemoryAdr;
+ 0008           ;  
+ 0008           ;  int iCounter = 0;
+ 0008 6627              clr R22
+ 000A 7727              clr R23
+ 000C                   .dbline 23
+ 000C           ;  unsigned char spmcrval = 0;
+ 000C 4427              clr R20
+ 000E 01C0              xjmp L3
+ 0010           L2:
+ 0010                   .dbline 28
+ 0010           ;  unsigned char AddressLo, AddressHigh;
+ 0010           ;  
+ 0010           ;  
+ 0010           ;  while ((SPMCSR & RWWSB_BIT) == 0)  // wait for previous SPM complete
+ 0010           ;       WDR();
+ 0010 A895              wdr
+ 0012           L3:
+ 0012                   .dbline 27
+ 0012 27B6              in R2,0x37
+ 0014 26FE              sbrs R2,6
+ 0016 FCCF              rjmp L2
+ 0018           X0:
+ 0018                   .dbline 31
+ 0018           ;  
+ 0018           ;  //Re-enable the RWW section
+ 0018           ;  spmcrval = 0;
+ 0018 4427              clr R20
+ 001A                   .dbline 32
+ 001A           ;  spmcrval |= ((RWWSRE_BIT) | (SPMEN_BIT));
+ 001A 4161              ori R20,17
+ 001C                   .dbline 33
+ 001C           ;  Do_Spm(spmcrval);
+ 001C 042F              mov R16,R20
+ 001E E8D0              xcall _Do_Spm
+ 0020                   .dbline 36
+ 0020           ;  
+ 0020           ;  //find starting address
+ 0020           ;  StartMemoryAdr = flashStartAdr = 0xFFFF;
+ 0020 8FEF              ldi R24,255
+ 0022 9FEF              ldi R25,255
+ 0024 A0E0              ldi R26,0
+ 0026 B0E0              ldi R27,0
+ 0028 8887              std y+8,R24
+ 002A 9987              std y+9,R25
+ 002C AA87              std y+10,R26
+ 002E BB87              std y+11,R27
+ 0030                   .dbline 37
+ 0030           ;  AddressLo = flashStartAdr & 0xFF;
+ 0030 8FEF              ldi R24,255
+ 0032 90E0              ldi R25,0
+ 0034 A0E0              ldi R26,0
+ 0036 B0E0              ldi R27,0
+ 0038 2884              ldd R2,y+8
+ 003A 3984              ldd R3,y+9
+ 003C 4A84              ldd R4,y+10
+ 003E 5B84              ldd R5,y+11
+ 0040 2822              and R2,R24
+ 0042 3922              and R3,R25
+ 0044 4A22              and R4,R26
+ 0046 5B22              and R5,R27
+ 0048 A22C              mov R10,R2
+ 004A                   .dbline 38
+ 004A           ;  AddressHigh = (flashStartAdr & 0xFF00) >> 8;
+ 004A 80E0              ldi R24,0
+ 004C 9FEF              ldi R25,255
+ 004E A0E0              ldi R26,0
+ 0050 B0E0              ldi R27,0
+ 0052 0885              ldd R16,y+8
+ 0054 1985              ldd R17,y+9
+ 0056 2A85              ldd R18,y+10
+ 0058 3B85              ldd R19,y+11
+ 005A 0823              and R16,R24
+ 005C 1923              and R17,R25
+ 005E 2A23              and R18,R26
+ 0060 3B23              and R19,R27
+ 0062 88E0              ldi R24,8
+ 0064 90E0              ldi R25,0
+ 0066 8A93              st -y,R24
+ 0068 0E940000          xcall asr32
+ 006C C02E              mov R12,R16
+ 006E                   .dbline 39
+ 006E           ;  RAMPZ = flashStartAdr & BIT8;
+ 006E 80E0              ldi R24,0
+ 0070 91E0              ldi R25,1
+ 0072 A0E0              ldi R26,0
+ 0074 B0E0              ldi R27,0
+ 0076 2884              ldd R2,y+8
+ 0078 3984              ldd R3,y+9
+ 007A 4A84              ldd R4,y+10
+ 007C 5B84              ldd R5,y+11
+ 007E 2822              and R2,R24
+ 0080 3922              and R3,R25
+ 0082 4A22              and R4,R26
+ 0084 5B22              and R5,R27
+ 0086 2BBE              out 0x3b,R2
+ 0088                   .dbline 41
+ 0088           ;    
+ 0088           ;  ZREGH = AddressHigh;  //THE PAGE NUMBER
+ 0088 C0921F00          sts 31,R12
+ 008C                   .dbline 42
+ 008C           ;  ZREGL = AddressLo;    //THE BYTE ADDRESS
+ 008C A0921E00          sts 30,R10
+ 0090 1BC0              xjmp L6
+ 0092           L5:
+ 0092                   .dbline 44
+ 0092           ;  
+ 0092           ;  while (iCounter < PAGESIZEB){
+ 0092                   .dbline 45
+ 0092           ;       asm("lpm r0, Z+");                      //(load program memory R1:R0)
+ 0092 0590              lpm r0, Z+
+ 0094                   .dbline 46
+ 0094           ;       if ((YREGL != pucDataPage[iCounter]) || (YREGH != pucDataPage[iCounter+1]))
+ 0094 1B01              movw R2,R22
+ 0096 0C84              ldd R0,y+12
+ 0098 1D84              ldd R1,y+13
+ 009A 200C              add R2,R0
+ 009C 311C              adc R3,R1
+ 009E 2101              movw R4,R2
+ 00A0 F101              movw R30,R2
+ 00A2 2080              ldd R2,z+0
+ 00A4 30901C00          lds R3,28
+ 00A8 3214              cp R3,R2
+ 00AA 29F4              brne L10
+ 00AC           X1:
+ 00AC 2180              ldd R2,z+1
+ 00AE 30901D00          lds R3,29
+ 00B2 3214              cp R3,R2
+ 00B4 11F0              breq L8
+ 00B6           X2:
+ 00B6           L10:
+ 00B6                   .dbline 47
+ 00B6           ;          return ERROR;
+ 00B6 0027              clr R16
+ 00B8 15C0              xjmp L1
+ 00BA           L8:
+ 00BA                   .dbline 49
+ 00BA           ;       
+ 00BA           ;       ZREGL = ZREGL + 2;                      //increment flash memory address
+ 00BA 80911E00          lds R24,30
+ 00BE 8E5F              subi R24,254    ; addi 2
+ 00C0 80931E00          sts 30,R24
+ 00C4                   .dbline 51
+ 00C4           ;       
+ 00C4           ;       iCounter = iCounter + 2;    //increment counter
+ 00C4 6E5F              subi R22,254  ; offset = 2
+ 00C6 7F4F              sbci R23,255
+ 00C8                   .dbline 52
+ 00C8           ;       }
+ 00C8           L6:
+ 00C8                   .dbline 44
+ 00C8 6030              cpi R22,0
+ 00CA E1E0              ldi R30,1
+ 00CC 7E07              cpc R23,R30
+ 00CE 0CF3              brlt L5
+ 00D0           X3:
+ 00D0 01C0              xjmp L12
+ 00D2           L11:
+ 00D2                   .dbline 55
+ 00D2           ;  
+ 00D2           ;  while ((SPMCSR & RWWSB_BIT) == 0)  // wait for previous SPM complete
+ 00D2           ;       WDR();
+ 00D2 A895              wdr
+ 00D4           L12:
+ 00D4                   .dbline 54
+ 00D4 27B6              in R2,0x37
+ 00D6 26FE              sbrs R2,6
+ 00D8 FCCF              rjmp L11
+ 00DA           X4:
+ 00DA                   .dbline 58
+ 00DA           ;  
+ 00DA           ;  //Re-enable the RWW section
+ 00DA           ;  spmcrval = 0;
+ 00DA 4427              clr R20
+ 00DC                   .dbline 59
+ 00DC           ;  spmcrval |= ((RWWSRE_BIT) | (SPMEN_BIT));
+ 00DC 4161              ori R20,17
+ 00DE                   .dbline 60
+ 00DE           ;  Do_Spm(spmcrval);
+ 00DE 042F              mov R16,R20
+ 00E0 87D0              xcall _Do_Spm
+ 00E2                   .dbline 62
+ 00E2           ; 
+ 00E2           ;  return OK;
+ 00E2 01E0              ldi R16,1
+ 00E4                   .dbline -2
+ 00E4           L1:
+ 00E4                   .dbline 0 ; func end
+ 00E4 0E940000          xcall pop_xgsetF03C
+ 00E8 2496              adiw R28,4
+ 00EA 0895              ret
+ 00EC                   .dbsym r StartMemoryAdr 10 I
+ 00EC                   .dbsym r AddressHigh 12 c
+ 00EC                   .dbsym r AddressLo 10 c
+ 00EC                   .dbsym r spmcrval 20 c
+ 00EC                   .dbsym r iCounter 22 I
+ 00EC                   .dbsym l pucDataPage 12 pc
+ 00EC                   .dbsym l flashStartAdr 8 L
+ 00EC                   .dbend
+ 00EC                   .dbfunc e WriteFlashPage _WriteFlashPage fc
+ 00EC           ; StartMemoryAdr -> R12,R13
+ 00EC           ;    AddressHigh -> R14
+ 00EC           ;      AddressLo -> R12
+ 00EC           ;       spmcrval -> R20
+ 00EC           ;       iCounter -> R22,R23
+ 00EC           ;    pucDataPage -> R10,R11
+ 00EC           ;  flashStartAdr -> y+12
+                        .even
+ 00EC           _WriteFlashPage::
+ 00EC 0E940000          xcall push_arg4
+ 00F0 0E940000          xcall push_xgsetF0FC
+ 00F4 2297              sbiw R28,2
+ 00F6 A888              ldd R10,y+16
+ 00F8 B988              ldd R11,y+17
+ 00FA                   .dbline -1
+ 00FA                   .dbline 68
+ 00FA           ; }
+ 00FA           ; /******************************************************/
+ 00FA           ; // z is the address pointer
+ 00FA           ; // y is the data pointer
+ 00FA           ; unsigned char WriteFlashPage(long int flashStartAdr, unsigned char *pucDataPage)
+ 00FA           ; {
+ 00FA                   .dbline 72
+ 00FA           ;  
+ 00FA           ;  int StartMemoryAdr;
+ 00FA           ;  
+ 00FA           ;  int iCounter = 0;
+ 00FA 6627              clr R22
+ 00FC 7727              clr R23
+ 00FE                   .dbline 73
+ 00FE           ;  unsigned char spmcrval = 0;
+ 00FE                   .dbline 77
+ 00FE           ;  unsigned char AddressLo, AddressHigh;
+ 00FE           ;  
+ 00FE           ;  // Page Erase
+ 00FE           ;  spmcrval = 0;
+ 00FE 4427              clr R20
+ 0100                   .dbline 78
+ 0100           ;  spmcrval |= ((PGERS_BIT) | (SPMEN_BIT)); 
+ 0100 4360              ori R20,3
+ 0102                   .dbline 79
+ 0102           ;  Do_Spm(spmcrval);
+ 0102 042F              mov R16,R20
+ 0104 75D0              xcall _Do_Spm
+ 0106                   .dbline 82
+ 0106           ;  
+ 0106           ;  //Re-enable the RWW section
+ 0106           ;  spmcrval = 0;
+ 0106 4427              clr R20
+ 0108                   .dbline 83
+ 0108           ;  spmcrval |= ((RWWSRE_BIT) | (SPMEN_BIT));
+ 0108 4161              ori R20,17
+ 010A                   .dbline 84
+ 010A           ;  Do_Spm(spmcrval);
+ 010A 042F              mov R16,R20
+ 010C 71D0              xcall _Do_Spm
+ 010E                   .dbline 87
+ 010E           ;  
+ 010E           ;  //find starting address
+ 010E           ;  StartMemoryAdr = flashStartAdr = 0xFFFF;
+ 010E 8FEF              ldi R24,255
+ 0110 9FEF              ldi R25,255
+ 0112 A0E0              ldi R26,0
+ 0114 B0E0              ldi R27,0
+ 0116 8C87              std y+12,R24
+ 0118 9D87              std y+13,R25
+ 011A AE87              std y+14,R26
+ 011C BF87              std y+15,R27
+ 011E                   .dbline 88
+ 011E           ;  AddressLo = flashStartAdr & 0xFF;
+ 011E 8FEF              ldi R24,255
+ 0120 90E0              ldi R25,0
+ 0122 A0E0              ldi R26,0
+ 0124 B0E0              ldi R27,0
+ 0126 2C84              ldd R2,y+12
+ 0128 3D84              ldd R3,y+13
+ 012A 4E84              ldd R4,y+14
+ 012C 5F84              ldd R5,y+15
+ 012E 2822              and R2,R24
+ 0130 3922              and R3,R25
+ 0132 4A22              and R4,R26
+ 0134 5B22              and R5,R27
+ 0136 C22C              mov R12,R2
+ 0138                   .dbline 89
+ 0138           ;  AddressHigh = (flashStartAdr & 0xFF00) >> 8;
+ 0138 80E0              ldi R24,0
+ 013A 9FEF              ldi R25,255
+ 013C A0E0              ldi R26,0
+ 013E B0E0              ldi R27,0
+ 0140 0C85              ldd R16,y+12
+ 0142 1D85              ldd R17,y+13
+ 0144 2E85              ldd R18,y+14
+ 0146 3F85              ldd R19,y+15
+ 0148 0823              and R16,R24
+ 014A 1923              and R17,R25
+ 014C 2A23              and R18,R26
+ 014E 3B23              and R19,R27
+ 0150 88E0              ldi R24,8
+ 0152 90E0              ldi R25,0
+ 0154 8A93              st -y,R24
+ 0156 0E940000          xcall asr32
+ 015A E02E              mov R14,R16
+ 015C                   .dbline 90
+ 015C           ;  RAMPZ = flashStartAdr & BIT8;
+ 015C 80E0              ldi R24,0
+ 015E 91E0              ldi R25,1
+ 0160 A0E0              ldi R26,0
+ 0162 B0E0              ldi R27,0
+ 0164 2C84              ldd R2,y+12
+ 0166 3D84              ldd R3,y+13
+ 0168 4E84              ldd R4,y+14
+ 016A 5F84              ldd R5,y+15
+ 016C 2822              and R2,R24
+ 016E 3922              and R3,R25
+ 0170 4A22              and R4,R26
+ 0172 5B22              and R5,R27
+ 0174 2BBE              out 0x3b,R2
+ 0176                   .dbline 92
+ 0176           ;    
+ 0176           ;  ZREGH = AddressHigh;  //THE PAGE NUMBER
+ 0176 E0921F00          sts 31,R14
+ 017A                   .dbline 93
+ 017A           ;  ZREGL = AddressLo;    //THE BYTE ADDRESS
+ 017A C0921E00          sts 30,R12
+ 017E 17C0              xjmp L16
+ 0180           L15:
+ 0180                   .dbline 95
+ 0180           ;  
+ 0180           ;  while (iCounter < PAGESIZEB){
+ 0180                   .dbline 98
+ 0180           ;       
+ 0180           ;       //load data into data pointer
+ 0180           ;       YREGL = pucDataPage[iCounter];
+ 0180 FB01              movw R30,R22
+ 0182 EA0D              add R30,R10
+ 0184 FB1D              adc R31,R11
+ 0186 2080              ldd R2,z+0
+ 0188 20921C00          sts 28,R2
+ 018C                   .dbline 99
+ 018C           ;       YREGH = pucDataPage[iCounter+1];
+ 018C FB01              movw R30,R22
+ 018E EA0D              add R30,R10
+ 0190 FB1D              adc R31,R11
+ 0192 2180              ldd R2,z+1
+ 0194 20921D00          sts 29,R2
+ 0198                   .dbline 102
+ 0198           ;               
+ 0198           ;       //Store data in temporary buffer
+ 0198           ;       spmcrval = 0;
+ 0198 4427              clr R20
+ 019A                   .dbline 103
+ 019A           ;       spmcrval |= (SPMEN_BIT);
+ 019A 4160              ori R20,1
+ 019C                   .dbline 104
+ 019C           ;       Do_Spm(spmcrval);
+ 019C 042F              mov R16,R20
+ 019E 28D0              xcall _Do_Spm
+ 01A0                   .dbline 106
+ 01A0           ;  
+ 01A0           ;       ZREGL = ZREGL + 2;              //increment flash memory address
+ 01A0 80911E00          lds R24,30
+ 01A4 8E5F              subi R24,254    ; addi 2
+ 01A6 80931E00          sts 30,R24
+ 01AA                   .dbline 108
+ 01AA           ;       
+ 01AA           ;       iCounter = iCounter + 2;  //increment counter
+ 01AA 6E5F              subi R22,254  ; offset = 2
+ 01AC 7F4F              sbci R23,255
+ 01AE                   .dbline 109
+ 01AE           ;       }
+ 01AE           L16:
+ 01AE                   .dbline 95
+ 01AE 6030              cpi R22,0
+ 01B0 E1E0              ldi R30,1
+ 01B2 7E07              cpc R23,R30
+ 01B4 2CF3              brlt L15
+ 01B6           X5:
+ 01B6                   .dbline 111
+ 01B6           ;       
+ 01B6           ;  ZREGL = 0;  //reset byte address to zero
+ 01B6 2224              clr R2
+ 01B8 20921E00          sts 30,R2
+ 01BC                   .dbline 114
+ 01BC           ;  
+ 01BC           ;  //execute page write
+ 01BC           ;  spmcrval = 0;
+ 01BC 4427              clr R20
+ 01BE                   .dbline 115
+ 01BE           ;  spmcrval |= ((PGWRT_BIT) | (SPMEN_BIT));
+ 01BE 4560              ori R20,5
+ 01C0                   .dbline 116
+ 01C0           ;  Do_Spm(spmcrval);
+ 01C0 042F              mov R16,R20
+ 01C2 16D0              xcall _Do_Spm
+ 01C4 01C0              xjmp L19
+ 01C6           L18:
+ 01C6                   .dbline 119
+ 01C6           ;  
+ 01C6           ;  while ((SPMCSR & RWWSB_BIT) == 0)  // wait for previous SPM complete
+ 01C6           ;       WDR();
+ 01C6 A895              wdr
+ 01C8           L19:
+ 01C8                   .dbline 118
+ 01C8 27B6              in R2,0x37
+ 01CA 26FE              sbrs R2,6
+ 01CC FCCF              rjmp L18
+ 01CE           X6:
+ 01CE                   .dbline 122
+ 01CE           ;  
+ 01CE           ;  //Re-enable the RWW section
+ 01CE           ;  spmcrval = 0;
+ 01CE 4427              clr R20
+ 01D0                   .dbline 123
+ 01D0           ;  spmcrval |= ((RWWSRE_BIT) | (SPMEN_BIT));
+ 01D0 4161              ori R20,17
+ 01D2                   .dbline 124
+ 01D2           ;  Do_Spm(spmcrval);
+ 01D2 042F              mov R16,R20
+ 01D4 0DD0              xcall _Do_Spm
+ 01D6                   .dbline 127
+ 01D6           ;  
+ 01D6           ;  // verify flash memory
+ 01D6           ;  VerifyFlashPage(flashStartAdr, pucDataPage);
+ 01D6 B982              std y+1,R11
+ 01D8 A882              std y+0,R10
+ 01DA 0C85              ldd R16,y+12
+ 01DC 1D85              ldd R17,y+13
+ 01DE 2E85              ldd R18,y+14
+ 01E0 3F85              ldd R19,y+15
+ 01E2 0EDF              xcall _VerifyFlashPage
+ 01E4                   .dbline 129
+ 01E4           ;       
+ 01E4           ;  return OK;
+ 01E4 01E0              ldi R16,1
+ 01E6                   .dbline -2
+ 01E6           L14:
+ 01E6                   .dbline 0 ; func end
+ 01E6 2296              adiw R28,2
+ 01E8 0E940000          xcall pop_xgsetF0FC
+ 01EC 2496              adiw R28,4
+ 01EE 0895              ret
+ 01F0                   .dbsym r StartMemoryAdr 12 I
+ 01F0                   .dbsym r AddressHigh 14 c
+ 01F0                   .dbsym r AddressLo 12 c
+ 01F0                   .dbsym r spmcrval 20 c
+ 01F0                   .dbsym r iCounter 22 I
+ 01F0                   .dbsym r pucDataPage 10 pc
+ 01F0                   .dbsym l flashStartAdr 12 L
+ 01F0                   .dbend
+ 01F0                   .dbfunc e Do_Spm _Do_Spm fV
+ 01F0           ;    status_temp -> R10
+ 01F0           ;      spmcrtemp -> R16
+                        .even
+ 01F0           _Do_Spm::
+ 01F0 AA92              st -y,R10
+ 01F2                   .dbline -1
+ 01F2                   .dbline 133
+ 01F2           ; }
+ 01F2           ; /******************************************************/
+ 01F2           ; void Do_Spm(unsigned char spmcrtemp)
+ 01F2           ; {
+ 01F2 01C0              xjmp L23
+ 01F4           L22:
+ 01F4                   .dbline 137
+ 01F4           ;  unsigned char status_temp;
+ 01F4           ;  
+ 01F4           ;  while ((SPMCSR & SPMEN_BIT) != 0)  // wait for previous SPM complete
+ 01F4           ;       WDR();
+ 01F4 A895              wdr
+ 01F6           L23:
+ 01F6                   .dbline 136
+ 01F6 27B6              in R2,0x37
+ 01F8 20FC              sbrc R2,0
+ 01FA FCCF              rjmp L22
+ 01FC           X7:
+ 01FC                   .dbline 139
+ 01FC           ;       
+ 01FC           ;  status_temp = STATUSREG;  //disable interrupts if enabled, store status
+ 01FC AFB6              in R10,0x3f
+ 01FE                   .dbline 140
+ 01FE           ;  CLI();
+ 01FE F894              cli
+ 0200 01C0              xjmp L26
+ 0202           L25:
+ 0202                   .dbline 143
+ 0202           ;       
+ 0202           ;  while ((EECR & EEWE_BIT) != 0) //wait for no EEPROM write access to be present
+ 0202           ;     WDR();
+ 0202 A895              wdr
+ 0204           L26:
+ 0204                   .dbline 142
+ 0204 F999              sbic 0x1f,1
+ 0206 FDCF              rjmp L25
+ 0208           X8:
+ 0208                   .dbline 145
+ 0208           ;        
+ 0208           ;  SPMCSR = spmcrtemp;  //store to SRAM(SPMCR)
+ 0208 07BF              out 0x37,R16
+ 020A                   .dbline 146
+ 020A           ;  asm("spm");                  //(store program memory R1:R0)
+ 020A E895              spm
+ 020C                   .dbline 149
+ 020C           ;       
+ 020C           ;  //restore SREG (to enable interrupts if originally enabled)
+ 020C           ;  STATUSREG = status_temp;
+ 020C AFBE              out 0x3f,R10
+ 020E                   .dbline 150
+ 020E           ;  SEI();
+ 020E 7894              sei
+ 0210                   .dbline -2
+ 0210           L21:
+ 0210                   .dbline 0 ; func end
+ 0210 A990              ld R10,y+
+ 0212 0895              ret
+ 0214                   .dbsym r status_temp 10 c
+ 0214                   .dbsym r spmcrtemp 16 c
+ 0214                   .dbend
+ 0214           ; }
+ 0214           ; 
+ 0214           ; /******************************************************/
+ 0214           ; //#pragma text:text

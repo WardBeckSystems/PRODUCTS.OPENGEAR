@@ -1,0 +1,1 @@
+exec d6202a_sof2bin.bat

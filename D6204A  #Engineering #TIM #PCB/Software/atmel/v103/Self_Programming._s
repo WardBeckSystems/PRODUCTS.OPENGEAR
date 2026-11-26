@@ -1,0 +1,201 @@
+	.module Self_Programming.c
+	.area text(rom, con, rel)
+	.dbfile C:\Ward-Beck\Products\OPENGE~1\D62XX\D6204A\Software\atmel\v103\Self_Programming.c
+	.area bootloader(rom, con, rel)
+	.dbfile C:\Ward-Beck\Products\OPENGE~1\D62XX\D6204A\Software\atmel\v103\Self_Programming.c
+	.dbfunc e WriteFlashPage _WriteFlashPage fc
+;    AddressHigh -> R10
+;      AddressLo -> R10
+;        counter -> y+0
+;       spmcrval -> R22
+;    pucDataPage -> <dead>
+;  flashStartAdr -> R20,R21
+	.even
+_WriteFlashPage::
+	st -y,r19
+	st -y,r18
+	xcall push_xgsetF00C
+	movw R20,R16
+	sbiw R28,4
+	.dbline -1
+	.dbline 17
+; #include <ioCAN128v.h>
+; #include <macros.h>
+; #include "Self_Programming.h"
+; 
+; unsigned char ReadFlashByte(long int flashAdr);
+; unsigned char ReadFlashPage(long int flashStartAdr, unsigned char *pucDataPage);
+; unsigned char WriteFlashByte(long int flashAdr, unsigned char ucData);
+; unsigned char WriteFlashPage(int flashStartAdr, unsigned char *pucDataPage);
+; unsigned char FlashRecovery(void);
+; void Do_Spm(unsigned char spmcrtemp);
+; 
+; #pragma text:bootloader
+; /******************************************************/
+; // z is the address pointer
+; // y is the data pointer
+; unsigned char WriteFlashPage(int flashStartAdr, unsigned char *pucDataPage)
+; {
+	.dbline 18
+;  long int counter = 0;
+	ldi R24,0
+	ldi R25,0
+	ldi R26,0
+	ldi R27,0
+	std y+0,R24
+	std y+1,R25
+	std y+2,R26
+	std y+3,R27
+	.dbline 19
+;  unsigned char spmcrval = 0;
+	.dbline 23
+;  unsigned char AddressLo, AddressHigh;
+;  
+;  // Page Erase
+;  spmcrval = 0;
+	clr R22
+	.dbline 24
+;  spmcrval |= ((PGERS_BIT) | (SPMEN_BIT)); 
+	ori R22,1
+	.dbline 25
+;  Do_Spm(spmcrval);
+	mov R16,R22
+	xcall _Do_Spm
+	.dbline 28
+;  
+;  //Re-enable the RWW section
+;  spmcrval = 0;
+	clr R22
+	.dbline 29
+;  spmcrval |= ((RWWSRE_BIT) | (SPMEN_BIT));
+	ori R22,4
+	.dbline 30
+;  Do_Spm(spmcrval);
+	mov R16,R22
+	xcall _Do_Spm
+	.dbline 32
+;  
+;  AddressLo = flashStartAdr & 0xFF;
+	movw R24,R20
+	andi R25,0
+	.dbline 34
+;  //asm("ldi AddressLo, <flashStartAdr");
+;  AddressHigh = (flashStartAdr & 0xFF00) >> 8;
+	movw R24,R20
+	andi R24,0
+	movw R10,R24
+	mov R10,R11
+	clr R11
+	.dbline 36
+;  //asm("ldi AddressHigh, >flashStartAdr");
+;  RAMPZ = flashStartAdr & BIT8;
+	movw R24,R20
+	andi R24,0
+	andi R25,1
+	out 0x3b,R24
+	.dbline 40
+;    
+;  //asm("ldi ZH, AddressHigh");
+;  //Z-REG = &flashStartAdr;
+;  asm("st Z, AddressHi");
+	st Z, AddressHi
+	.dbline 72
+;  //asm("ldi ZL, 0");//			;(move address to z pointer)
+;  
+;  //ldi		looplo, low_PAGESIZEB	;initial loop variable (looplo = $00)
+;  //ldi		loophi, high_PAGESIZEB	;not required for PAGESIZEB<=256 (loophi = $01)
+; 	
+;   
+;  /*
+; 	   
+; 	
+; 	
+; 	while (counter < flashStartAdr){
+;  		;transfer data from RAM to FLASH page buffer
+; 	;PAGESIZEB = $0100
+;   ;ADD READ UART DATA FROM TO BE STORED IN PROGRAM MEMORY
+; 	ld		r0, Y+				;r0 = Y pointer, then increment Y
+; 	ld		r1,	Y+				;r1 = Y pointer, then increment Y (r1:r0 = Y+1:Y)
+; 	ldi		spmcrval, (1<<SPMEN)	;(reading SPMEN, mask the rest)
+; 	;ldi		spmcrval, 0x01		;(set SPMEN(0) to fill temp register)
+; 	call	Do_Spm				;(enable the SPM, store R1:R0 in temporary page buffer addressed by Z-pointer)
+; 	adiw	ZL, 2			    ;(ZH:ZL = ZH:ZL + 2)
+; 	sbiw	looplo, 2		    ;use subi for PAGESIZEB<=256 (loophi:looplo = loophi:looplo - 2)
+; 	brne	Wrloop				;(branch if not equal to zero)
+; 	
+; 	;execute page write
+; 
+; 	subi	ZL,	low_PAGESIZEB	;restore pointer (ZL = ZL - $00)
+; 	sbci	ZH,	high_PAGESIZEB	;not required for PAGESIZEB<<256 (ZH = ZH - $01)
+; 	ldi		spmcrval, (1<<PGWRT)|(1<<SPMEN)	;(reading PGWRT and SPMEN, mask the rest)
+; 	;ldi		spmcrval, 0x05		;(set PGWRT(2) and SPMEN(0) for page write)
+; 	call	Do_Spm				;(page write data stored in he temporary page buffer)
+; 	}*/
+;  return 0;
+	clr R16
+	.dbline -2
+L1:
+	.dbline 0 ; func end
+	adiw R28,4
+	xcall pop_xgsetF00C
+	adiw R28,2
+	ret
+	.dbsym r AddressHigh 10 c
+	.dbsym r AddressLo 10 c
+	.dbsym l counter 0 L
+	.dbsym r spmcrval 22 c
+	.dbsym l pucDataPage 10 pc
+	.dbsym r flashStartAdr 20 I
+	.dbend
+	.dbfunc e Do_Spm _Do_Spm fV
+;      spmcrtemp -> R0
+	.even
+_Do_Spm::
+	.dbline -1
+	.dbline 77
+; }
+; 
+; /******************************************************/
+; void Do_Spm(unsigned char spmcrtemp)
+; {
+	.dbline -2
+L2:
+	.dbline 0 ; func end
+	ret
+	.dbsym l spmcrtemp 0 c
+	.dbend
+	.area text(rom, con, rel)
+	.dbfile C:\Ward-Beck\Products\OPENGE~1\D62XX\D6204A\Software\atmel\v103\Self_Programming.c
+;  /*Do_Spm:
+; 	;check if previous SPM complete
+; Wait_Spm:
+; 	lds		temp1, SPMCSR	;(Load from SRAM <- SPMCSR)
+; 	sbrc	temp1, SPMEN	;(skip if bit cleared)
+; 	rjmp	Wait_Spm
+; 
+; 	;input: spmcrval determines SPM action
+; 	;disable interrupts if enabled, store status
+; 
+; 	in		temp2, SREG		;(input SREG(status) -> temp2)
+; 	cli						;(disable global interrupts)
+; 	
+; 	;check that no EEPROM write access is present
+; 
+; Wait_ee:
+; 	sbic	EECR, EEWE		;(skip if bit cleared)
+; 	rjmp	Wait_ee
+; 
+; 	;SPM time sequence
+; 
+; 	sts		SPMCSR, spmcrval	;(store to SRAM(SPMCR) <- spmcrval)
+; 	spm						;(store program memory R1:R0)
+; 	
+; 	;restore SREG (to enable interrupts if originally enabled)
+; 
+; 	out		SREG, temp2		;(output temp2 -> SREG)
+; 	ret						;(return from subroutine)
+; 	*/
+; }
+; 
+; /******************************************************/
+; #pragma text:text

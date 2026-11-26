@@ -1,0 +1,62 @@
+// uart0.c
+
+#include <iom128v.h>	//The ATMEGA128 header file supplied by ICC AVR
+#include <macros.h>		//The Asm-to-C header file for common functions such as NOP, WDR etc.
+#include <eeprom.h>		//The EEPROM read and write functions
+#include "common.h"
+
+void uart0_init(void);
+void UART0_disable(void);
+void UART0_enable(void);
+
+/***************************************************************/
+//UART0 initialisation
+// desired baud rate: 9600
+// actual: baud rate:9600 (0.0%)
+// char size: 8 bit
+// parity: Disabled
+
+void uart0_init(void)
+{
+ UCSR0B = 0x00; //disable while setting baud rate
+ UCSR0A = 0x00;
+ UCSR0C = 0x06;
+ UBRR0L = 0x1F; //set baud rate lo
+ UBRR0H = 0x00; //set baud rate hi
+ //UCSR0B = 0x18;
+ UCSR0B = 0x98;
+
+ PORTF |= 0x08; //set U15 to be TX
+ PORTF &= ~0x04; //set U16 to be RX
+ 
+}
+
+#pragma interrupt_handler uart0_rx_isr:19
+void uart0_rx_isr(void)
+{
+  uart_rx_data0 = UDR0;
+  WDR();
+  
+  uart_new_data_sorted0++;
+  if (uart_rx_index0 == UART_RECEIVE_BUFFER){
+ 	   uart_rx_index0 = 0;
+	   uart_rx_buffer0[uart_rx_index0] = uart_rx_data0;
+	   }
+ 	else{
+ 	   uart_rx_index0++;
+	   uart_rx_buffer0[uart_rx_index0] = uart_rx_data0;
+	   }
+
+}
+
+void UART0_disable(void)
+{
+ UCSR0B &= ~0x80;
+}
+
+void UART0_enable(void)
+{
+ UCSR0B |= 0x80;
+}
+
+

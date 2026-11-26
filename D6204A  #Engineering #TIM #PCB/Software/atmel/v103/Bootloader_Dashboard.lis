@@ -1,0 +1,1444 @@
+                        .module Bootloader_Dashboard.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ward-Beck\Products\OPENGE~1\D62XX\D6204A\Software\atmel\v103\Bootloader_Dashboard.c
+ 0000                   .dbfunc e BOOTLOADER_DASHBOARD_RESPONSE_SETUP _BOOTLOADER_DASHBOARD_RESPONSE_SETUP fV
+ 0000           ;           temp -> <dead>
+ 0000           ;              j -> R22,R23
+ 0000           ;              i -> R20,R21
+ 0000           ;    message_crc -> R10,R11
+ 0000           ;          index -> R20,R21
+ 0000           ;      MOB_index -> R12
+                        .even
+ 0000           _BOOTLOADER_DASHBOARD_RESPONSE_SETUP::
+ 0000 0E940000          xcall push_xgsetF0FC
+ 0004 C02E              mov R12,R16
+ 0006 2F97              sbiw R28,15
+ 0008                   .dbline -1
+ 0008                   .dbline 38
+ 0008           ; // Dashboard.c
+ 0008           ;  
+ 0008           ; #include "common.h"
+ 0008           ; #include "paramdef.h"
+ 0008           ; #include "OpenGear.h"
+ 0008           ; #include "CANmsg.h"
+ 0008           ; #include "CAN.h"
+ 0008           ; #include "Dashboard.h"
+ 0008           ; 
+ 0008           ; 
+ 0008           ; #define INITIAL                         1
+ 0008           ; #define START                   2
+ 0008           ; 
+ 0008           ; //#pragma data:mydata
+ 0008           ; 
+ 0008           ; extern unsigned char upgrade_state;
+ 0008           ; //unsigned char upgrade_state = INITIAL;
+ 0008           ; 
+ 0008           ; //MultiFrameMessage Response_Upgrade;
+ 0008           ; extern MultiFrameMessage Receive_Upgrade;
+ 0008           ; extern char Receive_Upgrade_Message[40];
+ 0008           ; //char Response_Upgrade_Message[40];
+ 0008           ; extern UpgradeBuffer Upgrade;
+ 0008           ; 
+ 0008           ; extern MultiFrameMessage Response_Upgrade_Data;
+ 0008           ; extern MultiFrameMessage Receive_Upgrade_Data;
+ 0008           ; extern char Receive_Upgrade_Data_Message[260];
+ 0008           ; extern char Response_Upgrade_Data_Message[260];
+ 0008           ; //#pragma data:data
+ 0008           ; extern MultiFrameMessage BOOTLOADER_MultiFrameMessageReception(MultiFrameMessage MessageTemp, 
+ 0008           ;                char *message_buffer, unsigned char flags, unsigned MOB_index,
+ 0008           ;                unsigned int buffer_size);
+ 0008           ; extern int BOOTLOADER_getMessageCrc1(char* data, int length, int crc);
+ 0008           ; 
+ 0008           ; //#pragma text:bootloader
+ 0008           ; /**********************************************************************/
+ 0008           ; void BOOTLOADER_DASHBOARD_RESPONSE_SETUP(unsigned char MOB_index)
+ 0008           ; {
+ 0008                   .dbline 40
+ 0008           ;  unsigned int temp;
+ 0008           ;  unsigned int i, j, index = 0;
+ 0008 4427              clr R20
+ 000A 5527              clr R21
+ 000C                   .dbline 41
+ 000C           ;  unsigned int message_crc = 0;
+ 000C AA24              clr R10
+ 000E BB24              clr R11
+ 0010                   .dbline 43
+ 0010           ;  
+ 0010           ;   flags = 3;
+ 0010 83E0              ldi R24,3
+ 0012 80930000          sts _flags,R24
+ 0016                   .dbline 46
+ 0016           ;   //frame_count = 0;
+ 0016           ;   
+ 0016           ;       if (message_type == CANMSG_REBOOT){
+ 0016 80910000          lds R24,_message_type
+ 001A 8334              cpi R24,67
+ 001C A9F4              brne L5
+ 001E           X0:
+ 001E                   .dbline 46
+ 001E                   .dbline 47
+ 001E           ;                message_type_response = (CANMSG_RESPONSE | message_type);
+ 001E 8068              ori R24,128
+ 0020 80930000          sts _message_type_response,R24
+ 0024                   .dbline 48
+ 0024           ;                length = 1;
+ 0024 81E0              ldi R24,1
+ 0026 80930000          sts _length,R24
+ 002A                   .dbline 50
+ 002A           ;                // return code
+ 002A           ;                MOb_buffer[MOB_buffer_free].buffer[0] = 0x00; 
+ 002A 20900000          lds R2,_MOB_buffer_free
+ 002E 8FE0              ldi R24,15
+ 0030 829D              mul R24,R2
+ 0032 F001              movw R30,R0
+ 0034 80E0              ldi R24,<_MOb_buffer+6
+ 0036 90E0              ldi R25,>_MOb_buffer+6
+ 0038 E80F              add R30,R24
+ 003A F91F              adc R31,R25
+ 003C 2224              clr R2
+ 003E 2082              std z+0,R2
+ 0040                   .dbline 51
+ 0040           ;                reboot_device = YES;
+ 0040 81E0              ldi R24,1
+ 0042 80930000          sts _reboot_device,R24
+ 0046                   .dbline 52
+ 0046           ;                }//break;
+ 0046 88C4              xjmp L6
+ 0048           L5:
+ 0048                   .dbline 54
+ 0048           ; 
+ 0048           ;       else if (message_type == CANMSG_START_UPGRADE){
+ 0048 80910000          lds R24,_message_type
+ 004C 8034              cpi R24,64
+ 004E 09F0              breq X19
+ 0050 F5C2              xjmp L8
+ 0052           X19:
+ 0052           X1:
+ 0052                   .dbline 54
+ 0052                   .dbline 55
+ 0052           ;                EQ_LED_ON;
+ 0052 739A              sbi 0xe,3
+ 0054                   .dbline 56
+ 0054           ;                message_type_response = (CANMSG_RESPONSE | message_type);
+ 0054 8068              ori R24,128
+ 0056 80930000          sts _message_type_response,R24
+ 005A                   .dbline 57
+ 005A           ;                length = 1;
+ 005A 81E0              ldi R24,1
+ 005C 80930000          sts _length,R24
+ 0060                   .dbline 59
+ 0060           ;                 
+ 0060           ;                MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_OK; 
+ 0060 20900000          lds R2,_MOB_buffer_free
+ 0064 8FE0              ldi R24,15
+ 0066 829D              mul R24,R2
+ 0068 F001              movw R30,R0
+ 006A 80E0              ldi R24,<_MOb_buffer+6
+ 006C 90E0              ldi R25,>_MOb_buffer+6
+ 006E E80F              add R30,R24
+ 0070 F91F              adc R31,R25
+ 0072 2224              clr R2
+ 0074 2082              std z+0,R2
+ 0076                   .dbline 61
+ 0076           ;                
+ 0076           ;                if (MOb_buffer[MOB_index].flags == 0x02){
+ 0076 8FE0              ldi R24,15
+ 0078 8C9D              mul R24,R12
+ 007A F001              movw R30,R0
+ 007C 80E0              ldi R24,<_MOb_buffer+4
+ 007E 90E0              ldi R25,>_MOb_buffer+4
+ 0080 E80F              add R30,R24
+ 0082 F91F              adc R31,R25
+ 0084 8081              ldd R24,z+0
+ 0086 8230              cpi R24,2
+ 0088 09F0              breq X20
+ 008A 39C0              xjmp L11
+ 008C           X20:
+ 008C           X2:
+ 008C                   .dbline 61
+ 008C                   .dbline 62
+ 008C           ;                       index = 0;
+ 008C 4427              clr R20
+ 008E 5527              clr R21
+ 0090 09C0              xjmp L15
+ 0092           L14:
+ 0092                   .dbline 63
+ 0092           ;                       while (index < sizeof(Receive_Upgrade_Message)){
+ 0092                   .dbline 64
+ 0092           ;                               *(Receive_Upgrade_Message+index) = 0;
+ 0092 80E0              ldi R24,<_Receive_Upgrade_Message
+ 0094 90E0              ldi R25,>_Receive_Upgrade_Message
+ 0096 FA01              movw R30,R20
+ 0098 E80F              add R30,R24
+ 009A F91F              adc R31,R25
+ 009C 2224              clr R2
+ 009E 2082              std z+0,R2
+ 00A0                   .dbline 65
+ 00A0           ;                               index++;
+ 00A0 4F5F              subi R20,255  ; offset = 1
+ 00A2 5F4F              sbci R21,255
+ 00A4                   .dbline 66
+ 00A4           ;                               } 
+ 00A4           L15:
+ 00A4                   .dbline 63
+ 00A4 4832              cpi R20,40
+ 00A6 E0E0              ldi R30,0
+ 00A8 5E07              cpc R21,R30
+ 00AA 98F3              brlo L14
+ 00AC           X3:
+ 00AC                   .dbline 68
+ 00AC           ;                                        
+ 00AC           ;                       Receive_Upgrade = BOOTLOADER_MultiFrameMessageReception(Receive_Upgrade, Receive_Upgrade_Message, MOb_buffer[MOB_index].flags, MOB_index, sizeof(Receive_Upgrade_Message));
+ 00AC 88E2              ldi R24,40
+ 00AE 90E0              ldi R25,0
+ 00B0 9F83              std y+7,R25
+ 00B2 8E83              std y+6,R24
+ 00B4 2C2C              mov R2,R12
+ 00B6 3324              clr R3
+ 00B8 3D82              std y+5,R3
+ 00BA 2C82              std y+4,R2
+ 00BC 8FE0              ldi R24,15
+ 00BE 8C9D              mul R24,R12
+ 00C0 F001              movw R30,R0
+ 00C2 80E0              ldi R24,<_MOb_buffer+4
+ 00C4 90E0              ldi R25,>_MOb_buffer+4
+ 00C6 E80F              add R30,R24
+ 00C8 F91F              adc R31,R25
+ 00CA 2080              ldd R2,z+0
+ 00CC 2A82              std y+2,R2
+ 00CE 80E0              ldi R24,<_Receive_Upgrade_Message
+ 00D0 90E0              ldi R25,>_Receive_Upgrade_Message
+ 00D2 9983              std y+1,R25
+ 00D4 8883              std y+0,R24
+ 00D6 80E0              ldi R24,<_Receive_Upgrade
+ 00D8 90E0              ldi R25,>_Receive_Upgrade
+ 00DA FE01              movw R30,R28
+ 00DC 3896              adiw R30,8
+ 00DE 07E0              ldi R16,7
+ 00E0 10E0              ldi R17,0
+ 00E2 FA93              st -y,R31
+ 00E4 EA93              st -y,R30
+ 00E6 9A93              st -y,R25
+ 00E8 8A93              st -y,R24
+ 00EA 0E940000          xcall asgnblk
+ 00EE 9E01              movw R18,R28
+ 00F0 285F              subi R18,248  ; offset = 8
+ 00F2 3F4F              sbci R19,255
+ 00F4 00E0              ldi R16,<_Receive_Upgrade
+ 00F6 10E0              ldi R17,>_Receive_Upgrade
+ 00F8 0E940000          xcall _BOOTLOADER_MultiFrameMessageReception
+ 00FC                   .dbline 69
+ 00FC           ;                       }
+ 00FC 2DC4              xjmp L9
+ 00FE           L11:
+ 00FE                   .dbline 71
+ 00FE           ;                       
+ 00FE           ;                else{
+ 00FE                   .dbline 72
+ 00FE           ;                          Receive_Upgrade = BOOTLOADER_MultiFrameMessageReception(Receive_Upgrade, Receive_Upgrade_Message, MOb_buffer[MOB_index].flags, MOB_index, MOb_buffer[MOB_index].length);
+ 00FE 8FE0              ldi R24,15
+ 0100 8C9D              mul R24,R12
+ 0102 80E0              ldi R24,<_MOb_buffer
+ 0104 90E0              ldi R25,>_MOb_buffer
+ 0106 F001              movw R30,R0
+ 0108 E80F              add R30,R24
+ 010A F91F              adc R31,R25
+ 010C 2080              ldd R2,z+0
+ 010E 3324              clr R3
+ 0110 3F82              std y+7,R3
+ 0112 2E82              std y+6,R2
+ 0114 2C2C              mov R2,R12
+ 0116 3324              clr R3
+ 0118 3D82              std y+5,R3
+ 011A 2C82              std y+4,R2
+ 011C 80E0              ldi R24,<_MOb_buffer+4
+ 011E 90E0              ldi R25,>_MOb_buffer+4
+ 0120 F001              movw R30,R0
+ 0122 E80F              add R30,R24
+ 0124 F91F              adc R31,R25
+ 0126 2080              ldd R2,z+0
+ 0128 2A82              std y+2,R2
+ 012A 80E0              ldi R24,<_Receive_Upgrade_Message
+ 012C 90E0              ldi R25,>_Receive_Upgrade_Message
+ 012E 9983              std y+1,R25
+ 0130 8883              std y+0,R24
+ 0132 80E0              ldi R24,<_Receive_Upgrade
+ 0134 90E0              ldi R25,>_Receive_Upgrade
+ 0136 FE01              movw R30,R28
+ 0138 3896              adiw R30,8
+ 013A 07E0              ldi R16,7
+ 013C 10E0              ldi R17,0
+ 013E FA93              st -y,R31
+ 0140 EA93              st -y,R30
+ 0142 9A93              st -y,R25
+ 0144 8A93              st -y,R24
+ 0146 0E940000          xcall asgnblk
+ 014A 9E01              movw R18,R28
+ 014C 285F              subi R18,248  ; offset = 8
+ 014E 3F4F              sbci R19,255
+ 0150 00E0              ldi R16,<_Receive_Upgrade
+ 0152 10E0              ldi R17,>_Receive_Upgrade
+ 0154 0E940000          xcall _BOOTLOADER_MultiFrameMessageReception
+ 0158                   .dbline 73
+ 0158           ;                          if (MOb_buffer[MOB_index].flags == 1){
+ 0158 8FE0              ldi R24,15
+ 015A 8C9D              mul R24,R12
+ 015C F001              movw R30,R0
+ 015E 80E0              ldi R24,<_MOb_buffer+4
+ 0160 90E0              ldi R25,>_MOb_buffer+4
+ 0162 E80F              add R30,R24
+ 0164 F91F              adc R31,R25
+ 0166 8081              ldd R24,z+0
+ 0168 8130              cpi R24,1
+ 016A 09F0              breq X21
+ 016C F5C3              xjmp L9
+ 016E           X21:
+ 016E           X4:
+ 016E                   .dbline 73
+ 016E                   .dbline 74
+ 016E           ;                             if (Receive_Upgrade.received_length != Receive_Upgrade.length){
+ 016E 20900000          lds R2,_Receive_Upgrade
+ 0172 30900100          lds R3,_Receive_Upgrade+1
+ 0176 40900500          lds R4,_Receive_Upgrade+5
+ 017A 50900600          lds R5,_Receive_Upgrade+5+1
+ 017E 4214              cp R4,R2
+ 0180 5304              cpc R5,R3
+ 0182 79F0              breq L22
+ 0184           X5:
+ 0184                   .dbline 74
+ 0184                   .dbline 75
+ 0184           ;                                        MOb_buffer[MOB_buffer_free].buffer[0] = CAN_INVALID_LENGTH;
+ 0184 20900000          lds R2,_MOB_buffer_free
+ 0188 8FE0              ldi R24,15
+ 018A 829D              mul R24,R2
+ 018C F001              movw R30,R0
+ 018E 80E0              ldi R24,<_MOb_buffer+6
+ 0190 90E0              ldi R25,>_MOb_buffer+6
+ 0192 E80F              add R30,R24
+ 0194 F91F              adc R31,R25
+ 0196 82E0              ldi R24,2
+ 0198 8083              std z+0,R24
+ 019A                   .dbline 76
+ 019A           ;                                        reboot_device = YES;
+ 019A 81E0              ldi R24,1
+ 019C 80930000          sts _reboot_device,R24
+ 01A0                   .dbline 77
+ 01A0           ;                                        }
+ 01A0 DBC3              xjmp L9
+ 01A2           L22:
+ 01A2                   .dbline 78
+ 01A2           ;                                 else{
+ 01A2                   .dbline 79
+ 01A2           ;                                  message_crc = BOOTLOADER_getMessageCrc1(Receive_Upgrade_Message, Receive_Upgrade.length, 0);
+ 01A2 2224              clr R2
+ 01A4 3324              clr R3
+ 01A6 3982              std y+1,R3
+ 01A8 2882              std y+0,R2
+ 01AA 20910000          lds R18,_Receive_Upgrade
+ 01AE 30910100          lds R19,_Receive_Upgrade+1
+ 01B2 00E0              ldi R16,<_Receive_Upgrade_Message
+ 01B4 10E0              ldi R17,>_Receive_Upgrade_Message
+ 01B6 0E940000          xcall _BOOTLOADER_getMessageCrc1
+ 01BA 5801              movw R10,R16
+ 01BC                   .dbline 80
+ 01BC           ;                                  if (message_crc == Receive_Upgrade.CRC){
+ 01BC 20900200          lds R2,_Receive_Upgrade+2
+ 01C0 30900300          lds R3,_Receive_Upgrade+2+1
+ 01C4 0215              cp R16,R2
+ 01C6 1305              cpc R17,R3
+ 01C8 09F0              breq X22
+ 01CA 29C2              xjmp L26
+ 01CC           X22:
+ 01CC           X6:
+ 01CC                   .dbline 80
+ 01CC                   .dbline 81
+ 01CC           ;                                        index = 0;
+ 01CC 4427              clr R20
+ 01CE 5527              clr R21
+ 01D0 0EC0              xjmp L30
+ 01D2           L29:
+ 01D2                   .dbline 82
+ 01D2           ;                                        while (index < 16){
+ 01D2                   .dbline 83
+ 01D2           ;                                               *(Upgrade.Product_Name+index) = *(Receive_Upgrade_Message+index);
+ 01D2 80E0              ldi R24,<_Receive_Upgrade_Message
+ 01D4 90E0              ldi R25,>_Receive_Upgrade_Message
+ 01D6 FA01              movw R30,R20
+ 01D8 E80F              add R30,R24
+ 01DA F91F              adc R31,R25
+ 01DC 2080              ldd R2,z+0
+ 01DE 80E0              ldi R24,<_Upgrade
+ 01E0 90E0              ldi R25,>_Upgrade
+ 01E2 FA01              movw R30,R20
+ 01E4 E80F              add R30,R24
+ 01E6 F91F              adc R31,R25
+ 01E8 2082              std z+0,R2
+ 01EA                   .dbline 84
+ 01EA           ;                                               index++;
+ 01EA 4F5F              subi R20,255  ; offset = 1
+ 01EC 5F4F              sbci R21,255
+ 01EE                   .dbline 85
+ 01EE           ;                                               } 
+ 01EE           L30:
+ 01EE                   .dbline 82
+ 01EE 4031              cpi R20,16
+ 01F0 E0E0              ldi R30,0
+ 01F2 5E07              cpc R21,R30
+ 01F4 70F3              brlo L29
+ 01F6           X7:
+ 01F6                   .dbline 87
+ 01F6           ;                                        
+ 01F6           ;                                        Upgrade.type = Receive_Upgrade_Message[16];
+ 01F6 20901000          lds R2,_Receive_Upgrade_Message+16
+ 01FA 20921000          sts _Upgrade+16,R2
+ 01FE                   .dbline 89
+ 01FE           ;                                        
+ 01FE           ;                                        Upgrade.revision[0] = Receive_Upgrade_Message[18];
+ 01FE 20901200          lds R2,_Receive_Upgrade_Message+18
+ 0202 20921100          sts _Upgrade+17,R2
+ 0206                   .dbline 90
+ 0206           ;                                        Upgrade.revision[1] = Receive_Upgrade_Message[19];
+ 0206 20901300          lds R2,_Receive_Upgrade_Message+19
+ 020A 20921200          sts _Upgrade+17+1,R2
+ 020E                   .dbline 92
+ 020E           ;                                        
+ 020E           ;                                        Upgrade.compatibility = Receive_Upgrade_Message[20];
+ 020E 20901400          lds R2,_Receive_Upgrade_Message+20
+ 0212 3324              clr R3
+ 0214 4424              clr R4
+ 0216 5524              clr R5
+ 0218 30921400          sts _Upgrade+19+1,R3
+ 021C 20921300          sts _Upgrade+19,R2
+ 0220 50921600          sts _Upgrade+19+2+1,R5
+ 0224 40921500          sts _Upgrade+19+2,R4
+ 0228                   .dbline 93
+ 0228           ;                                        Upgrade.compatibility = (Upgrade.compatibility << 8) | Receive_Upgrade_Message[21];
+ 0228 88E0              ldi R24,8
+ 022A 90E0              ldi R25,0
+ 022C 20911500          lds R18,_Upgrade+19+2
+ 0230 30911600          lds R19,_Upgrade+19+2+1
+ 0234 00911300          lds R16,_Upgrade+19
+ 0238 10911400          lds R17,_Upgrade+19+1
+ 023C 8A93              st -y,R24
+ 023E 0E940000          xcall lsl32
+ 0242 1801              movw R2,R16
+ 0244 2901              movw R4,R18
+ 0246 60901500          lds R6,_Receive_Upgrade_Message+21
+ 024A 7724              clr R7
+ 024C 8824              clr R8
+ 024E 9924              clr R9
+ 0250 2628              or R2,R6
+ 0252 3728              or R3,R7
+ 0254 4828              or R4,R8
+ 0256 5928              or R5,R9
+ 0258 30921400          sts _Upgrade+19+1,R3
+ 025C 20921300          sts _Upgrade+19,R2
+ 0260 50921600          sts _Upgrade+19+2+1,R5
+ 0264 40921500          sts _Upgrade+19+2,R4
+ 0268                   .dbline 94
+ 0268           ;                                        Upgrade.compatibility = (Upgrade.compatibility << 8) | Receive_Upgrade_Message[22];
+ 0268 88E0              ldi R24,8
+ 026A 90E0              ldi R25,0
+ 026C 8101              movw R16,R2
+ 026E 9201              movw R18,R4
+ 0270 8A93              st -y,R24
+ 0272 0E940000          xcall lsl32
+ 0276 1801              movw R2,R16
+ 0278 2901              movw R4,R18
+ 027A 60901600          lds R6,_Receive_Upgrade_Message+22
+ 027E 7724              clr R7
+ 0280 8824              clr R8
+ 0282 9924              clr R9
+ 0284 2628              or R2,R6
+ 0286 3728              or R3,R7
+ 0288 4828              or R4,R8
+ 028A 5928              or R5,R9
+ 028C 30921400          sts _Upgrade+19+1,R3
+ 0290 20921300          sts _Upgrade+19,R2
+ 0294 50921600          sts _Upgrade+19+2+1,R5
+ 0298 40921500          sts _Upgrade+19+2,R4
+ 029C                   .dbline 95
+ 029C           ;                                        Upgrade.compatibility = (Upgrade.compatibility << 8) | Receive_Upgrade_Message[23];
+ 029C 88E0              ldi R24,8
+ 029E 90E0              ldi R25,0
+ 02A0 8101              movw R16,R2
+ 02A2 9201              movw R18,R4
+ 02A4 8A93              st -y,R24
+ 02A6 0E940000          xcall lsl32
+ 02AA 1801              movw R2,R16
+ 02AC 2901              movw R4,R18
+ 02AE 60901700          lds R6,_Receive_Upgrade_Message+23
+ 02B2 7724              clr R7
+ 02B4 8824              clr R8
+ 02B6 9924              clr R9
+ 02B8 2628              or R2,R6
+ 02BA 3728              or R3,R7
+ 02BC 4828              or R4,R8
+ 02BE 5928              or R5,R9
+ 02C0 30921400          sts _Upgrade+19+1,R3
+ 02C4 20921300          sts _Upgrade+19,R2
+ 02C8 50921600          sts _Upgrade+19+2+1,R5
+ 02CC 40921500          sts _Upgrade+19+2,R4
+ 02D0                   .dbline 97
+ 02D0           ;                                                                                
+ 02D0           ;                                        Upgrade.date = Receive_Upgrade_Message[24];
+ 02D0 20901800          lds R2,_Receive_Upgrade_Message+24
+ 02D4 3324              clr R3
+ 02D6 4424              clr R4
+ 02D8 5524              clr R5
+ 02DA 30921800          sts _Upgrade+23+1,R3
+ 02DE 20921700          sts _Upgrade+23,R2
+ 02E2 50921A00          sts _Upgrade+23+2+1,R5
+ 02E6 40921900          sts _Upgrade+23+2,R4
+ 02EA                   .dbline 98
+ 02EA           ;                                        Upgrade.date = (Upgrade.date << 8) | Receive_Upgrade_Message[25];
+ 02EA 88E0              ldi R24,8
+ 02EC 90E0              ldi R25,0
+ 02EE 20911900          lds R18,_Upgrade+23+2
+ 02F2 30911A00          lds R19,_Upgrade+23+2+1
+ 02F6 00911700          lds R16,_Upgrade+23
+ 02FA 10911800          lds R17,_Upgrade+23+1
+ 02FE 8A93              st -y,R24
+ 0300 0E940000          xcall lsl32
+ 0304 1801              movw R2,R16
+ 0306 2901              movw R4,R18
+ 0308 60901900          lds R6,_Receive_Upgrade_Message+25
+ 030C 7724              clr R7
+ 030E 8824              clr R8
+ 0310 9924              clr R9
+ 0312 2628              or R2,R6
+ 0314 3728              or R3,R7
+ 0316 4828              or R4,R8
+ 0318 5928              or R5,R9
+ 031A 30921800          sts _Upgrade+23+1,R3
+ 031E 20921700          sts _Upgrade+23,R2
+ 0322 50921A00          sts _Upgrade+23+2+1,R5
+ 0326 40921900          sts _Upgrade+23+2,R4
+ 032A                   .dbline 99
+ 032A           ;                                        Upgrade.date = (Upgrade.date << 8) | Receive_Upgrade_Message[26];
+ 032A 88E0              ldi R24,8
+ 032C 90E0              ldi R25,0
+ 032E 8101              movw R16,R2
+ 0330 9201              movw R18,R4
+ 0332 8A93              st -y,R24
+ 0334 0E940000          xcall lsl32
+ 0338 1801              movw R2,R16
+ 033A 2901              movw R4,R18
+ 033C 60901A00          lds R6,_Receive_Upgrade_Message+26
+ 0340 7724              clr R7
+ 0342 8824              clr R8
+ 0344 9924              clr R9
+ 0346 2628              or R2,R6
+ 0348 3728              or R3,R7
+ 034A 4828              or R4,R8
+ 034C 5928              or R5,R9
+ 034E 30921800          sts _Upgrade+23+1,R3
+ 0352 20921700          sts _Upgrade+23,R2
+ 0356 50921A00          sts _Upgrade+23+2+1,R5
+ 035A 40921900          sts _Upgrade+23+2,R4
+ 035E                   .dbline 100
+ 035E           ;                                        Upgrade.date = (Upgrade.date << 8) | Receive_Upgrade_Message[27];
+ 035E 88E0              ldi R24,8
+ 0360 90E0              ldi R25,0
+ 0362 8101              movw R16,R2
+ 0364 9201              movw R18,R4
+ 0366 8A93              st -y,R24
+ 0368 0E940000          xcall lsl32
+ 036C 1801              movw R2,R16
+ 036E 2901              movw R4,R18
+ 0370 60901B00          lds R6,_Receive_Upgrade_Message+27
+ 0374 7724              clr R7
+ 0376 8824              clr R8
+ 0378 9924              clr R9
+ 037A 2628              or R2,R6
+ 037C 3728              or R3,R7
+ 037E 4828              or R4,R8
+ 0380 5928              or R5,R9
+ 0382 30921800          sts _Upgrade+23+1,R3
+ 0386 20921700          sts _Upgrade+23,R2
+ 038A 50921A00          sts _Upgrade+23+2+1,R5
+ 038E 40921900          sts _Upgrade+23+2,R4
+ 0392                   .dbline 102
+ 0392           ;                                        
+ 0392           ;                                        Upgrade.length = Receive_Upgrade_Message[28];
+ 0392 20901C00          lds R2,_Receive_Upgrade_Message+28
+ 0396 3324              clr R3
+ 0398 4424              clr R4
+ 039A 5524              clr R5
+ 039C 30921C00          sts _Upgrade+27+1,R3
+ 03A0 20921B00          sts _Upgrade+27,R2
+ 03A4 50921E00          sts _Upgrade+27+2+1,R5
+ 03A8 40921D00          sts _Upgrade+27+2,R4
+ 03AC                   .dbline 103
+ 03AC           ;                                        Upgrade.length = (Upgrade.length << 8) | Receive_Upgrade_Message[29];
+ 03AC 88E0              ldi R24,8
+ 03AE 90E0              ldi R25,0
+ 03B0 20911D00          lds R18,_Upgrade+27+2
+ 03B4 30911E00          lds R19,_Upgrade+27+2+1
+ 03B8 00911B00          lds R16,_Upgrade+27
+ 03BC 10911C00          lds R17,_Upgrade+27+1
+ 03C0 8A93              st -y,R24
+ 03C2 0E940000          xcall lsl32
+ 03C6 1801              movw R2,R16
+ 03C8 2901              movw R4,R18
+ 03CA 60901D00          lds R6,_Receive_Upgrade_Message+29
+ 03CE 7724              clr R7
+ 03D0 8824              clr R8
+ 03D2 9924              clr R9
+ 03D4 2628              or R2,R6
+ 03D6 3728              or R3,R7
+ 03D8 4828              or R4,R8
+ 03DA 5928              or R5,R9
+ 03DC 30921C00          sts _Upgrade+27+1,R3
+ 03E0 20921B00          sts _Upgrade+27,R2
+ 03E4 50921E00          sts _Upgrade+27+2+1,R5
+ 03E8 40921D00          sts _Upgrade+27+2,R4
+ 03EC                   .dbline 104
+ 03EC           ;                                        Upgrade.length = (Upgrade.length << 8) | Receive_Upgrade_Message[30];
+ 03EC 88E0              ldi R24,8
+ 03EE 90E0              ldi R25,0
+ 03F0 8101              movw R16,R2
+ 03F2 9201              movw R18,R4
+ 03F4 8A93              st -y,R24
+ 03F6 0E940000          xcall lsl32
+ 03FA 1801              movw R2,R16
+ 03FC 2901              movw R4,R18
+ 03FE 60901E00          lds R6,_Receive_Upgrade_Message+30
+ 0402 7724              clr R7
+ 0404 8824              clr R8
+ 0406 9924              clr R9
+ 0408 2628              or R2,R6
+ 040A 3728              or R3,R7
+ 040C 4828              or R4,R8
+ 040E 5928              or R5,R9
+ 0410 30921C00          sts _Upgrade+27+1,R3
+ 0414 20921B00          sts _Upgrade+27,R2
+ 0418 50921E00          sts _Upgrade+27+2+1,R5
+ 041C 40921D00          sts _Upgrade+27+2,R4
+ 0420                   .dbline 105
+ 0420           ;                                        Upgrade.length = (Upgrade.length << 8) | Receive_Upgrade_Message[31];
+ 0420 88E0              ldi R24,8
+ 0422 90E0              ldi R25,0
+ 0424 8101              movw R16,R2
+ 0426 9201              movw R18,R4
+ 0428 8A93              st -y,R24
+ 042A 0E940000          xcall lsl32
+ 042E 1801              movw R2,R16
+ 0430 2901              movw R4,R18
+ 0432 60901F00          lds R6,_Receive_Upgrade_Message+31
+ 0436 7724              clr R7
+ 0438 8824              clr R8
+ 043A 9924              clr R9
+ 043C 2628              or R2,R6
+ 043E 3728              or R3,R7
+ 0440 4828              or R4,R8
+ 0442 5928              or R5,R9
+ 0444 30921C00          sts _Upgrade+27+1,R3
+ 0448 20921B00          sts _Upgrade+27,R2
+ 044C 50921E00          sts _Upgrade+27+2+1,R5
+ 0450 40921D00          sts _Upgrade+27+2,R4
+ 0454                   .dbline 107
+ 0454           ;                                        
+ 0454           ;                                        Upgrade.target = Receive_Upgrade_Message[32];
+ 0454 20902000          lds R2,_Receive_Upgrade_Message+32
+ 0458 3324              clr R3
+ 045A 4424              clr R4
+ 045C 5524              clr R5
+ 045E 30922000          sts _Upgrade+31+1,R3
+ 0462 20921F00          sts _Upgrade+31,R2
+ 0466 50922200          sts _Upgrade+31+2+1,R5
+ 046A 40922100          sts _Upgrade+31+2,R4
+ 046E                   .dbline 108
+ 046E           ;                                        Upgrade.target = (Upgrade.target << 8) | Receive_Upgrade_Message[33];
+ 046E 88E0              ldi R24,8
+ 0470 90E0              ldi R25,0
+ 0472 20912100          lds R18,_Upgrade+31+2
+ 0476 30912200          lds R19,_Upgrade+31+2+1
+ 047A 00911F00          lds R16,_Upgrade+31
+ 047E 10912000          lds R17,_Upgrade+31+1
+ 0482 8A93              st -y,R24
+ 0484 0E940000          xcall lsl32
+ 0488 1801              movw R2,R16
+ 048A 2901              movw R4,R18
+ 048C 60902100          lds R6,_Receive_Upgrade_Message+33
+ 0490 7724              clr R7
+ 0492 8824              clr R8
+ 0494 9924              clr R9
+ 0496 2628              or R2,R6
+ 0498 3728              or R3,R7
+ 049A 4828              or R4,R8
+ 049C 5928              or R5,R9
+ 049E 30922000          sts _Upgrade+31+1,R3
+ 04A2 20921F00          sts _Upgrade+31,R2
+ 04A6 50922200          sts _Upgrade+31+2+1,R5
+ 04AA 40922100          sts _Upgrade+31+2,R4
+ 04AE                   .dbline 109
+ 04AE           ;                                        Upgrade.target = (Upgrade.target << 8) | Receive_Upgrade_Message[34];
+ 04AE 88E0              ldi R24,8
+ 04B0 90E0              ldi R25,0
+ 04B2 8101              movw R16,R2
+ 04B4 9201              movw R18,R4
+ 04B6 8A93              st -y,R24
+ 04B8 0E940000          xcall lsl32
+ 04BC 1801              movw R2,R16
+ 04BE 2901              movw R4,R18
+ 04C0 60902200          lds R6,_Receive_Upgrade_Message+34
+ 04C4 7724              clr R7
+ 04C6 8824              clr R8
+ 04C8 9924              clr R9
+ 04CA 2628              or R2,R6
+ 04CC 3728              or R3,R7
+ 04CE 4828              or R4,R8
+ 04D0 5928              or R5,R9
+ 04D2 30922000          sts _Upgrade+31+1,R3
+ 04D6 20921F00          sts _Upgrade+31,R2
+ 04DA 50922200          sts _Upgrade+31+2+1,R5
+ 04DE 40922100          sts _Upgrade+31+2,R4
+ 04E2                   .dbline 110
+ 04E2           ;                                        Upgrade.target = (Upgrade.target << 8) | Receive_Upgrade_Message[35];
+ 04E2 88E0              ldi R24,8
+ 04E4 90E0              ldi R25,0
+ 04E6 8101              movw R16,R2
+ 04E8 9201              movw R18,R4
+ 04EA 8A93              st -y,R24
+ 04EC 0E940000          xcall lsl32
+ 04F0 1801              movw R2,R16
+ 04F2 2901              movw R4,R18
+ 04F4 60902300          lds R6,_Receive_Upgrade_Message+35
+ 04F8 7724              clr R7
+ 04FA 8824              clr R8
+ 04FC 9924              clr R9
+ 04FE 2628              or R2,R6
+ 0500 3728              or R3,R7
+ 0502 4828              or R4,R8
+ 0504 5928              or R5,R9
+ 0506 30922000          sts _Upgrade+31+1,R3
+ 050A 20921F00          sts _Upgrade+31,R2
+ 050E 50922200          sts _Upgrade+31+2+1,R5
+ 0512 40922100          sts _Upgrade+31+2,R4
+ 0516                   .dbline 112
+ 0516           ;                                        
+ 0516           ;                                        Upgrade.CRC = Receive_Upgrade_Message[36];
+ 0516 20902400          lds R2,_Receive_Upgrade_Message+36
+ 051A 3324              clr R3
+ 051C 30922400          sts _Upgrade+35+1,R3
+ 0520 20922300          sts _Upgrade+35,R2
+ 0524                   .dbline 113
+ 0524           ;                                        Upgrade.CRC = Upgrade.CRC << 8;
+ 0524 20902300          lds R2,_Upgrade+35
+ 0528 30902400          lds R3,_Upgrade+35+1
+ 052C 322C              mov R3,R2
+ 052E 2224              clr R2
+ 0530 30922400          sts _Upgrade+35+1,R3
+ 0534 20922300          sts _Upgrade+35,R2
+ 0538                   .dbline 114
+ 0538           ;                                        Upgrade.CRC = Upgrade.CRC | Receive_Upgrade_Message[37];
+ 0538 20902500          lds R2,_Receive_Upgrade_Message+37
+ 053C 3324              clr R3
+ 053E 40902300          lds R4,_Upgrade+35
+ 0542 50902400          lds R5,_Upgrade+35+1
+ 0546 4228              or R4,R2
+ 0548 5328              or R5,R3
+ 054A 50922400          sts _Upgrade+35+1,R5
+ 054E 40922300          sts _Upgrade+35,R4
+ 0552                   .dbline 116
+ 0552           ;                                        
+ 0552           ;                                        Upgrade.HCRC = Receive_Upgrade_Message[38];
+ 0552 20902600          lds R2,_Receive_Upgrade_Message+38
+ 0556 3324              clr R3
+ 0558 30922600          sts _Upgrade+37+1,R3
+ 055C 20922500          sts _Upgrade+37,R2
+ 0560                   .dbline 117
+ 0560           ;                                        Upgrade.HCRC = Upgrade.HCRC << 8;
+ 0560 20902500          lds R2,_Upgrade+37
+ 0564 30902600          lds R3,_Upgrade+37+1
+ 0568 322C              mov R3,R2
+ 056A 2224              clr R2
+ 056C 30922600          sts _Upgrade+37+1,R3
+ 0570 20922500          sts _Upgrade+37,R2
+ 0574                   .dbline 118
+ 0574           ;                                        Upgrade.HCRC = Upgrade.HCRC | Receive_Upgrade_Message[39];
+ 0574 20902700          lds R2,_Receive_Upgrade_Message+39
+ 0578 3324              clr R3
+ 057A 40902500          lds R4,_Upgrade+37
+ 057E 50902600          lds R5,_Upgrade+37+1
+ 0582 4228              or R4,R2
+ 0584 5328              or R5,R3
+ 0586 50922600          sts _Upgrade+37+1,R5
+ 058A 40922500          sts _Upgrade+37,R4
+ 058E                   .dbline 120
+ 058E           ;                                        
+ 058E           ;                                        Upgrade.page[1] = 0;
+ 058E 2224              clr R2
+ 0590 20922800          sts _Upgrade+39+1,R2
+ 0594                   .dbline 121
+ 0594           ;                                        Upgrade.page[0] = 0;
+ 0594 20922700          sts _Upgrade+39,R2
+ 0598                   .dbline 123
+ 0598           ;                                                                        
+ 0598           ;                                        length = 3;
+ 0598 83E0              ldi R24,3
+ 059A 80930000          sts _length,R24
+ 059E                   .dbline 126
+ 059E           ;                                        //frame_count = 0;  // reset count
+ 059E           ;                                        // return code
+ 059E           ;                                        if (upgrade_state == INITIAL){
+ 059E 80910000          lds R24,_upgrade_state
+ 05A2 8130              cpi R24,1
+ 05A4 29F5              brne L100
+ 05A6           X8:
+ 05A6                   .dbline 126
+ 05A6                   .dbline 127
+ 05A6           ;                                               MOb_buffer[MOB_buffer_free].buffer[0] = CAN_UPGRADE_WAIT; 
+ 05A6 20900000          lds R2,_MOB_buffer_free
+ 05AA 8FE0              ldi R24,15
+ 05AC 829D              mul R24,R2
+ 05AE F001              movw R30,R0
+ 05B0 80E0              ldi R24,<_MOb_buffer+6
+ 05B2 90E0              ldi R25,>_MOb_buffer+6
+ 05B4 E80F              add R30,R24
+ 05B6 F91F              adc R31,R25
+ 05B8 84E1              ldi R24,20
+ 05BA 8083              std z+0,R24
+ 05BC                   .dbline 128
+ 05BC           ;                                               MOb_buffer[MOB_buffer_free].buffer[1] = 0x13; 
+ 05BC 20900000          lds R2,_MOB_buffer_free
+ 05C0 8FE0              ldi R24,15
+ 05C2 829D              mul R24,R2
+ 05C4 F001              movw R30,R0
+ 05C6 80E0              ldi R24,<_MOb_buffer+6+1
+ 05C8 90E0              ldi R25,>_MOb_buffer+6+1
+ 05CA E80F              add R30,R24
+ 05CC F91F              adc R31,R25
+ 05CE 83E1              ldi R24,19
+ 05D0 8083              std z+0,R24
+ 05D2                   .dbline 129
+ 05D2           ;                                               MOb_buffer[MOB_buffer_free].buffer[2] = 0x88; 
+ 05D2 20900000          lds R2,_MOB_buffer_free
+ 05D6 8FE0              ldi R24,15
+ 05D8 829D              mul R24,R2
+ 05DA F001              movw R30,R0
+ 05DC 80E0              ldi R24,<_MOb_buffer+6+2
+ 05DE 90E0              ldi R25,>_MOb_buffer+6+2
+ 05E0 E80F              add R30,R24
+ 05E2 F91F              adc R31,R25
+ 05E4 88E8              ldi R24,136
+ 05E6 8083              std z+0,R24
+ 05E8                   .dbline 130
+ 05E8           ;                                               upgrade_state = WAIT;
+ 05E8 2224              clr R2
+ 05EA 20920000          sts _upgrade_state,R2
+ 05EE                   .dbline 131
+ 05EE           ;                                               }
+ 05EE B4C1              xjmp L9
+ 05F0           L100:
+ 05F0                   .dbline 132
+ 05F0           ;                                        else if (upgrade_state == WAIT){
+ 05F0 20900000          lds R2,_upgrade_state
+ 05F4 2220              tst R2
+ 05F6 09F0              breq X23
+ 05F8 AFC1              xjmp L9
+ 05FA           X23:
+ 05FA           X9:
+ 05FA                   .dbline 132
+ 05FA                   .dbline 133
+ 05FA           ;                                               length = 1;
+ 05FA 81E0              ldi R24,1
+ 05FC 80930000          sts _length,R24
+ 0600                   .dbline 134
+ 0600           ;                                               MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_OK; 
+ 0600 20900000          lds R2,_MOB_buffer_free
+ 0604 8FE0              ldi R24,15
+ 0606 829D              mul R24,R2
+ 0608 F001              movw R30,R0
+ 060A 80E0              ldi R24,<_MOb_buffer+6
+ 060C 90E0              ldi R25,>_MOb_buffer+6
+ 060E E80F              add R30,R24
+ 0610 F91F              adc R31,R25
+ 0612 2224              clr R2
+ 0614 2082              std z+0,R2
+ 0616                   .dbline 135
+ 0616           ;                                               upgrade_state = START;
+ 0616 82E0              ldi R24,2
+ 0618 80930000          sts _upgrade_state,R24
+ 061C                   .dbline 136
+ 061C           ;                                               }
+ 061C                   .dbline 137
+ 061C           ;                                        } 
+ 061C 9DC1              xjmp L9
+ 061E           L26:
+ 061E                   .dbline 138
+ 061E           ;                                  else{
+ 061E                   .dbline 139
+ 061E           ;                                        length = 1;
+ 061E 81E0              ldi R24,1
+ 0620 80930000          sts _length,R24
+ 0624                   .dbline 140
+ 0624           ;                                        MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_PARAM_BADVAL; 
+ 0624 20900000          lds R2,_MOB_buffer_free
+ 0628 8FE0              ldi R24,15
+ 062A 829D              mul R24,R2
+ 062C F001              movw R30,R0
+ 062E 80E0              ldi R24,<_MOb_buffer+6
+ 0630 90E0              ldi R25,>_MOb_buffer+6
+ 0632 E80F              add R30,R24
+ 0634 F91F              adc R31,R25
+ 0636 82E1              ldi R24,18
+ 0638 8083              std z+0,R24
+ 063A                   .dbline 141
+ 063A           ;                                        }
+ 063A                   .dbline 142
+ 063A           ;                                       }
+ 063A                   .dbline 143
+ 063A           ;                                 }
+ 063A                   .dbline 144
+ 063A           ;                        }
+ 063A                   .dbline 145
+ 063A           ;                }
+ 063A 8EC1              xjmp L9
+ 063C           L8:
+ 063C                   .dbline 146
+ 063C           ;       else if (message_type == CANMSG_UPGRADE_PAGE){
+ 063C 80910000          lds R24,_message_type
+ 0640 8134              cpi R24,65
+ 0642 09F0              breq X24
+ 0644 54C1              xjmp L111
+ 0646           X24:
+ 0646           X10:
+ 0646                   .dbline 146
+ 0646                   .dbline 147
+ 0646           ;                message_type_response = (CANMSG_RESPONSE | message_type);
+ 0646 8068              ori R24,128
+ 0648 80930000          sts _message_type_response,R24
+ 064C                   .dbline 149
+ 064C           ;                
+ 064C           ;                if (MOb_buffer[MOB_index].flags == 0x02){
+ 064C 8FE0              ldi R24,15
+ 064E 8C9D              mul R24,R12
+ 0650 F001              movw R30,R0
+ 0652 80E0              ldi R24,<_MOb_buffer+4
+ 0654 90E0              ldi R25,>_MOb_buffer+4
+ 0656 E80F              add R30,R24
+ 0658 F91F              adc R31,R25
+ 065A 8081              ldd R24,z+0
+ 065C 8230              cpi R24,2
+ 065E 09F0              breq X25
+ 0660 40C0              xjmp L113
+ 0662           X25:
+ 0662           X11:
+ 0662                   .dbline 149
+ 0662                   .dbline 150
+ 0662           ;                       index = 0;
+ 0662 4427              clr R20
+ 0664 5527              clr R21
+ 0666 0AC0              xjmp L117
+ 0668           L116:
+ 0668                   .dbline 151
+ 0668           ;                       while (index < sizeof(Receive_Upgrade_Data_Message)){
+ 0668                   .dbline 152
+ 0668           ;                               WDR();
+ 0668 A895              wdr
+ 066A                   .dbline 153
+ 066A           ;                               *(Receive_Upgrade_Data_Message+index) = 0;
+ 066A 80E0              ldi R24,<_Receive_Upgrade_Data_Message
+ 066C 90E0              ldi R25,>_Receive_Upgrade_Data_Message
+ 066E FA01              movw R30,R20
+ 0670 E80F              add R30,R24
+ 0672 F91F              adc R31,R25
+ 0674 2224              clr R2
+ 0676 2082              std z+0,R2
+ 0678                   .dbline 154
+ 0678           ;                               index++;
+ 0678 4F5F              subi R20,255  ; offset = 1
+ 067A 5F4F              sbci R21,255
+ 067C                   .dbline 155
+ 067C           ;                               } 
+ 067C           L117:
+ 067C                   .dbline 151
+ 067C 4430              cpi R20,4
+ 067E E1E0              ldi R30,1
+ 0680 5E07              cpc R21,R30
+ 0682 90F3              brlo L116
+ 0684           X12:
+ 0684                   .dbline 157
+ 0684           ;                                        
+ 0684           ;                       Receive_Upgrade_Data = BOOTLOADER_MultiFrameMessageReception(Receive_Upgrade_Data, Receive_Upgrade_Data_Message, MOb_buffer[MOB_index].flags, MOB_index, MOb_buffer[MOB_index].length);
+ 0684 8FE0              ldi R24,15
+ 0686 8C9D              mul R24,R12
+ 0688 7001              movw R14,R0
+ 068A 80E0              ldi R24,<_MOb_buffer
+ 068C 90E0              ldi R25,>_MOb_buffer
+ 068E F701              movw R30,R14
+ 0690 E80F              add R30,R24
+ 0692 F91F              adc R31,R25
+ 0694 2080              ldd R2,z+0
+ 0696 3324              clr R3
+ 0698 3F82              std y+7,R3
+ 069A 2E82              std y+6,R2
+ 069C 2C2C              mov R2,R12
+ 069E 3324              clr R3
+ 06A0 3D82              std y+5,R3
+ 06A2 2C82              std y+4,R2
+ 06A4 80E0              ldi R24,<_MOb_buffer+4
+ 06A6 90E0              ldi R25,>_MOb_buffer+4
+ 06A8 F701              movw R30,R14
+ 06AA E80F              add R30,R24
+ 06AC F91F              adc R31,R25
+ 06AE 2080              ldd R2,z+0
+ 06B0 2A82              std y+2,R2
+ 06B2 80E0              ldi R24,<_Receive_Upgrade_Data_Message
+ 06B4 90E0              ldi R25,>_Receive_Upgrade_Data_Message
+ 06B6 9983              std y+1,R25
+ 06B8 8883              std y+0,R24
+ 06BA 80E0              ldi R24,<_Receive_Upgrade_Data
+ 06BC 90E0              ldi R25,>_Receive_Upgrade_Data
+ 06BE FE01              movw R30,R28
+ 06C0 3896              adiw R30,8
+ 06C2 07E0              ldi R16,7
+ 06C4 10E0              ldi R17,0
+ 06C6 FA93              st -y,R31
+ 06C8 EA93              st -y,R30
+ 06CA 9A93              st -y,R25
+ 06CC 8A93              st -y,R24
+ 06CE 0E940000          xcall asgnblk
+ 06D2 9E01              movw R18,R28
+ 06D4 285F              subi R18,248  ; offset = 8
+ 06D6 3F4F              sbci R19,255
+ 06D8 00E0              ldi R16,<_Receive_Upgrade_Data
+ 06DA 10E0              ldi R17,>_Receive_Upgrade_Data
+ 06DC 0E940000          xcall _BOOTLOADER_MultiFrameMessageReception
+ 06E0                   .dbline 158
+ 06E0           ;                       }
+ 06E0 3BC1              xjmp L112
+ 06E2           L113:
+ 06E2                   .dbline 160
+ 06E2           ;                       
+ 06E2           ;                else{
+ 06E2                   .dbline 161
+ 06E2           ;                          Receive_Upgrade_Data = BOOTLOADER_MultiFrameMessageReception(Receive_Upgrade_Data, Receive_Upgrade_Data_Message, MOb_buffer[MOB_index].flags, MOB_index, MOb_buffer[MOB_index].length);
+ 06E2 8FE0              ldi R24,15
+ 06E4 8C9D              mul R24,R12
+ 06E6 7001              movw R14,R0
+ 06E8 80E0              ldi R24,<_MOb_buffer
+ 06EA 90E0              ldi R25,>_MOb_buffer
+ 06EC F701              movw R30,R14
+ 06EE E80F              add R30,R24
+ 06F0 F91F              adc R31,R25
+ 06F2 2080              ldd R2,z+0
+ 06F4 3324              clr R3
+ 06F6 3F82              std y+7,R3
+ 06F8 2E82              std y+6,R2
+ 06FA 2C2C              mov R2,R12
+ 06FC 3324              clr R3
+ 06FE 3D82              std y+5,R3
+ 0700 2C82              std y+4,R2
+ 0702 80E0              ldi R24,<_MOb_buffer+4
+ 0704 90E0              ldi R25,>_MOb_buffer+4
+ 0706 F701              movw R30,R14
+ 0708 E80F              add R30,R24
+ 070A F91F              adc R31,R25
+ 070C 2080              ldd R2,z+0
+ 070E 2A82              std y+2,R2
+ 0710 80E0              ldi R24,<_Receive_Upgrade_Data_Message
+ 0712 90E0              ldi R25,>_Receive_Upgrade_Data_Message
+ 0714 9983              std y+1,R25
+ 0716 8883              std y+0,R24
+ 0718 80E0              ldi R24,<_Receive_Upgrade_Data
+ 071A 90E0              ldi R25,>_Receive_Upgrade_Data
+ 071C FE01              movw R30,R28
+ 071E 3896              adiw R30,8
+ 0720 07E0              ldi R16,7
+ 0722 10E0              ldi R17,0
+ 0724 FA93              st -y,R31
+ 0726 EA93              st -y,R30
+ 0728 9A93              st -y,R25
+ 072A 8A93              st -y,R24
+ 072C 0E940000          xcall asgnblk
+ 0730 9E01              movw R18,R28
+ 0732 285F              subi R18,248  ; offset = 8
+ 0734 3F4F              sbci R19,255
+ 0736 00E0              ldi R16,<_Receive_Upgrade_Data
+ 0738 10E0              ldi R17,>_Receive_Upgrade_Data
+ 073A 0E940000          xcall _BOOTLOADER_MultiFrameMessageReception
+ 073E                   .dbline 162
+ 073E           ;                          if (MOb_buffer[MOB_index].flags == 1){
+ 073E 8FE0              ldi R24,15
+ 0740 8C9D              mul R24,R12
+ 0742 F001              movw R30,R0
+ 0744 80E0              ldi R24,<_MOb_buffer+4
+ 0746 90E0              ldi R25,>_MOb_buffer+4
+ 0748 E80F              add R30,R24
+ 074A F91F              adc R31,R25
+ 074C 8081              ldd R24,z+0
+ 074E 8130              cpi R24,1
+ 0750 09F0              breq X26
+ 0752 02C1              xjmp L112
+ 0754           X26:
+ 0754           X13:
+ 0754                   .dbline 162
+ 0754                   .dbline 172
+ 0754           ;                             
+ 0754           ; /*                              i = 4;
+ 0754           ;                                 j = 0;
+ 0754           ;                                 while (i < (sizeof(Receive_Upgrade_Data_Message))){
+ 0754           ;                                         *(Response_Upgrade_Data_Message+j) = *(Receive_Upgrade_Data_Message+i);
+ 0754           ;                                         i++;
+ 0754           ;                                         j++;
+ 0754           ;                                         }
+ 0754           ;                                              */
+ 0754           ;                                 if (Receive_Upgrade_Data.received_length != Receive_Upgrade_Data.length){
+ 0754 20900000          lds R2,_Receive_Upgrade_Data
+ 0758 30900100          lds R3,_Receive_Upgrade_Data+1
+ 075C 40900500          lds R4,_Receive_Upgrade_Data+5
+ 0760 50900600          lds R5,_Receive_Upgrade_Data+5+1
+ 0764 4214              cp R4,R2
+ 0766 5304              cpc R5,R3
+ 0768 C1F0              breq L124
+ 076A           X14:
+ 076A                   .dbline 172
+ 076A                   .dbline 173
+ 076A           ;                                        message_type_response = (CANMSG_RESPONSE | message_type);
+ 076A 80910000          lds R24,_message_type
+ 076E 8068              ori R24,128
+ 0770 80930000          sts _message_type_response,R24
+ 0774                   .dbline 174
+ 0774           ;                                        MOb_buffer[MOB_buffer_free].buffer[0] = CAN_INVALID_LENGTH;
+ 0774 20900000          lds R2,_MOB_buffer_free
+ 0778 8FE0              ldi R24,15
+ 077A 829D              mul R24,R2
+ 077C F001              movw R30,R0
+ 077E 80E0              ldi R24,<_MOb_buffer+6
+ 0780 90E0              ldi R25,>_MOb_buffer+6
+ 0782 E80F              add R30,R24
+ 0784 F91F              adc R31,R25
+ 0786 82E0              ldi R24,2
+ 0788 8083              std z+0,R24
+ 078A                   .dbline 175
+ 078A           ;                                        length = 1;
+ 078A 81E0              ldi R24,1
+ 078C 80930000          sts _length,R24
+ 0790                   .dbline 176
+ 0790           ;                                        upgrade_state = INITIAL;
+ 0790 80930000          sts _upgrade_state,R24
+ 0794                   .dbline 177
+ 0794           ;                                        reboot_device = YES;
+ 0794 80930000          sts _reboot_device,R24
+ 0798                   .dbline 178
+ 0798           ;                                        }
+ 0798 DFC0              xjmp L112
+ 079A           L124:
+ 079A                   .dbline 179
+ 079A           ;                                 else{
+ 079A                   .dbline 180
+ 079A           ;                                    message_crc = BOOTLOADER_getMessageCrc1(Receive_Upgrade_Data_Message, Receive_Upgrade_Data.length, 0);
+ 079A 2224              clr R2
+ 079C 3324              clr R3
+ 079E 3982              std y+1,R3
+ 07A0 2882              std y+0,R2
+ 07A2 20910000          lds R18,_Receive_Upgrade_Data
+ 07A6 30910100          lds R19,_Receive_Upgrade_Data+1
+ 07AA 00E0              ldi R16,<_Receive_Upgrade_Data_Message
+ 07AC 10E0              ldi R17,>_Receive_Upgrade_Data_Message
+ 07AE 0E940000          xcall _BOOTLOADER_getMessageCrc1
+ 07B2 6801              movw R12,R16
+ 07B4 5601              movw R10,R12
+ 07B6                   .dbline 181
+ 07B6           ;                                        if (message_crc == Receive_Upgrade_Data.CRC){
+ 07B6 20900200          lds R2,_Receive_Upgrade_Data+2
+ 07BA 30900300          lds R3,_Receive_Upgrade_Data+2+1
+ 07BE 0215              cp R16,R2
+ 07C0 1305              cpc R17,R3
+ 07C2 09F0              breq X27
+ 07C4 61C0              xjmp L128
+ 07C6           X27:
+ 07C6           X15:
+ 07C6                   .dbline 181
+ 07C6                   .dbline 182
+ 07C6           ;                                               if (Upgrade.type == Receive_Upgrade_Data_Message[1]){
+ 07C6 20900100          lds R2,_Receive_Upgrade_Data_Message+1
+ 07CA 30901000          lds R3,_Upgrade+16
+ 07CE 3214              cp R3,R2
+ 07D0 09F0              breq X28
+ 07D2 C2C0              xjmp L112
+ 07D4           X28:
+ 07D4           X16:
+ 07D4                   .dbline 182
+ 07D4                   .dbline 183
+ 07D4           ;                                                  NO_LOCK_LED_ON;
+ 07D4 719A              sbi 0xe,1
+ 07D6                   .dbline 186
+ 07D6           ;   
+ 07D6           ;                                                  
+ 07D6           ;                                                  message_type_response = (CANMSG_RESPONSE | message_type);
+ 07D6 80910000          lds R24,_message_type
+ 07DA 8068              ori R24,128
+ 07DC 80930000          sts _message_type_response,R24
+ 07E0                   .dbline 187
+ 07E0           ;                                                  length = 4;
+ 07E0 84E0              ldi R24,4
+ 07E2 80930000          sts _length,R24
+ 07E6                   .dbline 191
+ 07E6           ;                                                  // return code
+ 07E6           ;                                                  //frame_count = 0;
+ 07E6           ;                                  
+ 07E6           ;                                                  Upgrade.page[0] = Receive_Upgrade_Data_Message[2];
+ 07E6 20900200          lds R2,_Receive_Upgrade_Data_Message+2
+ 07EA 20922700          sts _Upgrade+39,R2
+ 07EE                   .dbline 192
+ 07EE           ;                                                  Upgrade.page[1] = Receive_Upgrade_Data_Message[3];
+ 07EE 20900300          lds R2,_Receive_Upgrade_Data_Message+3
+ 07F2 20922800          sts _Upgrade+39+1,R2
+ 07F6                   .dbline 194
+ 07F6           ;                                                                                                  
+ 07F6           ;                                                  MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_OK; 
+ 07F6 20900000          lds R2,_MOB_buffer_free
+ 07FA 8FE0              ldi R24,15
+ 07FC 829D              mul R24,R2
+ 07FE F001              movw R30,R0
+ 0800 80E0              ldi R24,<_MOb_buffer+6
+ 0802 90E0              ldi R25,>_MOb_buffer+6
+ 0804 E80F              add R30,R24
+ 0806 F91F              adc R31,R25
+ 0808 2224              clr R2
+ 080A 2082              std z+0,R2
+ 080C                   .dbline 195
+ 080C           ;                                                  MOb_buffer[MOB_buffer_free].buffer[1] = Upgrade.type; 
+ 080C 20900000          lds R2,_MOB_buffer_free
+ 0810 8FE0              ldi R24,15
+ 0812 829D              mul R24,R2
+ 0814 F001              movw R30,R0
+ 0816 80E0              ldi R24,<_MOb_buffer+6+1
+ 0818 90E0              ldi R25,>_MOb_buffer+6+1
+ 081A E80F              add R30,R24
+ 081C F91F              adc R31,R25
+ 081E 20901000          lds R2,_Upgrade+16
+ 0822 2082              std z+0,R2
+ 0824                   .dbline 196
+ 0824           ;                                                  MOb_buffer[MOB_buffer_free].buffer[2] = Upgrade.page[0]; 
+ 0824 20900000          lds R2,_MOB_buffer_free
+ 0828 8FE0              ldi R24,15
+ 082A 829D              mul R24,R2
+ 082C F001              movw R30,R0
+ 082E 80E0              ldi R24,<_MOb_buffer+6+2
+ 0830 90E0              ldi R25,>_MOb_buffer+6+2
+ 0832 E80F              add R30,R24
+ 0834 F91F              adc R31,R25
+ 0836 20902700          lds R2,_Upgrade+39
+ 083A 2082              std z+0,R2
+ 083C                   .dbline 197
+ 083C           ;                                                  MOb_buffer[MOB_buffer_free].buffer[3] = Upgrade.page[1]; 
+ 083C 20900000          lds R2,_MOB_buffer_free
+ 0840 8FE0              ldi R24,15
+ 0842 829D              mul R24,R2
+ 0844 F001              movw R30,R0
+ 0846 80E0              ldi R24,<_MOb_buffer+6+3
+ 0848 90E0              ldi R25,>_MOb_buffer+6+3
+ 084A E80F              add R30,R24
+ 084C F91F              adc R31,R25
+ 084E 20902800          lds R2,_Upgrade+39+1
+ 0852 2082              std z+0,R2
+ 0854                   .dbline 199
+ 0854           ;                                                       
+ 0854           ;                                                  i = 4;
+ 0854 44E0              ldi R20,4
+ 0856 50E0              ldi R21,0
+ 0858                   .dbline 200
+ 0858           ;                                                  j = 0;
+ 0858 6627              clr R22
+ 085A 7727              clr R23
+ 085C 10C0              xjmp L152
+ 085E           L151:
+ 085E                   .dbline 201
+ 085E           ;                                                  while (i < (sizeof(Receive_Upgrade_Data_Message))){
+ 085E                   .dbline 202
+ 085E           ;                                                         *(Response_Upgrade_Data_Message+j) = *(Receive_Upgrade_Data_Message+i);
+ 085E 80E0              ldi R24,<_Receive_Upgrade_Data_Message
+ 0860 90E0              ldi R25,>_Receive_Upgrade_Data_Message
+ 0862 FA01              movw R30,R20
+ 0864 E80F              add R30,R24
+ 0866 F91F              adc R31,R25
+ 0868 2080              ldd R2,z+0
+ 086A 80E0              ldi R24,<_Response_Upgrade_Data_Message
+ 086C 90E0              ldi R25,>_Response_Upgrade_Data_Message
+ 086E FB01              movw R30,R22
+ 0870 E80F              add R30,R24
+ 0872 F91F              adc R31,R25
+ 0874 2082              std z+0,R2
+ 0876                   .dbline 203
+ 0876           ;                                                         i++;
+ 0876 4F5F              subi R20,255  ; offset = 1
+ 0878 5F4F              sbci R21,255
+ 087A                   .dbline 204
+ 087A           ;                                                         j++;
+ 087A 6F5F              subi R22,255  ; offset = 1
+ 087C 7F4F              sbci R23,255
+ 087E                   .dbline 205
+ 087E           ;                                                         }
+ 087E           L152:
+ 087E                   .dbline 201
+ 087E 4430              cpi R20,4
+ 0880 E1E0              ldi R30,1
+ 0882 5E07              cpc R21,R30
+ 0884 60F3              brlo L151
+ 0886           X17:
+ 0886                   .dbline 206
+ 0886           ;                                              }
+ 0886                   .dbline 208
+ 0886           ;                                            
+ 0886           ;                                                } 
+ 0886 68C0              xjmp L112
+ 0888           L128:
+ 0888                   .dbline 209
+ 0888           ;                                     else{
+ 0888                   .dbline 210
+ 0888           ;                                            length = 4;
+ 0888 84E0              ldi R24,4
+ 088A 80930000          sts _length,R24
+ 088E                   .dbline 211
+ 088E           ;                                                MOb_buffer[MOB_buffer_free].buffer[0] = CAN_INVALID_STATE; 
+ 088E 20900000          lds R2,_MOB_buffer_free
+ 0892 8FE0              ldi R24,15
+ 0894 829D              mul R24,R2
+ 0896 F001              movw R30,R0
+ 0898 80E0              ldi R24,<_MOb_buffer+6
+ 089A 90E0              ldi R25,>_MOb_buffer+6
+ 089C E80F              add R30,R24
+ 089E F91F              adc R31,R25
+ 08A0 83E1              ldi R24,19
+ 08A2 8083              std z+0,R24
+ 08A4                   .dbline 212
+ 08A4           ;                                                MOb_buffer[MOB_buffer_free].buffer[1] = Upgrade.type; 
+ 08A4 20900000          lds R2,_MOB_buffer_free
+ 08A8 8FE0              ldi R24,15
+ 08AA 829D              mul R24,R2
+ 08AC F001              movw R30,R0
+ 08AE 80E0              ldi R24,<_MOb_buffer+6+1
+ 08B0 90E0              ldi R25,>_MOb_buffer+6+1
+ 08B2 E80F              add R30,R24
+ 08B4 F91F              adc R31,R25
+ 08B6 20901000          lds R2,_Upgrade+16
+ 08BA 2082              std z+0,R2
+ 08BC                   .dbline 213
+ 08BC           ;                                                MOb_buffer[MOB_buffer_free].buffer[2] = Upgrade.page[0]; 
+ 08BC 20900000          lds R2,_MOB_buffer_free
+ 08C0 8FE0              ldi R24,15
+ 08C2 829D              mul R24,R2
+ 08C4 F001              movw R30,R0
+ 08C6 80E0              ldi R24,<_MOb_buffer+6+2
+ 08C8 90E0              ldi R25,>_MOb_buffer+6+2
+ 08CA E80F              add R30,R24
+ 08CC F91F              adc R31,R25
+ 08CE 20902700          lds R2,_Upgrade+39
+ 08D2 2082              std z+0,R2
+ 08D4                   .dbline 214
+ 08D4           ;                                                MOb_buffer[MOB_buffer_free].buffer[3] = Upgrade.page[1]; 
+ 08D4 20900000          lds R2,_MOB_buffer_free
+ 08D8 8FE0              ldi R24,15
+ 08DA 829D              mul R24,R2
+ 08DC F001              movw R30,R0
+ 08DE 80E0              ldi R24,<_MOb_buffer+6+3
+ 08E0 90E0              ldi R25,>_MOb_buffer+6+3
+ 08E2 E80F              add R30,R24
+ 08E4 F91F              adc R31,R25
+ 08E6 20902800          lds R2,_Upgrade+39+1
+ 08EA 2082              std z+0,R2
+ 08EC                   .dbline 215
+ 08EC           ;                                                }
+ 08EC                   .dbline 216
+ 08EC           ;                                         }
+ 08EC                   .dbline 217
+ 08EC           ;                                 }
+ 08EC                   .dbline 218
+ 08EC           ;                        }
+ 08EC                   .dbline 219
+ 08EC           ;                }
+ 08EC 35C0              xjmp L112
+ 08EE           L111:
+ 08EE                   .dbline 220
+ 08EE           ;       else if (message_type == CANMSG_VERIFY_UPGRADE){
+ 08EE 80910000          lds R24,_message_type
+ 08F2 8234              cpi R24,66
+ 08F4 F1F4              brne L165
+ 08F6           X18:
+ 08F6                   .dbline 220
+ 08F6                   .dbline 221
+ 08F6           ;               message_type_response = (CANMSG_RESPONSE | message_type);
+ 08F6 8068              ori R24,128
+ 08F8 80930000          sts _message_type_response,R24
+ 08FC                   .dbline 222
+ 08FC           ;               length = 2;
+ 08FC 82E0              ldi R24,2
+ 08FE 80930000          sts _length,R24
+ 0902                   .dbline 223
+ 0902           ;               MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_OK;
+ 0902 20900000          lds R2,_MOB_buffer_free
+ 0906 8FE0              ldi R24,15
+ 0908 829D              mul R24,R2
+ 090A F001              movw R30,R0
+ 090C 80E0              ldi R24,<_MOb_buffer+6
+ 090E 90E0              ldi R25,>_MOb_buffer+6
+ 0910 E80F              add R30,R24
+ 0912 F91F              adc R31,R25
+ 0914 2224              clr R2
+ 0916 2082              std z+0,R2
+ 0918                   .dbline 224
+ 0918           ;               MOb_buffer[MOB_buffer_free].buffer[1] = Upgrade.type;
+ 0918 20900000          lds R2,_MOB_buffer_free
+ 091C 8FE0              ldi R24,15
+ 091E 829D              mul R24,R2
+ 0920 F001              movw R30,R0
+ 0922 80E0              ldi R24,<_MOb_buffer+6+1
+ 0924 90E0              ldi R25,>_MOb_buffer+6+1
+ 0926 E80F              add R30,R24
+ 0928 F91F              adc R31,R25
+ 092A 20901000          lds R2,_Upgrade+16
+ 092E 2082              std z+0,R2
+ 0930                   .dbline 225
+ 0930           ;               }
+ 0930 13C0              xjmp L166
+ 0932           L165:
+ 0932                   .dbline 226
+ 0932           ;       else{
+ 0932                   .dbline 227
+ 0932           ;               message_type_response = (CANMSG_RESPONSE | message_type);
+ 0932 80910000          lds R24,_message_type
+ 0936 8068              ori R24,128
+ 0938 80930000          sts _message_type_response,R24
+ 093C                   .dbline 228
+ 093C           ;               length = 1;
+ 093C 81E0              ldi R24,1
+ 093E 80930000          sts _length,R24
+ 0942                   .dbline 229
+ 0942           ;               MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_UNSUPPORTED; 
+ 0942 20900000          lds R2,_MOB_buffer_free
+ 0946 8FE0              ldi R24,15
+ 0948 829D              mul R24,R2
+ 094A F001              movw R30,R0
+ 094C 80E0              ldi R24,<_MOb_buffer+6
+ 094E 90E0              ldi R25,>_MOb_buffer+6
+ 0950 E80F              add R30,R24
+ 0952 F91F              adc R31,R25
+ 0954 81E0              ldi R24,1
+ 0956 8083              std z+0,R24
+ 0958                   .dbline 230
+ 0958           ;               }
+ 0958           L166:
+ 0958           L112:
+ 0958           L9:
+ 0958           L6:
+ 0958                   .dbline -2
+ 0958           L4:
+ 0958                   .dbline 0 ; func end
+ 0958 2F96              adiw R28,15
+ 095A 0C940000          xjmp pop_xgsetF0FC
+ 095E                   .dbsym l temp 9 i
+ 095E                   .dbsym r j 22 i
+ 095E                   .dbsym r i 20 i
+ 095E                   .dbsym r message_crc 10 i
+ 095E                   .dbsym r index 20 i
+ 095E                   .dbsym r MOB_index 12 c
+ 095E                   .dbend
+ 095E           ; }
+ 095E           ; /***************************************************************************/
+ 095E           ; //#pragma text:text
+ 095E           ;               

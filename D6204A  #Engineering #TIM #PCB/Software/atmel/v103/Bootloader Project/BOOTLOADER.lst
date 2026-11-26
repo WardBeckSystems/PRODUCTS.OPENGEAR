@@ -1,0 +1,5703 @@
+__text_start:
+__start:
+    F14C E001      LDI	R16,1
+    F14D BF05      OUT	0x35,R16
+    F14E E002      LDI	R16,2
+    F14F BF05      OUT	0x35,R16
+    F150 EFCF      LDI	R28,0xFF
+    F151 E1D0      LDI	R29,0x10
+    F152 BFCD      OUT	0x3D,R28
+    F153 BFDE      OUT	0x3E,R29
+    F154 51CE      SUBI	R28,0x1E
+    F155 40D0      SBCI	R29,0
+    F156 EA0A      LDI	R16,0xAA
+    F157 8308      STD	Y+0,R16
+    F158 2400      CLR	R0
+    F159 E0E4      LDI	R30,4
+    F15A E0F1      LDI	R31,1
+    F15B E013      LDI	R17,3
+    F15C 38E4      CPI	R30,0x84
+    F15D 07F1      CPC	R31,R17
+    F15E F011      BEQ	0xF161
+    F15F 9201      ST	R0,Z+
+    F160 CFFB      RJMP	0xF15C
+    F161 8300      STD	Z+0,R16
+    F162 E9E4      LDI	R30,0x94
+    F163 EEF2      LDI	R31,0xE2
+    F164 E0A0      LDI	R26,0
+    F165 E0B1      LDI	R27,1
+    F166 EE12      LDI	R17,0xE2
+    F167 E001      LDI	R16,1
+    F168 BF0B      OUT	0x3B,R16
+    F169 39E8      CPI	R30,0x98
+    F16A 07F1      CPC	R31,R17
+    F16B F021      BEQ	0xF170
+    F16C 95D8      ELPM
+    F16D 9631      ADIW	R30,1
+    F16E 920D      ST	R0,X+
+    F16F CFF9      RJMP	0xF169
+    F170 D01D      RCALL	_main
+_exit:
+    F171 CFFF      RJMP	_exit
+FILE: C:\Ward-Beck\Products\OPENGE~1\D62XX\D6204A\Software\atmel\v103\BOOTLO~2\Bootloader.c
+(0001) //ICC-AVR V7 
+(0002) // Target : AT90CAN128 VIA ATMEGA128 WIZARD
+(0003) // Crystal: 8.0000Mhz
+(0004) // PRODUCT: OPEN GEAR (D6204A) ISSUE 1
+(0005) // DATE: OCTOBER 4, 2007
+(0006) // VERSION: PROTOTYPE
+(0007) 
+(0008) #include "common.h"
+(0009) #include "D6204A.h"
+(0010) #include "OpenGear.h"
+(0011) #include "CAN.h"
+(0012) #include "Dashboard.h"
+(0013) 
+(0014) // CONSTANTS
+(0015) 
+(0016) #define BIT_COUNTER  	8
+(0017) //#define LOCK_COUNTER 	200
+(0018) #define LOCK_COUNTER 	25
+(0019) 
+(0020) //#define DEBUG
+(0021) 
+(0022) #define MODE1				 1  // OUT1 = IN1, OUT2 = IN1
+(0023) #define MODE2				 2	// OUT1 = IN2, OUT2 = IN2
+(0024) #define MODE3				 3	// OUT1 = IN1, OUT2 = IN2
+(0025) #define MODE4				 4	// OUT1 = REF1, OUT2 = REF1
+(0026) #define MODE5				 5	// OUT1 = REF2, OUT2 = REF2
+(0027) #define MODE6				 6	// INVALID ERROR
+(0028) 
+(0029) #define COM_ACTIVITY_LED_ON	   PORTE |= BIT4
+(0030) #define COM_ACTIVITY_LED_OFF   PORTE &= ~BIT4
+(0031) #define COM_ERROR_LED_ON	   PORTE |= BIT5
+(0032) #define COM_ERROR_LED_OFF  	   PORTE &= ~BIT5
+(0033) #define LOCK_LED_ON	   	   	   PORTE |= BIT0
+(0034) #define LOCK_LED_OFF   	   	   PORTE &= ~BIT0
+(0035) #define NO_LOCK_LED_ON	   	   PORTE |= BIT1
+(0036) #define NO_LOCK_LED_OFF    	   PORTE &= ~BIT1
+(0037) #define EQ_LED_ON			   PORTE |= BIT3
+(0038) #define EQ_LED_OFF   	   	   PORTE &= ~BIT3
+(0039) 
+(0040) // DECLARATIONS
+(0041) #pragma data:mydata
+(0042) /*unsigned char eq_pushbuttons = 0;
+(0043) 
+(0044) unsigned char pb_release, pb_counter;
+(0045) unsigned char pushbuttons, pb=NO, eq_refresh = NO;
+(0046) 
+(0047) unsigned char dip_switches;
+(0048) */
+(0049) unsigned char slot_address, pslot_address;
+(0050) 
+(0051) unsigned char mod_address;
+(0052) //unsigned char fs_flag = 0, pfs_flag;
+(0053) 
+(0054) //extern unsigned char board_revision;
+(0055) //unsigned char cal_switch1, cal_switch2, cal_switch3;
+(0056) //extern unsigned char save_settings;
+(0057) //unsigned int fs_counter = 0;
+(0058) //#pragma data:data
+(0059) 
+(0060) // PROTOTYPES
+(0061) 
+(0062) void port_init(void);
+(0063) void watchdog_init(void);
+(0064) void initialization(void);
+(0065) void wait(int time);
+(0066) //void REFRESH_LEDS(void);
+(0067) //void DATA_INITIALIZATION(void);
+(0068) //void PROCESS_AUDIO_INFORMATION(void);
+(0069) //unsigned char MIRROR(unsigned char data);
+(0070) //unsigned char INVERT_DATA(unsigned char data);
+(0071) 
+(0072) 
+(0073) /**************************************************/
+(0074) //  SUBROUTINES
+(0075) /**************************************************/
+(0076) /****************************************************************/
+(0077) /*	This section for initialization and useful subroutines  	*/
+(0078) /****************************************************************
+(0079) void wait(int time)
+(0080) {
+(0081) 	while(time){
+(0082) 		WDR();
+(0083) 		time--;
+(0084) 		}
+(0085) 			  
+(0086) }	 
+(0087) /**************************************************/
+(0088) void port_init(void)
+(0089) {
+(0090)  //PORTA = 0xFF;
+(0091)  //DDRA  = 0x00;
+(0092)  
+(0093)  //PORTB = 0x00;
+(0094)  //DDRB  = 0xFF;
+(0095)  
+(0096)  //PORTC = 0x3F; //m103 output only
+(0097)  //DDRC  = 0xFD;
+(0098)  
+(0099)  //PORTD = 0x0F;
+(0100)  //DDRD  = 0x90;
+(0101)  
+(0102)  PORTE = 0xC4;
+_port_init:
+    F172 EC84      LDI	R24,0xC4
+    F173 B98E      OUT	0x0E,R24
+(0103)  DDRE  = 0xFB;
+    F174 EF8B      LDI	R24,0xFB
+    F175 B98D      OUT	0x0D,R24
+    F176 9508      RET
+(0104)  
+(0105)  //PORTF = 0xFF;
+(0106)  //DDRF  = 0x00;
+(0107)  
+(0108)  //PORTG = 0xFF;
+(0109)  //DDRG  = 0x11;
+(0110) }
+(0111) /***********************************************************
+(0112) //Watchdog initialize
+(0113) // prescale: 16K 
+(0114) void watchdog_init(void)
+(0115) {
+(0116)  WDR(); //this prevents a timout on enabling
+(0117)  WDTCR = 0x08; //WATCHDOG ENABLED - dont forget to issue WDRs
+(0118) }
+(0119) /************************************************************/
+(0120) //call this routine to initialize all peripherals
+(0121) void initialization(void)
+(0122) {
+(0123)  //stop errant interrupts until set up
+(0124)  CLI(); //disable all interrupts
+_initialization:
+    F177 94F8      BCLR	7
+(0125)  //XDIV  = 0x00; //xtal divider
+(0126)  XMCRA = 0x00; //external memory
+    F178 2422      CLR	R2
+    F179 9220 0074 STS	0x0074,R2
+(0127)  port_init();
+    F17B DFF6      RCALL	_port_init
+(0128)  //watchdog_init();
+(0129)  adc_init();
+    F17C D03F      RCALL	_adc_init
+(0130) 
+(0131)  MCUCR = 0x00;
+    F17D 2422      CLR	R2
+    F17E BE25      OUT	0x35,R2
+(0132)  EICRA = 0x00; //extended ext ints
+    F17F 9220 0069 STS	0x0069,R2
+(0133)  EICRB = 0x00; //extended ext ints
+    F181 9220 006A STS	0x006A,R2
+(0134)  EIMSK = 0x00;
+    F183 BA2D      OUT	0x1D,R2
+(0135) 
+(0136) // TIMSK = 0x00; //timer interrupt sources
+(0137) // ETIMSK = 0x00; //extended timer interrupt sources
+(0138)  TIMSK0 = 0x00;  //the TIMSK and ETIMSK in M128 equivalents
+    F184 9220 006E STS	0x006E,R2
+(0139)  TIMSK1 = 0x00;
+    F186 9220 006F STS	0x006F,R2
+(0140)  TIMSK2 = 0x00;
+    F188 9220 0070 STS	0x0070,R2
+(0141)  TIMSK3 = 0x00;
+    F18A 9220 0071 STS	0x0071,R2
+(0142)   
+(0143)  SEI(); //re-enable interrupts
+    F18C 9478      BSET	7
+    F18D 9508      RET
+(0144)  //all peripherals are now initialized
+(0145)  
+(0146)  //EEPROM_initialization();
+(0147) 
+(0148) }
+(0149) /******************************************************
+(0150) void DATA_INITIALIZATION(void)
+(0151) {
+(0152) // CS8416_RS1_LOW;		  // take CS8416-1 into of reset
+(0153) // CS8416_RS2_LOW;		  // take CS8416-2 into of reset
+(0154) 
+(0155)  LOCK_LED_ON;
+(0156)  NO_LOCK_LED_OFF;
+(0157)  EQ_LED_OFF;
+(0158)  COM_ACTIVITY_LED_OFF;
+(0159)  COM_ERROR_LED_OFF;
+(0160) }
+(0161) /********************************************************
+(0162) void READ_DIP_SWITCHES(void)
+(0163) //Because Dashboard can override these settings only acknowledge
+(0164) //a state change in jumpers.
+(0165) {
+(0166)  dip_switches = MIRROR(DIP_SWITCHES_PIN);
+(0167) }
+(0168) /********************************************************
+(0169) void REFRESH_LEDS(void)
+(0170) {
+(0171)  if ((Astatus & BIT0) != 0){
+(0172)  	LOCK_LED_ON;
+(0173) 	NO_LOCK_LED_OFF;
+(0174) 	if (aes1_lock == NO){
+(0175) 	   AK4396_RESET(1000);
+(0176)  	   REFRESH_AK4396();
+(0177) 	   }
+(0178) 	aes1_lock = YES;
+(0179) 	}
+(0180)  else{
+(0181)  	  LOCK_LED_OFF;
+(0182)    	  NO_LOCK_LED_ON;
+(0183) 	  aes1_lock = NO;
+(0184) 	  AK4396_POWER_DOWN();		  	  // reset the AK4396
+(0185)  	  }
+(0186)    
+(0187)  if (eq1_active == YES)
+(0188)   	EQ_LED_ON;
+(0189)  else
+(0190)   	 EQ_LED_OFF;
+(0191) 	
+(0192) }
+(0193) /*************************************************************************
+(0194) void PROCESS_AUDIO_INFORMATION(void)
+(0195) {
+(0196)  if ((Astatus & BIT0) != 0)  //AES 1 LOCKED
+(0197)  	aes1_lock = YES;
+(0198)  else
+(0199)     aes1_lock = NO;
+(0200)  
+(0201)  }
+(0202) /*****************************************************/
+(0203) // USEFUL SUBROUTINES
+(0204) /*****************************************************
+(0205) unsigned char INVERT_DATA(unsigned char data)
+(0206) {
+(0207)  unsigned char i;
+(0208)  
+(0209)  i = data ^ 0xFF;				   //invert data
+(0210) 
+(0211)  return i;
+(0212) }  
+(0213) /*****************************************************************
+(0214) unsigned char MIRROR(unsigned char data)
+(0215) {
+(0216)  unsigned char data1;
+(0217)  
+(0218)  if ((data & BIT0) == 0)	  // moving bit 0
+(0219)  	data1 &= ~BIT7;
+(0220)  else
+(0221)  	data1 |= BIT7;
+(0222) 
+(0223)  if ((data & BIT1) == 0)	  // moving bit 1
+(0224)  	data1 &= ~BIT6;
+(0225)  else
+(0226)  	data1 |= BIT6;
+(0227) 	
+(0228)  if ((data & BIT2) == 0)	  // moving bit 2
+(0229)  	data1 &= ~BIT5;
+(0230)  else
+(0231)  	data1 |= BIT5;
+(0232) 	
+(0233)  if ((data & BIT3) == 0)	  // moving bit 3
+(0234)  	data1 &= ~BIT4;
+(0235)  else
+(0236)  	data1 |= BIT4;
+(0237) 
+(0238)  if ((data & BIT4) == 0)	  // moving bit 4
+(0239)  	data1 &= ~BIT3;
+(0240)  else
+(0241)  	data1 |= BIT3;
+(0242) 	
+(0243)  if ((data & BIT5) == 0)	  // moving bit 5
+(0244)  	data1 &= ~BIT2;
+(0245)  else
+(0246)  	data1 |= BIT2;
+(0247) 
+(0248) if ((data & BIT6) == 0)	  	  // moving bit 6
+(0249)  	data1 &= ~BIT1;
+(0250)  else
+(0251)  	data1 |= BIT1;
+(0252) 
+(0253)  if ((data & BIT7) == 0)	  // moving bit 7
+(0254)  	data1 &= ~BIT0;
+(0255)  else
+(0256)  	data1 |= BIT0;
+(0257) 	
+(0258)  return data1;
+(0259) }
+(0260) /**************************************************************
+(0261) void DEBOUNCE_fs(void)
+(0262) {
+(0263)  if (fs_flag != pfs_flag){
+(0264) 	if (fs_counter < EQ_PUSHBUTTON_DEBOUNCE)
+(0265) 	   fs_counter++;
+(0266) 	else{
+(0267) 		fs_counter = 0;
+(0268) 		pfs_flag = fs_flag;
+(0269) 		
+(0270) 		//if (CS8416_READ_SAMPLE_RATE() == 0)
+(0271) 		if (fs_flag & BIT2)
+(0272) 		   fs = NORMAL_SPEED;
+(0273) 		else if (((fs_flag & BIT0) != 0) && ((fs_flag & BIT1) == 0)){
+(0274) 		   fs = DOUBLE_SPEED;
+(0275) 		   PORTG &= ~BIT4;
+(0276) 		   }
+(0277) 		else if (((fs_flag & BIT0) != 0) && ((fs_flag & BIT1) != 0)){
+(0278) 		   fs = QUAD_SPEED;
+(0279) 		   PORTG |= BIT4;
+(0280) 		   }
+(0281) 		else
+(0282) 		   fs = NORMAL_SPEED;
+(0283) 		
+(0284) 		if (fs != pfs){
+(0285) 		   AK4396_RESET(1000);
+(0286)  	   	   REFRESH_AK4396();
+(0287) 	   	   }
+(0288) 		pfs = fs;
+(0289) 		
+(0290) 		}
+(0291) 	}
+(0292)  else{
+(0293)  	fs_counter = 0;
+(0294) 	}
+(0295) }
+(0296) /****************************************************/
+(0297) // MAIN
+(0298) /****************************************************/
+(0299) void main()
+(0300) {
+(0301)  initialization();
+_main:
+    F18E DFE8      RCALL	_initialization
+(0302)  //adc_init();
+(0303)  
+(0304)  //wait(3000);
+(0305)  //wait(3000);
+(0306)  //wait(3000);
+(0307)  //wait(3000);
+(0308)  //wait(3000);
+(0309)  
+(0310)  LOCK_LED_OFF;
+    F18F 9870      CBI	0x0E,0
+(0311)  NO_LOCK_LED_OFF;
+    F190 9871      CBI	0x0E,1
+(0312)  EQ_LED_OFF;
+    F191 9873      CBI	0x0E,3
+(0313)  COM_ACTIVITY_LED_OFF;
+    F192 9874      CBI	0x0E,4
+(0314)  //COM_ERROR_LED_OFF;
+(0315) 
+(0316)   WDR();
+    F193 95A8      WDR
+    F194 C014      RJMP	0xF1A9
+(0317)   
+(0318)  while (counter != 0){
+(0319)  	WDR();
+    F195 95A8      WDR
+(0320) 	AD_CONVERTER_SETUP();
+    F196 D05E      RCALL	_AD_CONVERTER_SETUP
+(0321) 	slot_address = ADDRESS_TABLE(ad_result);
+    F197 9100 0108 LDS	R16,ad_result
+    F199 9110 0109 LDS	R17,ad_result+1
+    F19B D087      RCALL	_ADDRESS_TABLE
+    F19C 9300 0D20 STS	0x0D20,R16
+(0322) 		
+(0323) 	if (slot_address != pslot_address)
+    F19E 9020 0D21 LDS	R2,0x0D21
+    F1A0 1502      CP	R16,R2
+    F1A1 F019      BEQ	0xF1A5
+(0324) 	   counter = COUNTER_CONSTANT;
+    F1A2 E083      LDI	R24,3
+    F1A3 9380 0104 STS	counter,R24
+(0325) 	pslot_address = slot_address;
+    F1A5 9020 0D20 LDS	R2,0x0D20
+    F1A7 9220 0D21 STS	0x0D21,R2
+    F1A9 9020 0104 LDS	R2,counter
+    F1AB 2022      TST	R2
+    F1AC F741      BNE	0xF195
+(0326) 	}
+(0327) 
+(0328)  //EQ_LED_ON;
+(0329)  
+(0330)  mod_address = moduleAddress(slot_address);
+    F1AD 9180 0D20 LDS	R24,0x0D20
+    F1AF 5F80      SUBI	R24,0xF0
+    F1B0 9380 0D22 STS	0x0D22,R24
+(0331)  CANinit();
+    F1B2 940E F70E CALL	_CANinit
+(0332)  
+(0333)  SEI();
+    F1B4 9478      BSET	7
+    F1B5 C004      RJMP	0xF1BA
+(0334)  
+(0335)  while(1){
+(0336) 		
+(0337) 		LOCK_LED_ON;
+    F1B6 9A70      SBI	0x0E,0
+(0338) 		
+(0339) 		WDR();
+    F1B7 95A8      WDR
+(0340) 		
+(0341) 		CAN_FUNCTIONS();
+    F1B8 940E F9B1 CALL	_CAN_FUNCTIONS
+    F1BA CFFB      RJMP	0xF1B6
+    F1BB 9508      RET
+FILE: C:\Ward-Beck\Products\OPENGE~1\D62XX\D6204A\Software\atmel\v103\BOOTLO~2\ADC.c
+(0001) // ADC.C
+(0002) 
+(0003) //#include <iom128v.h>
+(0004) #include <ioCAN128v.h>
+(0005) #include <macros.h>
+(0006) #include "common.h"
+(0007) #include "paramdef.h"
+(0008) #include "OpenGear.h"
+(0009) #include "CANmsg.h"
+(0010) #include "ADC.h"
+(0011) 
+(0012) //#pragma data:mydata
+(0013) //unsigned int ad_result = 0;
+(0014) //unsigned char ad_flag = READ;
+(0015) //unsigned int ad_counter = AD_CONVERTER_CONSTANT;
+(0016) //unsigned char counter = COUNTER_CONSTANT;
+(0017) 
+(0018) unsigned int ad_result;
+(0019) unsigned char ad_flag;
+(0020) unsigned int ad_counter;
+(0021) unsigned char counter;
+(0022) 
+(0023) //#pragma data:data
+(0024) 
+(0025) /* AD CONVERTER */
+(0026) 
+(0027) void AD_CONVERTER_RESULT(void);
+(0028) unsigned char ADDRESS_TABLE(unsigned int raw_data);
+(0029) void adc_init(void);
+(0030) void AD_CONVERTER_SETUP(void);
+(0031) 
+(0032) 
+(0033) /**************************************************************/
+(0034) //ADC initialize
+(0035) // Conversion time: 104uS
+(0036) void adc_init(void)
+(0037) {
+(0038)  ADCSRA = 0x00; //disable adc
+_adc_init:
+    F1BC 2422      CLR	R2
+    F1BD 9220 007A STS	0x007A,R2
+(0039)  ADMUX = 0x00; //select adc input 0
+    F1BF 9220 007C STS	0x007C,R2
+(0040)  ACSR  = 0x80;
+    F1C1 E880      LDI	R24,0x80
+    F1C2 BF80      OUT	0x30,R24
+(0041)  ADCSRA = 0xC6;
+    F1C3 EC86      LDI	R24,0xC6
+    F1C4 9380 007A STS	0x007A,R24
+(0042)  
+(0043)  ad_result = 0;
+    F1C6 2433      CLR	R3
+    F1C7 940E FF72 CALL	0xFF72
+(0044)  ad_flag = READ;
+    F1C9 E081      LDI	R24,1
+    F1CA 940E FF41 CALL	0xFF41
+(0045)  ad_counter = AD_CONVERTER_CONSTANT;
+(0046)  counter = COUNTER_CONSTANT;
+    F1CC E083      LDI	R24,3
+    F1CD 9380 0104 STS	counter,R24
+    F1CF 9508      RET
+(0047) }
+(0048) /*//ADC initialize
+(0049) // Conversion time: 52uS
+(0050) void adc_init(void)
+(0051) {
+(0052)  ADCSRA = 0x00; //disable adc
+(0053)  ADMUX = 0x00; //select adc input 0
+(0054)  ACSR  = 0x80;
+(0055)  ADCSRA = 0xE5;
+(0056) }*/
+(0057) 
+(0058) /*****************************************************/
+(0059) //   A-to-D CONVERTER SUBROUTINES
+(0060) /*****************************************************/
+(0061) void AD_CONVERTER_RESULT(void)
+(0062) {
+(0063)  unsigned char ad_result_upper, ad_result_lower;
+(0064)  
+(0065)  if ((ADCSRA & BIT6) == 0){	   // IS CONVERSION IS COMPLETE
+_AD_CONVERTER_RESULT:
+  ad_result_lower      --> R16
+  ad_result_upper      --> R18
+    F1D0 9020 007A LDS	R2,0x007A
+    F1D2 FC26      SBRC	R2,6
+    F1D3 C020      RJMP	0xF1F4
+(0066)  	ad_result_lower = ADCL;
+    F1D4 9100 0078 LDS	R16,0x0078
+(0067) 	ad_result_upper = ADCH;
+    F1D6 9120 0079 LDS	R18,0x0079
+(0068) 	
+(0069) 	ad_result = ad_result_upper;
+    F1D8 2E22      MOV	R2,R18
+    F1D9 2433      CLR	R3
+    F1DA 940E FF72 CALL	0xFF72
+(0070) 	ad_result = ad_result << 8;
+    F1DC 2C32      MOV	R3,R2
+    F1DD 2422      CLR	R2
+    F1DE 940E FF72 CALL	0xFF72
+(0071) 	ad_result = ad_result | ad_result_lower;
+    F1E0 2E20      MOV	R2,R16
+    F1E1 2433      CLR	R3
+    F1E2 9040 0108 LDS	R4,ad_result
+    F1E4 9050 0109 LDS	R5,ad_result+1
+    F1E6 2842      OR	R4,R2
+    F1E7 2853      OR	R5,R3
+    F1E8 9250 0109 STS	ad_result+1,R5
+    F1EA 9240 0108 STS	ad_result,R4
+(0072) 	ad_flag = WAIT;
+    F1EC 2422      CLR	R2
+    F1ED 9220 0107 STS	ad_flag,R2
+(0073) 	counter--;
+    F1EF 9180 0104 LDS	R24,counter
+    F1F1 5081      SUBI	R24,1
+    F1F2 9380 0104 STS	counter,R24
+(0074) 	}
+    F1F4 9508      RET
+(0075) }
+(0076) /*****************************************************/
+(0077) void AD_CONVERTER_SETUP(void)
+(0078) {
+(0079)  if (ad_flag == READ){
+_AD_CONVERTER_SETUP:
+    F1F5 9180 0107 LDS	R24,ad_flag
+    F1F7 3081      CPI	R24,1
+    F1F8 F411      BNE	0xF1FB
+(0080)  	AD_CONVERTER_RESULT();
+    F1F9 DFD6      RCALL	_AD_CONVERTER_RESULT
+(0081) 	}
+    F1FA C027      RJMP	0xF222
+(0082)  else if (ad_flag == WAIT){
+    F1FB 9020 0107 LDS	R2,ad_flag
+    F1FD 2022      TST	R2
+    F1FE F499      BNE	0xF212
+(0083)  	if (ad_counter != 0){
+    F1FF 9020 0105 LDS	R2,ad_counter
+    F201 9030 0106 LDS	R3,ad_counter+1
+    F203 2022      TST	R2
+    F204 F411      BNE	0xF207
+    F205 2033      TST	R3
+    F206 F039      BEQ	0xF20E
+(0084) 	   ad_counter--;
+    F207 01C1      MOVW	R24,R2
+    F208 9701      SBIW	R24,1
+    F209 9390 0106 STS	ad_counter+1,R25
+    F20B 9380 0105 STS	ad_counter,R24
+(0085) 	   }
+    F20D C014      RJMP	0xF222
+(0086) 	else{
+(0087) 	   ad_flag = RESET;
+    F20E E082      LDI	R24,2
+    F20F 940E FF41 CALL	0xFF41
+(0088) 	   ad_counter = AD_CONVERTER_CONSTANT;
+(0089) 	   }
+(0090) 	}
+    F211 C010      RJMP	0xF222
+(0091)  else if (ad_flag == RESET){
+    F212 9180 0107 LDS	R24,ad_flag
+    F214 3082      CPI	R24,2
+    F215 F449      BNE	0xF21F
+(0092)  	//ADCSRA = 0x00; 	 //disable adc
+(0093)  	//ADMUX = 0x00; 	 //select adc input 0
+(0094)  	//ACSR  = 0x80;
+(0095)  	//ADCSRA = 0xC6;
+(0096) 	ADCSRA |= BIT6;
+    F216 9180 007A LDS	R24,0x007A
+    F218 6480      ORI	R24,0x40
+    F219 9380 007A STS	0x007A,R24
+(0097) 	ad_flag = READ;
+    F21B E081      LDI	R24,1
+    F21C 9380 0107 STS	ad_flag,R24
+(0098) 	}
+    F21E C003      RJMP	0xF222
+(0099)  else{
+(0100)  	  ad_flag = WAIT;
+    F21F 2422      CLR	R2
+    F220 9220 0107 STS	ad_flag,R2
+(0101) 	  }
+    F222 9508      RET
+_ADDRESS_TABLE:
+  result               --> R20
+  raw_data             --> R16
+    F223 934A      ST	R20,-Y
+(0102) }
+(0103) /*****************************************************/
+(0104) // COMMON SUBROUTINES
+(0105) /*****************************************************/
+(0106) #ifndef MF6220
+(0107) unsigned char ADDRESS_TABLE(unsigned int raw_data)
+(0108) {
+(0109)  unsigned char result = 0;
+    F224 2744      CLR	R20
+(0110)  
+(0111)  if ((raw_data > 1012) && (raw_data <= 1023)){
+    F225 EF84      LDI	R24,0xF4
+    F226 E093      LDI	R25,3
+    F227 1780      CP	R24,R16
+    F228 0791      CPC	R25,R17
+    F229 F430      BCC	0xF230
+    F22A EF8F      LDI	R24,0xFF
+    F22B 1780      CP	R24,R16
+    F22C 0791      CPC	R25,R17
+    F22D F010      BCS	0xF230
+(0112)  	result = 1;
+    F22E E041      LDI	R20,1
+(0113) 	}
+    F22F C0CC      RJMP	0xF2FC
+(0114)  else if ((raw_data > 975) && (raw_data <= 1012)){
+    F230 EC8F      LDI	R24,0xCF
+    F231 E093      LDI	R25,3
+    F232 1780      CP	R24,R16
+    F233 0791      CPC	R25,R17
+    F234 F430      BCC	0xF23B
+    F235 EF84      LDI	R24,0xF4
+    F236 1780      CP	R24,R16
+    F237 0791      CPC	R25,R17
+    F238 F010      BCS	0xF23B
+(0115)  	result = 2;
+    F239 E042      LDI	R20,2
+(0116) 	}
+    F23A C0C1      RJMP	0xF2FC
+(0117)  else if ((raw_data > 943) && (raw_data <= 975)){
+    F23B EA8F      LDI	R24,0xAF
+    F23C E093      LDI	R25,3
+    F23D 1780      CP	R24,R16
+    F23E 0791      CPC	R25,R17
+    F23F F430      BCC	0xF246
+    F240 EC8F      LDI	R24,0xCF
+    F241 1780      CP	R24,R16
+    F242 0791      CPC	R25,R17
+    F243 F010      BCS	0xF246
+(0118)  	result = 3;
+    F244 E043      LDI	R20,3
+(0119) 	}
+    F245 C0B6      RJMP	0xF2FC
+(0120)  else if ((raw_data > 911) && (raw_data <= 943)){
+    F246 E88F      LDI	R24,0x8F
+    F247 E093      LDI	R25,3
+    F248 1780      CP	R24,R16
+    F249 0791      CPC	R25,R17
+    F24A F430      BCC	0xF251
+    F24B EA8F      LDI	R24,0xAF
+    F24C 1780      CP	R24,R16
+    F24D 0791      CPC	R25,R17
+    F24E F010      BCS	0xF251
+(0121)  	result = 4;
+    F24F E044      LDI	R20,4
+(0122) 	}
+    F250 C0AB      RJMP	0xF2FC
+(0123)  else if ((raw_data > 879) && (raw_data <= 911)){
+    F251 E68F      LDI	R24,0x6F
+    F252 E093      LDI	R25,3
+    F253 1780      CP	R24,R16
+    F254 0791      CPC	R25,R17
+    F255 F430      BCC	0xF25C
+    F256 E88F      LDI	R24,0x8F
+    F257 1780      CP	R24,R16
+    F258 0791      CPC	R25,R17
+    F259 F010      BCS	0xF25C
+(0124)  	result = 5;
+    F25A E045      LDI	R20,5
+(0125) 	}
+    F25B C0A0      RJMP	0xF2FC
+(0126)  else if ((raw_data > 847) && (raw_data <= 879)){
+    F25C E48F      LDI	R24,0x4F
+    F25D E093      LDI	R25,3
+    F25E 1780      CP	R24,R16
+    F25F 0791      CPC	R25,R17
+    F260 F430      BCC	0xF267
+    F261 E68F      LDI	R24,0x6F
+    F262 1780      CP	R24,R16
+    F263 0791      CPC	R25,R17
+    F264 F010      BCS	0xF267
+(0127)  	result = 6;
+    F265 E046      LDI	R20,6
+(0128) 	}
+    F266 C095      RJMP	0xF2FC
+(0129)  else if ((raw_data > 815) && (raw_data <= 847)){
+    F267 E28F      LDI	R24,0x2F
+    F268 E093      LDI	R25,3
+    F269 1780      CP	R24,R16
+    F26A 0791      CPC	R25,R17
+    F26B F430      BCC	0xF272
+    F26C E48F      LDI	R24,0x4F
+    F26D 1780      CP	R24,R16
+    F26E 0791      CPC	R25,R17
+    F26F F010      BCS	0xF272
+(0130)  	result = 7;
+    F270 E047      LDI	R20,7
+(0131) 	}
+    F271 C08A      RJMP	0xF2FC
+(0132)  else if ((raw_data > 783) && (raw_data <= 815)){
+    F272 940E FFB1 CALL	0xFFB1
+    F274 F430      BCC	0xF27B
+    F275 E28F      LDI	R24,0x2F
+    F276 1780      CP	R24,R16
+    F277 0791      CPC	R25,R17
+    F278 F010      BCS	0xF27B
+(0133)  	result = 8;
+    F279 E048      LDI	R20,0x8
+(0134) 	}
+    F27A C081      RJMP	0xF2FC
+(0135)  else if ((raw_data > 751) && (raw_data <= 783)){
+    F27B EE8F      LDI	R24,0xEF
+    F27C E092      LDI	R25,2
+    F27D 1780      CP	R24,R16
+    F27E 0791      CPC	R25,R17
+    F27F F428      BCC	0xF285
+    F280 940E FFB1 CALL	0xFFB1
+    F282 F010      BCS	0xF285
+(0136)  	result = 9;
+    F283 E049      LDI	R20,0x9
+(0137) 	}
+    F284 C077      RJMP	0xF2FC
+(0138)  else if ((raw_data > 719) && (raw_data <= 751)){
+    F285 EC8F      LDI	R24,0xCF
+    F286 E092      LDI	R25,2
+    F287 1780      CP	R24,R16
+    F288 0791      CPC	R25,R17
+    F289 F430      BCC	0xF290
+    F28A EE8F      LDI	R24,0xEF
+    F28B 1780      CP	R24,R16
+    F28C 0791      CPC	R25,R17
+    F28D F010      BCS	0xF290
+(0139)  	result = 10;
+    F28E E04A      LDI	R20,0xA
+(0140) 	}
+    F28F C06C      RJMP	0xF2FC
+(0141)  else if ((raw_data > 687) && (raw_data <= 719)){
+    F290 EA8F      LDI	R24,0xAF
+    F291 E092      LDI	R25,2
+    F292 1780      CP	R24,R16
+    F293 0791      CPC	R25,R17
+    F294 F430      BCC	0xF29B
+    F295 EC8F      LDI	R24,0xCF
+    F296 1780      CP	R24,R16
+    F297 0791      CPC	R25,R17
+    F298 F010      BCS	0xF29B
+(0142)  	result = 11;
+    F299 E04B      LDI	R20,0xB
+(0143) 	}
+    F29A C061      RJMP	0xF2FC
+(0144)  else if ((raw_data > 655) && (raw_data <= 687)){
+    F29B E88F      LDI	R24,0x8F
+    F29C E092      LDI	R25,2
+    F29D 1780      CP	R24,R16
+    F29E 0791      CPC	R25,R17
+    F29F F430      BCC	0xF2A6
+    F2A0 EA8F      LDI	R24,0xAF
+    F2A1 1780      CP	R24,R16
+    F2A2 0791      CPC	R25,R17
+    F2A3 F010      BCS	0xF2A6
+(0145)  	result = 12;
+    F2A4 E04C      LDI	R20,0xC
+(0146) 	}
+    F2A5 C056      RJMP	0xF2FC
+(0147)  else if ((raw_data > 623) && (raw_data <= 655)){
+    F2A6 E68F      LDI	R24,0x6F
+    F2A7 E092      LDI	R25,2
+    F2A8 1780      CP	R24,R16
+    F2A9 0791      CPC	R25,R17
+    F2AA F430      BCC	0xF2B1
+    F2AB E88F      LDI	R24,0x8F
+    F2AC 1780      CP	R24,R16
+    F2AD 0791      CPC	R25,R17
+    F2AE F010      BCS	0xF2B1
+(0148)  	result = 13;
+    F2AF E04D      LDI	R20,0xD
+(0149) 	}
+    F2B0 C04B      RJMP	0xF2FC
+(0150)  else if ((raw_data > 591) && (raw_data <= 623)){
+    F2B1 E48F      LDI	R24,0x4F
+    F2B2 E092      LDI	R25,2
+    F2B3 1780      CP	R24,R16
+    F2B4 0791      CPC	R25,R17
+    F2B5 F430      BCC	0xF2BC
+    F2B6 E68F      LDI	R24,0x6F
+    F2B7 1780      CP	R24,R16
+    F2B8 0791      CPC	R25,R17
+    F2B9 F010      BCS	0xF2BC
+(0151)  	result = 14;
+    F2BA E04E      LDI	R20,0xE
+(0152) 	}
+    F2BB C040      RJMP	0xF2FC
+(0153)  else if ((raw_data > 559) && (raw_data <= 591)){
+    F2BC E28F      LDI	R24,0x2F
+    F2BD E092      LDI	R25,2
+    F2BE 1780      CP	R24,R16
+    F2BF 0791      CPC	R25,R17
+    F2C0 F430      BCC	0xF2C7
+    F2C1 E48F      LDI	R24,0x4F
+    F2C2 1780      CP	R24,R16
+    F2C3 0791      CPC	R25,R17
+    F2C4 F010      BCS	0xF2C7
+(0154)  	result = 15;
+    F2C5 E04F      LDI	R20,0xF
+(0155) 	}
+    F2C6 C035      RJMP	0xF2FC
+(0156)  else if ((raw_data > 527) && (raw_data <= 559)){
+    F2C7 940E FFB6 CALL	0xFFB6
+    F2C9 F430      BCC	0xF2D0
+    F2CA E28F      LDI	R24,0x2F
+    F2CB 1780      CP	R24,R16
+    F2CC 0791      CPC	R25,R17
+    F2CD F010      BCS	0xF2D0
+(0157)  	result = 16;
+    F2CE E140      LDI	R20,0x10
+(0158) 	}
+    F2CF C02C      RJMP	0xF2FC
+(0159)  else if ((raw_data > 495) && (raw_data <= 527)){
+    F2D0 EE8F      LDI	R24,0xEF
+    F2D1 E091      LDI	R25,1
+    F2D2 1780      CP	R24,R16
+    F2D3 0791      CPC	R25,R17
+    F2D4 F428      BCC	0xF2DA
+    F2D5 940E FFB6 CALL	0xFFB6
+    F2D7 F010      BCS	0xF2DA
+(0160)  	result = 17;
+    F2D8 E141      LDI	R20,0x11
+(0161) 	}
+    F2D9 C022      RJMP	0xF2FC
+(0162)  else if ((raw_data > 465) && (raw_data <= 495)){
+    F2DA ED81      LDI	R24,0xD1
+    F2DB E091      LDI	R25,1
+    F2DC 1780      CP	R24,R16
+    F2DD 0791      CPC	R25,R17
+    F2DE F430      BCC	0xF2E5
+    F2DF EE8F      LDI	R24,0xEF
+    F2E0 1780      CP	R24,R16
+    F2E1 0791      CPC	R25,R17
+    F2E2 F010      BCS	0xF2E5
+(0163)  	result = 18;
+    F2E3 E142      LDI	R20,0x12
+(0164) 	}
+    F2E4 C017      RJMP	0xF2FC
+(0165)  else if ((raw_data > 431) && (raw_data <= 465)){
+    F2E5 EA8F      LDI	R24,0xAF
+    F2E6 E091      LDI	R25,1
+    F2E7 1780      CP	R24,R16
+    F2E8 0791      CPC	R25,R17
+    F2E9 F430      BCC	0xF2F0
+    F2EA ED81      LDI	R24,0xD1
+    F2EB 1780      CP	R24,R16
+    F2EC 0791      CPC	R25,R17
+    F2ED F010      BCS	0xF2F0
+(0166)  	result = 19;
+    F2EE E143      LDI	R20,0x13
+(0167) 	}
+    F2EF C00C      RJMP	0xF2FC
+(0168)  else if ((raw_data > 399) && (raw_data <= 431)){
+    F2F0 E88F      LDI	R24,0x8F
+    F2F1 E091      LDI	R25,1
+    F2F2 1780      CP	R24,R16
+    F2F3 0791      CPC	R25,R17
+    F2F4 F430      BCC	0xF2FB
+    F2F5 EA8F      LDI	R24,0xAF
+    F2F6 1780      CP	R24,R16
+    F2F7 0791      CPC	R25,R17
+    F2F8 F010      BCS	0xF2FB
+(0169)  	result = 20;
+    F2F9 E144      LDI	R20,0x14
+(0170) 	}
+    F2FA C001      RJMP	0xF2FC
+(0171)  else
+(0172)  	 //result = 0;
+(0173) 	 result = 21;
+    F2FB E145      LDI	R20,0x15
+(0174) 	 
+(0175)  return result;
+    F2FC 2F04      MOV	R16,R20
+    F2FD 9149      LD	R20,Y+
+    F2FE 9508      RET
+_can_rx_isr:
+  j                    --> Y,+1
+  i                    --> Y,+1
+    F2FF 920A      ST	R0,-Y
+    F300 921A      ST	R1,-Y
+    F301 922A      ST	R2,-Y
+    F302 923A      ST	R3,-Y
+    F303 924A      ST	R4,-Y
+    F304 925A      ST	R5,-Y
+    F305 926A      ST	R6,-Y
+    F306 927A      ST	R7,-Y
+    F307 928A      ST	R8,-Y
+    F308 929A      ST	R9,-Y
+    F309 930A      ST	R16,-Y
+    F30A 931A      ST	R17,-Y
+    F30B 932A      ST	R18,-Y
+    F30C 933A      ST	R19,-Y
+    F30D 938A      ST	R24,-Y
+    F30E 939A      ST	R25,-Y
+    F30F 940E FFD4 CALL	0xFFD4
+    F311 B60F      IN	R0,0x3F
+    F312 920A      ST	R0,-Y
+    F313 92AA      ST	R10,-Y
+FILE: C:\Ward-Beck\Products\OPENGE~1\D62XX\D6204A\Software\atmel\v103\BOOTLO~2\CAN.c
+(0001) // CAN.C
+(0002) 
+(0003) //#include <iom128v.h>
+(0004) #include <ioCAN128v.h>
+(0005) #include <macros.h>
+(0006) #include "CANmsg.h"
+(0007) #include "OpenGear.h"
+(0008) #include "common.h"
+(0009) #include "paramdef.h"
+(0010) 
+(0011) #define BUS_OFF_MODE				BIT7
+(0012) #define TRANSMITTING				BIT6
+(0013) #define BIT_ERROR					BIT5
+(0014) #define STUFF_ERROR					BIT4
+(0015) #define CRC_ERROR					BIT3
+(0016) #define FORM_ERROR					BIT2
+(0017) #define ACKNOWLEDGE_ERROR			BIT1
+(0018) #define FREE	   					BIT0
+(0019) 
+(0020) #define COM_ACTIVITY_LED_ON	   PORTE |= BIT4
+(0021) #define COM_ACTIVITY_LED_OFF   PORTE &= ~BIT4
+(0022) #define COM_ERROR_LED_ON	   PORTE |= BIT5
+(0023) #define COM_ERROR_LED_OFF  	   PORTE &= ~BIT5
+(0024) #define LOCK_LED_ON	   	   	   PORTE |= BIT0
+(0025) #define LOCK_LED_OFF   	   	   PORTE &= ~BIT0
+(0026) #define NO_LOCK_LED_ON	   	   PORTE |= BIT1
+(0027) #define NO_LOCK_LED_OFF    	   PORTE &= ~BIT1
+(0028) #define EQ_LED_ON			   PORTE |= BIT3
+(0029) #define EQ_LED_OFF   	   	   PORTE &= ~BIT3
+(0030) 
+(0031) ///////////////////////////////////////////////////////////
+(0032) 
+(0033) 
+(0034) //unsigned char destination_address = 0xFF, message_type = 0xFF, message_type_response = 0xFF, length = 0xFF;
+(0035) //unsigned char flags = NO, frame_count = 0, mob_temp = 0;
+(0036) //unsigned char completed_CAN_tx = YES;
+(0037) //unsigned char allow_tx = NO, completed_CAN_tx = YES;//, command_response = NO, start_parameter_dump = NO;
+(0038) //unsigned long time_elasped = TIMER_CONSTANT, timer_constant = TIMER_CONSTANT;
+(0039) /*typedef struct {
+(0040) 		unsigned char message_buffer[100];
+(0041) 		unsigned char message_flag[100];
+(0042) 		unsigned char MOB_test_buffer[100];
+(0043) 		unsigned char MOB_read_buffer[100];
+(0044) 		} test_buffer;
+(0045) 
+(0046) test_buffer message_test_buffer;*/
+(0047) //CanBuffer buffer_MOb[100];
+(0048) 
+(0049) unsigned char destination_address , message_type, message_type_response , length;
+(0050) unsigned char flags, frame_count, mob_temp ;
+(0051) unsigned char completed_CAN_tx;
+(0052) 
+(0053) 
+(0054) unsigned char message_index = 0;//, flag_index = 0;
+(0055) //unsigned char canbus_status = FREE;//, canbus_status_page_hold = NO;
+(0056) unsigned char canbus_status_buffer[NO_MOb_buffers];
+(0057) //unsigned char fragmented_frame = NO;
+(0058) 
+(0059) unsigned char pointer_index = 0;
+(0060) //unsigned int interrupt_counter = 0;
+(0061) //unsigned char dashboard_initializing = YES;
+(0062) //unsigned int tx_interrupt_counter = 0;
+(0063) //unsigned int can_data_rx = 0;
+(0064) //unsigned int dashboard_counter_buffer[100];
+(0065) //unsigned char dashboard_index = 0;
+(0066) //unsigned int MOB_error_counter = 0;
+(0067) //unsigned char dashboard_count =0;
+(0068) 						
+(0069) unsigned char CANPAGE_temp;
+(0070) 
+(0071) unsigned int rx_pointer_index = 0;
+(0072) //unsigned char permit_last_frame = YES;
+(0073) #pragma data:mydata
+(0074) CanBuffer buffer_MOb[40];
+(0075) CanBuffer MOb_buffer[NO_MOb_buffers];
+(0076) unsigned char index_mob;	
+(0077) unsigned char mob_counter;
+(0078) unsigned char reboot_device;
+(0079) //unsigned char Last_Fragmented_Frame_MOB_Number;
+(0080) unsigned char MOB_buffer_free;
+(0081) unsigned char MOB_error;
+(0082) #pragma data:data
+(0083)  
+(0084) 
+(0085) extern unsigned char mod_address;
+(0086) 
+(0087) 
+(0088) extern void DASHBOARD_RESPONSE_SETUP(unsigned char MOB_index);
+(0089) void STANDBY_MODE(void);
+(0090) void ENABLE_MODE(void);
+(0091) /*unsigned char MultiFrameMessageTransmission(MultiFrameMessage MessageTemp,
+(0092) 		 	  									const char *message_buffer, unsigned char frames_transmitted);
+(0093) 
+(0094) unsigned char MultiFrameMessageTransmission1(MultiFrameMessage MessageTemp,
+(0095) 		 	  									char *message_buffer, unsigned char frames_transmitted);
+(0096) */
+(0097) MultiFrameMessage MultiFrameMessageReception(MultiFrameMessage MessageTemp, 
+(0098) 		 char *message_buffer, unsigned char flags, unsigned MOB_index,
+(0099) 		 unsigned int buffer_size);
+(0100) //MultiFrameMessage Data;
+(0101) 												
+(0102) void CANinit(void);
+(0103) void CANreset(void);
+(0104) //void Upgrade_CANreset(void);
+(0105) void CANRX_buffer(unsigned char MOB_identifier);
+(0106) 
+(0107) void CANRX(unsigned char MOB_identifier);
+(0108) 
+(0109) //void CAN_FRAME_ID_SETUP(unsigned char destination, unsigned char message_type);
+(0110) void CANTX(unsigned char MOB_identifier);
+(0111) //void CANTX(void);
+(0112) void CANTX_BUFFER_CHECK(void);
+(0113) //extern void DASHBOARD_RESPONSE_SETUP(unsigned char MOB_index);
+(0114) //extern void DATA_SETUP(void);
+(0115) void CAN_FUNCTIONS(void);
+(0116) unsigned char MOB_ERROR_CHECKER(void);
+(0117) 
+(0118) extern void CAN_TX_TIMER(void);
+(0119) extern void PARAMETER_UPDATE(void);
+(0120) 
+(0121) // Table used for computing the CRC
+(0122) const int crcTable[] =
+(0123) {
+(0124)  0x0000, 0x1189, 0x2312, 0x329B, 0x4624, 0x57AD, 0x6536, 0x74BF,
+(0125)  0x8C48, 0x9DC1, 0xAF5A, 0xBED3, 0xCA6C, 0xDBE5, 0xE97E, 0xF8F7,
+(0126)  0x1081, 0x0108, 0x3393, 0x221A, 0x56A5, 0x472C, 0x75B7, 0x643E,
+(0127)  0x9CC9, 0x8D40, 0xBFDB, 0xAE52, 0xDAED, 0xCB64, 0xF9FF, 0xE876,
+(0128)  0x2102, 0x308B, 0x0210, 0x1399, 0x6726, 0x76AF, 0x4434, 0x55BD,
+(0129)  0xAD4A, 0xBCC3, 0x8E58, 0x9FD1, 0xEB6E, 0xFAE7, 0xC87C, 0xD9F5,
+(0130)  0x3183, 0x200A, 0x1291, 0x0318, 0x77A7, 0x662E, 0x54B5, 0x453C,
+(0131)  0xBDCB, 0xAC42, 0x9ED9, 0x8F50, 0xFBEF, 0xEA66, 0xD8FD, 0xC974,
+(0132)  0x4204, 0x538D, 0x6116, 0x709F, 0x0420, 0x15A9, 0x2732, 0x36BB,
+(0133)  0xCE4C, 0xDFC5, 0xED5E, 0xFCD7, 0x8868, 0x99E1, 0xAB7A, 0xBAF3,
+(0134)  0x5285, 0x430C, 0x7197, 0x601E, 0x14A1, 0x0528, 0x37B3, 0x263A,
+(0135)  0xDECD, 0xCF44, 0xFDDF, 0xEC56, 0x98E9, 0x8960, 0xBBFB, 0xAA72,
+(0136)  0x6306, 0x728F, 0x4014, 0x519D, 0x2522, 0x34AB, 0x0630, 0x17B9,
+(0137)  0xEF4E, 0xFEC7, 0xCC5C, 0xDDD5, 0xA96A, 0xB8E3, 0x8A78, 0x9BF1,
+(0138)  0x7387, 0x620E, 0x5095, 0x411C, 0x35A3, 0x242A, 0x16B1, 0x0738,
+(0139)  0xFFCF, 0xEE46, 0xDCDD, 0xCD54, 0xB9EB, 0xA862, 0x9AF9, 0x8B70,
+(0140)  0x8408, 0x9581, 0xA71A, 0xB693, 0xC22C, 0xD3A5, 0xE13E, 0xF0B7,
+(0141)  0x0840, 0x19C9, 0x2B52, 0x3ADB, 0x4E64, 0x5FED, 0x6D76, 0x7CFF,
+(0142)  0x9489, 0x8500, 0xB79B, 0xA612, 0xD2AD, 0xC324, 0xF1BF, 0xE036,
+(0143)  0x18C1, 0x0948, 0x3BD3, 0x2A5A, 0x5EE5, 0x4F6C, 0x7DF7, 0x6C7E,
+(0144)  0xA50A, 0xB483, 0x8618, 0x9791, 0xE32E, 0xF2A7, 0xC03C, 0xD1B5,
+(0145)  0x2942, 0x38CB, 0x0A50, 0x1BD9, 0x6F66, 0x7EEF, 0x4C74, 0x5DFD,
+(0146)  0xB58B, 0xA402, 0x9699, 0x8710, 0xF3AF, 0xE226, 0xD0BD, 0xC134,
+(0147)  0x39C3, 0x284A, 0x1AD1, 0x0B58, 0x7FE7, 0x6E6E, 0x5CF5, 0x4D7C,
+(0148)  0xC60C, 0xD785, 0xE51E, 0xF497, 0x8028, 0x91A1, 0xA33A, 0xB2B3,
+(0149)  0x4A44, 0x5BCD, 0x6956, 0x78DF, 0x0C60, 0x1DE9, 0x2F72, 0x3EFB,
+(0150)  0xD68D, 0xC704, 0xF59F, 0xE416, 0x90A9, 0x8120, 0xB3BB, 0xA232,
+(0151)  0x5AC5, 0x4B4C, 0x79D7, 0x685E, 0x1CE1, 0x0D68, 0x3FF3, 0x2E7A,
+(0152)  0xE70E, 0xF687, 0xC41C, 0xD595, 0xA12A, 0xB0A3, 0x8238, 0x93B1,
+(0153)  0x6B46, 0x7ACF, 0x4854, 0x59DD, 0x2D62, 0x3CEB, 0x0E70, 0x1FF9,
+(0154)  0xF78F, 0xE606, 0xD49D, 0xC514, 0xB1AB, 0xA022, 0x92B9, 0x8330,
+(0155)  0x7BC7, 0x6A4E, 0x58D5, 0x495C, 0x3DE3, 0x2C6A, 0x1EF1, 0x0F78
+(0156) };
+(0157) 
+(0158) 
+(0159) 
+(0160) /** Compute the CRC for a byte - private inline version */
+(0161) #define updateCrc(data, crc) (((crc >> 8) & 0xff) ^ crcTable [(crc ^ data) & 0xff])
+(0162) 
+(0163) /*******************************************************
+(0164) //TIMER0 initialize - prescale:64
+(0165) // WGM: Normal
+(0166) // desired value: 1mSec
+(0167) // actual value: 1.000mSec (0.0%)
+(0168) void timer0_init(void)
+(0169) {
+(0170)  TCCR0A = 0x00; //stop
+(0171)  ASSR  = 0x00; //set async mode
+(0172)  TCNT0 = 0x83; //set count
+(0173)  OCR0  = 0x19;
+(0174)  TCCR0A = 0x03; //start timer
+(0175)  TIMSK0 = BIT0; //enable timer0 overflow interrupt
+(0176) }
+(0177) #define ONE_SECOND		 1000
+(0178) #define THREE_SECONDS	 3000
+(0179) #define TEN_SECONDS		 10000
+(0180) //#define DASHBOARD_INITIALIZATION_CONSTANT 30
+(0181) #define DASHBOARD_INITIALIZATION_CONSTANT 10
+(0182) #define DASHBOARD_COUNT_CONSTANT 3
+(0183) 
+(0184) /********************************************************
+(0185) #pragma interrupt_handler timer0_ovf_isr:iv_TIMER0_OVF
+(0186) void timer0_ovf_isr(void)
+(0187) {
+(0188)  unsigned char temp;
+(0189)  PORTG ^= BIT0;
+(0190)  
+(0191)  WDR();
+(0192)  
+(0193)  // if 1sec worth interrupts have occurred dashboard has finished initialization process
+(0194)  if (interrupt_counter == ONE_SECOND){
+(0195)  	
+(0196) 	temp = (sizeof(dashboard_counter_buffer)) >> 1;
+(0197) 	
+(0198) 	dashboard_counter_buffer[dashboard_index] = can_data_rx;
+(0199) 	//if (dashboard_index < (sizeof(dashboard_counter_buffer)))
+(0200) 	if (dashboard_index < temp)
+(0201) 	   dashboard_index++;
+(0202) 	else
+(0203) 	   dashboard_index = 0;
+(0204) 	
+(0205) 	//if (can_data_rx > DASHBOARD_INITIALIZATION_CONSTANT){
+(0206) 	//   dashboard_initializing = YES;
+(0207) 	//   }
+(0208) 	//else{
+(0209) 	//	dashboard_initializing = NO;
+(0210) 	//	}
+(0211) 	
+(0212) 	if (can_data_rx < DASHBOARD_INITIALIZATION_CONSTANT){
+(0213) 	   dashboard_count++;
+(0214) 	   if (dashboard_count >= DASHBOARD_COUNT_CONSTANT)
+(0215) 	   	  dashboard_initializing = NO;
+(0216) 	   }
+(0217) 	else{
+(0218) 		dashboard_initializing = YES;
+(0219) 		dashboard_count = 0;
+(0220) 		}
+(0221) 	  
+(0222) 	interrupt_counter = 0;
+(0223) 	can_data_rx = 0;
+(0224) 	}
+(0225)  else
+(0226)  	interrupt_counter++;
+(0227) 	
+(0228)  TCNT0 = 0x83; //reload counter value for 100us
+(0229) }
+(0230) #define TX_ONE_SECOND		 10500
+(0231) //#define TX_THREE_SECONDS	 30000
+(0232) //#define TX_FIVE_SECONDS		 50000
+(0233) //#define TX_ONE_SECOND		 1
+(0234) //#define TX_THREE_SECONDS	 30
+(0235) #define TX_FIVE_SECONDS		 1
+(0236) /**************************************************
+(0237) //TIMER1 initialize - prescale:64
+(0238) // WGM: 0) Normal, TOP=0xFFFF
+(0239) // desired value: 100uSec
+(0240) // actual value: 96.000uSec (4.0%)
+(0241) void timer1_init(void)
+(0242) {
+(0243)  TCCR1B = 0x00; //stop
+(0244)  //TCNT1H = 0xFF; //setup
+(0245)  //TCNT1L = 0xF4;
+(0246)  
+(0247)  TCNT1H = 0xD1; //setup
+(0248)  TCNT1L = 0x20;
+(0249)  
+(0250)  OCR1AH = 0x00;
+(0251)  OCR1AL = 0x0C;
+(0252)  OCR1BH = 0x00;
+(0253)  OCR1BL = 0x0C;
+(0254)  OCR1CH = 0x00;
+(0255)  OCR1CL = 0x0C;
+(0256)  ICR1H  = 0x00;
+(0257)  ICR1L  = 0x0C;
+(0258)  TCCR1A = 0x00;
+(0259)  TCCR1B = 0x03; //start Timer
+(0260)  TIMSK1 = BIT0; //enable timer1 overflow interrupt
+(0261) }
+(0262) /*********************************************************
+(0263) #pragma interrupt_handler timer1_ovf_isr:iv_TIMER1_OVF
+(0264) void timer1_ovf_isr(void)
+(0265) {
+(0266)  //PORTG ^= BIT0;
+(0267)  
+(0268) // unsigned char CANPAGE_temp;
+(0269)  WDR();
+(0270)  
+(0271)  CANPAGE_temp = CANPAGE;
+(0272)  
+(0273)  //TIMER1 has overflowed
+(0274)  if (frame_count != 0){
+(0275)  	time_elasped = YES;
+(0276) 	CANTX_BUFFER_CHECK();
+(0277) 	CAN_TX_TIMER();
+(0278)  	if (frame_count != 0){
+(0279)    	   TCNT1H = 0xFF; //reload counter high value
+(0280)    	   TCNT1L = 0xF4; //reload counter low value
+(0281)    	   }
+(0282) 	else{
+(0283) 	   if (dashboard_initializing == YES){
+(0284)    	     TCNT1H = 0xFF; //reload counter high value
+(0285)    		 TCNT1L = 0xF4; //reload counter low value
+(0286)    		 }
+(0287) 	   else{
+(0288) 	     TCNT1H = 0xD1; //reload counter high value
+(0289)          TCNT1L = 0x20; //reload counter low value
+(0290)    	   	 } 
+(0291) 	   }
+(0292) 	}
+(0293)  else if (dashboard_initializing == YES){
+(0294)    //96 ms
+(0295)    TCNT1H = 0xFF; //reload counter high value
+(0296)    TCNT1L = 0xF4; //reload counter low value
+(0297)    if (tx_interrupt_counter > TX_ONE_SECOND){
+(0298)    	  time_elasped = YES;
+(0299) 	  CANTX_BUFFER_CHECK();
+(0300) 	  CAN_TX_TIMER();
+(0301)    	  tx_interrupt_counter = 0;
+(0302)    	  }
+(0303)    else{
+(0304)    	  tx_interrupt_counter++;
+(0305)    	  }
+(0306) 	}
+(0307)  else{
+(0308)    //96 ms
+(0309)    //TCNT1H = 0xFF; //reload counter high value
+(0310)    //TCNT1L = 0x83; //reload counter low value
+(0311)    //TCNT1H = 0xFF; //reload counter high value
+(0312)    //TCNT1L = 0xF4; //reload counter low value
+(0313)    //96ms
+(0314)    TCNT1H = 0xD1; //reload counter high value
+(0315)    TCNT1L = 0x20; //reload counter low value
+(0316)    
+(0317)    if (tx_interrupt_counter > TX_FIVE_SECONDS){
+(0318)    	  time_elasped = YES;
+(0319) 	  CANTX_BUFFER_CHECK();
+(0320) 	  CAN_TX_TIMER();
+(0321) 	  // for 1 ms use below
+(0322)    	  tx_interrupt_counter = 0;
+(0323)    	  }
+(0324)    else{
+(0325)    	  tx_interrupt_counter++;
+(0326)    	  }
+(0327)    }
+(0328) 	
+(0329)  CANPAGE = CANPAGE_temp;
+(0330)  	
+(0331) }
+(0332) /********************************************************/
+(0333) #ifdef INTERRUPT
+(0334) /** CAN interrupt handler **/
+(0335) #pragma interrupt_handler can_rx_isr:iv_CAN
+(0336) void can_rx_isr(void)
+(0337) {
+(0338)  unsigned char i,j;
+(0339)  
+(0340)  COM_ACTIVITY_LED_ON;
+    F314 9A74      SBI	0x0E,4
+(0341)  
+(0342)  WDR();
+    F315 95A8      WDR
+(0343)  
+(0344)  MOB_error = YES;
+    F316 E081      LDI	R24,1
+    F317 9380 1060 STS	0x1060,R24
+(0345)  CANPAGE_temp = CANPAGE;
+    F319 9020 00ED LDS	R2,0x00ED
+    F31B 9220 010A STS	CANPAGE_temp,R2
+(0346)  
+(0347)  //if ((CANGIT & (BIT6 | BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) != 0){
+(0348)  if ((CANGIT & (BIT6 | BIT3 | BIT2 | BIT1 | BIT0)) != 0){
+    F31D 9180 00DA LDS	R24,0x00DA
+    F31F 748F      ANDI	R24,0x4F
+    F320 F191      BEQ	0xF353
+(0349)  	MOB_error = YES;
+    F321 E081      LDI	R24,1
+    F322 9380 1060 STS	0x1060,R24
+(0350) 	if ((CANGIT & BIT6) != 0){  // BUS OFF MODE
+    F324 9020 00DA LDS	R2,0x00DA
+    F326 FE26      SBRS	R2,6
+    F327 C007      RJMP	0xF32F
+(0351) 	   CANGIT |= BIT6;
+    F328 9180 00DA LDS	R24,0x00DA
+    F32A 6480      ORI	R24,0x40
+    F32B 9380 00DA STS	0x00DA,R24
+(0352) 	   STANDBY_MODE();
+    F32D 940E F995 CALL	_STANDBY_MODE
+(0353) 	   }
+(0354) 	//if ((CANGIT & BIT4) != 0)	//FRAME BUFFER RECEIVE 
+(0355) 	//   CANGIT |= BIT4;
+(0356) 	if ((CANGIT & BIT3) != 0)
+    F32F 9020 00DA LDS	R2,0x00DA
+    F331 FE23      SBRS	R2,3
+    F332 C005      RJMP	0xF338
+(0357) 	   CANGIT |= BIT3;
+    F333 9180 00DA LDS	R24,0x00DA
+    F335 6088      ORI	R24,0x8
+    F336 9380 00DA STS	0x00DA,R24
+(0358) 	if ((CANGIT & BIT2) != 0)
+    F338 9020 00DA LDS	R2,0x00DA
+    F33A FE22      SBRS	R2,2
+    F33B C005      RJMP	0xF341
+(0359) 	   CANGIT |= BIT2;
+    F33C 9180 00DA LDS	R24,0x00DA
+    F33E 6084      ORI	R24,4
+    F33F 9380 00DA STS	0x00DA,R24
+(0360) 	if ((CANGIT & BIT1) != 0)
+    F341 9020 00DA LDS	R2,0x00DA
+    F343 FE21      SBRS	R2,1
+    F344 C005      RJMP	0xF34A
+(0361) 	   CANGIT |= BIT1;
+    F345 9180 00DA LDS	R24,0x00DA
+    F347 6082      ORI	R24,2
+    F348 9380 00DA STS	0x00DA,R24
+(0362) 	if ((CANGIT & BIT0) != 0)
+    F34A 9020 00DA LDS	R2,0x00DA
+    F34C FE20      SBRS	R2,0
+    F34D C005      RJMP	0xF353
+(0363) 	   CANGIT |= BIT0;
+    F34E 9180 00DA LDS	R24,0x00DA
+    F350 6081      ORI	R24,1
+    F351 9380 00DA STS	0x00DA,R24
+(0364) 	}
+(0365) 
+(0366) // if ((CANGIT & BIT4) != 0){	//FRAME BUFFER RECEIVE 
+(0367)    //CANGIT |= BIT4;
+(0368) 	EQ_LED_ON;
+    F353 9A73      SBI	0x0E,3
+(0369) 	
+(0370)    if ((CANSIT2 & BIT0) == BIT0){	// MOb0 interrupt (SIT0=1)
+    F354 9180 00E0 LDS	R24,0x00E0
+    F356 7081      ANDI	R24,1
+    F357 3081      CPI	R24,1
+    F358 F499      BNE	0xF36C
+(0371)  	  CANPAGE = (0x00 << 4);		// select MOb0
+    F359 2422      CLR	R2
+    F35A 9220 00ED STS	0x00ED,R2
+(0372) 	  if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+    F35C 9180 00EE LDS	R24,0x00EE
+    F35E 718F      ANDI	R24,0x1F
+    F35F F431      BNE	0xF366
+(0373) 	   	 //CANRX_buffer(0);
+(0374) 		 CANRX(0);
+    F360 2700      CLR	R16
+    F361 D125      RCALL	_CANRX
+(0375) 		  		 
+(0376) 		 MOB_error = NO;
+    F362 2422      CLR	R2
+    F363 9220 1060 STS	0x1060,R2
+(0377) 	   	 }
+    F365 C004      RJMP	0xF36A
+(0378) 	  else{
+(0379) 		 MOb_buffer[0].canbus_status = MOB_ERROR_CHECKER();
+    F366 940E F97A CALL	_MOB_ERROR_CHECKER
+    F368 9300 0F89 STS	0x0F89,R16
+(0380) 		 }
+(0381) 		
+(0382) 			
+(0383) 	  CANSTMOB = 0x00;   			// reset MOb0 status
+    F36A 940E FDFA CALL	0xFDFA
+(0384) 	  CANCDMOB = 0x98;			// reception enable
+(0385) 	  
+(0386) 	  }
+(0387) 
+(0388)    if ((CANSIT2 & BIT1) == BIT1){	// MOb1 interrupt (SIT1=1)
+    F36C 9180 00E0 LDS	R24,0x00E0
+    F36E 7082      ANDI	R24,2
+    F36F 3082      CPI	R24,2
+    F370 F481      BNE	0xF381
+(0389)  	  CANPAGE = (0x01 << 4);		// select MOb1
+    F371 E180      LDI	R24,0x10
+    F372 940E FE88 CALL	0xFE88
+(0390) 	  if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+    F374 F431      BNE	0xF37B
+(0391) 	   	 CANRX_buffer(1);
+    F375 E001      LDI	R16,1
+    F376 D19F      RCALL	_CANRX_buffer
+(0392) 		 //CANRX(1);
+(0393) 		  		 
+(0394) 	   	 MOB_error = NO;
+    F377 2422      CLR	R2
+    F378 9220 1060 STS	0x1060,R2
+(0395) 	   	 }
+    F37A C004      RJMP	0xF37F
+(0396) 	  else{
+(0397) 		 MOb_buffer[1].canbus_status = MOB_ERROR_CHECKER();
+    F37B 940E F97A CALL	_MOB_ERROR_CHECKER
+    F37D 9300 0F98 STS	0x0F98,R16
+(0398) 		 }
+(0399) 		
+(0400) 	  CANSTMOB = 0x00;   			// reset MOb1 status
+    F37F 940E FDFA CALL	0xFDFA
+(0401) 	  //CANCDMOB = 0xD8;			// reception enable
+(0402) 	  CANCDMOB = 0x98;			// reception enable
+(0403) 	  
+(0404) 	  //if (MOB_error == NO)
+(0405) 	  // 	 CANTX(MOB_buffer_free);
+(0406) 	  }
+(0407)    
+(0408)    if ((CANSIT2 & BIT2) == BIT2){	// MOb2 interrupt (SIT2=1)
+    F381 9180 00E0 LDS	R24,0x00E0
+    F383 7084      ANDI	R24,4
+    F384 3084      CPI	R24,4
+    F385 F489      BNE	0xF397
+(0409)  	  CANPAGE = (0x02 << 4);		// select MOb2
+    F386 E280      LDI	R24,0x20
+    F387 940E FE88 CALL	0xFE88
+(0410) 	  if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+    F389 F431      BNE	0xF390
+(0411) 	   	 CANRX_buffer(2);
+    F38A E002      LDI	R16,2
+    F38B D18A      RCALL	_CANRX_buffer
+(0412) 		 //CANRX(2);
+(0413) 		  		 	 
+(0414) 	   	 MOB_error = NO;
+    F38C 2422      CLR	R2
+    F38D 9220 1060 STS	0x1060,R2
+(0415) 	   	 }
+    F38F C005      RJMP	0xF395
+(0416) 	  else{
+(0417) 		 MOb_buffer[2].canbus_status = MOB_ERROR_CHECKER();
+    F390 940E F97A CALL	_MOB_ERROR_CHECKER
+    F392 2EA0      MOV	R10,R16
+    F393 92A0 0FA7 STS	0x0FA7,R10
+(0418) 		 }
+(0419) 		
+(0420) 	  CANSTMOB = 0x00;   			// reset MOb2 status
+    F395 940E FDFA CALL	0xFDFA
+(0421) 	  //CANCDMOB = 0xD8;			// reception enable
+(0422) 	  CANCDMOB = 0x98;			// reception enable
+(0423) 	  
+(0424) 	  //if (MOB_error == NO)
+(0425) 	  //  CANTX(MOB_buffer_free);
+(0426) 	  }
+(0427)    
+(0428)    if ((CANSIT2 & BIT3) == BIT3){	// MOb3 interrupt (SIT3=1)
+    F397 9180 00E0 LDS	R24,0x00E0
+    F399 7088      ANDI	R24,0x8
+    F39A 3088      CPI	R24,0x8
+    F39B F489      BNE	0xF3AD
+(0429)  	  CANPAGE = (0x03 << 4);		// select MOb3
+    F39C E380      LDI	R24,0x30
+    F39D 940E FE88 CALL	0xFE88
+(0430) 	  if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+    F39F F431      BNE	0xF3A6
+(0431) 	   	 CANRX_buffer(3);
+    F3A0 E003      LDI	R16,3
+    F3A1 D174      RCALL	_CANRX_buffer
+(0432) 		 //CANRX(3);
+(0433) 		  
+(0434) 		 	 
+(0435) 	   	 MOB_error = NO;
+    F3A2 2422      CLR	R2
+    F3A3 9220 1060 STS	0x1060,R2
+(0436) 	   	 }
+    F3A5 C005      RJMP	0xF3AB
+(0437) 	  else{
+(0438) 		 MOb_buffer[3].canbus_status = MOB_ERROR_CHECKER();
+    F3A6 940E F97A CALL	_MOB_ERROR_CHECKER
+    F3A8 2EA0      MOV	R10,R16
+    F3A9 92A0 0FB6 STS	0x0FB6,R10
+(0439) 		 }
+(0440) 		
+(0441) 	  CANSTMOB = 0x00;   			// reset MOb3 status
+    F3AB 940E FDFA CALL	0xFDFA
+(0442) 	  //CANCDMOB = 0xD8;			// reception enable
+(0443) 	  CANCDMOB = 0x98;			// reception enable
+(0444) 	  
+(0445) 	  //if (MOB_error == NO)
+(0446) 	  // 	 CANTX(MOB_buffer_free);
+(0447) 	  }
+(0448) 
+(0449)   if ((CANSIT2 & BIT4) == BIT4){	// MOb4 interrupt (SIT4=1)
+    F3AD 9180 00E0 LDS	R24,0x00E0
+    F3AF 7180      ANDI	R24,0x10
+    F3B0 3180      CPI	R24,0x10
+    F3B1 F489      BNE	0xF3C3
+(0450)  	  CANPAGE = (0x04 << 4);		// select MOb4
+    F3B2 E480      LDI	R24,0x40
+    F3B3 940E FE88 CALL	0xFE88
+(0451) 	  if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+    F3B5 F431      BNE	0xF3BC
+(0452) 	   	 CANRX_buffer(4);
+    F3B6 E004      LDI	R16,4
+    F3B7 D15E      RCALL	_CANRX_buffer
+(0453) 		 //CANRX(4);
+(0454) 	   	 MOB_error = NO;
+    F3B8 2422      CLR	R2
+    F3B9 9220 1060 STS	0x1060,R2
+(0455) 	   	 }
+    F3BB C005      RJMP	0xF3C1
+(0456) 	  else{
+(0457) 		 MOb_buffer[4].canbus_status = MOB_ERROR_CHECKER();
+    F3BC 940E F97A CALL	_MOB_ERROR_CHECKER
+    F3BE 2EA0      MOV	R10,R16
+    F3BF 92A0 0FC5 STS	0x0FC5,R10
+(0458) 		 }
+(0459) 		
+(0460) 	  CANSTMOB = 0x00;   			// reset MOb4 status
+    F3C1 940E FDFA CALL	0xFDFA
+(0461) 	  CANCDMOB = 0x98;			// reception enable
+(0462) 	  //CANTX(9);
+(0463) 	  //if (MOB_error == NO)
+(0464) 	  // 	 CANTX(MOB_buffer_free);
+(0465) 	  }
+(0466)     
+(0467) 	if ((CANSIT2 & BIT5) == BIT5){	// MOb5 interrupt (SIT5=1)
+    F3C3 9180 00E0 LDS	R24,0x00E0
+    F3C5 7280      ANDI	R24,0x20
+    F3C6 3280      CPI	R24,0x20
+    F3C7 F489      BNE	0xF3D9
+(0468)  	   CANPAGE = (0x05 << 4);		// select MOb5
+    F3C8 E580      LDI	R24,0x50
+    F3C9 940E FE88 CALL	0xFE88
+(0469) 	   if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+    F3CB F431      BNE	0xF3D2
+(0470) 	   	  CANRX_buffer(5);
+    F3CC E005      LDI	R16,5
+    F3CD D148      RCALL	_CANRX_buffer
+(0471) 		  //CANRX(5);
+(0472) 		  		  	 
+(0473) 	   	  MOB_error = NO;
+    F3CE 2422      CLR	R2
+    F3CF 9220 1060 STS	0x1060,R2
+(0474) 	   	  }
+    F3D1 C005      RJMP	0xF3D7
+(0475) 	   else{
+(0476) 		  MOb_buffer[5].canbus_status = MOB_ERROR_CHECKER();
+    F3D2 940E F97A CALL	_MOB_ERROR_CHECKER
+    F3D4 2EA0      MOV	R10,R16
+    F3D5 92A0 0FD4 STS	0x0FD4,R10
+(0477) 		  }
+(0478) 	   
+(0479) 	   CANSTMOB = 0x00;   			// reset MOb5 status
+    F3D7 940E FDFA CALL	0xFDFA
+(0480) 	   CANCDMOB = 0x98;			// reception enable
+(0481) 	   //CANTX(9);
+(0482) 	   //if (MOB_error == NO)
+(0483) 	   //	 CANTX(MOB_buffer_free);
+(0484) 	   }
+(0485) 
+(0486) 	
+(0487)    if ((CANSIT2 & BIT6) == BIT6){	// MOb6 interrupt (SIT6=1)
+    F3D9 9180 00E0 LDS	R24,0x00E0
+    F3DB 7480      ANDI	R24,0x40
+    F3DC 3480      CPI	R24,0x40
+    F3DD F489      BNE	0xF3EF
+(0488)  	   CANPAGE = (0x06 << 4);		// select MOb6
+    F3DE E680      LDI	R24,0x60
+    F3DF 940E FE88 CALL	0xFE88
+(0489) 	   if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+    F3E1 F431      BNE	0xF3E8
+(0490) 	   	  CANRX_buffer(6);
+    F3E2 E006      LDI	R16,6
+    F3E3 D132      RCALL	_CANRX_buffer
+(0491) 		  //CANRX(6);
+(0492) 		  		  	 
+(0493) 	   	  MOB_error = NO;
+    F3E4 2422      CLR	R2
+    F3E5 9220 1060 STS	0x1060,R2
+(0494) 	   	  }
+    F3E7 C005      RJMP	0xF3ED
+(0495) 	   else{
+(0496) 		  MOb_buffer[6].canbus_status = MOB_ERROR_CHECKER();
+    F3E8 940E F97A CALL	_MOB_ERROR_CHECKER
+    F3EA 2EA0      MOV	R10,R16
+    F3EB 92A0 0FE3 STS	0x0FE3,R10
+(0497) 		  }
+(0498) 	   CANSTMOB = 0x00;   			// reset MOb6 status
+    F3ED 940E FDFA CALL	0xFDFA
+(0499) 	   CANCDMOB = 0x98;			// reception enable
+(0500) 	   //CANTX(9);
+(0501) 	   //if (MOB_error == NO)
+(0502) 	   //	 CANTX(MOB_buffer_free);
+(0503) 	   }
+(0504)     
+(0505) 	
+(0506) 	if ((CANSIT2 & BIT7) == BIT7){	// MOb7 interrupt (SIT7=1)
+    F3EF 9180 00E0 LDS	R24,0x00E0
+    F3F1 7880      ANDI	R24,0x80
+    F3F2 3880      CPI	R24,0x80
+    F3F3 F009      BEQ	0xF3F5
+    F3F4 C040      RJMP	0xF435
+    F3F5 C022      RJMP	0xF418
+(0507)  	   
+(0508) 	   while (mob_counter != index_mob){
+(0509) 		  WDR();
+    F3F6 95A8      WDR
+(0510) 		  MOb_buffer[14] = buffer_MOb[mob_counter];
+    F3F7 9020 105D LDS	R2,0x105D
+    F3F9 E08F      LDI	R24,0xF
+    F3FA 9D82      MUL	R24,R2
+    F3FB 0110      MOVW	R2,R0
+    F3FC E283      LDI	R24,0x23
+    F3FD E09D      LDI	R25,0xD
+    F3FE 0E28      ADD	R2,R24
+    F3FF 1E39      ADC	R3,R25
+    F400 E48D      LDI	R24,0x4D
+    F401 E190      LDI	R25,0x10
+    F402 E00F      LDI	R16,0xF
+    F403 E010      LDI	R17,0
+    F404 939A      ST	R25,-Y
+    F405 938A      ST	R24,-Y
+    F406 923A      ST	R3,-Y
+    F407 922A      ST	R2,-Y
+    F408 940E FD61 CALL	asgnblk
+(0511) 		  DASHBOARD_RESPONSE_SETUP(14);
+    F40A E00E      LDI	R16,0xE
+    F40B 940E FAB2 CALL	_DASHBOARD_RESPONSE_SETUP
+(0512) 		  if (mob_counter < 39)
+    F40D 9180 105D LDS	R24,0x105D
+    F40F 3287      CPI	R24,0x27
+    F410 F420      BCC	0xF415
+(0513) 	 	 	mob_counter++;
+    F411 5F8F      SUBI	R24,0xFF
+    F412 9380 105D STS	0x105D,R24
+    F414 C003      RJMP	0xF418
+(0514) 	 	  else
+(0515) 	 	    mob_counter = 0;
+    F415 2422      CLR	R2
+    F416 9220 105D STS	0x105D,R2
+    F418 9020 105C LDS	R2,0x105C
+    F41A 9030 105D LDS	R3,0x105D
+    F41C 1432      CP	R3,R2
+    F41D F6C1      BNE	0xF3F6
+(0516) 	     }
+(0517) 	
+(0518) 	   CANPAGE = (0x07 << 4);		// select MOb7
+    F41E E780      LDI	R24,0x70
+    F41F 940E FE88 CALL	0xFE88
+(0519) 	   if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+    F421 F431      BNE	0xF428
+(0520) 	   	  //CANRX_buffer(7);
+(0521) 		  CANRX(7);
+    F422 E007      LDI	R16,7
+    F423 D063      RCALL	_CANRX
+(0522) 		  	 
+(0523) 	   	  MOB_error = NO;
+    F424 2422      CLR	R2
+    F425 9220 1060 STS	0x1060,R2
+(0524) 	   	  }
+    F427 C005      RJMP	0xF42D
+(0525) 		   
+(0526) 	   else{
+(0527) 		  MOb_buffer[7].canbus_status = MOB_ERROR_CHECKER();
+    F428 940E F97A CALL	_MOB_ERROR_CHECKER
+    F42A 2EA0      MOV	R10,R16
+    F42B 92A0 0FF2 STS	0x0FF2,R10
+(0528) 		  }
+(0529) 	   
+(0530) 	   CANSTMOB = 0x00;   			// reset MOb7 status
+    F42D 940E FDFA CALL	0xFDFA
+(0531) 	   CANCDMOB = 0x98;			// reception enable
+(0532) 	   //CANTX(9);
+(0533) 	   if (MOB_error == NO){
+    F42F 9020 1060 LDS	R2,0x1060
+    F431 2022      TST	R2
+    F432 F411      BNE	0xF435
+    F433 940E FF77 CALL	0xFF77
+(0534) 	   	 CANTX(MOB_buffer_free);
+(0535) 		 //NOP();
+(0536) 		 }
+(0537) 	   }
+(0538)     
+(0539) 	if ((CANSIT1 & BIT0) == BIT0){	// MOb8 interrupt (SIT8=1)
+    F435 9180 00E1 LDS	R24,0x00E1
+    F437 7081      ANDI	R24,1
+    F438 3081      CPI	R24,1
+    F439 F4B9      BNE	0xF451
+(0540)  	   CANPAGE = (0x08 << 4);		// select MOb8
+    F43A E880      LDI	R24,0x80
+    F43B 940E FE88 CALL	0xFE88
+(0541) 	   if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+    F43D F431      BNE	0xF444
+(0542) 	   	  //CANRX_buffer(8);
+(0543) 		  CANRX(8);
+    F43E E008      LDI	R16,0x8
+    F43F D047      RCALL	_CANRX
+(0544) 		  		  	 
+(0545) 	   	  MOB_error = NO;
+    F440 2422      CLR	R2
+    F441 9220 1060 STS	0x1060,R2
+(0546) 	   	  }
+    F443 C005      RJMP	0xF449
+(0547) 	   else{
+(0548) 		  MOb_buffer[8].canbus_status = MOB_ERROR_CHECKER();
+    F444 940E F97A CALL	_MOB_ERROR_CHECKER
+    F446 2EA0      MOV	R10,R16
+    F447 92A0 1001 STS	0x1001,R10
+(0549) 		}
+(0550) 		
+(0551) 	   CANSTMOB = 0x00;   			// reset MOb8 status
+    F449 940E FDFA CALL	0xFDFA
+(0552) 	   CANCDMOB = 0x98;			// reception enable
+(0553) 	   //CANTX(9);
+(0554) 	   if (MOB_error == NO)
+    F44B 9020 1060 LDS	R2,0x1060
+    F44D 2022      TST	R2
+    F44E F411      BNE	0xF451
+    F44F 940E FF77 CALL	0xFF77
+(0555) 	   	 CANTX(MOB_buffer_free);
+(0556) 	   }
+(0557)     
+(0558) 	if ((CANSIT1 & BIT1) == BIT1){	// MOb9 interrupt (SIT9=1)
+    F451 9180 00E1 LDS	R24,0x00E1
+    F453 7082      ANDI	R24,2
+    F454 3082      CPI	R24,2
+    F455 F4B9      BNE	0xF46D
+(0559)  	   CANPAGE = (0x09 << 4);		// select MOb9
+    F456 E980      LDI	R24,0x90
+    F457 940E FE88 CALL	0xFE88
+(0560) 	   if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+    F459 F431      BNE	0xF460
+(0561) 	   	  CANRX(9);
+    F45A E009      LDI	R16,0x9
+    F45B D02B      RCALL	_CANRX
+(0562) 	   	  MOB_error = NO;
+    F45C 2422      CLR	R2
+    F45D 9220 1060 STS	0x1060,R2
+(0563) 	   	  }
+    F45F C005      RJMP	0xF465
+(0564) 	   else{
+(0565) 		  MOb_buffer[9].canbus_status = MOB_ERROR_CHECKER();
+    F460 940E F97A CALL	_MOB_ERROR_CHECKER
+    F462 2EA0      MOV	R10,R16
+    F463 92A0 1010 STS	0x1010,R10
+(0566) 		}
+(0567) 		
+(0568) 	   CANSTMOB = 0x00;   			// reset MOb8 status
+    F465 940E FDFA CALL	0xFDFA
+(0569) 	   CANCDMOB = 0x98;			// reception enable
+(0570) 	   if (MOB_error == NO)
+    F467 9020 1060 LDS	R2,0x1060
+    F469 2022      TST	R2
+    F46A F411      BNE	0xF46D
+    F46B 940E FF77 CALL	0xFF77
+(0571) 	   	 CANTX(MOB_buffer_free);
+(0572) 	   }
+(0573) 
+(0574) /*   if ((CANSIT1 & BIT2) == BIT2){	// MOb10 interrupt (SIT10=1)
+(0575)  	CANPAGE = (0x0A << 4);		// select MOb10
+(0576) 	if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+(0577) 	   CANRX(10);
+(0578) 	   MOB_error = NO;
+(0579) 	   }
+(0580) 	else{
+(0581) 		MOb_buffer[10].canbus_status = MOB_ERROR_CHECKER();
+(0582) 		}
+(0583) 		
+(0584) 	CANSTMOB = 0x00;   			// reset MOb10 status
+(0585) 	CANCDMOB = 0x98;			// reception enable
+(0586) 	//CANTX(9);
+(0587) 	if (MOB_error == NO)
+(0588) 	   CANTX(MOB_buffer_free);
+(0589) 	}
+(0590) /* if ((CANSIT1 & BIT3) == BIT3){	// MOb11 interrupt (SIT11=1)
+(0591)  	CANPAGE = (0x0B << 4);		// select MOb11
+(0592) 	if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+(0593) 	   CANRX(11);
+(0594) 	   MOB_error = NO;
+(0595) 	   }
+(0596) 	else{
+(0597) 		MOb_buffer[11].canbus_status = MOB_ERROR_CHECKER();
+(0598) 		}
+(0599) 	CANSTMOB = 0x00;   			// reset MOb11 status
+(0600) 	CANCDMOB = 0x98;			// frame reception enable
+(0601) 	//CANTX(9);
+(0602) 	if (MOB_error == NO)
+(0603) 	   CANTX(MOB_buffer_free);
+(0604) 	}
+(0605)  if ((CANSIT1 & BIT4) == BIT4){	// MOb12 interrupt (SIT12=1)
+(0606)  	CANPAGE = (0x0C << 4);		// select MOb12
+(0607) 	if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+(0608) 	   CANRX(12);
+(0609) 	   MOB_error = NO;
+(0610) 	   }
+(0611) 	else{
+(0612) 		MOb_buffer[12].canbus_status = MOB_ERROR_CHECKER();
+(0613) 		}
+(0614) 		
+(0615) 	CANSTMOB = 0x00;   			// reset MOb12 status
+(0616) 	CANCDMOB = 0x98;			// frame reception enable
+(0617) 	//CANTX(9);
+(0618) 	if (MOB_error == NO)
+(0619) 	   CANTX(MOB_buffer_free);
+(0620) 	}
+(0621) if ((CANSIT1 & BIT5) == BIT5){	// MOb13 interrupt (SIT13=1)
+(0622)  	CANPAGE = (0x0D << 4);		// select MOb13
+(0623) 	if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+(0624) 	   CANRX(13);
+(0625) 	   MOB_error = NO;
+(0626) 	   }
+(0627) 	else{
+(0628) 		MOb_buffer[13].canbus_status = MOB_ERROR_CHECKER();
+(0629) 		}
+(0630) 		
+(0631) 	CANSTMOB = 0x00;   			// reset MOb13 status
+(0632) 	CANCDMOB = 0x98;			// frame reception enable
+(0633) 	//CANTX(9);
+(0634) 	if (MOB_error == NO)
+(0635) 	   CANTX(MOB_buffer_free);
+(0636) 	}
+(0637)  
+(0638)  if ((CANSIT1 & BIT6) == BIT6){	// MOb14 interrupt (SIT14=1)
+(0639)  	CANPAGE = (0x0E << 4);		// select MOb14
+(0640) 	if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) == 0){
+(0641) 	   CANRX(14);
+(0642) 	   MOB_error = NO;
+(0643) 	   }
+(0644) 	else{
+(0645) 		MOb_buffer[14].canbus_status = MOB_ERROR_CHECKER();
+(0646) 		}
+(0647) 	CANSTMOB = 0x00;   			// reset MOb14 status
+(0648) 	CANCDMOB = 0x98;			// frame reception enable
+(0649) 	//CANTX(9);
+(0650) 	if (MOB_error == NO)
+(0651) 	   CANTX(MOB_buffer_free);
+(0652) 	}
+(0653)  //}*/
+(0654)  
+(0655) // if (MOB_error){
+(0656)  	//CANIE2 = 0x00;
+(0657)  	//CANIE1 = 0x00;
+(0658) 	//NOP();
+(0659) 	//}
+(0660)  
+(0661)  
+(0662)  CANPAGE = CANPAGE_temp;
+    F46D 9020 010A LDS	R2,CANPAGE_temp
+    F46F 9220 00ED STS	0x00ED,R2
+    F471 90A9      LD	R10,Y+
+    F472 9009      LD	R0,Y+
+    F473 BE0F      OUT	0x3F,R0
+    F474 940E FFCA CALL	0xFFCA
+    F476 9199      LD	R25,Y+
+    F477 9189      LD	R24,Y+
+    F478 9139      LD	R19,Y+
+    F479 9129      LD	R18,Y+
+    F47A 9119      LD	R17,Y+
+    F47B 9109      LD	R16,Y+
+    F47C 9099      LD	R9,Y+
+    F47D 9089      LD	R8,Y+
+    F47E 9079      LD	R7,Y+
+    F47F 9069      LD	R6,Y+
+    F480 9059      LD	R5,Y+
+    F481 9049      LD	R4,Y+
+    F482 9039      LD	R3,Y+
+    F483 9029      LD	R2,Y+
+    F484 9019      LD	R1,Y+
+    F485 9009      LD	R0,Y+
+    F486 9518      RETI
+_CANRX:
+  flag                 --> R12
+  message_length       --> R22
+  i                    --> R20
+  MOB_identifier       --> R10
+    F487 940E FD47 CALL	push_xgsetF03C
+    F489 2EA0      MOV	R10,R16
+(0663)  
+(0664) }
+(0665) 
+(0666) /**********************************************************/
+(0667) void CANRX(unsigned char MOB_identifier)
+(0668) {
+(0669)  unsigned char message_length = 0;
+    F48A 2766      CLR	R22
+(0670)  unsigned char i = 0;
+    F48B 2744      CLR	R20
+(0671)  unsigned char flag;
+(0672)  
+(0673)  message_length = (CANCDMOB & 0x0F);
+    F48C 9160 00EF LDS	R22,0x00EF
+    F48E 706F      ANDI	R22,0xF
+(0674)  MOb_buffer[MOB_identifier].destination_address = (CANIDT2 & 0x3F);
+    F48F E08F      LDI	R24,0xF
+    F490 9D8A      MUL	R24,R10
+    F491 940E FDEF CALL	0xFDEF
+    F493 940E FF4A CALL	0xFF4A
+(0675)   	 
+(0676)  if ((message_length != 0) && (MOb_buffer[MOB_identifier].destination_address == mod_address)){
+    F495 2366      TST	R22
+    F496 F409      BNE	0xF498
+    F497 C07C      RJMP	0xF514
+    F498 E08F      LDI	R24,0xF
+    F499 9D8A      MUL	R24,R10
+    F49A 01F0      MOVW	R30,R0
+    F49B E78C      LDI	R24,0x7C
+    F49C 940E FDBA CALL	0xFDBA
+    F49E 9030 0D22 LDS	R3,0x0D22
+    F4A0 1423      CP	R2,R3
+    F4A1 F009      BEQ	0xF4A3
+    F4A2 C071      RJMP	0xF514
+(0677)   	 //can_data_rx++;
+(0678)  
+(0679) 	 completed_CAN_tx = NO; //allow_tx = YES;
+    F4A3 2422      CLR	R2
+    F4A4 9220 011A STS	completed_CAN_tx,R2
+(0680) 
+(0681) 	 	 
+(0682) 	 //COM_ERROR_LED_OFF;
+(0683) 	 //command_response = YES;
+(0684) 	 //COM_ACTIVITY_LED_ON;
+(0685) 		 
+(0686) 	 MOb_buffer[MOB_identifier].length = message_length;
+    F4A6 E08F      LDI	R24,0xF
+    F4A7 9D8A      MUL	R24,R10
+    F4A8 940E FE78 CALL	0xFE78
+    F4AA 8360      STD	Z+0,R22
+(0687) 	  
+(0688)   	 MOb_buffer[MOB_identifier].flags = ((CANIDT4 & 0xF8) >> 3);
+    F4AB E08F      LDI	R24,0xF
+    F4AC 9D8A      MUL	R24,R10
+    F4AD 940E FDE1 CALL	0xFDE1
+    F4AF 9180 00F0 LDS	R24,0x00F0
+    F4B1 7F88      ANDI	R24,0xF8
+    F4B2 9586      LSR	R24
+    F4B3 9586      LSR	R24
+    F4B4 9586      LSR	R24
+    F4B5 8380      STD	Z+0,R24
+(0689)   	 MOb_buffer[MOB_identifier].message_type = CANIDT3;
+    F4B6 E08F      LDI	R24,0xF
+    F4B7 9D8A      MUL	R24,R10
+    F4B8 940E FE18 CALL	0xFE18
+    F4BA 9020 00F1 LDS	R2,0x00F1
+    F4BC 8220      STD	Z+0,R2
+(0690)   	 MOb_buffer[MOB_identifier].destination_address = (CANIDT2 & 0x3F);
+    F4BD E08F      LDI	R24,0xF
+    F4BE 9D8A      MUL	R24,R10
+    F4BF 940E FDEF CALL	0xFDEF
+    F4C1 940E FF4A CALL	0xFF4A
+(0691)   	 MOb_buffer[MOB_identifier].source_address = ((CANIDT1 & 0x0F) << 2) | ((CANIDT2 & 0xC0) >> 6);
+    F4C3 E08F      LDI	R24,0xF
+    F4C4 9D8A      MUL	R24,R10
+    F4C5 940E FE6D CALL	0xFE6D
+    F4C7 9180 00F2 LDS	R24,0x00F2
+    F4C9 7C80      ANDI	R24,0xC0
+    F4CA 2E28      MOV	R2,R24
+    F4CB 9426      LSR	R2
+    F4CC 9426      LSR	R2
+    F4CD 9426      LSR	R2
+    F4CE 9426      LSR	R2
+    F4CF 9426      LSR	R2
+    F4D0 9426      LSR	R2
+    F4D1 9180 00F3 LDS	R24,0x00F3
+    F4D3 708F      ANDI	R24,0xF
+    F4D4 0F88      LSL	R24
+    F4D5 0F88      LSL	R24
+    F4D6 2982      OR	R24,R2
+    F4D7 8380      STD	Z+0,R24
+(0692) 	 MOb_buffer[MOB_identifier].priority = ((CANIDT1 & 0xC0) >> 6);
+    F4D8 E08F      LDI	R24,0xF
+    F4D9 9D8A      MUL	R24,R10
+    F4DA 01F0      MOVW	R30,R0
+    F4DB E78E      LDI	R24,0x7E
+    F4DC E09F      LDI	R25,0xF
+    F4DD 0FE8      ADD	R30,R24
+    F4DE 1FF9      ADC	R31,R25
+    F4DF 9180 00F3 LDS	R24,0x00F3
+    F4E1 7C80      ANDI	R24,0xC0
+    F4E2 940E FF11 CALL	0xFF11
+    F4E4 9586      LSR	R24
+    F4E5 9586      LSR	R24
+    F4E6 8380      STD	Z+0,R24
+(0693) 	 	 
+(0694) 	 destination_address = MOb_buffer[MOB_identifier].source_address;
+    F4E7 E08F      LDI	R24,0xF
+    F4E8 9D8A      MUL	R24,R10
+    F4E9 01F0      MOVW	R30,R0
+    F4EA E78D      LDI	R24,0x7D
+    F4EB 940E FDBA CALL	0xFDBA
+    F4ED 9220 0121 STS	destination_address,R2
+(0695) 	 message_type = MOb_buffer[MOB_identifier].message_type;
+    F4EF E08F      LDI	R24,0xF
+    F4F0 9D8A      MUL	R24,R10
+    F4F1 01F0      MOVW	R30,R0
+    F4F2 E880      LDI	R24,0x80
+    F4F3 940E FDBA CALL	0xFDBA
+    F4F5 9220 0120 STS	message_type,R2
+(0696) 	 flag = MOb_buffer[MOB_identifier].flags;
+    F4F7 E08F      LDI	R24,0xF
+    F4F8 9D8A      MUL	R24,R10
+    F4F9 940E FDE1 CALL	0xFDE1
+    F4FB 80C0      LDD	R12,Z+0
+(0697) 	 
+(0698) /*	 message_test_buffer.message_buffer[message_index] = message_type;
+(0699) 	 message_test_buffer.message_flag[message_index] = flag;
+(0700) 	 message_test_buffer.MOB_test_buffer[message_index] = MOB_identifier;
+(0701) 	 message_test_buffer.MOB_read_buffer[message_index] = destination_address;
+(0702) 	 	 
+(0703) 	 //if (message_index < sizeof(message_test_buffer.message_buffer)-1)
+(0704) 	 if (message_index < 99)
+(0705) 	 	message_index++;
+(0706) 	 else
+(0707) 	 	 message_index = 0;
+(0708) 	 	 */
+(0709) //  	 for (i = 0; i < BUFFER_SIZE; i++){
+(0710) //	   	  WDR();
+(0711) //		  MOb_buffer[MOB_identifier].buffer[i] = 0x00;
+(0712) //		  }
+(0713) //	 for (i = 0; i < message_length; i++){
+(0714) //	   	  WDR();
+(0715) //		  CANPAGE = (CANPAGE | i);
+(0716) //		  MOb_buffer[MOB_identifier].buffer[i] = CANMSG;
+(0717) //		  }
+(0718)  	 i = 0;
+    F4FC C007      RJMP	0xF504
+(0719) 	 while(i < message_length){
+(0720) 	   	  WDR();
+    F4FD 940E FF62 CALL	0xFF62
+(0721) 		  CANPAGE = (CANPAGE | i);
+(0722) 		  MOb_buffer[MOB_identifier].buffer[i] = CANMSG;
+    F4FF 9D8A      MUL	R24,R10
+    F500 940E FEE5 CALL	0xFEE5
+    F502 940E FFC5 CALL	0xFFC5
+    F504 1746      CP	R20,R22
+    F505 F3B8      BCS	0xF4FD
+    F506 C008      RJMP	0xF50F
+(0723) 		  i++;
+(0724) 		  }
+(0725)      while(i < BUFFER_SIZE){
+(0726) 	      WDR();
+    F507 95A8      WDR
+(0727) 		  MOb_buffer[MOB_identifier].buffer[i] = 0x00;
+    F508 E08F      LDI	R24,0xF
+    F509 9D8A      MUL	R24,R10
+    F50A 940E FEE5 CALL	0xFEE5
+    F50C 2422      CLR	R2
+    F50D 8220      STD	Z+0,R2
+(0728) 		  i++;
+    F50E 9543      INC	R20
+    F50F 3048      CPI	R20,0x8
+    F510 F3B0      BCS	0xF507
+(0729) 		  }
+(0730)  	 
+(0731) 	 //if (MOb_buffer[MOB_identifier].flags == 3)
+(0732) 	 //	rx_pointer_index = 0;
+(0733) 		
+(0734) 	 DASHBOARD_RESPONSE_SETUP(MOB_identifier);
+    F511 2D0A      MOV	R16,R10
+    F512 940E FAB2 CALL	_DASHBOARD_RESPONSE_SETUP
+(0735) 	 }
+    F514 940C FD4E JMP	pop_xgsetF03C
+_CANRX_buffer:
+  flag                 --> R10
+  message_length       --> R22
+  i                    --> R20
+  MOB_identifier       --> R16
+    F516 940E FD2F CALL	push_xgsetF00C
+(0736) }
+(0737) 
+(0738) /**********************************************************/
+(0739) void CANRX_buffer(unsigned char MOB_identifier)
+(0740) {
+(0741)  unsigned char message_length = 0;
+    F518 2766      CLR	R22
+(0742)  unsigned char i = 0;
+    F519 2744      CLR	R20
+(0743)  unsigned char flag;
+(0744)  
+(0745)  message_length = (CANCDMOB & 0x0F);
+    F51A 9160 00EF LDS	R22,0x00EF
+    F51C 706F      ANDI	R22,0xF
+    F51D 940E FDE7 CALL	0xFDE7
+    F51F 940E FF4A CALL	0xFF4A
+(0746)  MOb_buffer[MOB_identifier].destination_address = (CANIDT2 & 0x3F);
+(0747)   	 
+(0748)  if ((message_length != 0) && (MOb_buffer[MOB_identifier].destination_address == mod_address)){
+    F521 2366      TST	R22
+    F522 F409      BNE	0xF524
+    F523 C071      RJMP	0xF595
+    F524 E08F      LDI	R24,0xF
+    F525 9F80      MUL	R24,R16
+    F526 01F0      MOVW	R30,R0
+    F527 E78C      LDI	R24,0x7C
+    F528 940E FDBA CALL	0xFDBA
+    F52A 9030 0D22 LDS	R3,0x0D22
+    F52C 1423      CP	R2,R3
+    F52D F009      BEQ	0xF52F
+    F52E C066      RJMP	0xF595
+(0749)   	 //can_data_rx++;
+(0750)  
+(0751) 	 //completed_CAN_tx = NO; //allow_tx = YES;
+(0752) 
+(0753) 	 	 
+(0754) 	 //COM_ERROR_LED_OFF;
+(0755) 	 //command_response = YES;
+(0756) 	 //COM_ACTIVITY_LED_ON;
+(0757) 		 
+(0758) 	 MOb_buffer[MOB_identifier].length = message_length;
+    F52F E08F      LDI	R24,0xF
+    F530 9F80      MUL	R24,R16
+    F531 01F0      MOVW	R30,R0
+    F532 E78B      LDI	R24,0x7B
+    F533 E09F      LDI	R25,0xF
+    F534 0FE8      ADD	R30,R24
+    F535 1FF9      ADC	R31,R25
+    F536 8360      STD	Z+0,R22
+(0759) 	  
+(0760)   	 MOb_buffer[MOB_identifier].flags = ((CANIDT4 & 0xF8) >> 3);
+    F537 E08F      LDI	R24,0xF
+    F538 9F80      MUL	R24,R16
+    F539 940E FDE1 CALL	0xFDE1
+    F53B 9180 00F0 LDS	R24,0x00F0
+    F53D 7F88      ANDI	R24,0xF8
+    F53E 9586      LSR	R24
+    F53F 9586      LSR	R24
+    F540 9586      LSR	R24
+    F541 940E FDDC CALL	0xFDDC
+    F543 940E FE4F CALL	0xFE4F
+(0761)   	 MOb_buffer[MOB_identifier].message_type = CANIDT3;
+    F545 9020 00F1 LDS	R2,0x00F1
+    F547 8220      STD	Z+0,R2
+    F548 940E FDE7 CALL	0xFDE7
+(0762)   	 MOb_buffer[MOB_identifier].destination_address = (CANIDT2 & 0x3F);
+    F54A 9180 00F2 LDS	R24,0x00F2
+    F54C 738F      ANDI	R24,0x3F
+    F54D 940E FDDC CALL	0xFDDC
+    F54F 940E FE83 CALL	0xFE83
+(0763)   	 MOb_buffer[MOB_identifier].source_address = ((CANIDT1 & 0x0F) << 2) | ((CANIDT2 & 0xC0) >> 6);
+    F551 9180 00F2 LDS	R24,0x00F2
+    F553 7C80      ANDI	R24,0xC0
+    F554 2E28      MOV	R2,R24
+    F555 9426      LSR	R2
+    F556 9426      LSR	R2
+    F557 9426      LSR	R2
+    F558 9426      LSR	R2
+    F559 9426      LSR	R2
+    F55A 9426      LSR	R2
+    F55B 9180 00F3 LDS	R24,0x00F3
+    F55D 708F      ANDI	R24,0xF
+    F55E 0F88      LSL	R24
+    F55F 0F88      LSL	R24
+    F560 2982      OR	R24,R2
+    F561 940E FDDC CALL	0xFDDC
+    F563 940E FECD CALL	0xFECD
+(0764) 	 MOb_buffer[MOB_identifier].priority = ((CANIDT1 & 0xC0) >> 6);
+    F565 9180 00F3 LDS	R24,0x00F3
+    F567 7C80      ANDI	R24,0xC0
+    F568 9586      LSR	R24
+    F569 9586      LSR	R24
+    F56A 940E FF11 CALL	0xFF11
+    F56C 940E FDDC CALL	0xFDDC
+(0765) 	 	 
+(0766) 	 destination_address = MOb_buffer[MOB_identifier].source_address;
+    F56E E78D      LDI	R24,0x7D
+    F56F 940E FDBA CALL	0xFDBA
+    F571 9220 0121 STS	destination_address,R2
+(0767) 	 message_type = MOb_buffer[MOB_identifier].message_type;
+    F573 E08F      LDI	R24,0xF
+    F574 9F80      MUL	R24,R16
+    F575 01F0      MOVW	R30,R0
+    F576 E880      LDI	R24,0x80
+    F577 940E FDBA CALL	0xFDBA
+    F579 9220 0120 STS	message_type,R2
+(0768) 	 flag = MOb_buffer[MOB_identifier].flags;
+    F57B E08F      LDI	R24,0xF
+    F57C 9F80      MUL	R24,R16
+    F57D 940E FDE1 CALL	0xFDE1
+    F57F 80A0      LDD	R10,Z+0
+(0769) 	 
+(0770) /*	 message_test_buffer.message_buffer[message_index] = message_type;
+(0771) 	 message_test_buffer.message_flag[message_index] = flag;
+(0772) 	 message_test_buffer.MOB_test_buffer[message_index] = MOB_identifier;
+(0773) 	 message_test_buffer.MOB_read_buffer[message_index] = destination_address;
+(0774) 	 	 
+(0775) 	 //if (message_index < sizeof(message_test_buffer)-1)
+(0776) 	 if (message_index < 99)
+(0777) 	 	message_index++;
+(0778) 	 else
+(0779) 	 	 message_index = 0;
+(0780) 	 	 */
+(0781)   	 //for (i = 0; i < BUFFER_SIZE; i++){
+(0782) 	 //  	  WDR();
+(0783) 	//	  MOb_buffer[MOB_identifier].buffer[i] = 0x00;
+(0784) 	//	  }
+(0785) 	 //for (i = 0; i < message_length; i++){
+(0786) 	 i = 0;
+    F580 C007      RJMP	0xF588
+(0787) 	 while(i < BUFFER_SIZE){
+(0788) 	   	  WDR();
+    F581 940E FF62 CALL	0xFF62
+(0789) 		  CANPAGE = (CANPAGE | i);
+(0790) 		  MOb_buffer[MOB_identifier].buffer[i] = CANMSG;
+    F583 9F80      MUL	R24,R16
+    F584 940E FEE5 CALL	0xFEE5
+    F586 940E FFC5 CALL	0xFFC5
+    F588 3048      CPI	R20,0x8
+    F589 F3B8      BCS	0xF581
+    F58A C008      RJMP	0xF593
+(0791) 		  i++;
+(0792) 		  }
+(0793)      while(i < message_length){
+(0794) 	      WDR();
+    F58B 95A8      WDR
+(0795) 		  MOb_buffer[MOB_identifier].buffer[i] = 0x00;
+    F58C E08F      LDI	R24,0xF
+    F58D 9F80      MUL	R24,R16
+    F58E 940E FEE5 CALL	0xFEE5
+    F590 2422      CLR	R2
+    F591 8220      STD	Z+0,R2
+(0796) 		  i++;
+    F592 9543      INC	R20
+    F593 1746      CP	R20,R22
+    F594 F3B0      BCS	0xF58B
+(0797) 		  }
+(0798) /*	 buffer_MOb[index_mob] = MOb_buffer[MOB_identifier];
+(0799) 	 //if (index_mob < sizeof(buffer_MOb)-1)
+(0800) 	 if (index_mob < 99)
+(0801) 	  	index_mob++;
+(0802) 	 else
+(0803) 	    index_mob = 0;*/
+(0804) 	}
+    F595 940C FD34 JMP	pop_xgsetF00C
+_getMessageCrc1:
+  temp                 --> R12
+  ix                   --> R20
+  crc                  --> R10
+  length               --> R18
+  data                 --> R16
+    F597 940E FD3B CALL	push_xgset303C
+    F599 80AE      LDD	R10,Y+6
+    F59A 80BF      LDD	R11,Y+7
+(0805) }
+(0806) #endif
+(0807) /************************************************************
+(0808) * Compute the CRC for a message (array of bytes).
+(0809) * @param data - byte array to process
+(0810) * @param length - number of bytes to process
+(0811) * @param crc - the starting crc value
+(0812) * @return - the updated crc value
+(0813) 
+(0814) int getMessageCrc(const char* data, int length, int crc)
+(0815) {
+(0816)  int ix;
+(0817)  char temp;
+(0818)  
+(0819)  for (ix = 0; ix < length; ix++){
+(0820)  	 crc = updateCrc(data[ix], crc);
+(0821) 	 temp = data[ix];
+(0822) 	 }
+(0823)  return crc;
+(0824) }
+(0825) */
+(0826) //#pragma text:bootloader
+(0827) int getMessageCrc1(char* data, int length, int crc)
+(0828) {
+(0829)  int ix;
+(0830)  char temp;
+(0831)  
+(0832)  for (ix = 0; ix < length; ix++){
+    F59B 2744      CLR	R20
+    F59C 2755      CLR	R21
+    F59D C020      RJMP	0xF5BE
+(0833)  	 crc = updateCrc(data[ix], crc);
+    F59E 01FA      MOVW	R30,R20
+    F59F 0FE0      ADD	R30,R16
+    F5A0 1FF1      ADC	R31,R17
+    F5A1 8020      LDD	R2,Z+0
+    F5A2 2433      CLR	R3
+    F5A3 01F5      MOVW	R30,R10
+    F5A4 25E2      EOR	R30,R2
+    F5A5 25F3      EOR	R31,R3
+    F5A6 70F0      ANDI	R31,0
+    F5A7 0FEE      LSL	R30
+    F5A8 1FFF      ROL	R31
+    F5A9 E984      LDI	R24,0x94
+    F5AA EE90      LDI	R25,0xE0
+    F5AB 0FE8      ADD	R30,R24
+    F5AC 1FF9      ADC	R31,R25
+    F5AD 9027      ELPM	R2,Z+
+    F5AE 9036      ELPM	R3,224(Z)
+    F5AF 01C5      MOVW	R24,R10
+    F5B0 2F89      MOV	R24,R25
+    F5B1 2799      CLR	R25
+    F5B2 FD87      SBRC	R24,7
+    F5B3 9590      COM	R25
+    F5B4 7090      ANDI	R25,0
+    F5B5 015C      MOVW	R10,R24
+    F5B6 24A2      EOR	R10,R2
+    F5B7 24B3      EOR	R11,R3
+(0834) 	 temp = data[ix];
+    F5B8 01FA      MOVW	R30,R20
+    F5B9 0FE0      ADD	R30,R16
+    F5BA 1FF1      ADC	R31,R17
+    F5BB 80C0      LDD	R12,Z+0
+    F5BC 5F4F      SUBI	R20,0xFF
+    F5BD 4F5F      SBCI	R21,0xFF
+    F5BE 1742      CP	R20,R18
+    F5BF 0753      CPC	R21,R19
+    F5C0 F2EC      BLT	0xF59E
+(0835) 	 }
+(0836)  return crc;
+    F5C1 0185      MOVW	R16,R10
+    F5C2 940C FD42 JMP	pop_xgset303C
+(0837) }
+(0838) //#pragma text:text
+(0839) /***********************************************************/
+(0840) void CANreset(void)
+(0841) {
+(0842)  unsigned char i = 0, j = 0;
+_CANreset:
+  j                    --> R18
+  i                    --> R16
+    F5C4 2700      CLR	R16
+    F5C5 2722      CLR	R18
+    F5C6 C010      RJMP	0xF5D7
+(0843)  while (i < 1){   //RX MObs (First Frame of Messages)
+(0844)    	 WDR();
+    F5C7 940E FDBF CALL	0xFDBF
+(0845) 	 // CAN Page MOb Register
+(0846)  	 CANPAGE = (0x00 | (i << 4));
+(0847)  	 // CAN MOb Status Register
+(0848)  	 CANSTMOB = 0x00;
+(0849)  	 // CAN MOb Control and DLC Register
+(0850)  	 CANCDMOB = 0x98;
+(0851) 	 
+(0852) 	 MOb_buffer[i].length = 6;
+(0853) 	 MOb_buffer[i].flags = 2;
+    F5C9 E082      LDI	R24,2
+    F5CA 940E FDDC CALL	0xFDDC
+    F5CC 940E FE4F CALL	0xFE4F
+(0854) 	 MOb_buffer[i].message_type = 0x10;
+    F5CE E180      LDI	R24,0x10
+    F5CF 940E FD75 CALL	<created procedures>
+    F5D1 940E FE54 CALL	0xFE54
+(0855) 	 MOb_buffer[i].destination_address = mod_address;
+(0856) 	 MOb_buffer[i].source_address = GEAR_CONTROLLER;
+(0857) 	 MOb_buffer[i].priority = 0x00;
+(0858) 	 MOb_buffer[i].canbus_status = FREE;
+(0859) 	 canbus_status_buffer[i] = FREE;
+(0860) 	 
+(0861) 	 // CAN Identifier Tag Registers
+(0862)  	 CANIDT2 = MOb_buffer[i].destination_address;
+(0863) 	 CANIDT4 = MOb_buffer[i].flags << 3;
+(0864) 	  	 
+(0865)  	 // CAN Identifier Mask Registers
+(0866)  	 CANIDM4 = 0xFC;
+(0867)  	 CANIDM3 = 0x00;
+(0868)  	 CANIDM2 = 0x3F;
+(0869) 	 CANIDM1 = 0x00;
+(0870)  	 
+(0871) 	 WDR();
+    F5D3 95A8      WDR
+    F5D4 940E FED7 CALL	0xFED7
+(0872) 	 
+(0873) 	 // CAN Enable MOb Registers
+(0874) 	 CANEN2 = 0xFF;
+(0875) 	 CANEN1 = 0xFF;
+(0876)  	 // CAN Enable Interrupt MOb Registers
+(0877) 	 CANIE2 = 0xFF;
+(0878) 	 CANIE1 = 0xFF;
+(0879)  	 // CAN Status Interrupt MOb Registers
+(0880) 	 CANSIT2 = 0x00;
+(0881) 	 CANSIT1 = 0x00;
+(0882) 
+(0883) //	 for (j=0; j < BUFFER_SIZE; j++)
+(0884) //	 	 CANMSG = 0;
+(0885)  	 i++;
+    F5D6 9503      INC	R16
+    F5D7 3001      CPI	R16,1
+    F5D8 F408      BCC	0xF5DA
+    F5D9 CFED      RJMP	0xF5C7
+    F5DA C017      RJMP	0xF5F2
+(0886) 	 }
+(0887)   
+(0888)   while (i <= LAST_FRAGMENTED_FRAME_MOB_NUMBER){   //RX MObs (Message Frames)
+(0889)  	 WDR();
+    F5DB 940E FDBF CALL	0xFDBF
+    F5DD 940E FDF5 CALL	0xFDF5
+    F5DF 940E FE4F CALL	0xFE4F
+(0890) 	 // CAN Page MOb Register
+(0891)  	 CANPAGE = (0x00 | (i << 4));
+(0892)  	 // CAN MOb Status Register
+(0893)  	 CANSTMOB = 0x00;
+(0894)  	 // CAN MOb Control and DLC Register
+(0895)  	 //CANCDMOB = 0xD8;
+(0896) 	 CANCDMOB = 0x98;
+(0897) 	 
+(0898) 	 MOb_buffer[i].length = 6;
+(0899) 	 MOb_buffer[i].flags = 0;
+(0900) 	 MOb_buffer[i].message_type = CANMSG_START_UPGRADE;
+    F5E1 E480      LDI	R24,0x40
+    F5E2 940E FD75 CALL	<created procedures>
+(0901) 	 MOb_buffer[i].destination_address = mod_address;
+(0902) 	 MOb_buffer[i].source_address = GEAR_CONTROLLER;
+(0903) 	 MOb_buffer[i].priority = 0x00;
+(0904) 	 MOb_buffer[i].canbus_status = FREE;
+(0905) 	 canbus_status_buffer[i] = FREE;
+(0906) 	 
+(0907) 	 // CAN Identifier Tag Registers
+(0908)  	 CANIDT2 = MOb_buffer[i].destination_address;
+(0909) 	 CANIDT4 = MOb_buffer[i].flags << 3;
+(0910) 	 CANIDT3 = MOb_buffer[i].message_type;
+    F5E4 E08F      LDI	R24,0xF
+    F5E5 9F80      MUL	R24,R16
+    F5E6 01F0      MOVW	R30,R0
+    F5E7 E880      LDI	R24,0x80
+    F5E8 940E FDBA CALL	0xFDBA
+    F5EA 9220 00F1 STS	0x00F1,R2
+    F5EC 940E FE54 CALL	0xFE54
+(0911) 	  	 
+(0912)  	 // CAN Identifier Mask Registers
+(0913)  	 CANIDM4 = 0xFC;
+(0914)  	 //CANIDM3 = 0xFF;
+(0915) 	 CANIDM3 = 0x00;
+(0916) 	 CANIDM2 = 0x3F;
+(0917) 	 CANIDM1 = 0x00;
+(0918)  	 
+(0919) 	 WDR();
+    F5EE 95A8      WDR
+    F5EF 940E FED7 CALL	0xFED7
+(0920) 	 
+(0921) 	 // CAN Enable MOb Registers
+(0922) 	 CANEN2 = 0xFF;
+(0923) 	 CANEN1 = 0xFF;
+(0924)  	 // CAN Enable Interrupt MOb Registers
+(0925) 	 CANIE2 = 0xFF;
+(0926) 	 CANIE1 = 0xFF;
+(0927)  	 // CAN Status Interrupt MOb Registers
+(0928) 	 CANSIT2 = 0x00;
+(0929) 	 CANSIT1 = 0x00;
+(0930) 
+(0931) 	// for (j=0; j < BUFFER_SIZE; j++)
+(0932) 	 //	 CANMSG = 0;
+(0933)  	 i++;
+    F5F1 9503      INC	R16
+    F5F2 E084      LDI	R24,4
+    F5F3 1780      CP	R24,R16
+    F5F4 F008      BCS	0xF5F6
+    F5F5 CFE5      RJMP	0xF5DB
+    F5F6 C00C      RJMP	0xF603
+(0934) 	 }
+(0935)  
+(0936)  while (i <= (LAST_FRAGMENTED_FRAME_MOB_NUMBER+2)){  //RX MObs (General Frame Messages)
+(0937)   	 WDR();
+    F5F7 940E FDBF CALL	0xFDBF
+    F5F9 940E FDF5 CALL	0xFDF5
+    F5FB 940E FE4F CALL	0xFE4F
+(0938) 	 // CAN Page MOb Register
+(0939)  	 CANPAGE = (0x00 | (i << 4));
+(0940)  	 // CAN MOb Status Register
+(0941)  	 CANSTMOB = 0x00;
+(0942)  	 // CAN MOb Control and DLC Register
+(0943)  	 CANCDMOB = 0x98;
+(0944)  	 
+(0945) 	 MOb_buffer[i].length = 6;
+(0946) 	 MOb_buffer[i].flags = 0;
+(0947) 	 MOb_buffer[i].message_type = CANMSG_UPGRADE_PAGE;
+    F5FD E481      LDI	R24,0x41
+    F5FE 940E FD75 CALL	<created procedures>
+    F600 940E FE54 CALL	0xFE54
+(0948) 	 MOb_buffer[i].destination_address = mod_address;
+(0949) 	 MOb_buffer[i].source_address = GEAR_CONTROLLER;
+(0950) 	 MOb_buffer[i].priority = 0x00;
+(0951) 	 MOb_buffer[i].canbus_status = FREE;
+(0952) 	 canbus_status_buffer[i] = FREE;
+(0953) 	 
+(0954) 	 // CAN Identifier Tag Registers
+(0955)  	 CANIDT2 = MOb_buffer[i].destination_address;
+(0956) 	 CANIDT4 = MOb_buffer[i].flags << 3;
+(0957) 	 //CANIDT3 = MOb_buffer[i].message_type;
+(0958) 	   
+(0959)  	 // CAN Identifier Mask Registers
+(0960)  	 CANIDM4 = 0xFC;
+(0961)  	 CANIDM3 = 0x00;
+(0962)  	 CANIDM2 = 0x3F;
+(0963)  	 CANIDM1 = 0x00;
+(0964) 	 	 
+(0965) /*	 WDR();
+(0966) 	 
+(0967) 	 // CAN Enable MOb Registers
+(0968) 	 CANEN2 = 0xFF;
+(0969) 	 CANEN1 = 0xFF;
+(0970)  	 // CAN Enable Interrupt MOb Registers
+(0971) 	 CANIE2 = 0xFF;
+(0972) 	 CANIE1 = 0xFF;
+(0973)  	 // CAN Status Interrupt MOb Registers
+(0974) 	 CANSIT2 = 0x00;
+(0975) 	 CANSIT1 = 0x00;
+(0976) 
+(0977) 	 //for (j=0; j < BUFFER_SIZE; j++)
+(0978) 	 //	 CANMSG = 0;*/
+(0979)      i++;
+    F602 9503      INC	R16
+    F603 E086      LDI	R24,6
+    F604 1780      CP	R24,R16
+    F605 F008      BCS	0xF607
+    F606 CFF0      RJMP	0xF5F7
+    F607 C016      RJMP	0xF61E
+(0980)  	 }
+(0981) 	
+(0982)  while (i <= (LAST_FRAGMENTED_FRAME_MOB_NUMBER+3)){   //RX MObs (End of Start Upgrade Message)
+(0983)  	 WDR();
+    F608 940E FDBF CALL	0xFDBF
+(0984) 	 // CAN Page MOb Register
+(0985)  	 CANPAGE = (0x00 | (i << 4));
+(0986)  	 // CAN MOb Status Register
+(0987)  	 CANSTMOB = 0x00;
+(0988)  	 // CAN MOb Control and DLC Register
+(0989)  	 CANCDMOB = 0x98;
+(0990) 	 //CANCDMOB = 0x91;
+(0991) 	 
+(0992) 	 MOb_buffer[i].length = 6;
+(0993) 	 MOb_buffer[i].flags = 1;
+    F60A E081      LDI	R24,1
+    F60B 940E FDDC CALL	0xFDDC
+    F60D 940E FE4F CALL	0xFE4F
+(0994) 	 MOb_buffer[i].message_type = CANMSG_START_UPGRADE;
+    F60F E480      LDI	R24,0x40
+    F610 940E FD75 CALL	<created procedures>
+(0995) 	 MOb_buffer[i].destination_address = mod_address;
+(0996) 	 MOb_buffer[i].source_address = GEAR_CONTROLLER;
+(0997) 	 MOb_buffer[i].priority = 0x00;
+(0998) 	 MOb_buffer[i].canbus_status = FREE;
+(0999) 	 canbus_status_buffer[i] = FREE;
+(1000) 	 
+(1001) 	 // CAN Identifier Tag Registers
+(1002)  	 CANIDT2 = MOb_buffer[i].destination_address;
+(1003) 	 CANIDT4 = MOb_buffer[i].flags << 3;
+(1004) 	 CANIDT3 = MOb_buffer[i].message_type;
+    F612 E08F      LDI	R24,0xF
+    F613 9F80      MUL	R24,R16
+    F614 01F0      MOVW	R30,R0
+    F615 E880      LDI	R24,0x80
+    F616 940E FDBA CALL	0xFDBA
+    F618 9220 00F1 STS	0x00F1,R2
+    F61A 940E FE54 CALL	0xFE54
+(1005) 	 	 
+(1006)  	 // CAN Identifier Mask Registers
+(1007)  	 CANIDM4 = 0xFC;
+(1008)  	 //CANIDM3 = 0xFF;
+(1009) 	 CANIDM3 = 0x00;
+(1010)  	 CANIDM2 = 0x3F;
+(1011) 	 CANIDM1 = 0x00;
+(1012)  	 
+(1013) 	 WDR();
+    F61C 95A8      WDR
+(1014) 	 
+(1015) /*	 // CAN Enable MOb Registers
+(1016) 	 CANEN2 = 0xFF;
+(1017) 	 CANEN1 = 0xFF;
+(1018)  	 // CAN Enable Interrupt MOb Registers
+(1019) 	 CANIE2 = 0xFF;
+(1020) 	 CANIE1 = 0xFF;
+(1021)  	 // CAN Status Interrupt MOb Registers
+(1022) 	 CANSIT2 = 0x00;
+(1023) 	 CANSIT1 = 0x00;
+(1024) 
+(1025) 	 //for (j=0; j < BUFFER_SIZE; j++)
+(1026) 	 //	 CANMSG = 0;*/
+(1027)  	 i++;
+    F61D 9503      INC	R16
+    F61E E087      LDI	R24,7
+    F61F 1780      CP	R24,R16
+    F620 F008      BCS	0xF622
+    F621 CFE6      RJMP	0xF608
+    F622 C00E      RJMP	0xF631
+(1028) 	 }
+(1029)  
+(1030)   
+(1031)   
+(1032)   while (i <= (FIRST_TRANSMIT_MOB_NUMBER-1)){  //RX MObs (General Frame Messages)
+(1033)   	 WDR();
+    F623 940E FDBF CALL	0xFDBF
+(1034) 	 // CAN Page MOb Register
+(1035)  	 CANPAGE = (0x00 | (i << 4));
+(1036)  	 // CAN MOb Status Register
+(1037)  	 CANSTMOB = 0x00;
+(1038)  	 // CAN MOb Control and DLC Register
+(1039)  	 CANCDMOB = 0x98;
+(1040)  	 
+(1041) 	 MOb_buffer[i].length = 6;
+(1042) 	 MOb_buffer[i].flags = 3;
+    F625 E083      LDI	R24,3
+    F626 940E FDDC CALL	0xFDDC
+    F628 940E FE4F CALL	0xFE4F
+(1043) 	 MOb_buffer[i].message_type = 0x10;
+    F62A E180      LDI	R24,0x10
+    F62B 940E FD75 CALL	<created procedures>
+    F62D 940E FE54 CALL	0xFE54
+(1044) 	 MOb_buffer[i].destination_address = mod_address;
+(1045) 	 MOb_buffer[i].source_address = GEAR_CONTROLLER;
+(1046) 	 MOb_buffer[i].priority = 0x00;
+(1047) 	 MOb_buffer[i].canbus_status = FREE;
+(1048) 	 canbus_status_buffer[i] = FREE;
+(1049) 	 
+(1050) 	 // CAN Identifier Tag Registers
+(1051)  	 CANIDT2 = MOb_buffer[i].destination_address;
+(1052) 	 CANIDT4 = MOb_buffer[i].flags << 3;
+(1053) 	 	  
+(1054)  	 // CAN Identifier Mask Registers
+(1055)  	 CANIDM4 = 0xFC;
+(1056)  	 CANIDM3 = 0x00;
+(1057)  	 CANIDM2 = 0x3F;
+(1058)  	 CANIDM1 = 0x00;
+(1059) 	 	 
+(1060) 	 WDR();
+    F62F 95A8      WDR
+(1061) 	 
+(1062) /*	 // CAN Enable MOb Registers
+(1063) 	 CANEN2 = 0xFF;
+(1064) 	 CANEN1 = 0xFF;
+(1065)  	 // CAN Enable Interrupt MOb Registers
+(1066) 	 CANIE2 = 0xFF;
+(1067) 	 CANIE1 = 0xFF;
+(1068)  	 // CAN Status Interrupt MOb Registers
+(1069) 	 CANSIT2 = 0x00;
+(1070) 	 CANSIT1 = 0x00;
+(1071) 
+(1072) 	// for (j=0; j < BUFFER_SIZE; j++)
+(1073) 	 //	 CANMSG = 0;*/
+(1074)      i++;
+    F630 9503      INC	R16
+    F631 E089      LDI	R24,0x9
+    F632 1780      CP	R24,R16
+    F633 F008      BCS	0xF635
+    F634 CFEE      RJMP	0xF623
+    F635 C00E      RJMP	0xF644
+(1075)  	 }
+(1076) 	 
+(1077)   while (i < FIRST_TRANSMIT_MOB_NUMBER){   //RX MObs (General End of Message Frames)
+(1078)   
+(1079)    	 WDR();
+    F636 940E FDBF CALL	0xFDBF
+(1080) 	 // CAN Page MOb Register
+(1081)  	 CANPAGE = (0x00 | (i << 4));
+(1082)  	 // CAN MOb Status Register
+(1083)  	 CANSTMOB = 0x00;
+(1084)  	 // CAN MOb Control and DLC Register
+(1085)  	 CANCDMOB = 0x98;
+(1086) 	 //CANCDMOB = 0x91;
+(1087) 	 
+(1088) 	 MOb_buffer[i].length = 6;
+(1089) 	 MOb_buffer[i].flags = 1;
+    F638 E081      LDI	R24,1
+    F639 940E FDDC CALL	0xFDDC
+    F63B 940E FE4F CALL	0xFE4F
+(1090) 	 MOb_buffer[i].message_type = 0x10;
+    F63D E180      LDI	R24,0x10
+    F63E 940E FD75 CALL	<created procedures>
+    F640 940E FE54 CALL	0xFE54
+(1091) 	 MOb_buffer[i].destination_address = mod_address;
+(1092) 	 MOb_buffer[i].source_address = GEAR_CONTROLLER;
+(1093) 	 MOb_buffer[i].priority = 0x00;
+(1094) 	 MOb_buffer[i].canbus_status = FREE;
+(1095) 	 canbus_status_buffer[i] = FREE;
+(1096) 	 
+(1097) 	 // CAN Identifier Tag Registers
+(1098)  	 CANIDT2 = MOb_buffer[i].destination_address;
+(1099) 	 CANIDT4 = MOb_buffer[i].flags << 3;
+(1100) 	 	 
+(1101)  	 // CAN Identifier Mask Registers
+(1102)  	 CANIDM4 = 0xFC;
+(1103)  	 CANIDM3 = 0x00;
+(1104)  	 CANIDM2 = 0x3F;
+(1105) 	 CANIDM1 = 0x00;
+(1106)  	 
+(1107) 	 WDR();
+    F642 95A8      WDR
+(1108) 	 
+(1109) /*	 // CAN Enable MOb Registers
+(1110) 	 CANEN2 = 0xFF;
+(1111) 	 CANEN1 = 0xFF;
+(1112)  	 // CAN Enable Interrupt MOb Registers
+(1113) 	 CANIE2 = 0xFF;
+(1114) 	 CANIE1 = 0xFF;
+(1115)  	 // CAN Status Interrupt MOb Registers
+(1116) 	 CANSIT2 = 0x00;
+(1117) 	 CANSIT1 = 0x00;
+(1118) 
+(1119) 	 //for (j=0; j < BUFFER_SIZE; j++)
+(1120) 	 //	 CANMSG = 0;*/
+(1121)  	 i++;
+    F643 9503      INC	R16
+    F644 300A      CPI	R16,0xA
+    F645 F408      BCC	0xF647
+    F646 CFEF      RJMP	0xF636
+    F647 C070      RJMP	0xF6B8
+(1122) 	 }
+(1123)  
+(1124)  while (i < LAST_TRANSMIT_MOB_NUMBER){  //TX MObs
+(1125)  	 WDR();
+    F648 95A8      WDR
+(1126) 	 // CAN Page MOb Register
+(1127)  	 CANPAGE = (0x00 | (i << 4));
+    F649 2F80      MOV	R24,R16
+    F64A 708F      ANDI	R24,0xF
+    F64B 9582      SWAP	R24
+    F64C 9380 00ED STS	0x00ED,R24
+(1128)  	 // CAN MOb Status Register
+(1129)  	 CANSTMOB = 0x00;
+    F64E 2422      CLR	R2
+    F64F 9220 00EE STS	0x00EE,R2
+(1130)  	 // CAN MOb Control and DLC Register
+(1131)  	 CANCDMOB = 0x56;
+    F651 E586      LDI	R24,0x56
+    F652 9380 00EF STS	0x00EF,R24
+(1132)  	  
+(1133) 	 MOb_buffer[i].length = 6;
+    F654 E08F      LDI	R24,0xF
+    F655 9F80      MUL	R24,R16
+    F656 01F0      MOVW	R30,R0
+    F657 E78B      LDI	R24,0x7B
+    F658 E09F      LDI	R25,0xF
+    F659 0FE8      ADD	R30,R24
+    F65A 1FF9      ADC	R31,R25
+    F65B E086      LDI	R24,6
+    F65C 8380      STD	Z+0,R24
+(1134) 	 MOb_buffer[i].flags = 3;
+    F65D E08F      LDI	R24,0xF
+    F65E 9F80      MUL	R24,R16
+    F65F 01F0      MOVW	R30,R0
+    F660 E78F      LDI	R24,0x7F
+    F661 E09F      LDI	R25,0xF
+    F662 0FE8      ADD	R30,R24
+    F663 1FF9      ADC	R31,R25
+    F664 E083      LDI	R24,3
+    F665 940E FDDC CALL	0xFDDC
+    F667 940E FE4F CALL	0xFE4F
+(1135) 	 MOb_buffer[i].message_type = 0x10;
+    F669 E180      LDI	R24,0x10
+    F66A 940E FDDC CALL	0xFDDC
+    F66C 940E FE13 CALL	0xFE13
+    F66E 940E FDF5 CALL	0xFDF5
+    F670 940E FE83 CALL	0xFE83
+(1136) 	 MOb_buffer[i].destination_address = GEAR_CONTROLLER;
+(1137) 	 MOb_buffer[i].source_address = mod_address;
+    F672 9020 0D22 LDS	R2,0x0D22
+    F674 940E FDF5 CALL	0xFDF5
+    F676 940E FECD CALL	0xFECD
+(1138) 	 MOb_buffer[i].priority = 0x00;
+    F678 2422      CLR	R2
+    F679 8220      STD	Z+0,R2
+(1139) 	 MOb_buffer[i].canbus_status = FREE;
+    F67A E08F      LDI	R24,0xF
+    F67B 9F80      MUL	R24,R16
+    F67C 01F0      MOVW	R30,R0
+    F67D E889      LDI	R24,0x89
+    F67E E09F      LDI	R25,0xF
+    F67F 0FE8      ADD	R30,R24
+    F680 1FF9      ADC	R31,R25
+    F681 E081      LDI	R24,1
+    F682 8380      STD	Z+0,R24
+(1140) 	 canbus_status_buffer[i] = FREE;
+    F683 E08B      LDI	R24,0xB
+    F684 E091      LDI	R25,1
+    F685 2FE0      MOV	R30,R16
+    F686 27FF      CLR	R31
+    F687 0FE8      ADD	R30,R24
+    F688 1FF9      ADC	R31,R25
+    F689 E081      LDI	R24,1
+    F68A 8380      STD	Z+0,R24
+(1141) 	 
+(1142) 	 // CAN Identifier Tag Registers
+(1143)  	 //MOb_buffer[j].flags = ((CANIDT4 & 0xF8) >> 3);
+(1144) 	 CANIDT4 = (MOb_buffer[i].flags << 3);
+    F68B E08F      LDI	R24,0xF
+    F68C 9F80      MUL	R24,R16
+    F68D 01F0      MOVW	R30,R0
+    F68E E78F      LDI	R24,0x7F
+    F68F 940E FDBA CALL	0xFDBA
+    F691 940E FEA7 CALL	0xFEA7
+(1145) 	  
+(1146) 	 //MOb_buffer[j].message_type = CANIDT3;
+(1147) 	 CANIDT3 = MOb_buffer[i].message_type;
+    F693 E08F      LDI	R24,0xF
+    F694 9F80      MUL	R24,R16
+    F695 01F0      MOVW	R30,R0
+    F696 E880      LDI	R24,0x80
+    F697 940E FDBA CALL	0xFDBA
+    F699 9220 00F1 STS	0x00F1,R2
+(1148) 	  
+(1149) 	 //MOb_buffer[j].destination_address = (CANIDT2 & 0x3F);
+(1150) 	 CANIDT2 = MOb_buffer[i].destination_address | ((MOb_buffer[i].source_address & 0x03) << 6);
+    F69B E08F      LDI	R24,0xF
+    F69C 9F80      MUL	R24,R16
+    F69D 940E FE8E CALL	0xFE8E
+(1151) 	  
+(1152) 	 //MOb_buffer[j].source_address = ((CANIDT1 & 0x0F) << 2) | ((CANIDT2 & 0xC0) >> 2);
+(1153) 	 CANIDT1 = ((MOb_buffer[i].source_address & 0x3C) >> 2) | (MOb_buffer[i].priority << 6);
+    F69F 9F80      MUL	R24,R16
+    F6A0 E78E      LDI	R24,0x7E
+    F6A1 E09F      LDI	R25,0xF
+    F6A2 01F0      MOVW	R30,R0
+    F6A3 940E FE60 CALL	0xFE60
+    F6A5 0C22      LSL	R2
+    F6A6 0C22      LSL	R2
+    F6A7 0C22      LSL	R2
+    F6A8 E78D      LDI	R24,0x7D
+    F6A9 940E FED2 CALL	0xFED2
+    F6AB 940E FF5A CALL	0xFF5A
+(1154) 	  	 
+(1155) 	 CANIDM4 = 0x00;
+    F6AD 2422      CLR	R2
+    F6AE 9220 00F4 STS	0x00F4,R2
+(1156)  	 CANIDM3 = 0x00;
+    F6B0 9220 00F5 STS	0x00F5,R2
+(1157)  	 CANIDM2 = 0x00;
+    F6B2 9220 00F6 STS	0x00F6,R2
+(1158)  	 CANIDM1 = 0x00;
+    F6B4 9220 00F7 STS	0x00F7,R2
+(1159) 	 
+(1160) 	 WDR();
+    F6B6 95A8      WDR
+(1161) 	 
+(1162) /*	 // CAN Enable MOb Registers
+(1163) 	 CANEN2 = 0xFF;
+(1164) 	 CANEN1 = 0xFF;
+(1165)  	 // CAN Enable Interrupt MOb Registers
+(1166) 	 CANIE2 = 0xFF;
+(1167) 	 CANIE1 = 0xFF;
+(1168)  	 // CAN Status Interrupt MOb Registers
+(1169) 	 CANSIT2 = 0x00;
+(1170) 	 CANSIT1 = 0x00;
+(1171) 
+(1172) 	// for (j=0; j < BUFFER_SIZE; j++)
+(1173) 	 //	 CANMSG = 0;*/
+(1174)      i++;
+    F6B7 9503      INC	R16
+    F6B8 300D      CPI	R16,0xD
+    F6B9 F408      BCC	0xF6BB
+    F6BA CF8D      RJMP	0xF648
+    F6BB C04E      RJMP	0xF70A
+(1175)  	 }
+(1176)    
+(1177)   while (i == (NO_MOb_buffers-1)){  //RX MObs
+(1178)  	 WDR();
+    F6BC 940E FDBF CALL	0xFDBF
+(1179) 	 // CAN Page MOb Register
+(1180)  	 CANPAGE = (0x00 | (i << 4));
+(1181)  	 // CAN MOb Status Register
+(1182)  	 CANSTMOB = 0x00;
+(1183)  	 // CAN MOb Control and DLC Register
+(1184)  	 CANCDMOB = 0x98;
+(1185)  	 
+(1186) 	 MOb_buffer[i].length = 6;
+(1187) 	 MOb_buffer[i].flags = 1;
+    F6BE E081      LDI	R24,1
+    F6BF 940E FDDC CALL	0xFDDC
+    F6C1 940E FE4F CALL	0xFE4F
+(1188) 	 MOb_buffer[i].message_type = 0x10;
+    F6C3 E180      LDI	R24,0x10
+    F6C4 940E FDDC CALL	0xFDDC
+    F6C6 940E FE13 CALL	0xFE13
+(1189) 	 //MOb_buffer[i].destination_address = mod_address;
+(1190) 	 MOb_buffer[i].destination_address = CANADDR_BCAST;
+    F6C8 E38F      LDI	R24,0x3F
+    F6C9 940E FDDC CALL	0xFDDC
+    F6CB 940E FE83 CALL	0xFE83
+(1191) 	 MOb_buffer[i].source_address = GEAR_CONTROLLER;
+    F6CD 8220      STD	Z+0,R2
+(1192) 	 MOb_buffer[i].priority = 0x00;
+    F6CE E08F      LDI	R24,0xF
+    F6CF 9F80      MUL	R24,R16
+    F6D0 01F0      MOVW	R30,R0
+    F6D1 E78E      LDI	R24,0x7E
+    F6D2 E09F      LDI	R25,0xF
+    F6D3 0FE8      ADD	R30,R24
+    F6D4 1FF9      ADC	R31,R25
+    F6D5 8220      STD	Z+0,R2
+(1193) 	 MOb_buffer[i].canbus_status = FREE;
+    F6D6 E08F      LDI	R24,0xF
+    F6D7 9F80      MUL	R24,R16
+    F6D8 01F0      MOVW	R30,R0
+    F6D9 E889      LDI	R24,0x89
+    F6DA E09F      LDI	R25,0xF
+    F6DB 0FE8      ADD	R30,R24
+    F6DC 1FF9      ADC	R31,R25
+    F6DD E081      LDI	R24,1
+    F6DE 8380      STD	Z+0,R24
+(1194) 	 canbus_status_buffer[i] = FREE;
+    F6DF E08B      LDI	R24,0xB
+    F6E0 E091      LDI	R25,1
+    F6E1 2FE0      MOV	R30,R16
+    F6E2 27FF      CLR	R31
+    F6E3 0FE8      ADD	R30,R24
+    F6E4 1FF9      ADC	R31,R25
+    F6E5 E081      LDI	R24,1
+    F6E6 8380      STD	Z+0,R24
+(1195) 	 
+(1196) 	 // CAN Identifier Tag Registers
+(1197)  	 CANIDT2 = MOb_buffer[i].destination_address;
+    F6E7 E08F      LDI	R24,0xF
+    F6E8 9F80      MUL	R24,R16
+    F6E9 01F0      MOVW	R30,R0
+    F6EA E78C      LDI	R24,0x7C
+    F6EB E09F      LDI	R25,0xF
+    F6EC 0FE8      ADD	R30,R24
+    F6ED 1FF9      ADC	R31,R25
+    F6EE 8020      LDD	R2,Z+0
+    F6EF 9220 00F2 STS	0x00F2,R2
+(1198) 	 CANIDT4 = MOb_buffer[i].flags << 3;
+    F6F1 E08F      LDI	R24,0xF
+    F6F2 9F80      MUL	R24,R16
+    F6F3 01F0      MOVW	R30,R0
+    F6F4 E78F      LDI	R24,0x7F
+    F6F5 E09F      LDI	R25,0xF
+    F6F6 0FE8      ADD	R30,R24
+    F6F7 1FF9      ADC	R31,R25
+    F6F8 8020      LDD	R2,Z+0
+    F6F9 0C22      LSL	R2
+    F6FA 0C22      LSL	R2
+    F6FB 0C22      LSL	R2
+    F6FC 9220 00F0 STS	0x00F0,R2
+(1199) 	 	 
+(1200)  	 // CAN Identifier Mask Registers
+(1201)  	 CANIDM4 = 0x00;
+    F6FE 2422      CLR	R2
+    F6FF 9220 00F4 STS	0x00F4,R2
+(1202)  	 CANIDM3 = 0x00;
+    F701 9220 00F5 STS	0x00F5,R2
+(1203)  	 CANIDM2 = 0x3F;
+    F703 E38F      LDI	R24,0x3F
+    F704 9380 00F6 STS	0x00F6,R24
+(1204)  	 CANIDM1 = 0x00;
+    F706 9220 00F7 STS	0x00F7,R2
+(1205) 	 
+(1206) 	 WDR();
+    F708 95A8      WDR
+(1207) 	 
+(1208) /*	 // CAN Enable MOb Registers
+(1209) 	 CANEN2 = 0xFF;
+(1210) 	 CANEN1 = 0xFF;
+(1211)  	 // CAN Enable Interrupt MOb Registers
+(1212) 	 CANIE2 = 0xFF;
+(1213) 	 CANIE1 = 0xFF;
+(1214)  	 // CAN Status Interrupt MOb Registers
+(1215) 	 CANSIT2 = 0x00;
+(1216) 	 CANSIT1 = 0x00;
+(1217) 
+(1218) 	 //for (j=0; j < BUFFER_SIZE; j++)
+(1219) 	 //	 CANMSG = 0;*/
+(1220)      i++;
+    F709 9503      INC	R16
+    F70A 300E      CPI	R16,0xE
+    F70B F409      BNE	0xF70D
+    F70C CFAF      RJMP	0xF6BC
+    F70D 9508      RET
+(1221)  	 }
+(1222) 
+(1223) }
+(1224) /***********************************************************/
+(1225) void CANinit(void)
+(1226) {
+(1227)  unsigned char temp;
+(1228)  
+(1229)  CANreset();
+_CANinit:
+  temp                 --> Y,+1
+    F70E DEB5      RCALL	_CANreset
+(1230)  CANPAGE = 0x00;
+    F70F 2422      CLR	R2
+    F710 9220 00ED STS	0x00ED,R2
+(1231)  
+(1232)  // CAN Time Stamp Registers
+(1233)  CANSTMH = 0x00;
+    F712 9220 00F9 STS	0x00F9,R2
+(1234)  CANSTML = 0x00;
+    F714 9220 00F8 STS	0x00F8,R2
+(1235)  // CAN Highest Priority MOb Register
+(1236)  CANHPMOB = 0x00;
+    F716 9220 00EC STS	0x00EC,R2
+(1237)  // CAN General Control Register
+(1238)  CANGCON = 0x02;  // NON-LISTENING MODE
+    F718 E082      LDI	R24,2
+    F719 9380 00D8 STS	0x00D8,R24
+(1239)  // CAN General Status Register
+(1240)  CANGSTA = 0x04;
+    F71B E084      LDI	R24,4
+    F71C 9380 00D9 STS	0x00D9,R24
+(1241)  // CAN General Interrupt Table
+(1242)  CANGIT = 0x00;	//pg 253
+    F71E 9220 00DA STS	0x00DA,R2
+(1243)  // CAN General Interrupt Enable Register
+(1244)  CANGIE = BIT7 | BIT6 | BIT5 | BIT3 | BIT2 | BIT1; //PG 253
+    F720 EE8E      LDI	R24,0xEE
+    F721 9380 00DB STS	0x00DB,R24
+(1245)  // CAN bitrate = 1 Mbps for a 8.000 MHz clock
+(1246)  CANBT1 = 0x00;
+    F723 9220 00E2 STS	0x00E2,R2
+(1247)  CANBT2 = 0x04;
+    F725 E084      LDI	R24,4
+    F726 9380 00E3 STS	0x00E3,R24
+(1248)  CANBT3 = 0x12;
+    F728 E182      LDI	R24,0x12
+    F729 9380 00E4 STS	0x00E4,R24
+    F72B 940E FED7 CALL	0xFED7
+(1249)  
+(1250)  // CAN Enable MOb Registers
+(1251)  CANEN2 = 0xFF;
+(1252)  CANEN1 = 0xFF;
+(1253)  // CAN Enable Interrupt MOb Registers
+(1254)  CANIE2 = 0xFF;
+(1255)  CANIE1 = 0xFF;
+(1256)  // CAN Status Interrupt MOb Registers
+(1257)  CANSIT2 = 0x00;
+(1258)  CANSIT1 = 0x00;
+(1259) 
+(1260)  completed_CAN_tx = YES;
+    F72D E081      LDI	R24,1
+    F72E 9380 011A STS	completed_CAN_tx,R24
+(1261)  index_mob = 0;	
+    F730 9220 105C STS	0x105C,R2
+(1262)  mob_counter = 0;
+    F732 9220 105D STS	0x105D,R2
+(1263)  reboot_device = NO;
+    F734 9220 105E STS	0x105E,R2
+(1264)  //Last_Fragmented_Frame_MOB_Number = LAST_FRAGMENTED_FRAME_MOB_NUMBER;
+(1265)  MOB_buffer_free = FIRST_TRANSMIT_MOB_NUMBER;
+    F736 E08A      LDI	R24,0xA
+    F737 9380 105F STS	0x105F,R24
+(1266)  MOB_error = NO;
+    F739 9220 1060 STS	0x1060,R2
+    F73B 9508      RET
+_MultiFrameMessageReception:
+  temp                 --> Y,+1
+  last_frame_data      --> R10
+  no_of_frames         --> R10
+  buffer_size          --> Y,+20
+  MOB_index            --> R12
+  flags                --> R14
+  message_buffer       --> R22
+  MessageTemp          --> R20
+    F73C D347      RCALL	push_arg4
+    F73D 940E FD24 CALL	push_xgsetF0FC
+    F73F 01A9      MOVW	R20,R18
+    F740 856E      LDD	R22,Y+14
+    F741 857F      LDD	R23,Y+15
+    F742 88E8      LDD	R14,Y+16
+    F743 88CA      LDD	R12,Y+18
+    F744 88DB      LDD	R13,Y+19
+(1267) 
+(1268) // timer0_init();
+(1269) // timer1_init();
+(1270) }
+(1271) /**************************************************************
+(1272) unsigned char MultiFrameMessageTransmission(MultiFrameMessage MessageTemp, const char *message_buffer, unsigned char frames_transmitted)
+(1273) {
+(1274)  unsigned char no_of_frames;
+(1275)  
+(1276)  no_of_frames = ((MessageTemp.length + 4)/BYTES_IN_FRAME);
+(1277)  if (frames_transmitted < (no_of_frames)){
+(1278)  	COM_ACTIVITY_LED_ON;
+(1279) 	if (frames_transmitted == 0){
+(1280) 	   	flags = 2; // frame 1
+(1281) 		length = 8;
+(1282) 		// message_length
+(1283) 		MOb_buffer[MOB_buffer_free].buffer[0] = ((MessageTemp.length & 0xFF00) >> 8); 
+(1284) 		MOb_buffer[MOB_buffer_free].buffer[1] = (MessageTemp.length & 0x00FF);
+(1285) 		// message CRC
+(1286) 		MOb_buffer[MOB_buffer_free].buffer[2] = ((MessageTemp.CRC & 0xFF00) >> 8); 
+(1287) 		MOb_buffer[MOB_buffer_free].buffer[3] = (MessageTemp.CRC & 0x00FF);
+(1288) 		// return code
+(1289) 		MOb_buffer[MOB_buffer_free].buffer[4] = *(message_buffer+0);   //0x00
+(1290) 		MOb_buffer[MOB_buffer_free].buffer[5] = *(message_buffer+1); //0x00
+(1291) 		MOb_buffer[MOB_buffer_free].buffer[6] = *(message_buffer+2); //0x01
+(1292) 		MOb_buffer[MOB_buffer_free].buffer[7] = *(message_buffer+3);   //13
+(1293) 		frames_transmitted = 1;
+(1294) 		pointer_index = 4;
+(1295) 		   
+(1296) 		timer_constant = FRAME_TIMER_CONSTANT;
+(1297) 		}
+(1298) 	else{
+(1299) 	   	flags = 0; 
+(1300) 		length = 8;
+(1301) 
+(1302) 		MOb_buffer[MOB_buffer_free].buffer[0] = *(message_buffer+pointer_index+0); 
+(1303) 		MOb_buffer[MOB_buffer_free].buffer[1] = *(message_buffer+pointer_index+1);
+(1304) 		MOb_buffer[MOB_buffer_free].buffer[2] = *(message_buffer+pointer_index+2); 
+(1305) 		MOb_buffer[MOB_buffer_free].buffer[3] = *(message_buffer+pointer_index+3);
+(1306) 		MOb_buffer[MOB_buffer_free].buffer[4] = *(message_buffer+pointer_index+4);
+(1307) 		MOb_buffer[MOB_buffer_free].buffer[5] = *(message_buffer+pointer_index+5);
+(1308) 		MOb_buffer[MOB_buffer_free].buffer[6] = *(message_buffer+pointer_index+6);
+(1309) 		MOb_buffer[MOB_buffer_free].buffer[7] = *(message_buffer+pointer_index+7);
+(1310) 		frames_transmitted++;
+(1311) 		
+(1312) 		pointer_index = pointer_index + 8;
+(1313) 		   
+(1314) 		timer_constant = FRAME_TIMER_CONSTANT;
+(1315) 		}
+(1316) 	}
+(1317) 	
+(1318)  else{
+(1319)    flags = 1;
+(1320)    length = (MessageTemp.length) - ((frames_transmitted * BYTES_IN_FRAME) - 4);
+(1321) 	  
+(1322)    MOb_buffer[MOB_buffer_free].buffer[0] = *(message_buffer+pointer_index+0); 
+(1323)    MOb_buffer[MOB_buffer_free].buffer[1] = *(message_buffer+pointer_index+1);
+(1324)    MOb_buffer[MOB_buffer_free].buffer[2] = *(message_buffer+pointer_index+2); 
+(1325)    MOb_buffer[MOB_buffer_free].buffer[3] = *(message_buffer+pointer_index+3);
+(1326)    MOb_buffer[MOB_buffer_free].buffer[4] = *(message_buffer+pointer_index+4);
+(1327)    MOb_buffer[MOB_buffer_free].buffer[5] = *(message_buffer+pointer_index+5);
+(1328)    MOb_buffer[MOB_buffer_free].buffer[6] = *(message_buffer+pointer_index+6);
+(1329)    MOb_buffer[MOB_buffer_free].buffer[7] = *(message_buffer+pointer_index+7);
+(1330)    frames_transmitted = 0;
+(1331) 		
+(1332)    timer_constant = FRAME_TIMER_CONSTANT;
+(1333)    pointer_index = 0;
+(1334)    COM_ACTIVITY_LED_OFF;
+(1335)    }
+(1336) 	  
+(1337)   return frames_transmitted;
+(1338) }
+(1339) 
+(1340) /**************************************************************
+(1341) unsigned char MultiFrameMessageTransmission1(MultiFrameMessage MessageTemp, 
+(1342) 		 	  										char *message_buffer, unsigned char frames_transmitted)
+(1343) {
+(1344)  unsigned char no_of_frames;
+(1345)  
+(1346)  no_of_frames = ((MessageTemp.length + 4)/BYTES_IN_FRAME);
+(1347)  if (frames_transmitted < (no_of_frames)){
+(1348)  	if (frames_transmitted == 0){
+(1349) 	   	COM_ACTIVITY_LED_ON;
+(1350) 		flags = 2; // frame 1
+(1351) 		length = 8;
+(1352) 		// message_length
+(1353) 		MOb_buffer[MOB_buffer_free].buffer[0] = ((MessageTemp.length & 0xFF00) >> 8); 
+(1354) 		MOb_buffer[MOB_buffer_free].buffer[1] = (MessageTemp.length & 0x00FF);
+(1355) 		// message CRC
+(1356) 		MOb_buffer[MOB_buffer_free].buffer[2] = ((MessageTemp.CRC & 0xFF00) >> 8); 
+(1357) 		MOb_buffer[MOB_buffer_free].buffer[3] = (MessageTemp.CRC & 0x00FF);
+(1358) 		// return code
+(1359) 		MOb_buffer[MOB_buffer_free].buffer[4] = *(message_buffer+0);   //0x00
+(1360) 		MOb_buffer[MOB_buffer_free].buffer[5] = *(message_buffer+1); //0x00
+(1361) 		MOb_buffer[MOB_buffer_free].buffer[6] = *(message_buffer+2); //0x01
+(1362) 		MOb_buffer[MOB_buffer_free].buffer[7] = *(message_buffer+3);   //13
+(1363) 		frames_transmitted = 1;
+(1364) 		pointer_index = 4;
+(1365) 		   
+(1366) 		timer_constant = FRAME_TIMER_CONSTANT;
+(1367) 		}
+(1368) 	else{
+(1369) 	   	flags = 0; 
+(1370) 		length = 8;
+(1371) 
+(1372) 		MOb_buffer[MOB_buffer_free].buffer[0] = *(message_buffer+pointer_index+0); 
+(1373) 		MOb_buffer[MOB_buffer_free].buffer[1] = *(message_buffer+pointer_index+1);
+(1374) 		MOb_buffer[MOB_buffer_free].buffer[2] = *(message_buffer+pointer_index+2); 
+(1375) 		MOb_buffer[MOB_buffer_free].buffer[3] = *(message_buffer+pointer_index+3);
+(1376) 		MOb_buffer[MOB_buffer_free].buffer[4] = *(message_buffer+pointer_index+4);
+(1377) 		MOb_buffer[MOB_buffer_free].buffer[5] = *(message_buffer+pointer_index+5);
+(1378) 		MOb_buffer[MOB_buffer_free].buffer[6] = *(message_buffer+pointer_index+6);
+(1379) 		MOb_buffer[MOB_buffer_free].buffer[7] = *(message_buffer+pointer_index+7);
+(1380) 		frames_transmitted++;
+(1381) 		
+(1382) 		pointer_index = pointer_index + 8;
+(1383) 		   
+(1384) 		timer_constant = FRAME_TIMER_CONSTANT;
+(1385) 		}
+(1386) 	}
+(1387) 	
+(1388)  else{
+(1389)    flags = 1;
+(1390)    length = (MessageTemp.length) - ((frames_transmitted * BYTES_IN_FRAME) - 4);
+(1391) 	  
+(1392)    MOb_buffer[MOB_buffer_free].buffer[0] = *(message_buffer+pointer_index+0); 
+(1393)    MOb_buffer[MOB_buffer_free].buffer[1] = *(message_buffer+pointer_index+1);
+(1394)    MOb_buffer[MOB_buffer_free].buffer[2] = *(message_buffer+pointer_index+2); 
+(1395)    MOb_buffer[MOB_buffer_free].buffer[3] = *(message_buffer+pointer_index+3);
+(1396)    MOb_buffer[MOB_buffer_free].buffer[4] = *(message_buffer+pointer_index+4);
+(1397)    MOb_buffer[MOB_buffer_free].buffer[5] = *(message_buffer+pointer_index+5);
+(1398)    MOb_buffer[MOB_buffer_free].buffer[6] = *(message_buffer+pointer_index+6);
+(1399)    MOb_buffer[MOB_buffer_free].buffer[7] = *(message_buffer+pointer_index+7);
+(1400)    frames_transmitted = 0;
+(1401) 		
+(1402)    timer_constant = FRAME_TIMER_CONSTANT;
+(1403)    pointer_index = 0;
+(1404)    COM_ACTIVITY_LED_OFF;
+(1405)    }
+(1406) 	  
+(1407)   return frames_transmitted;
+(1408) }
+(1409) /**************************************************************/
+(1410) MultiFrameMessage MultiFrameMessageReception(MultiFrameMessage MessageTemp, 
+(1411) 		 char *message_buffer, unsigned char flags, unsigned MOB_index,
+(1412) 		 unsigned int buffer_size)
+(1413) {
+(1414)  	
+(1415) 	unsigned char last_frame_data, no_of_frames;
+(1416)     unsigned int temp;
+(1417) 	
+(1418)  	no_of_frames = ((MessageTemp.length + 4)/BYTES_IN_FRAME);
+    F745 01FA      MOVW	R30,R20
+    F746 8180      LDD	R24,Z+0
+    F747 8191      LDD	R25,Z+1
+    F748 9604      ADIW	R24,4
+    F749 015C      MOVW	R10,R24
+    F74A 94B6      LSR	R11
+    F74B 94A7      ROR	R10
+    F74C 94B6      LSR	R11
+    F74D 94A7      ROR	R10
+    F74E 94B6      LSR	R11
+    F74F 94A7      ROR	R10
+(1419)     last_frame_data = (((no_of_frames)*BYTES_IN_FRAME)+4) - MessageTemp.length;
+    F750 8020      LDD	R2,Z+0
+    F751 8031      LDD	R3,Z+1
+    F752 2D8A      MOV	R24,R10
+    F753 2799      CLR	R25
+    F754 0F88      LSL	R24
+    F755 1F99      ROL	R25
+    F756 0F88      LSL	R24
+    F757 1F99      ROL	R25
+    F758 0F88      LSL	R24
+    F759 1F99      ROL	R25
+    F75A 9604      ADIW	R24,4
+    F75B 2EA8      MOV	R10,R24
+    F75C 18A2      SUB	R10,R2
+    F75D 08B3      SBC	R11,R3
+(1420) 		
+(1421) 	//if ((rx_pointer_index <= MessageTemp.length) && (rx_pointer_index < buffer_size)){
+(1422) 	 if (flags == 2){
+    F75E 2D8E      MOV	R24,R14
+    F75F 3082      CPI	R24,2
+    F760 F009      BEQ	0xF762
+    F761 C074      RJMP	0xF7D6
+(1423) 	   	COM_ACTIVITY_LED_ON;
+    F762 9A74      SBI	0x0E,4
+(1424) 		//fragmented_frame = YES;
+(1425) 		rx_pointer_index = 0;
+    F763 2422      CLR	R2
+    F764 2433      CLR	R3
+    F765 940E FFCF CALL	0xFFCF
+(1426) 		//MessageTemp.message_error = NO;
+(1427) 		// message_length
+(1428) 		MessageTemp.length = MOb_buffer[MOB_index].buffer[0]; 
+    F767 E00F      LDI	R16,0xF
+    F768 E010      LDI	R17,0
+    F769 0196      MOVW	R18,R12
+    F76A D32A      RCALL	empy16s
+    F76B 01F8      MOVW	R30,R16
+    F76C E881      LDI	R24,0x81
+    F76D 940E FDBA CALL	0xFDBA
+    F76F 2433      CLR	R3
+    F770 01FA      MOVW	R30,R20
+    F771 8231      STD	Z+1,R3
+    F772 8220      STD	Z+0,R2
+(1429) 		MessageTemp.length = (MessageTemp.length << 8);  
+    F773 2C32      MOV	R3,R2
+    F774 2422      CLR	R2
+    F775 8231      STD	Z+1,R3
+    F776 940E FEFE CALL	0xFEFE
+(1430) 		MessageTemp.length = MessageTemp.length | MOb_buffer[MOB_index].buffer[1];
+    F778 D31C      RCALL	empy16s
+    F779 01F8      MOVW	R30,R16
+    F77A E882      LDI	R24,0x82
+    F77B 940E FDBA CALL	0xFDBA
+    F77D 2433      CLR	R3
+    F77E 01FA      MOVW	R30,R20
+    F77F 940E FF37 CALL	0xFF37
+(1431) 		// message CRC
+(1432) 		MessageTemp.CRC = MOb_buffer[MOB_index].buffer[2];  
+    F781 D313      RCALL	empy16s
+    F782 01F8      MOVW	R30,R16
+    F783 E883      LDI	R24,0x83
+    F784 940E FDBA CALL	0xFDBA
+    F786 2433      CLR	R3
+    F787 01FA      MOVW	R30,R20
+    F788 8233      STD	Z+3,R3
+    F789 8222      STD	Z+2,R2
+(1433) 		MessageTemp.CRC = (MessageTemp.CRC << 8);  
+    F78A 01CF      MOVW	R24,R30
+    F78B 9602      ADIW	R24,2
+    F78C 01FC      MOVW	R30,R24
+    F78D 8020      LDD	R2,Z+0
+    F78E 8031      LDD	R3,Z+1
+    F78F 2C32      MOV	R3,R2
+    F790 2422      CLR	R2
+    F791 8231      STD	Z+1,R3
+    F792 8220      STD	Z+0,R2
+(1434) 		MessageTemp.CRC = MessageTemp.CRC | MOb_buffer[MOB_index].buffer[3];
+    F793 01CA      MOVW	R24,R20
+    F794 9602      ADIW	R24,2
+    F795 013C      MOVW	R6,R24
+    F796 E00F      LDI	R16,0xF
+    F797 E010      LDI	R17,0
+    F798 0196      MOVW	R18,R12
+    F799 D2FB      RCALL	empy16s
+    F79A 01F8      MOVW	R30,R16
+    F79B E884      LDI	R24,0x84
+    F79C 940E FDBA CALL	0xFDBA
+    F79E 2433      CLR	R3
+    F79F 01F3      MOVW	R30,R6
+    F7A0 940E FF37 CALL	0xFF37
+(1435) 		// return code
+(1436) 		*(message_buffer+0+rx_pointer_index) = MOb_buffer[MOB_index].buffer[4];
+    F7A2 D2F2      RCALL	empy16s
+    F7A3 01F8      MOVW	R30,R16
+    F7A4 E885      LDI	R24,0x85
+    F7A5 940E FDBA CALL	0xFDBA
+    F7A7 940E FE01 CALL	0xFE01
+    F7A9 940E FEFE CALL	0xFEFE
+(1437) 		*(message_buffer+1+rx_pointer_index) = MOb_buffer[MOB_index].buffer[5];
+    F7AB D2E9      RCALL	empy16s
+    F7AC 01F8      MOVW	R30,R16
+    F7AD E886      LDI	R24,0x86
+    F7AE 940E FDBA CALL	0xFDBA
+    F7B0 01CB      MOVW	R24,R22
+    F7B1 9601      ADIW	R24,1
+    F7B2 940E FE1E CALL	0xFE1E
+    F7B4 0FE8      ADD	R30,R24
+    F7B5 1FF9      ADC	R31,R25
+    F7B6 940E FEFE CALL	0xFEFE
+(1438) 		*(message_buffer+2+rx_pointer_index) = MOb_buffer[MOB_index].buffer[6];
+    F7B8 D2DC      RCALL	empy16s
+    F7B9 01F8      MOVW	R30,R16
+    F7BA E887      LDI	R24,0x87
+    F7BB 940E FDBA CALL	0xFDBA
+    F7BD 01CB      MOVW	R24,R22
+    F7BE 9602      ADIW	R24,2
+    F7BF 940E FE1E CALL	0xFE1E
+    F7C1 0FE8      ADD	R30,R24
+    F7C2 1FF9      ADC	R31,R25
+    F7C3 940E FEFE CALL	0xFEFE
+(1439) 		*(message_buffer+3+rx_pointer_index) = MOb_buffer[MOB_index].buffer[7];
+    F7C5 D2CF      RCALL	empy16s
+    F7C6 01F8      MOVW	R30,R16
+    F7C7 E888      LDI	R24,0x88
+    F7C8 940E FDBA CALL	0xFDBA
+    F7CA 01CB      MOVW	R24,R22
+    F7CB 9603      ADIW	R24,3
+    F7CC 940E FE1E CALL	0xFE1E
+    F7CE 0FE8      ADD	R30,R24
+    F7CF 1FF9      ADC	R31,R25
+    F7D0 8220      STD	Z+0,R2
+(1440) 		rx_pointer_index = 4;
+    F7D1 E084      LDI	R24,4
+    F7D2 E090      LDI	R25,0
+    F7D3 940E FFBB CALL	0xFFBB
+(1441) 		}
+    F7D5 C0B0      RJMP	0xF886
+(1442) 	 else if (flags == 0){
+    F7D6 20EE      TST	R14
+    F7D7 F009      BEQ	0xF7D9
+    F7D8 C052      RJMP	0xF82B
+(1443) 	   	*(message_buffer+rx_pointer_index+0) = MOb_buffer[MOB_index].buffer[0]; 
+    F7D9 E00F      LDI	R16,0xF
+    F7DA E010      LDI	R17,0
+    F7DB 0196      MOVW	R18,R12
+    F7DC D2B8      RCALL	empy16s
+    F7DD 01F8      MOVW	R30,R16
+    F7DE E881      LDI	R24,0x81
+    F7DF 940E FDBA CALL	0xFDBA
+    F7E1 940E FE01 CALL	0xFE01
+    F7E3 940E FEFE CALL	0xFEFE
+(1444) 		*(message_buffer+rx_pointer_index+1) = MOb_buffer[MOB_index].buffer[1]; 
+    F7E5 D2AF      RCALL	empy16s
+    F7E6 01F8      MOVW	R30,R16
+    F7E7 E882      LDI	R24,0x82
+    F7E8 940E FDBA CALL	0xFDBA
+    F7EA 940E FE01 CALL	0xFE01
+    F7EC 940E FFE3 CALL	0xFFE3
+(1445) 		*(message_buffer+rx_pointer_index+2) = MOb_buffer[MOB_index].buffer[2]; 
+    F7EE D2A6      RCALL	empy16s
+    F7EF 01F8      MOVW	R30,R16
+    F7F0 E883      LDI	R24,0x83
+    F7F1 940E FDBA CALL	0xFDBA
+    F7F3 940E FE01 CALL	0xFE01
+    F7F5 940E FFDE CALL	0xFFDE
+(1446) 		*(message_buffer+rx_pointer_index+3) = MOb_buffer[MOB_index].buffer[3]; 
+    F7F7 D29D      RCALL	empy16s
+    F7F8 01F8      MOVW	R30,R16
+    F7F9 E884      LDI	R24,0x84
+    F7FA 940E FDBA CALL	0xFDBA
+    F7FC 940E FE01 CALL	0xFE01
+    F7FE 940E FF98 CALL	0xFF98
+(1447) 		*(message_buffer+rx_pointer_index+4) = MOb_buffer[MOB_index].buffer[4]; 
+    F800 D294      RCALL	empy16s
+    F801 01F8      MOVW	R30,R16
+    F802 E885      LDI	R24,0x85
+    F803 940E FDBA CALL	0xFDBA
+    F805 940E FE01 CALL	0xFE01
+    F807 940E FFA7 CALL	0xFFA7
+(1448) 		*(message_buffer+rx_pointer_index+5) = MOb_buffer[MOB_index].buffer[5]; 
+    F809 D28B      RCALL	empy16s
+    F80A 01F8      MOVW	R30,R16
+    F80B E886      LDI	R24,0x86
+    F80C 940E FDBA CALL	0xFDBA
+    F80E 940E FE01 CALL	0xFE01
+    F810 940E FF9D CALL	0xFF9D
+(1449) 		*(message_buffer+rx_pointer_index+6) = MOb_buffer[MOB_index].buffer[6]; 
+    F812 D282      RCALL	empy16s
+    F813 01F8      MOVW	R30,R16
+    F814 E887      LDI	R24,0x87
+    F815 940E FDBA CALL	0xFDBA
+    F817 940E FE01 CALL	0xFE01
+    F819 940E FFA2 CALL	0xFFA2
+(1450) 		*(message_buffer+rx_pointer_index+7) = MOb_buffer[MOB_index].buffer[7]; 
+    F81B D279      RCALL	empy16s
+    F81C 01F8      MOVW	R30,R16
+    F81D E888      LDI	R24,0x88
+    F81E 940E FDBA CALL	0xFDBA
+    F820 940E FE01 CALL	0xFE01
+    F822 8227      STD	Z+7,R2
+(1451) 		rx_pointer_index = rx_pointer_index + 8;
+    F823 9180 0102 LDS	R24,rx_pointer_index
+    F825 9190 0103 LDS	R25,rx_pointer_index+1
+    F827 9608      ADIW	R24,0x8
+    F828 940E FFBB CALL	0xFFBB
+(1452) 		}
+    F82A C05B      RJMP	0xF886
+(1453)     else if (flags == 1){
+    F82B 2D8E      MOV	R24,R14
+    F82C 3081      CPI	R24,1
+    F82D F009      BEQ	0xF82F
+    F82E C057      RJMP	0xF886
+(1454) 		//fragmented_frame = NO;
+(1455) 		*(message_buffer+rx_pointer_index+0) = MOb_buffer[MOB_index].buffer[0]; 
+    F82F E00F      LDI	R16,0xF
+    F830 E010      LDI	R17,0
+    F831 0196      MOVW	R18,R12
+    F832 D262      RCALL	empy16s
+    F833 01F8      MOVW	R30,R16
+    F834 E881      LDI	R24,0x81
+    F835 940E FDBA CALL	0xFDBA
+    F837 940E FE01 CALL	0xFE01
+    F839 940E FEFE CALL	0xFEFE
+(1456) 		*(message_buffer+rx_pointer_index+1) = MOb_buffer[MOB_index].buffer[1]; 
+    F83B D259      RCALL	empy16s
+    F83C 01F8      MOVW	R30,R16
+    F83D E882      LDI	R24,0x82
+    F83E 940E FDBA CALL	0xFDBA
+    F840 940E FE01 CALL	0xFE01
+    F842 940E FFE3 CALL	0xFFE3
+(1457) 		*(message_buffer+rx_pointer_index+2) = MOb_buffer[MOB_index].buffer[2]; 
+    F844 D250      RCALL	empy16s
+    F845 01F8      MOVW	R30,R16
+    F846 E883      LDI	R24,0x83
+    F847 940E FDBA CALL	0xFDBA
+    F849 940E FE01 CALL	0xFE01
+    F84B 940E FFDE CALL	0xFFDE
+(1458) 		*(message_buffer+rx_pointer_index+3) = MOb_buffer[MOB_index].buffer[3]; 
+    F84D D247      RCALL	empy16s
+    F84E 01F8      MOVW	R30,R16
+    F84F E884      LDI	R24,0x84
+    F850 940E FDBA CALL	0xFDBA
+    F852 940E FE01 CALL	0xFE01
+    F854 940E FF98 CALL	0xFF98
+(1459) 		*(message_buffer+rx_pointer_index+4) = MOb_buffer[MOB_index].buffer[4]; 
+    F856 D23E      RCALL	empy16s
+    F857 01F8      MOVW	R30,R16
+    F858 E885      LDI	R24,0x85
+    F859 940E FDBA CALL	0xFDBA
+    F85B 940E FE01 CALL	0xFE01
+    F85D 940E FFA7 CALL	0xFFA7
+(1460) 		*(message_buffer+rx_pointer_index+5) = MOb_buffer[MOB_index].buffer[5]; 
+    F85F D235      RCALL	empy16s
+    F860 01F8      MOVW	R30,R16
+    F861 E886      LDI	R24,0x86
+    F862 940E FDBA CALL	0xFDBA
+    F864 940E FE01 CALL	0xFE01
+    F866 940E FF9D CALL	0xFF9D
+(1461) 		*(message_buffer+rx_pointer_index+6) = MOb_buffer[MOB_index].buffer[6]; 
+    F868 D22C      RCALL	empy16s
+    F869 01F8      MOVW	R30,R16
+    F86A E887      LDI	R24,0x87
+    F86B 940E FDBA CALL	0xFDBA
+    F86D 940E FE01 CALL	0xFE01
+    F86F 940E FFA2 CALL	0xFFA2
+(1462) 		*(message_buffer+rx_pointer_index+7) = MOb_buffer[MOB_index].buffer[7]; 
+    F871 D223      RCALL	empy16s
+    F872 01F8      MOVW	R30,R16
+    F873 E888      LDI	R24,0x88
+    F874 940E FDBA CALL	0xFDBA
+    F876 940E FE01 CALL	0xFE01
+    F878 8227      STD	Z+7,R2
+(1463) 		rx_pointer_index = rx_pointer_index + buffer_size;
+    F879 9020 0102 LDS	R2,rx_pointer_index
+    F87B 9030 0103 LDS	R3,rx_pointer_index+1
+    F87D 880C      LDD	R0,Y+20
+    F87E 881D      LDD	R1,Y+21
+    F87F 0C20      ADD	R2,R0
+    F880 1C31      ADC	R3,R1
+    F881 940E FFCF CALL	0xFFCF
+(1464) 				   
+(1465)    		//if (rx_pointer_index != MessageTemp.length){
+(1466) 		//   MessageTemp.message_error = YES;
+(1467) 		 //  }
+(1468) 		MessageTemp.received_length = rx_pointer_index;
+    F883 01FA      MOVW	R30,R20
+    F884 8235      STD	Z+5,R3
+    F885 8224      STD	Z+4,R2
+(1469) 		//COM_ACTIVITY_LED_OFF;
+(1470)    		}
+(1471) 
+(1472)   return MessageTemp;
+    F886 842A      LDD	R2,Y+10
+    F887 843B      LDD	R3,Y+11
+    F888 E006      LDI	R16,6
+    F889 E010      LDI	R17,0
+    F88A 923A      ST	R3,-Y
+    F88B 922A      ST	R2,-Y
+    F88C 935A      ST	R21,-Y
+    F88D 934A      ST	R20,-Y
+    F88E D4D2      RCALL	asgnblk
+    F88F D215      RCALL	pop_xgsetF0FC
+    F890 9624      ADIW	R28,4
+    F891 9508      RET
+_CANTX:
+  j                    --> R12
+  message_length       --> R22
+  i                    --> R10
+  MOB_identifier       --> R20
+    F892 D4B4      RCALL	push_xgsetF03C
+    F893 2F40      MOV	R20,R16
+(1473) }
+(1474) 
+(1475) /**********************************************************/
+(1476) void CANTX(unsigned char MOB_identifier)
+(1477) //void CANTX(void)
+(1478) {
+(1479)  unsigned char message_length = 6;
+    F894 E066      LDI	R22,6
+(1480)  unsigned char i = 0, j = NO_TX_MObs;
+    F895 24AA      CLR	R10
+    F896 24CC      CLR	R12
+(1481) 
+(1482)  if ((CANGSTA & BIT0) != 0){ // ERROR PASSIVE MODE
+    F897 9020 00D9 LDS	R2,0x00D9
+    F899 FE20      SBRS	R2,0
+    F89A C002      RJMP	0xF89D
+(1483)  	STANDBY_MODE();  // GOTO STANDBY MODE
+    F89B D0F9      RCALL	_STANDBY_MODE
+(1484) 	}
+    F89C C097      RJMP	0xF934
+(1485) else if (MOb_buffer[MOB_identifier].canbus_status == FREE){
+    F89D E08F      LDI	R24,0xF
+    F89E 9F84      MUL	R24,R20
+    F89F 940E FE23 CALL	0xFE23
+    F8A1 8180      LDD	R24,Z+0
+    F8A2 3081      CPI	R24,1
+    F8A3 F009      BEQ	0xF8A5
+    F8A4 C08F      RJMP	0xF934
+(1486)  	if (completed_CAN_tx == NO){  //if (allow_tx == YES){
+    F8A5 9020 011A LDS	R2,completed_CAN_tx
+    F8A7 2022      TST	R2
+    F8A8 F009      BEQ	0xF8AA
+    F8A9 C08A      RJMP	0xF934
+(1487)  	 
+(1488) 	 WDR();
+    F8AA 95A8      WDR
+(1489) 	 
+(1490) 	 MOb_buffer[MOB_identifier].length = length;
+    F8AB E08F      LDI	R24,0xF
+    F8AC 9F84      MUL	R24,R20
+    F8AD 940E FE78 CALL	0xFE78
+    F8AF 9020 011E LDS	R2,length
+    F8B1 8220      STD	Z+0,R2
+(1491) 	 MOb_buffer[MOB_identifier].flags = flags;
+    F8B2 E08F      LDI	R24,0xF
+    F8B3 9F84      MUL	R24,R20
+    F8B4 940E FDE1 CALL	0xFDE1
+    F8B6 9020 011D LDS	R2,flags
+    F8B8 8220      STD	Z+0,R2
+(1492) 	 MOb_buffer[MOB_identifier].message_type = message_type_response;
+    F8B9 E08F      LDI	R24,0xF
+    F8BA 9F84      MUL	R24,R20
+    F8BB 940E FE18 CALL	0xFE18
+    F8BD 9020 011F LDS	R2,message_type_response
+    F8BF 8220      STD	Z+0,R2
+(1493) 	 MOb_buffer[MOB_identifier].destination_address = destination_address;
+    F8C0 E08F      LDI	R24,0xF
+    F8C1 9F84      MUL	R24,R20
+    F8C2 940E FDEF CALL	0xFDEF
+    F8C4 9020 0121 LDS	R2,destination_address
+    F8C6 8220      STD	Z+0,R2
+(1494) 	 //MOb_buffer[MOB_identifier].destination_address = CANADDR_TRAP;
+(1495) 	 MOb_buffer[MOB_identifier].source_address = mod_address;
+    F8C7 E08F      LDI	R24,0xF
+    F8C8 9F84      MUL	R24,R20
+    F8C9 940E FE6D CALL	0xFE6D
+    F8CB 9020 0D22 LDS	R2,0x0D22
+    F8CD 8220      STD	Z+0,R2
+(1496) 	 MOb_buffer[MOB_identifier].priority = 0x00;
+    F8CE E08F      LDI	R24,0xF
+    F8CF 9F84      MUL	R24,R20
+    F8D0 01F0      MOVW	R30,R0
+    F8D1 E78E      LDI	R24,0x7E
+    F8D2 940E FE67 CALL	0xFE67
+(1497) 	 MOb_buffer[MOB_identifier].canbus_status = TRANSMITTING;
+    F8D4 E08F      LDI	R24,0xF
+    F8D5 9F84      MUL	R24,R20
+    F8D6 940E FE23 CALL	0xFE23
+    F8D8 E480      LDI	R24,0x40
+    F8D9 8380      STD	Z+0,R24
+(1498) 	 
+(1499) 	  // CAN Page MOb Register
+(1500)  	  CANPAGE = (MOB_identifier << 4);
+    F8DA 2F84      MOV	R24,R20
+    F8DB 708F      ANDI	R24,0xF
+    F8DC 9582      SWAP	R24
+    F8DD 9380 00ED STS	0x00ED,R24
+(1501) 	 
+(1502)    	  for (i = 0; i < length; i++){
+    F8DF 24AA      CLR	R10
+    F8E0 C010      RJMP	0xF8F1
+(1503) 	   	  WDR();
+    F8E1 95A8      WDR
+(1504) 		  CANMSG = MOb_buffer[MOB_identifier].buffer[i];
+    F8E2 E08F      LDI	R24,0xF
+    F8E3 9F84      MUL	R24,R20
+    F8E4 0110      MOVW	R2,R0
+    F8E5 E881      LDI	R24,0x81
+    F8E6 E09F      LDI	R25,0xF
+    F8E7 0E28      ADD	R2,R24
+    F8E8 1E39      ADC	R3,R25
+    F8E9 2DEA      MOV	R30,R10
+    F8EA 27FF      CLR	R31
+    F8EB 0DE2      ADD	R30,R2
+    F8EC 1DF3      ADC	R31,R3
+    F8ED 8020      LDD	R2,Z+0
+    F8EE 9220 00FA STS	0x00FA,R2
+    F8F0 94A3      INC	R10
+    F8F1 9020 011E LDS	R2,length
+    F8F3 14A2      CP	R10,R2
+    F8F4 F360      BCS	0xF8E1
+(1505) 	  	  }
+(1506) 	
+(1507)    	  //MOb_buffer[j].flags = ((CANIDT4 & 0xF8) >> 3);
+(1508) 	  CANIDT4 = (MOb_buffer[MOB_identifier].flags << 3);
+    F8F5 E08F      LDI	R24,0xF
+    F8F6 9F84      MUL	R24,R20
+    F8F7 01F0      MOVW	R30,R0
+    F8F8 E78F      LDI	R24,0x7F
+    F8F9 940E FDBA CALL	0xFDBA
+    F8FB 940E FEA7 CALL	0xFEA7
+(1509) 	  
+(1510) 	  //MOb_buffer[j].message_type = CANIDT3;
+(1511) 	  CANIDT3 = MOb_buffer[MOB_identifier].message_type;
+    F8FD E08F      LDI	R24,0xF
+    F8FE 9F84      MUL	R24,R20
+    F8FF 01F0      MOVW	R30,R0
+    F900 E880      LDI	R24,0x80
+    F901 940E FDBA CALL	0xFDBA
+    F903 9220 00F1 STS	0x00F1,R2
+(1512) 	  
+(1513) 	  //MOb_buffer[j].destination_address = (CANIDT2 & 0x3F);
+(1514) 	  CANIDT2 = MOb_buffer[MOB_identifier].destination_address | ((MOb_buffer[MOB_identifier].source_address & 0x03) << 6);
+    F905 E08F      LDI	R24,0xF
+    F906 9F84      MUL	R24,R20
+    F907 940E FE8E CALL	0xFE8E
+(1515) 	  
+(1516) 	  //MOb_buffer[j].source_address = ((CANIDT1 & 0x0F) << 2) | ((CANIDT2 & 0xC0) >> 2);
+(1517) 	  CANIDT1 = ((MOb_buffer[MOB_identifier].source_address & 0x3C) >> 2) | (MOb_buffer[MOB_identifier].priority << 6);
+    F909 9F84      MUL	R24,R20
+    F90A E78E      LDI	R24,0x7E
+    F90B E09F      LDI	R25,0xF
+    F90C 01F0      MOVW	R30,R0
+    F90D 940E FE60 CALL	0xFE60
+    F90F 0C22      LSL	R2
+    F910 0C22      LSL	R2
+    F911 0C22      LSL	R2
+    F912 E78D      LDI	R24,0x7D
+    F913 940E FED2 CALL	0xFED2
+    F915 940E FF5A CALL	0xFF5A
+(1518) 	  
+(1519) 	  //MOb_buffer[j].priority = ((CANIDT1 & 0xC0) >> 6);
+(1520) 	  
+(1521) 	  //message_length = (CANCDMOB & 0x0F);
+(1522) 	  CANCDMOB = BIT4;
+    F917 E180      LDI	R24,0x10
+    F918 9380 00EF STS	0x00EF,R24
+(1523) 	  CANCDMOB = CANCDMOB | MOb_buffer[MOB_identifier].length | BIT6;
+    F91A E08F      LDI	R24,0xF
+    F91B 9F84      MUL	R24,R20
+    F91C 01F0      MOVW	R30,R0
+    F91D E78B      LDI	R24,0x7B
+    F91E 940E FDBA CALL	0xFDBA
+    F920 9180 00EF LDS	R24,0x00EF
+    F922 2982      OR	R24,R2
+    F923 6480      ORI	R24,0x40
+    F924 9380 00EF STS	0x00EF,R24
+(1524) 	  
+(1525) 	  //canbus_status = TRANSMITTING;
+(1526) 	  // CAN Page MOb Register
+(1527)  //	  canbus_status_page_hold = (MOB_identifier << 4);
+(1528) //	  canbus_status_buffer[MOB_identifier] = TRANSMITTING;
+(1529) 		  
+(1530) 	  
+(1531) /*	  MOB_test_buffer[MOB_test_index] = MOB_identifier;
+(1532) 	  if (MOB_test_index < (sizeof(MOB_test_buffer)-1))
+(1533) 	 	MOB_test_index++;
+(1534) 	  else
+(1535) 	 	MOB_test_index = 0;
+(1536) */	 
+(1537) 	  if ((CANSTMOB & BIT6) != 0x00){
+    F926 9020 00EE LDS	R2,0x00EE
+    F928 FE26      SBRS	R2,6
+    F929 C00A      RJMP	0xF934
+(1538) 	  	 completed_CAN_tx = YES; //allow_tx = NO;
+    F92A E081      LDI	R24,1
+    F92B 9380 011A STS	completed_CAN_tx,R24
+(1539) 	  	 MOb_buffer[MOB_identifier].canbus_status = FREE;
+    F92D E08F      LDI	R24,0xF
+    F92E 9F84      MUL	R24,R20
+    F92F 01F0      MOVW	R30,R0
+    F930 E889      LDI	R24,0x89
+    F931 E09F      LDI	R25,0xF
+    F932 940E FE0E CALL	0xFE0E
+(1540) 	  	 //canbus_status = FREE;
+(1541) //		 canbus_status_buffer[MOB_identifier] = FREE;
+(1542) 		 //COM_ACTIVITY_LED_OFF;
+(1543) 	  	 }
+(1544) 	  }
+(1545) 	}
+    F934 C419      RJMP	pop_xgsetF03C
+_CANTX_BUFFER_CHECK:
+  i                    --> R20
+    F935 934A      ST	R20,-Y
+(1546) }
+(1547) /**********************************************************/
+(1548) void CANTX_BUFFER_CHECK(void)
+(1549) {
+(1550)  unsigned char i;
+(1551)   
+(1552)  //else{ 
+(1553)   i = FIRST_TRANSMIT_MOB_NUMBER;
+    F936 E04A      LDI	R20,0xA
+    F937 C02B      RJMP	0xF963
+(1554)   while (i < LAST_TRANSMIT_MOB_NUMBER){
+(1555) 	WDR();
+    F938 95A8      WDR
+(1556) 	//if (MOb_buffer[i].canbus_status == TRANSMITTING){
+(1557) 	if (MOb_buffer[i].canbus_status != FREE){
+    F939 E08F      LDI	R24,0xF
+    F93A 9F84      MUL	R24,R20
+    F93B 940E FE23 CALL	0xFE23
+    F93D 8180      LDD	R24,Z+0
+    F93E 3081      CPI	R24,1
+    F93F F111      BEQ	0xF962
+(1558) 	   CANPAGE = (i << 4) & 0xF0;
+    F940 2F84      MOV	R24,R20
+    F941 708F      ANDI	R24,0xF
+    F942 9582      SWAP	R24
+    F943 7F80      ANDI	R24,0xF0
+    F944 940E FE88 CALL	0xFE88
+(1559) 	   if ((CANSTMOB & (BIT4 | BIT3 | BIT2 | BIT1 | BIT0)) != 0){
+    F946 F069      BEQ	0xF954
+(1560) 	   	  MOb_buffer[i].canbus_status = MOB_ERROR_CHECKER();
+    F947 D032      RCALL	_MOB_ERROR_CHECKER
+    F948 E08F      LDI	R24,0xF
+    F949 9F84      MUL	R24,R20
+    F94A 940E FE23 CALL	0xFE23
+    F94C 8300      STD	Z+0,R16
+(1561) 		  CANSTMOB = 0x00;
+    F94D 2422      CLR	R2
+    F94E 9220 00EE STS	0x00EE,R2
+(1562) 		  if (MOB_buffer_free == i){
+    F950 9020 105F LDS	R2,0x105F
+    F952 1624      CP	R2,R20
+    F953 F401      BNE	0xF954
+(1563) 		  	 //frame_count = 0;			  // resend frame
+(1564) 			 //completed_CAN_tx = YES;
+(1565) 			 }
+(1566) 		  }
+(1567) 	   if ((CANSTMOB & BIT6) != 0x00){
+    F954 9020 00EE LDS	R2,0x00EE
+    F956 FE26      SBRS	R2,6
+    F957 C00A      RJMP	0xF962
+(1568) 	  	  completed_CAN_tx = YES; //allow_tx = NO;
+    F958 E081      LDI	R24,1
+    F959 9380 011A STS	completed_CAN_tx,R24
+(1569) 	  	  MOb_buffer[i].canbus_status = FREE;
+    F95B E08F      LDI	R24,0xF
+    F95C 9F84      MUL	R24,R20
+    F95D 01F0      MOVW	R30,R0
+    F95E E889      LDI	R24,0x89
+    F95F E09F      LDI	R25,0xF
+    F960 940E FE0E CALL	0xFE0E
+(1570) 		  //canbus_status = FREE;
+(1571) 		  }
+(1572) 	  }
+(1573) 	i++;
+    F962 9543      INC	R20
+    F963 304D      CPI	R20,0xD
+    F964 F408      BCC	0xF966
+    F965 CFD2      RJMP	0xF938
+(1574) 	}
+(1575)  
+(1576)   i = FIRST_TRANSMIT_MOB_NUMBER;
+    F966 E04A      LDI	R20,0xA
+    F967 C00E      RJMP	0xF976
+(1577)   while(i < LAST_TRANSMIT_MOB_NUMBER){
+(1578)     WDR();
+    F968 95A8      WDR
+(1579) 	//if (canbus_status != TRANSMITTING){
+(1580) 	   if (MOb_buffer[i].canbus_status == FREE){
+    F969 E08F      LDI	R24,0xF
+    F96A 9F84      MUL	R24,R20
+    F96B 940E FE23 CALL	0xFE23
+    F96D 8180      LDD	R24,Z+0
+    F96E 3081      CPI	R24,1
+    F96F F429      BNE	0xF975
+(1581) 	   	  MOB_buffer_free = i;
+    F970 9340 105F STS	0x105F,R20
+(1582) 	  	  completed_CAN_tx = YES; //allow_tx = NO;
+    F972 E081      LDI	R24,1
+    F973 9380 011A STS	completed_CAN_tx,R24
+(1583) 		  //canbus_status = FREE;
+(1584) 	  	  }
+(1585) 	//   }
+(1586) 	i++;
+    F975 9543      INC	R20
+    F976 304D      CPI	R20,0xD
+    F977 F380      BCS	0xF968
+    F978 9149      LD	R20,Y+
+    F979 9508      RET
+(1587) 	}
+(1588)   //}
+(1589) }
+(1590) /*************************************************/
+(1591) unsigned char MOB_ERROR_CHECKER(void)
+(1592) {
+(1593)  unsigned char error = 0;
+_MOB_ERROR_CHECKER:
+  error                --> R16
+    F97A 2700      CLR	R16
+(1594)  
+(1595)  //COM_ACTIVITY_LED_OFF;
+(1596)  if ((CANSTMOB & BIT4) != 0){
+    F97B 9020 00EE LDS	R2,0x00EE
+    F97D FE24      SBRS	R2,4
+    F97E C001      RJMP	0xF980
+(1597) 	error |= BIT_ERROR;
+    F97F 6200      ORI	R16,0x20
+(1598) 	//CANSTMOB != BIT4;
+(1599) 	}
+(1600)  if ((CANSTMOB & BIT3) != 0){
+    F980 9020 00EE LDS	R2,0x00EE
+    F982 FE23      SBRS	R2,3
+    F983 C001      RJMP	0xF985
+(1601)  	error |= STUFF_ERROR;
+    F984 6100      ORI	R16,0x10
+(1602) 	//CANSTMOB != BIT3;
+(1603) 	}
+(1604)  if ((CANSTMOB & BIT2) != 0){
+    F985 9020 00EE LDS	R2,0x00EE
+    F987 FE22      SBRS	R2,2
+    F988 C001      RJMP	0xF98A
+(1605)  	error |= CRC_ERROR;
+    F989 6008      ORI	R16,0x8
+(1606) 	//CANSTMOB != BIT2;
+(1607) 	}
+(1608)  if ((CANSTMOB & BIT1) != 0){
+    F98A 9020 00EE LDS	R2,0x00EE
+    F98C FE21      SBRS	R2,1
+    F98D C001      RJMP	0xF98F
+(1609)  	error |= FORM_ERROR;
+    F98E 6004      ORI	R16,4
+(1610) 	//CANSTMOB != BIT1;
+(1611) 	}
+(1612)  if ((CANSTMOB & BIT0) != 0){
+    F98F 9020 00EE LDS	R2,0x00EE
+    F991 FE20      SBRS	R2,0
+    F992 C001      RJMP	0xF994
+(1613)  	error |= ACKNOWLEDGE_ERROR;
+    F993 6002      ORI	R16,2
+(1614) 	//CANSTMOB != BIT0;
+(1615) 	}
+(1616)  
+(1617)  //MOB_error_counter++;
+(1618)  //if (error == 0)
+(1619)  //	NOP();
+(1620) 	
+(1621)  return error;
+    F994 9508      RET
+(1622) }
+(1623) /*************************************************/
+(1624) void STANDBY_MODE(void)
+(1625) {
+(1626)  CANGCON &= ~BIT1;  //GOTO STANDBY MODE
+_STANDBY_MODE:
+    F995 9180 00D8 LDS	R24,0x00D8
+    F997 7F8D      ANDI	R24,0xFD
+    F998 9380 00D8 STS	0x00D8,R24
+    F99A 9508      RET
+(1627) }
+(1628) /*************************************************/
+(1629) void ENABLE_MODE(void)
+(1630) {
+(1631)  unsigned char i=0;
+(1632)  
+(1633)  //canbus_status = FREE;
+(1634)  completed_CAN_tx = YES;
+_ENABLE_MODE:
+  i                    --> R16
+    F99B E081      LDI	R24,1
+    F99C 9380 011A STS	completed_CAN_tx,R24
+(1635)  //frame_count = 0;
+(1636)  //start_parameter_dump = NO;
+(1637)  i = FIRST_TRANSMIT_MOB_NUMBER;
+    F99E E00A      LDI	R16,0xA
+    F99F C009      RJMP	0xF9A9
+(1638)  while (i < LAST_TRANSMIT_MOB_NUMBER){
+(1639) 	WDR();
+    F9A0 95A8      WDR
+(1640) 	MOb_buffer[i].canbus_status = FREE;
+    F9A1 E08F      LDI	R24,0xF
+    F9A2 9F80      MUL	R24,R16
+    F9A3 01F0      MOVW	R30,R0
+    F9A4 E889      LDI	R24,0x89
+    F9A5 E09F      LDI	R25,0xF
+    F9A6 940E FE0E CALL	0xFE0E
+(1641) 	i++;
+    F9A8 9503      INC	R16
+    F9A9 300D      CPI	R16,0xD
+    F9AA F3A8      BCS	0xF9A0
+(1642) 	}
+(1643)  CANGCON |= BIT1;
+    F9AB 9180 00D8 LDS	R24,0x00D8
+    F9AD 6082      ORI	R24,2
+    F9AE 9380 00D8 STS	0x00D8,R24
+    F9B0 9508      RET
+(1644) }
+(1645) /*************************************************/
+(1646) void CAN_FUNCTIONS(void)
+(1647) {
+(1648)  
+(1649)  //CANTX_BUFFER_CHECK();
+(1650)  //CAN_TX_TIMER();
+(1651)  //PARAMETER_UPDATE();
+(1652)  
+(1653)  if ((CANGSTA & (BIT0 | BIT2)) == 0){  
+_CAN_FUNCTIONS:
+    F9B1 9180 00D9 LDS	R24,0x00D9
+    F9B3 7085      ANDI	R24,5
+    F9B4 F409      BNE	0xF9B6
+(1654)  	// if previously in error passive mode and error cleared re-enable can bus
+(1655)  	ENABLE_MODE();
+    F9B5 DFE5      RCALL	_ENABLE_MODE
+(1656) 	}
+(1657) 	
+(1658)  if (MOB_error){
+    F9B6 9020 1060 LDS	R2,0x1060
+    F9B8 2022      TST	R2
+    F9B9 F041      BEQ	0xF9C2
+(1659)  	MOB_error = NO;
+    F9BA 2422      CLR	R2
+    F9BB 9220 1060 STS	0x1060,R2
+(1660) 		
+(1661) 	// CAN Identifier Mask Registers
+(1662)  	CANIE2 = 0x00;
+    F9BD 9220 00DE STS	0x00DE,R2
+(1663)  	CANIE1 = 0x00;
+    F9BF 9220 00DF STS	0x00DF,R2
+(1664) 	
+(1665) 	CANinit();
+    F9C1 DD4C      RCALL	_CANinit
+(1666) 	}		
+(1667)  		
+(1668)  if (reboot_device){
+    F9C2 9020 105E LDS	R2,0x105E
+    F9C4 2022      TST	R2
+    F9C5 F019      BEQ	0xF9C9
+    F9C6 C001      RJMP	0xF9C8
+(1669) 	while(1)
+(1670) 	 CLI(); //disable all interrupts
+    F9C7 94F8      BCLR	7
+    F9C8 CFFE      RJMP	0xF9C7
+    F9C9 9508      RET
+_VerifyFlashPage:
+  StartMemoryAdr       --> R10
+  AddressHigh          --> R12
+  AddressLo            --> R10
+  spmcrval             --> R20
+  iCounter             --> R22
+  pucDataPage          --> Y,+12
+  flashStartAdr        --> Y,+8
+    F9CA D0B9      RCALL	push_arg4
+    F9CB D37B      RCALL	push_xgsetF03C
+FILE: C:\Ward-Beck\Products\OPENGE~1\D62XX\D6204A\Software\atmel\v103\BOOTLO~2\Self_Programming.c
+(0001) #include <ioCAN128v.h>
+(0002) #include <macros.h>
+(0003) #include "Self_Programming.h"
+(0004) 
+(0005) unsigned char ReadFlashByte(long int flashAdr);
+(0006) unsigned char ReadFlashPage(long int flashStartAdr, unsigned char *pucDataPage);
+(0007) unsigned char VerifyFlashPage(long int flashStartAdr, unsigned char *pucDataPage);
+(0008) unsigned char WriteFlashByte(long int flashAdr, unsigned char ucData);
+(0009) unsigned char WriteFlashPage(long int flashStartAdr, unsigned char *pucDataPage);
+(0010) unsigned char FlashRecovery(void);
+(0011) void Do_Spm(unsigned char spmcrtemp);
+(0012) 
+(0013) //#pragma text:bootloader
+(0014) /******************************************************/
+(0015) // z is the address pointer
+(0016) // y is the data pointer
+(0017) unsigned char VerifyFlashPage(long int flashStartAdr, unsigned char *pucDataPage)
+(0018) {
+(0019)  
+(0020)  int StartMemoryAdr;
+(0021)  
+(0022)  int iCounter = 0;
+    F9CC 2766      CLR	R22
+    F9CD 2777      CLR	R23
+(0023)  unsigned char spmcrval = 0;
+    F9CE 2744      CLR	R20
+    F9CF 940E FF08 CALL	0xFF08
+(0024)  unsigned char AddressLo, AddressHigh;
+(0025)  
+(0026)  
+(0027)  while ((SPMCSR & RWWSB_BIT) == 0)  // wait for previous SPM complete
+(0028)  	WDR();
+(0029)  
+(0030)  //Re-enable the RWW section
+(0031)  spmcrval = 0;
+(0032)  spmcrval |= ((RWWSRE_BIT) | (SPMEN_BIT));
+(0033)  Do_Spm(spmcrval);
+    F9D1 D0A0      RCALL	_Do_Spm
+    F9D2 940E FFD9 CALL	0xFFD9
+(0034)  
+(0035)  //find starting address
+(0036)  StartMemoryAdr = flashStartAdr = 0xFFFF;
+    F9D4 8788      STD	Y+8,R24
+    F9D5 8799      STD	Y+9,R25
+    F9D6 87AA      STD	Y+10,R26
+    F9D7 87BB      STD	Y+11,R27
+(0037)  AddressLo = flashStartAdr & 0xFF;
+    F9D8 EF8F      LDI	R24,0xFF
+    F9D9 E090      LDI	R25,0
+    F9DA 940E FF2C CALL	0xFF2C
+    F9DC 2CA2      MOV	R10,R2
+    F9DD 940E FFAC CALL	0xFFAC
+(0038)  AddressHigh = (flashStartAdr & 0xFF00) >> 8;
+    F9DF 8508      LDD	R16,Y+8
+    F9E0 8519      LDD	R17,Y+9
+    F9E1 852A      LDD	R18,Y+10
+    F9E2 853B      LDD	R19,Y+11
+    F9E3 940E FF6A CALL	0xFF6A
+    F9E5 D0A3      RCALL	asr32
+    F9E6 2EC0      MOV	R12,R16
+(0039)  RAMPZ = flashStartAdr & BIT8;
+    F9E7 E080      LDI	R24,0
+    F9E8 E091      LDI	R25,1
+    F9E9 940E FF2C CALL	0xFF2C
+    F9EB BE2B      OUT	0x3B,R2
+(0040)    
+(0041)  ZREGH = AddressHigh;  //THE PAGE NUMBER
+    F9EC 92C0 001F STS	0x001F,R12
+(0042)  ZREGL = AddressLo;    //THE BYTE ADDRESS
+    F9EE 92A0 001E STS	0x001E,R10
+    F9F0 C01B      RJMP	0xFA0C
+(0043)  
+(0044)  while (iCounter < PAGESIZEB){
+(0045)  	asm("lpm r0, Z+");			//(load program memory R1:R0)
+    F9F1 9005      LPM	R0,Z+
+(0046) 	if ((YREGL != pucDataPage[iCounter]) || (YREGH != pucDataPage[iCounter+1]))
+    F9F2 011B      MOVW	R2,R22
+    F9F3 840C      LDD	R0,Y+12
+    F9F4 841D      LDD	R1,Y+13
+    F9F5 0C20      ADD	R2,R0
+    F9F6 1C31      ADC	R3,R1
+    F9F7 0121      MOVW	R4,R2
+    F9F8 01F1      MOVW	R30,R2
+    F9F9 8020      LDD	R2,Z+0
+    F9FA 9030 001C LDS	R3,0x001C
+    F9FC 1432      CP	R3,R2
+    F9FD F429      BNE	0xFA03
+    F9FE 8021      LDD	R2,Z+1
+    F9FF 9030 001D LDS	R3,0x001D
+    FA01 1432      CP	R3,R2
+    FA02 F011      BEQ	0xFA05
+(0047) 	   return ERROR;
+    FA03 2700      CLR	R16
+    FA04 C00F      RJMP	0xFA14
+(0048) 	
+(0049) 	ZREGL = ZREGL + 2; 			//increment flash memory address
+    FA05 9180 001E LDS	R24,0x001E
+    FA07 5F8E      SUBI	R24,0xFE
+    FA08 9380 001E STS	0x001E,R24
+(0050) 	
+(0051) 	iCounter = iCounter + 2;    //increment counter
+    FA0A 5F6E      SUBI	R22,0xFE
+    FA0B 4F7F      SBCI	R23,0xFF
+    FA0C 3060      CPI	R22,0
+    FA0D E0E1      LDI	R30,1
+    FA0E 077E      CPC	R23,R30
+    FA0F F30C      BLT	0xF9F1
+    FA10 940E FF08 CALL	0xFF08
+(0052) 	}
+(0053)  
+(0054)  while ((SPMCSR & RWWSB_BIT) == 0)  // wait for previous SPM complete
+(0055)  	WDR();
+(0056)  
+(0057)  //Re-enable the RWW section
+(0058)  spmcrval = 0;
+(0059)  spmcrval |= ((RWWSRE_BIT) | (SPMEN_BIT));
+(0060)  Do_Spm(spmcrval);
+    FA12 D05F      RCALL	_Do_Spm
+(0061) 
+(0062)  return OK;
+    FA13 E001      LDI	R16,1
+    FA14 D339      RCALL	pop_xgsetF03C
+    FA15 9624      ADIW	R28,4
+    FA16 9508      RET
+_WriteFlashPage:
+  StartMemoryAdr       --> R12
+  AddressHigh          --> R14
+  AddressLo            --> R12
+  spmcrval             --> R20
+  iCounter             --> R22
+  pucDataPage          --> R10
+  flashStartAdr        --> Y,+12
+    FA17 D06C      RCALL	push_arg4
+    FA18 D30B      RCALL	push_xgsetF0FC
+    FA19 9722      SBIW	R28,2
+    FA1A 88A8      LDD	R10,Y+16
+    FA1B 88B9      LDD	R11,Y+17
+(0063) }
+(0064) /******************************************************/
+(0065) // z is the address pointer
+(0066) // y is the data pointer
+(0067) unsigned char WriteFlashPage(long int flashStartAdr, unsigned char *pucDataPage)
+(0068) {
+(0069)  
+(0070)  int StartMemoryAdr;
+(0071)  
+(0072)  int iCounter = 0;
+    FA1C 2766      CLR	R22
+    FA1D 2777      CLR	R23
+(0073)  unsigned char spmcrval = 0;
+(0074)  unsigned char AddressLo, AddressHigh;
+(0075)  
+(0076)  // Page Erase
+(0077)  spmcrval = 0;
+    FA1E 2744      CLR	R20
+(0078)  spmcrval |= ((PGERS_BIT) | (SPMEN_BIT)); 
+    FA1F 6043      ORI	R20,3
+(0079)  Do_Spm(spmcrval);
+    FA20 2F04      MOV	R16,R20
+    FA21 D050      RCALL	_Do_Spm
+(0080)  
+(0081)  //Re-enable the RWW section
+(0082)  spmcrval = 0;
+    FA22 2744      CLR	R20
+(0083)  spmcrval |= ((RWWSRE_BIT) | (SPMEN_BIT));
+    FA23 6141      ORI	R20,0x11
+(0084)  Do_Spm(spmcrval);
+    FA24 2F04      MOV	R16,R20
+    FA25 D04C      RCALL	_Do_Spm
+    FA26 940E FFD9 CALL	0xFFD9
+(0085)  
+(0086)  //find starting address
+(0087)  StartMemoryAdr = flashStartAdr = 0xFFFF;
+    FA28 878C      STD	Y+12,R24
+    FA29 879D      STD	Y+13,R25
+    FA2A 87AE      STD	Y+14,R26
+    FA2B 87BF      STD	Y+15,R27
+(0088)  AddressLo = flashStartAdr & 0xFF;
+    FA2C EF8F      LDI	R24,0xFF
+    FA2D E090      LDI	R25,0
+    FA2E 940E FF1C CALL	0xFF1C
+    FA30 2CC2      MOV	R12,R2
+    FA31 940E FFAC CALL	0xFFAC
+    FA33 940E FFC0 CALL	0xFFC0
+    FA35 940E FF6A CALL	0xFF6A
+(0089)  AddressHigh = (flashStartAdr & 0xFF00) >> 8;
+    FA37 D051      RCALL	asr32
+    FA38 2EE0      MOV	R14,R16
+(0090)  RAMPZ = flashStartAdr & BIT8;
+    FA39 E080      LDI	R24,0
+    FA3A E091      LDI	R25,1
+    FA3B 940E FF1C CALL	0xFF1C
+    FA3D BE2B      OUT	0x3B,R2
+(0091)    
+(0092)  ZREGH = AddressHigh;  //THE PAGE NUMBER
+    FA3E 92E0 001F STS	0x001F,R14
+(0093)  ZREGL = AddressLo;    //THE BYTE ADDRESS
+    FA40 92C0 001E STS	0x001E,R12
+    FA42 C017      RJMP	0xFA5A
+(0094)  
+(0095)  while (iCounter < PAGESIZEB){
+(0096)  	
+(0097) 	//load data into data pointer
+(0098) 	YREGL = pucDataPage[iCounter];
+    FA43 01FB      MOVW	R30,R22
+    FA44 0DEA      ADD	R30,R10
+    FA45 1DFB      ADC	R31,R11
+    FA46 8020      LDD	R2,Z+0
+    FA47 9220 001C STS	0x001C,R2
+(0099) 	YREGH = pucDataPage[iCounter+1];
+    FA49 01FB      MOVW	R30,R22
+    FA4A 0DEA      ADD	R30,R10
+    FA4B 1DFB      ADC	R31,R11
+    FA4C 8021      LDD	R2,Z+1
+    FA4D 9220 001D STS	0x001D,R2
+(0100) 		
+(0101)  	//Store data in temporary buffer
+(0102) 	spmcrval = 0;
+    FA4F 2744      CLR	R20
+(0103)  	spmcrval |= (SPMEN_BIT);
+    FA50 6041      ORI	R20,1
+(0104)  	Do_Spm(spmcrval);
+    FA51 2F04      MOV	R16,R20
+    FA52 D01F      RCALL	_Do_Spm
+(0105)  
+(0106)  	ZREGL = ZREGL + 2; 		//increment flash memory address
+    FA53 9180 001E LDS	R24,0x001E
+    FA55 5F8E      SUBI	R24,0xFE
+    FA56 9380 001E STS	0x001E,R24
+(0107) 	
+(0108) 	iCounter = iCounter + 2;  //increment counter
+    FA58 5F6E      SUBI	R22,0xFE
+    FA59 4F7F      SBCI	R23,0xFF
+    FA5A 3060      CPI	R22,0
+    FA5B E0E1      LDI	R30,1
+    FA5C 077E      CPC	R23,R30
+    FA5D F32C      BLT	0xFA43
+(0109) 	}
+(0110) 	
+(0111)  ZREGL = 0;  //reset byte address to zero
+    FA5E 2422      CLR	R2
+    FA5F 9220 001E STS	0x001E,R2
+(0112)  
+(0113)  //execute page write
+(0114)  spmcrval = 0;
+    FA61 2744      CLR	R20
+(0115)  spmcrval |= ((PGWRT_BIT) | (SPMEN_BIT));
+    FA62 6045      ORI	R20,5
+(0116)  Do_Spm(spmcrval);
+    FA63 2F04      MOV	R16,R20
+    FA64 D00D      RCALL	_Do_Spm
+    FA65 940E FF08 CALL	0xFF08
+(0117)  
+(0118)  while ((SPMCSR & RWWSB_BIT) == 0)  // wait for previous SPM complete
+(0119)  	WDR();
+(0120)  
+(0121)  //Re-enable the RWW section
+(0122)  spmcrval = 0;
+(0123)  spmcrval |= ((RWWSRE_BIT) | (SPMEN_BIT));
+(0124)  Do_Spm(spmcrval);
+    FA67 D00A      RCALL	_Do_Spm
+(0125)  
+(0126)  // verify flash memory
+(0127)  VerifyFlashPage(flashStartAdr, pucDataPage);
+    FA68 82B9      STD	Y+1,R11
+    FA69 82A8      STD	Y+0,R10
+    FA6A 940E FFC0 CALL	0xFFC0
+    FA6C DF5D      RCALL	_VerifyFlashPage
+(0128) 	
+(0129)  return OK;
+    FA6D E001      LDI	R16,1
+    FA6E 9622      ADIW	R28,2
+    FA6F D035      RCALL	pop_xgsetF0FC
+    FA70 9624      ADIW	R28,4
+    FA71 9508      RET
+_Do_Spm:
+  status_temp          --> R10
+  spmcrtemp            --> R16
+    FA72 92AA      ST	R10,-Y
+(0130) }
+(0131) /******************************************************/
+(0132) void Do_Spm(unsigned char spmcrtemp)
+(0133) {
+    FA73 C001      RJMP	0xFA75
+(0134)  unsigned char status_temp;
+(0135)  
+(0136)  while ((SPMCSR & SPMEN_BIT) != 0)  // wait for previous SPM complete
+(0137)  	WDR();
+    FA74 95A8      WDR
+    FA75 B627      IN	R2,0x37
+    FA76 FC20      SBRC	R2,0
+    FA77 CFFC      RJMP	0xFA74
+(0138) 	
+(0139)  status_temp = STATUSREG;  //disable interrupts if enabled, store status
+    FA78 B6AF      IN	R10,0x3F
+(0140)  CLI();
+    FA79 94F8      BCLR	7
+    FA7A C001      RJMP	0xFA7C
+(0141) 	
+(0142)  while ((EECR & EEWE_BIT) != 0) //wait for no EEPROM write access to be present
+(0143)     WDR();
+    FA7B 95A8      WDR
+    FA7C 99F9      SBIC	0x1F,1
+    FA7D CFFD      RJMP	0xFA7B
+(0144) 	 
+(0145)  SPMCSR = spmcrtemp;	//store to SRAM(SPMCR)
+    FA7E BF07      OUT	0x37,R16
+(0146)  asm("spm");			//(store program memory R1:R0)
+    FA7F 95E8      SPM
+(0147) 	
+(0148)  //restore SREG (to enable interrupts if originally enabled)
+(0149)  STATUSREG = status_temp;
+    FA80 BEAF      OUT	0x3F,R10
+(0150)  SEI();
+    FA81 9478      BSET	7
+    FA82 90A9      LD	R10,Y+
+    FA83 9508      RET
+push_arg4:
+    FA84 933A      ST	R19,-Y
+    FA85 932A      ST	R18,-Y
+push_arg2:
+    FA86 931A      ST	R17,-Y
+    FA87 930A      ST	R16,-Y
+    FA88 9508      RET
+asr32:
+    FA89 920F      PUSH	R0
+    FA8A 9009      LD	R0,Y+
+    FA8B 2000      TST	R0
+    FA8C F031      BEQ	0xFA93
+    FA8D 9535      ASR	R19
+    FA8E 9527      ROR	R18
+    FA8F 9517      ROR	R17
+    FA90 9507      ROR	R16
+    FA91 940A      DEC	R0
+    FA92 CFF8      RJMP	0xFA8B
+    FA93 900F      POP	R0
+    FA94 9508      RET
+empy16s:
+    FA95 920A      ST	R0,-Y
+    FA96 921A      ST	R1,-Y
+    FA97 938A      ST	R24,-Y
+    FA98 939A      ST	R25,-Y
+    FA99 9F02      MUL	R16,R18
+    FA9A 01C0      MOVW	R24,R0
+    FA9B 9F12      MUL	R17,R18
+    FA9C 0D90      ADD	R25,R0
+    FA9D 9F03      MUL	R16,R19
+    FA9E 0D90      ADD	R25,R0
+    FA9F 018C      MOVW	R16,R24
+    FAA0 9199      LD	R25,Y+
+    FAA1 9189      LD	R24,Y+
+    FAA2 9019      LD	R1,Y+
+    FAA3 9009      LD	R0,Y+
+    FAA4 9508      RET
+pop_xgsetF0FC:
+    FAA5 940E FF7C CALL	0xFF7C
+    FAA7 90E9      LD	R14,Y+
+    FAA8 90F9      LD	R15,Y+
+    FAA9 9149      LD	R20,Y+
+    FAAA 9159      LD	R21,Y+
+    FAAB 9169      LD	R22,Y+
+    FAAC 9179      LD	R23,Y+
+    FAAD 9508      RET
+    FAAE FFFF      SBRS	R31,7
+    FAAF FFFF      SBRS	R31,7
+    FAB0 FFFF      SBRS	R31,7
+    FAB1 FFFF      SBRS	R31,7
+_DASHBOARD_RESPONSE_SETUP:
+  temp                 --> Y,+9
+  j                    --> R22
+  i                    --> R20
+  message_crc          --> R10
+  index                --> R20
+  MOB_index            --> R12
+    FAB2 D271      RCALL	push_xgsetF0FC
+    FAB3 2EC0      MOV	R12,R16
+    FAB4 972E      SBIW	R28,0xE
+FILE: C:\Ward-Beck\Products\OPENGE~1\D62XX\D6204A\Software\atmel\v103\BOOTLO~2\Dashboard.c
+(0001) // Dashboard.c
+(0002)  
+(0003) #include "common.h"
+(0004) #include "paramdef.h"
+(0005) #include "OpenGear.h"
+(0006) #include "CANmsg.h"
+(0007) #include "CAN.h"
+(0008) #include "Dashboard.h"
+(0009) 
+(0010) 
+(0011) #define INITIAL			  1
+(0012) #define START			  2
+(0013) 
+(0014) //#pragma data:mydata
+(0015) 
+(0016) unsigned char upgrade_state;
+(0017) //unsigned char upgrade_state = INITIAL;
+(0018) 
+(0019) //MultiFrameMessage Response_Upgrade;
+(0020) MultiFrameMessage Receive_Upgrade;
+(0021) char Receive_Upgrade_Message[40];
+(0022) //char Response_Upgrade_Message[40];
+(0023) UpgradeBuffer Upgrade;
+(0024) 
+(0025) MultiFrameMessage Response_Upgrade_Data;
+(0026) MultiFrameMessage Receive_Upgrade_Data;
+(0027) char Receive_Upgrade_Data_Message[260];
+(0028) char Response_Upgrade_Data_Message[260];
+(0029) //#pragma data:data
+(0030) 
+(0031) 							
+(0032) /**********************************************************************/
+(0033) void DASHBOARD_RESPONSE_SETUP(unsigned char MOB_index)
+(0034) {
+(0035)  unsigned int temp;
+(0036)  unsigned int i, j, index = 0;
+    FAB5 2744      CLR	R20
+    FAB6 2755      CLR	R21
+(0037)  unsigned int message_crc = 0;
+    FAB7 24AA      CLR	R10
+    FAB8 24BB      CLR	R11
+(0038)  
+(0039)   flags = 3;
+    FAB9 E083      LDI	R24,3
+    FABA 9380 011D STS	flags,R24
+(0040)   //frame_count = 0;
+(0041)   NO_LOCK_LED_ON;
+    FABC 9A71      SBI	0x0E,1
+(0042)   
+(0043) 	if (message_type == CANMSG_REBOOT){
+    FABD 9180 0120 LDS	R24,message_type
+    FABF 3483      CPI	R24,0x43
+    FAC0 F479      BNE	0xFAD0
+(0044) 		 message_type_response = (CANMSG_RESPONSE | message_type);
+    FAC1 6880      ORI	R24,0x80
+    FAC2 9380 011F STS	message_type_response,R24
+(0045) 		 length = 1;
+    FAC4 E081      LDI	R24,1
+    FAC5 9380 011E STS	length,R24
+    FAC7 940E FE08 CALL	0xFE08
+(0046) 		 // return code
+(0047) 		 MOb_buffer[MOB_buffer_free].buffer[0] = 0x00; 
+    FAC9 E881      LDI	R24,0x81
+    FACA 940E FE67 CALL	0xFE67
+(0048) 		 reboot_device = YES;
+    FACC E081      LDI	R24,1
+    FACD 9380 105E STS	0x105E,R24
+(0049) 		 }//break;
+    FACF C252      RJMP	0xFD22
+(0050) 
+(0051) 	else if (message_type == CANMSG_START_UPGRADE){
+    FAD0 9180 0120 LDS	R24,message_type
+    FAD2 3480      CPI	R24,0x40
+    FAD3 F009      BEQ	0xFAD5
+    FAD4 C162      RJMP	0xFC37
+(0052) 		 message_type_response = (CANMSG_RESPONSE | message_type);
+    FAD5 6880      ORI	R24,0x80
+    FAD6 9380 011F STS	message_type_response,R24
+(0053) 		 length = 1;
+    FAD8 E081      LDI	R24,1
+    FAD9 9380 011E STS	length,R24
+    FADB 940E FE08 CALL	0xFE08
+(0054) 		  
+(0055) 		 MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_OK; 
+    FADD E881      LDI	R24,0x81
+    FADE 940E FE67 CALL	0xFE67
+(0056) 		 
+(0057) 		 if (MOb_buffer[MOB_index].flags == 0x02){
+    FAE0 E08F      LDI	R24,0xF
+    FAE1 9D8C      MUL	R24,R12
+    FAE2 940E FDE1 CALL	0xFDE1
+    FAE4 8180      LDD	R24,Z+0
+    FAE5 3082      CPI	R24,2
+    FAE6 F009      BEQ	0xFAE8
+    FAE7 C027      RJMP	0xFB0F
+(0058) 		 	index = 0;
+    FAE8 2744      CLR	R20
+    FAE9 2755      CLR	R21
+    FAEA C007      RJMP	0xFAF2
+(0059) 			while (index < sizeof(Receive_Upgrade_Message)){
+(0060) 			 	*(Receive_Upgrade_Message+index) = 0;
+    FAEB E58C      LDI	R24,0x5C
+    FAEC E093      LDI	R25,3
+    FAED 01FA      MOVW	R30,R20
+    FAEE 940E FE73 CALL	0xFE73
+(0061) 				index++;
+    FAF0 5F4F      SUBI	R20,0xFF
+    FAF1 4F5F      SBCI	R21,0xFF
+    FAF2 3248      CPI	R20,0x28
+    FAF3 E0E0      LDI	R30,0
+    FAF4 075E      CPC	R21,R30
+    FAF5 F3A8      BCS	0xFAEB
+(0062) 				} 
+(0063) 					 
+(0064) 			Receive_Upgrade = MultiFrameMessageReception(Receive_Upgrade, Receive_Upgrade_Message, MOb_buffer[MOB_index].flags, MOB_index, sizeof(Receive_Upgrade_Message));
+    FAF6 E288      LDI	R24,0x28
+    FAF7 E090      LDI	R25,0
+    FAF8 839F      STD	Y+7,R25
+    FAF9 838E      STD	Y+6,R24
+    FAFA 940E FF4F CALL	0xFF4F
+    FAFC E08F      LDI	R24,0xF
+    FAFD 9D8C      MUL	R24,R12
+    FAFE 01F0      MOVW	R30,R0
+    FAFF E78F      LDI	R24,0x7F
+    FB00 940E FDBA CALL	0xFDBA
+    FB02 822A      STD	Y+2,R2
+    FB03 E58C      LDI	R24,0x5C
+    FB04 E093      LDI	R25,3
+    FB05 8399      STD	Y+1,R25
+    FB06 8388      STD	Y+0,R24
+    FB07 E48D      LDI	R24,0x4D
+    FB08 940E FEEF CALL	0xFEEF
+    FB0A D256      RCALL	asgnblk
+    FB0B 940E FF8C CALL	0xFF8C
+    FB0D DC2E      RCALL	_MultiFrameMessageReception
+(0065) 			}
+    FB0E C213      RJMP	0xFD22
+(0066) 			
+(0067) 		 else{
+(0068) 		 	   Receive_Upgrade = MultiFrameMessageReception(Receive_Upgrade, Receive_Upgrade_Message, MOb_buffer[MOB_index].flags, MOB_index, MOb_buffer[MOB_index].length);
+    FB0F E08F      LDI	R24,0xF
+    FB10 9D8C      MUL	R24,R12
+    FB11 E78B      LDI	R24,0x7B
+    FB12 940E FED2 CALL	0xFED2
+    FB14 8020      LDD	R2,Z+0
+    FB15 2433      CLR	R3
+    FB16 823F      STD	Y+7,R3
+    FB17 822E      STD	Y+6,R2
+    FB18 940E FF4F CALL	0xFF4F
+    FB1A E78F      LDI	R24,0x7F
+    FB1B 940E FED2 CALL	0xFED2
+    FB1D 8020      LDD	R2,Z+0
+    FB1E 822A      STD	Y+2,R2
+    FB1F E58C      LDI	R24,0x5C
+    FB20 E093      LDI	R25,3
+    FB21 8399      STD	Y+1,R25
+    FB22 8388      STD	Y+0,R24
+    FB23 E48D      LDI	R24,0x4D
+    FB24 940E FEEF CALL	0xFEEF
+    FB26 D23A      RCALL	asgnblk
+    FB27 940E FF8C CALL	0xFF8C
+    FB29 DC12      RCALL	_MultiFrameMessageReception
+(0069) 		 	   if (MOb_buffer[MOB_index].flags == 1){
+    FB2A E08F      LDI	R24,0xF
+    FB2B 9D8C      MUL	R24,R12
+    FB2C 940E FDE1 CALL	0xFDE1
+    FB2E 8180      LDD	R24,Z+0
+    FB2F 3081      CPI	R24,1
+    FB30 F009      BEQ	0xFB32
+    FB31 C1F0      RJMP	0xFD22
+(0070) 			      if (Receive_Upgrade.received_length != Receive_Upgrade.length){
+    FB32 9020 014D LDS	R2,Receive_Upgrade
+    FB34 9030 014E LDS	R3,Receive_Upgrade+1
+    FB36 9040 0151 LDS	R4,0x0151
+    FB38 9050 0152 LDS	R5,0x0152
+    FB3A 1442      CP	R4,R2
+    FB3B 0453      CPC	R5,R3
+    FB3C F051      BEQ	0xFB47
+    FB3D 940E FE08 CALL	0xFE08
+    FB3F 940E FE7E CALL	0xFE7E
+(0071) 				  	 MOb_buffer[MOB_buffer_free].buffer[0] = CAN_INVALID_LENGTH;
+    FB41 E082      LDI	R24,2
+    FB42 8380      STD	Z+0,R24
+(0072) 					 reboot_device = YES;
+    FB43 E081      LDI	R24,1
+    FB44 9380 105E STS	0x105E,R24
+(0073) 					 }
+    FB46 C1DB      RJMP	0xFD22
+(0074) 				  else{
+(0075) 				   message_crc = getMessageCrc1(Receive_Upgrade_Message, Receive_Upgrade.length, 0);
+    FB47 2422      CLR	R2
+    FB48 2433      CLR	R3
+    FB49 8239      STD	Y+1,R3
+    FB4A 8228      STD	Y+0,R2
+    FB4B 9120 014D LDS	R18,Receive_Upgrade
+    FB4D 9130 014E LDS	R19,Receive_Upgrade+1
+    FB4F E50C      LDI	R16,0x5C
+    FB50 E013      LDI	R17,3
+    FB51 940E F597 CALL	_getMessageCrc1
+    FB53 0158      MOVW	R10,R16
+(0076)   			   	   if (message_crc == Receive_Upgrade.CRC){
+    FB54 9020 014F LDS	R2,Receive_Upgrade+2
+    FB56 9030 0150 LDS	R3,Receive_Upgrade+3
+    FB58 1502      CP	R16,R2
+    FB59 0513      CPC	R17,R3
+    FB5A F009      BEQ	0xFB5C
+    FB5B C0D1      RJMP	0xFC2D
+(0077) 			   	  	 index = 0;
+    FB5C 2744      CLR	R20
+    FB5D 2755      CLR	R21
+    FB5E C00B      RJMP	0xFB6A
+(0078) 					 while (index < 16){
+(0079) 					 	*(Upgrade.Product_Name+index) = *(Receive_Upgrade_Message+index);
+    FB5F E58C      LDI	R24,0x5C
+    FB60 E093      LDI	R25,3
+    FB61 01FA      MOVW	R30,R20
+    FB62 0FE8      ADD	R30,R24
+    FB63 1FF9      ADC	R31,R25
+    FB64 8020      LDD	R2,Z+0
+    FB65 E28E      LDI	R24,0x2E
+    FB66 E091      LDI	R25,1
+    FB67 01FA      MOVW	R30,R20
+    FB68 940E FF86 CALL	0xFF86
+    FB6A 3140      CPI	R20,0x10
+    FB6B E0E0      LDI	R30,0
+    FB6C 075E      CPC	R21,R30
+    FB6D F388      BCS	0xFB5F
+(0080) 						index++;
+(0081) 						} 
+(0082) 					 
+(0083) 					 Upgrade.type = Receive_Upgrade_Message[16];
+    FB6E 9020 036C LDS	R2,0x036C
+    FB70 9220 013E STS	0x013E,R2
+(0084) 					 
+(0085) 					 Upgrade.revision[0] = Receive_Upgrade_Message[18];
+    FB72 9020 036E LDS	R2,0x036E
+    FB74 9220 013F STS	0x013F,R2
+(0086) 					 Upgrade.revision[1] = Receive_Upgrade_Message[19];
+    FB76 9020 036F LDS	R2,0x036F
+    FB78 9220 0140 STS	0x0140,R2
+(0087) 					 
+(0088) 					 //Upgrade.compatibility = Receive_Upgrade_Message[20];
+(0089) 					 //Upgrade.compatibility = (Upgrade.compatibility << 8) | Receive_Upgrade_Message[21];
+(0090) 					 //Upgrade.compatibility = (Upgrade.compatibility << 8) | Receive_Upgrade_Message[22];
+(0091) 					 //Upgrade.compatibility = (Upgrade.compatibility << 8) | Receive_Upgrade_Message[23];
+(0092) 					 					 
+(0093) 					 //Upgrade.date = Receive_Upgrade_Message[24];
+(0094) 					 //Upgrade.date = (Upgrade.date << 8) | Receive_Upgrade_Message[25];
+(0095) 					 //Upgrade.date = (Upgrade.date << 8) | Receive_Upgrade_Message[26];
+(0096) 					 //Upgrade.date = (Upgrade.date << 8) | Receive_Upgrade_Message[27];
+(0097) 					 
+(0098) 					 Upgrade.length = Receive_Upgrade_Message[28];
+    FB7A 9020 0378 LDS	R2,0x0378
+    FB7C 2433      CLR	R3
+    FB7D 2444      CLR	R4
+    FB7E 2455      CLR	R5
+    FB7F 9230 0142 STS	0x0142,R3
+    FB81 9220 0141 STS	0x0141,R2
+    FB83 9250 0144 STS	0x0144,R5
+    FB85 9240 0143 STS	0x0143,R4
+(0099) 					 Upgrade.length = (Upgrade.length << 8) | Receive_Upgrade_Message[29];
+    FB87 E088      LDI	R24,0x8
+    FB88 E090      LDI	R25,0
+    FB89 9120 0143 LDS	R18,0x0143
+    FB8B 9130 0144 LDS	R19,0x0144
+    FB8D 9100 0141 LDS	R16,0x0141
+    FB8F 9110 0142 LDS	R17,0x0142
+    FB91 938A      ST	R24,-Y
+    FB92 D1C2      RCALL	lsl32
+    FB93 0118      MOVW	R2,R16
+    FB94 0129      MOVW	R4,R18
+    FB95 9060 0379 LDS	R6,0x0379
+    FB97 940E FEAD CALL	0xFEAD
+    FB99 940E FF16 CALL	0xFF16
+(0100) 					 Upgrade.length = (Upgrade.length << 8) | Receive_Upgrade_Message[30];
+    FB9B D1B9      RCALL	lsl32
+    FB9C 0118      MOVW	R2,R16
+    FB9D 0129      MOVW	R4,R18
+    FB9E 9060 037A LDS	R6,0x037A
+    FBA0 940E FEAD CALL	0xFEAD
+    FBA2 940E FF16 CALL	0xFF16
+(0101) 					 Upgrade.length = (Upgrade.length << 8) | Receive_Upgrade_Message[31];
+    FBA4 D1B0      RCALL	lsl32
+    FBA5 0118      MOVW	R2,R16
+    FBA6 0129      MOVW	R4,R18
+    FBA7 9060 037B LDS	R6,0x037B
+    FBA9 940E FEAD CALL	0xFEAD
+(0102) 					 
+(0103) 					 Upgrade.target = Receive_Upgrade_Message[32];
+    FBAB 9020 037C LDS	R2,0x037C
+    FBAD 2433      CLR	R3
+    FBAE 2444      CLR	R4
+    FBAF 2455      CLR	R5
+    FBB0 9230 0146 STS	0x0146,R3
+    FBB2 9220 0145 STS	0x0145,R2
+    FBB4 9250 0148 STS	0x0148,R5
+    FBB6 9240 0147 STS	0x0147,R4
+(0104) 					 Upgrade.target = (Upgrade.target << 8) | Receive_Upgrade_Message[33];
+    FBB8 E088      LDI	R24,0x8
+    FBB9 E090      LDI	R25,0
+    FBBA 9120 0147 LDS	R18,0x0147
+    FBBC 9130 0148 LDS	R19,0x0148
+    FBBE 9100 0145 LDS	R16,0x0145
+    FBC0 9110 0146 LDS	R17,0x0146
+    FBC2 938A      ST	R24,-Y
+    FBC3 D191      RCALL	lsl32
+    FBC4 0118      MOVW	R2,R16
+    FBC5 0129      MOVW	R4,R18
+    FBC6 9060 037D LDS	R6,0x037D
+    FBC8 940E FEBD CALL	0xFEBD
+    FBCA 940E FF16 CALL	0xFF16
+(0105) 					 Upgrade.target = (Upgrade.target << 8) | Receive_Upgrade_Message[34];
+    FBCC D188      RCALL	lsl32
+    FBCD 0118      MOVW	R2,R16
+    FBCE 0129      MOVW	R4,R18
+    FBCF 9060 037E LDS	R6,0x037E
+    FBD1 940E FEBD CALL	0xFEBD
+    FBD3 940E FF16 CALL	0xFF16
+(0106) 					 Upgrade.target = (Upgrade.target << 8) | Receive_Upgrade_Message[35];
+    FBD5 D17F      RCALL	lsl32
+    FBD6 0118      MOVW	R2,R16
+    FBD7 0129      MOVW	R4,R18
+    FBD8 9060 037F LDS	R6,0x037F
+    FBDA 940E FEBD CALL	0xFEBD
+(0107) 					 
+(0108) 					 Upgrade.CRC = Receive_Upgrade_Message[36];
+    FBDC 9020 0380 LDS	R2,0x0380
+    FBDE 2433      CLR	R3
+    FBDF 9230 014A STS	0x014A,R3
+    FBE1 9220 0149 STS	0x0149,R2
+(0109) 					 Upgrade.CRC = Upgrade.CRC << 8;
+    FBE3 9020 0149 LDS	R2,0x0149
+    FBE5 9030 014A LDS	R3,0x014A
+    FBE7 2C32      MOV	R3,R2
+    FBE8 2422      CLR	R2
+    FBE9 9230 014A STS	0x014A,R3
+    FBEB 9220 0149 STS	0x0149,R2
+(0110) 					 Upgrade.CRC = Upgrade.CRC | Receive_Upgrade_Message[37];
+    FBED 9020 0381 LDS	R2,0x0381
+    FBEF 2433      CLR	R3
+    FBF0 9040 0149 LDS	R4,0x0149
+    FBF2 9050 014A LDS	R5,0x014A
+    FBF4 2842      OR	R4,R2
+    FBF5 2853      OR	R5,R3
+    FBF6 9250 014A STS	0x014A,R5
+    FBF8 9240 0149 STS	0x0149,R4
+(0111) 					 
+(0112) 					 //Upgrade.HCRC = Receive_Upgrade_Message[38];
+(0113) 					 //Upgrade.HCRC = Upgrade.HCRC << 8;
+(0114) 					 //Upgrade.HCRC = Upgrade.HCRC | Receive_Upgrade_Message[39];
+(0115) 					 
+(0116) 					 Upgrade.page[1] = 0;
+    FBFA 2422      CLR	R2
+    FBFB 9220 014C STS	0x014C,R2
+(0117) 					 Upgrade.page[0] = 0;
+    FBFD 9220 014B STS	0x014B,R2
+(0118) 					 					 
+(0119) 					 length = 3;
+    FBFF E083      LDI	R24,3
+    FC00 9380 011E STS	length,R24
+(0120) 					 //frame_count = 0;  // reset count
+(0121) 					 // return code
+(0122) 					 if (upgrade_state == INITIAL){
+    FC02 9180 0153 LDS	R24,upgrade_state
+    FC04 3081      CPI	R24,1
+    FC05 F4B1      BNE	0xFC1C
+    FC06 940E FE08 CALL	0xFE08
+    FC08 940E FE7E CALL	0xFE7E
+(0123) 					 	MOb_buffer[MOB_buffer_free].buffer[0] = CAN_UPGRADE_WAIT; 
+    FC0A E184      LDI	R24,0x14
+    FC0B 8380      STD	Z+0,R24
+    FC0C 940E FE08 CALL	0xFE08
+    FC0E 940E FEF9 CALL	0xFEF9
+(0124) 					 	MOb_buffer[MOB_buffer_free].buffer[1] = 0x13; 
+    FC10 E183      LDI	R24,0x13
+    FC11 8380      STD	Z+0,R24
+    FC12 940E FE08 CALL	0xFE08
+    FC14 940E FF03 CALL	0xFF03
+(0125) 					 	MOb_buffer[MOB_buffer_free].buffer[2] = 0x88; 
+    FC16 E888      LDI	R24,0x88
+    FC17 8380      STD	Z+0,R24
+(0126) 					 	upgrade_state = WAIT;
+    FC18 2422      CLR	R2
+    FC19 9220 0153 STS	upgrade_state,R2
+(0127) 					 	}
+    FC1B C106      RJMP	0xFD22
+(0128) 					 else if (upgrade_state == WAIT){
+    FC1C 9020 0153 LDS	R2,upgrade_state
+    FC1E 2022      TST	R2
+    FC1F F009      BEQ	0xFC21
+    FC20 C101      RJMP	0xFD22
+(0129) 					 	length = 1;
+    FC21 E081      LDI	R24,1
+    FC22 9380 011E STS	length,R24
+    FC24 940E FE08 CALL	0xFE08
+(0130) 					 	MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_OK; 
+    FC26 E881      LDI	R24,0x81
+    FC27 940E FE67 CALL	0xFE67
+(0131) 					 	upgrade_state = START;
+    FC29 E082      LDI	R24,2
+    FC2A 9380 0153 STS	upgrade_state,R24
+(0132) 					 	}
+(0133) 					 } 
+    FC2C C0F5      RJMP	0xFD22
+(0134) 				   else{
+(0135) 				  	 length = 1;
+    FC2D E081      LDI	R24,1
+    FC2E 9380 011E STS	length,R24
+    FC30 940E FE08 CALL	0xFE08
+    FC32 940E FE7E CALL	0xFE7E
+(0136) 					 MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_PARAM_BADVAL; 
+    FC34 E182      LDI	R24,0x12
+    FC35 8380      STD	Z+0,R24
+(0137) 					 }
+(0138) 					}
+(0139) 				  }
+(0140) 			 }
+(0141) 		 }
+    FC36 C0EB      RJMP	0xFD22
+(0142) 	else if (message_type == CANMSG_UPGRADE_PAGE){
+    FC37 9180 0120 LDS	R24,message_type
+    FC39 3481      CPI	R24,0x41
+    FC3A F009      BEQ	0xFC3C
+    FC3B C0C4      RJMP	0xFD00
+(0143) 		 message_type_response = (CANMSG_RESPONSE | message_type);
+    FC3C 6880      ORI	R24,0x80
+    FC3D 9380 011F STS	message_type_response,R24
+(0144) 		 
+(0145) 		 if (MOb_buffer[MOB_index].flags == 0x02){
+    FC3F E08F      LDI	R24,0xF
+    FC40 9D8C      MUL	R24,R12
+    FC41 940E FDE1 CALL	0xFDE1
+    FC43 8180      LDD	R24,Z+0
+    FC44 3082      CPI	R24,2
+    FC45 F009      BEQ	0xFC47
+    FC46 C016      RJMP	0xFC5D
+(0146) 		 	index = 0;
+    FC47 2744      CLR	R20
+    FC48 2755      CLR	R21
+    FC49 C008      RJMP	0xFC52
+(0147) 			while (index < sizeof(Receive_Upgrade_Data_Message)){
+(0148) 			 	WDR();
+    FC4A 95A8      WDR
+(0149) 				*(Receive_Upgrade_Data_Message+index) = 0;
+    FC4B E588      LDI	R24,0x58
+    FC4C E092      LDI	R25,2
+    FC4D 01FA      MOVW	R30,R20
+    FC4E 940E FE73 CALL	0xFE73
+(0150) 				index++;
+    FC50 5F4F      SUBI	R20,0xFF
+    FC51 4F5F      SBCI	R21,0xFF
+    FC52 3044      CPI	R20,4
+    FC53 E0E1      LDI	R30,1
+    FC54 075E      CPC	R21,R30
+    FC55 F3A0      BCS	0xFC4A
+    FC56 940E FE29 CALL	0xFE29
+(0151) 				} 
+(0152) 					 
+(0153) 			Receive_Upgrade_Data = MultiFrameMessageReception(Receive_Upgrade_Data, Receive_Upgrade_Data_Message, MOb_buffer[MOB_index].flags, MOB_index, MOb_buffer[MOB_index].length);
+    FC58 D108      RCALL	asgnblk
+    FC59 940E FF92 CALL	0xFF92
+    FC5B DAE0      RCALL	_MultiFrameMessageReception
+(0154) 			}
+    FC5C C0C5      RJMP	0xFD22
+(0155) 			
+(0156) 		 else{
+(0157) 		 	   Receive_Upgrade_Data = MultiFrameMessageReception(Receive_Upgrade_Data, Receive_Upgrade_Data_Message, MOb_buffer[MOB_index].flags, MOB_index, MOb_buffer[MOB_index].length);
+    FC5D 940E FE29 CALL	0xFE29
+    FC5F D101      RCALL	asgnblk
+    FC60 940E FF92 CALL	0xFF92
+    FC62 DAD9      RCALL	_MultiFrameMessageReception
+(0158) 		 	   if (MOb_buffer[MOB_index].flags == 1){
+    FC63 E08F      LDI	R24,0xF
+    FC64 9D8C      MUL	R24,R12
+    FC65 940E FDE1 CALL	0xFDE1
+    FC67 8180      LDD	R24,Z+0
+    FC68 3081      CPI	R24,1
+    FC69 F009      BEQ	0xFC6B
+    FC6A C0B7      RJMP	0xFD22
+(0159) 			      
+(0160) /*				  i = 4;
+(0161) 				  j = 0;
+(0162) 				  while (i < (sizeof(Receive_Upgrade_Data_Message))){
+(0163) 					  *(Response_Upgrade_Data_Message+j) = *(Receive_Upgrade_Data_Message+i);
+(0164) 					  i++;
+(0165) 					  j++;
+(0166) 					  }
+(0167) 					       */
+(0168) 				  if (Receive_Upgrade_Data.received_length != Receive_Upgrade_Data.length){
+    FC6B 9020 0122 LDS	R2,Receive_Upgrade_Data
+    FC6D 9030 0123 LDS	R3,Receive_Upgrade_Data+1
+    FC6F 9040 0126 LDS	R4,0x0126
+    FC71 9050 0127 LDS	R5,0x0127
+    FC73 1442      CP	R4,R2
+    FC74 0453      CPC	R5,R3
+    FC75 F081      BEQ	0xFC86
+    FC76 940E FF54 CALL	0xFF54
+    FC78 940E FE08 CALL	0xFE08
+    FC7A 940E FE7E CALL	0xFE7E
+(0169) 				  	 message_type_response = (CANMSG_RESPONSE | message_type);
+(0170) 		 			 MOb_buffer[MOB_buffer_free].buffer[0] = CAN_INVALID_LENGTH;
+    FC7C E082      LDI	R24,2
+    FC7D 8380      STD	Z+0,R24
+(0171) 					 length = 1;
+    FC7E E081      LDI	R24,1
+    FC7F 9380 011E STS	length,R24
+(0172) 					 upgrade_state = INITIAL;
+    FC81 9380 0153 STS	upgrade_state,R24
+(0173) 					 reboot_device = YES;
+    FC83 9380 105E STS	0x105E,R24
+(0174) 					 }
+    FC85 C09C      RJMP	0xFD22
+(0175) 				  else{
+(0176) 				     message_crc = getMessageCrc1(Receive_Upgrade_Data_Message, Receive_Upgrade_Data.length, 0);
+    FC86 2422      CLR	R2
+    FC87 2433      CLR	R3
+    FC88 8239      STD	Y+1,R3
+    FC89 8228      STD	Y+0,R2
+    FC8A 9120 0122 LDS	R18,Receive_Upgrade_Data
+    FC8C 9130 0123 LDS	R19,Receive_Upgrade_Data+1
+    FC8E E508      LDI	R16,0x58
+    FC8F E012      LDI	R17,2
+    FC90 940E F597 CALL	_getMessageCrc1
+    FC92 0168      MOVW	R12,R16
+    FC93 0156      MOVW	R10,R12
+(0177)   			   	   	 if (message_crc == Receive_Upgrade_Data.CRC){
+    FC94 9020 0124 LDS	R2,Receive_Upgrade_Data+2
+    FC96 9030 0125 LDS	R3,Receive_Upgrade_Data+3
+    FC98 1502      CP	R16,R2
+    FC99 0513      CPC	R17,R3
+    FC9A F009      BEQ	0xFC9C
+    FC9B C045      RJMP	0xFCE1
+(0178) 			   	  	  	if (Upgrade.type == Receive_Upgrade_Data_Message[1]){
+    FC9C 9020 0259 LDS	R2,Receive_Upgrade_Data_Message+1
+    FC9E 9030 013E LDS	R3,0x013E
+    FCA0 1432      CP	R3,R2
+    FCA1 F009      BEQ	0xFCA3
+    FCA2 C07F      RJMP	0xFD22
+(0179) 					 	   message_type_response = (CANMSG_RESPONSE | message_type);
+    FCA3 940E FF54 CALL	0xFF54
+(0180) 		 				   length = 4;
+    FCA5 E084      LDI	R24,4
+    FCA6 9380 011E STS	length,R24
+(0181) 		 				   // return code
+(0182) 		 				   //frame_count = 0;
+(0183) 		 		   
+(0184) 						   Upgrade.page[0] = Receive_Upgrade_Data_Message[2];
+    FCA8 9020 025A LDS	R2,Receive_Upgrade_Data_Message+2
+    FCAA 9220 014B STS	0x014B,R2
+(0185) 						   Upgrade.page[1] = Receive_Upgrade_Data_Message[3];
+    FCAC 9020 025B LDS	R2,Receive_Upgrade_Data_Message+3
+    FCAE 9220 014C STS	0x014C,R2
+    FCB0 940E FE08 CALL	0xFE08
+(0186) 						   						   
+(0187) 		 				   MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_OK; 
+    FCB2 E881      LDI	R24,0x81
+    FCB3 940E FE67 CALL	0xFE67
+    FCB5 940E FE08 CALL	0xFE08
+    FCB7 940E FEF9 CALL	0xFEF9
+(0188) 		 				   MOb_buffer[MOB_buffer_free].buffer[1] = Upgrade.type; 
+    FCB9 9020 013E LDS	R2,0x013E
+    FCBB 8220      STD	Z+0,R2
+    FCBC 940E FE08 CALL	0xFE08
+    FCBE 940E FF03 CALL	0xFF03
+(0189) 		 				   MOb_buffer[MOB_buffer_free].buffer[2] = Upgrade.page[0]; 
+    FCC0 9020 014B LDS	R2,0x014B
+    FCC2 8220      STD	Z+0,R2
+    FCC3 940E FE08 CALL	0xFE08
+    FCC5 940E FF27 CALL	0xFF27
+(0190) 		 				   MOb_buffer[MOB_buffer_free].buffer[3] = Upgrade.page[1]; 
+    FCC7 9020 014C LDS	R2,0x014C
+    FCC9 8220      STD	Z+0,R2
+(0191) 					 	 	
+(0192) 					 	   i = 4;
+    FCCA E044      LDI	R20,4
+    FCCB E050      LDI	R21,0
+(0193) 						   j = 0;
+    FCCC 2766      CLR	R22
+    FCCD 2777      CLR	R23
+    FCCE C00D      RJMP	0xFCDC
+(0194) 						   while (i < (sizeof(Receive_Upgrade_Data_Message))){
+(0195) 					 		  *(Response_Upgrade_Data_Message+j) = *(Receive_Upgrade_Data_Message+i);
+    FCCF E588      LDI	R24,0x58
+    FCD0 E092      LDI	R25,2
+    FCD1 01FA      MOVW	R30,R20
+    FCD2 0FE8      ADD	R30,R24
+    FCD3 1FF9      ADC	R31,R25
+    FCD4 8020      LDD	R2,Z+0
+    FCD5 E584      LDI	R24,0x54
+    FCD6 E091      LDI	R25,1
+    FCD7 01FB      MOVW	R30,R22
+    FCD8 940E FF86 CALL	0xFF86
+(0196) 							  i++;
+(0197) 							  j++;
+    FCDA 5F6F      SUBI	R22,0xFF
+    FCDB 4F7F      SBCI	R23,0xFF
+    FCDC 3044      CPI	R20,4
+    FCDD E0E1      LDI	R30,1
+    FCDE 075E      CPC	R21,R30
+    FCDF F378      BCS	0xFCCF
+(0198) 							  }
+(0199) 					       }
+(0200) 					     
+(0201) 						 } 
+    FCE0 C041      RJMP	0xFD22
+(0202) 				      else{
+(0203) 				  	     length = 4;
+    FCE1 E084      LDI	R24,4
+    FCE2 9380 011E STS	length,R24
+    FCE4 940E FE08 CALL	0xFE08
+    FCE6 940E FE7E CALL	0xFE7E
+(0204) 					 	 MOb_buffer[MOB_buffer_free].buffer[0] = CAN_INVALID_STATE; 
+    FCE8 E183      LDI	R24,0x13
+    FCE9 8380      STD	Z+0,R24
+    FCEA 940E FE08 CALL	0xFE08
+    FCEC 940E FEF9 CALL	0xFEF9
+(0205) 					 	 MOb_buffer[MOB_buffer_free].buffer[1] = Upgrade.type; 
+    FCEE 9020 013E LDS	R2,0x013E
+    FCF0 8220      STD	Z+0,R2
+    FCF1 940E FE08 CALL	0xFE08
+    FCF3 940E FF03 CALL	0xFF03
+(0206) 					 	 MOb_buffer[MOB_buffer_free].buffer[2] = Upgrade.page[0]; 
+    FCF5 9020 014B LDS	R2,0x014B
+    FCF7 8220      STD	Z+0,R2
+    FCF8 940E FE08 CALL	0xFE08
+    FCFA 940E FF27 CALL	0xFF27
+(0207) 					 	 MOb_buffer[MOB_buffer_free].buffer[3] = Upgrade.page[1]; 
+    FCFC 9020 014C LDS	R2,0x014C
+    FCFE 8220      STD	Z+0,R2
+(0208) 						 }
+(0209) 					  }
+(0210) 				  }
+(0211) 			 }
+(0212) 		 }
+    FCFF C022      RJMP	0xFD22
+(0213) 	else if (message_type == CANMSG_VERIFY_UPGRADE){
+    FD00 9180 0120 LDS	R24,message_type
+    FD02 3482      CPI	R24,0x42
+    FD03 F499      BNE	0xFD17
+(0214) 		message_type_response = (CANMSG_RESPONSE | message_type);
+    FD04 6880      ORI	R24,0x80
+    FD05 9380 011F STS	message_type_response,R24
+(0215) 		length = 2;
+    FD07 E082      LDI	R24,2
+    FD08 9380 011E STS	length,R24
+    FD0A 940E FE08 CALL	0xFE08
+(0216) 		MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_OK;
+    FD0C E881      LDI	R24,0x81
+    FD0D 940E FE67 CALL	0xFE67
+    FD0F 940E FE08 CALL	0xFE08
+    FD11 940E FEF9 CALL	0xFEF9
+(0217) 		MOb_buffer[MOB_buffer_free].buffer[1] = Upgrade.type;
+    FD13 9020 013E LDS	R2,0x013E
+    FD15 8220      STD	Z+0,R2
+(0218) 		}
+    FD16 C00B      RJMP	0xFD22
+(0219) 	else{
+(0220) 	 	message_type_response = (CANMSG_RESPONSE | message_type);
+    FD17 940E FF54 CALL	0xFF54
+(0221) 		length = 1;
+    FD19 E081      LDI	R24,1
+    FD1A 9380 011E STS	length,R24
+    FD1C 940E FE08 CALL	0xFE08
+(0222) 		MOb_buffer[MOB_buffer_free].buffer[0] = CANRESP_UNSUPPORTED; 
+    FD1E E881      LDI	R24,0x81
+    FD1F E09F      LDI	R25,0xF
+    FD20 940E FE0E CALL	0xFE0E
+(0223) 		}
+FILE: <library>
+    FD22 962E      ADIW	R28,0xE
+    FD23 CD81      RJMP	pop_xgsetF0FC
+push_xgsetF0FC:
+    FD24 937A      ST	R23,-Y
+    FD25 936A      ST	R22,-Y
+push_xgset30FC:
+    FD26 935A      ST	R21,-Y
+    FD27 934A      ST	R20,-Y
+push_xgset00FC:
+    FD28 92FA      ST	R15,-Y
+    FD29 92EA      ST	R14,-Y
+push_xgset003C:
+    FD2A 92DA      ST	R13,-Y
+    FD2B 92CA      ST	R12,-Y
+    FD2C 92BA      ST	R11,-Y
+    FD2D 92AA      ST	R10,-Y
+    FD2E 9508      RET
+push_xgsetF00C:
+    FD2F 940E FF81 CALL	0xFF81
+    FD31 92BA      ST	R11,-Y
+    FD32 92AA      ST	R10,-Y
+    FD33 9508      RET
+pop_xgsetF00C:
+    FD34 90A9      LD	R10,Y+
+    FD35 90B9      LD	R11,Y+
+    FD36 9149      LD	R20,Y+
+    FD37 9159      LD	R21,Y+
+    FD38 9169      LD	R22,Y+
+    FD39 9179      LD	R23,Y+
+    FD3A 9508      RET
+push_xgset303C:
+    FD3B 935A      ST	R21,-Y
+    FD3C 934A      ST	R20,-Y
+    FD3D 92DA      ST	R13,-Y
+    FD3E 92CA      ST	R12,-Y
+    FD3F 92BA      ST	R11,-Y
+    FD40 92AA      ST	R10,-Y
+    FD41 9508      RET
+pop_xgset303C:
+    FD42 940E FF7C CALL	0xFF7C
+    FD44 9149      LD	R20,Y+
+    FD45 9159      LD	R21,Y+
+    FD46 9508      RET
+push_xgsetF03C:
+    FD47 940E FF81 CALL	0xFF81
+    FD49 92DA      ST	R13,-Y
+    FD4A 92CA      ST	R12,-Y
+    FD4B 92BA      ST	R11,-Y
+    FD4C 92AA      ST	R10,-Y
+    FD4D 9508      RET
+pop_xgsetF03C:
+    FD4E 940E FF7C CALL	0xFF7C
+    FD50 9149      LD	R20,Y+
+    FD51 9159      LD	R21,Y+
+    FD52 9169      LD	R22,Y+
+    FD53 9179      LD	R23,Y+
+    FD54 9508      RET
+lsl32:
+    FD55 920F      PUSH	R0
+    FD56 9009      LD	R0,Y+
+    FD57 2000      TST	R0
+    FD58 F031      BEQ	0xFD5F
+    FD59 0F00      LSL	R16
+    FD5A 1F11      ROL	R17
+    FD5B 1F22      ROL	R18
+    FD5C 1F33      ROL	R19
+    FD5D 940A      DEC	R0
+    FD5E CFF8      RJMP	0xFD57
+    FD5F 900F      POP	R0
+    FD60 9508      RET
+asgnblk:
+    FD61 940E FFD4 CALL	0xFFD4
+    FD63 920A      ST	R0,-Y
+    FD64 81AF      LDD	R26,Y+7
+    FD65 85B8      LDD	R27,Y+8
+    FD66 81ED      LDD	R30,Y+5
+    FD67 81FE      LDD	R31,Y+6
+    FD68 3000      CPI	R16,0
+    FD69 0701      CPC	R16,R17
+    FD6A F029      BEQ	0xFD70
+    FD6B 9001      LD	R0,Z+
+    FD6C 920D      ST	R0,X+
+    FD6D 5001      SUBI	R16,1
+    FD6E 4010      SBCI	R17,0
+    FD6F CFF8      RJMP	0xFD68
+    FD70 9009      LD	R0,Y+
+    FD71 940E FFCA CALL	0xFFCA
+    FD73 9624      ADIW	R28,4
+    FD74 9508      RET
+<created procedures>:
+    FD75 8380      STD	Z+0,R24
+    FD76 E08F      LDI	R24,0xF
+    FD77 9F80      MUL	R24,R16
+    FD78 01F0      MOVW	R30,R0
+    FD79 E78C      LDI	R24,0x7C
+    FD7A E09F      LDI	R25,0xF
+    FD7B 0FE8      ADD	R30,R24
+    FD7C 1FF9      ADC	R31,R25
+    FD7D 9020 0D22 LDS	R2,0x0D22
+    FD7F 8220      STD	Z+0,R2
+    FD80 E08F      LDI	R24,0xF
+    FD81 9F80      MUL	R24,R16
+    FD82 01F0      MOVW	R30,R0
+    FD83 E78D      LDI	R24,0x7D
+    FD84 E09F      LDI	R25,0xF
+    FD85 0FE8      ADD	R30,R24
+    FD86 1FF9      ADC	R31,R25
+    FD87 2422      CLR	R2
+    FD88 8220      STD	Z+0,R2
+    FD89 E08F      LDI	R24,0xF
+    FD8A 9F80      MUL	R24,R16
+    FD8B 01F0      MOVW	R30,R0
+    FD8C E78E      LDI	R24,0x7E
+    FD8D E09F      LDI	R25,0xF
+    FD8E 0FE8      ADD	R30,R24
+    FD8F 1FF9      ADC	R31,R25
+    FD90 8220      STD	Z+0,R2
+    FD91 E08F      LDI	R24,0xF
+    FD92 9F80      MUL	R24,R16
+    FD93 01F0      MOVW	R30,R0
+    FD94 E889      LDI	R24,0x89
+    FD95 E09F      LDI	R25,0xF
+    FD96 0FE8      ADD	R30,R24
+    FD97 1FF9      ADC	R31,R25
+    FD98 E081      LDI	R24,1
+    FD99 8380      STD	Z+0,R24
+    FD9A E08B      LDI	R24,0xB
+    FD9B E091      LDI	R25,1
+    FD9C 2FE0      MOV	R30,R16
+    FD9D 27FF      CLR	R31
+    FD9E 0FE8      ADD	R30,R24
+    FD9F 1FF9      ADC	R31,R25
+    FDA0 E081      LDI	R24,1
+    FDA1 8380      STD	Z+0,R24
+    FDA2 E08F      LDI	R24,0xF
+    FDA3 9F80      MUL	R24,R16
+    FDA4 01F0      MOVW	R30,R0
+    FDA5 E78C      LDI	R24,0x7C
+    FDA6 E09F      LDI	R25,0xF
+    FDA7 0FE8      ADD	R30,R24
+    FDA8 1FF9      ADC	R31,R25
+    FDA9 8020      LDD	R2,Z+0
+    FDAA 9220 00F2 STS	0x00F2,R2
+    FDAC E08F      LDI	R24,0xF
+    FDAD 9F80      MUL	R24,R16
+    FDAE 01F0      MOVW	R30,R0
+    FDAF E78F      LDI	R24,0x7F
+    FDB0 E09F      LDI	R25,0xF
+    FDB1 0FE8      ADD	R30,R24
+    FDB2 1FF9      ADC	R31,R25
+    FDB3 8020      LDD	R2,Z+0
+    FDB4 0C22      LSL	R2
+    FDB5 0C22      LSL	R2
+    FDB6 0C22      LSL	R2
+    FDB7 9220 00F0 STS	0x00F0,R2
+    FDB9 9508      RET
+    FDBA E09F      LDI	R25,0xF
+    FDBB 0FE8      ADD	R30,R24
+    FDBC 1FF9      ADC	R31,R25
+    FDBD 8020      LDD	R2,Z+0
+    FDBE 9508      RET
+    FDBF 95A8      WDR
+    FDC0 2F80      MOV	R24,R16
+    FDC1 708F      ANDI	R24,0xF
+    FDC2 9582      SWAP	R24
+    FDC3 9380 00ED STS	0x00ED,R24
+    FDC5 2422      CLR	R2
+    FDC6 9220 00EE STS	0x00EE,R2
+    FDC8 E988      LDI	R24,0x98
+    FDC9 9380 00EF STS	0x00EF,R24
+    FDCB E08F      LDI	R24,0xF
+    FDCC 9F80      MUL	R24,R16
+    FDCD 01F0      MOVW	R30,R0
+    FDCE E78B      LDI	R24,0x7B
+    FDCF E09F      LDI	R25,0xF
+    FDD0 0FE8      ADD	R30,R24
+    FDD1 1FF9      ADC	R31,R25
+    FDD2 E086      LDI	R24,6
+    FDD3 8380      STD	Z+0,R24
+    FDD4 E08F      LDI	R24,0xF
+    FDD5 9F80      MUL	R24,R16
+    FDD6 01F0      MOVW	R30,R0
+    FDD7 E78F      LDI	R24,0x7F
+    FDD8 E09F      LDI	R25,0xF
+    FDD9 0FE8      ADD	R30,R24
+    FDDA 1FF9      ADC	R31,R25
+    FDDB 9508      RET
+    FDDC 8380      STD	Z+0,R24
+    FDDD E08F      LDI	R24,0xF
+    FDDE 9F80      MUL	R24,R16
+    FDDF 01F0      MOVW	R30,R0
+    FDE0 9508      RET
+    FDE1 01F0      MOVW	R30,R0
+    FDE2 E78F      LDI	R24,0x7F
+    FDE3 E09F      LDI	R25,0xF
+    FDE4 0FE8      ADD	R30,R24
+    FDE5 1FF9      ADC	R31,R25
+    FDE6 9508      RET
+    FDE7 E08F      LDI	R24,0xF
+    FDE8 9F80      MUL	R24,R16
+    FDE9 01F0      MOVW	R30,R0
+    FDEA E78C      LDI	R24,0x7C
+    FDEB E09F      LDI	R25,0xF
+    FDEC 0FE8      ADD	R30,R24
+    FDED 1FF9      ADC	R31,R25
+    FDEE 9508      RET
+    FDEF 01F0      MOVW	R30,R0
+    FDF0 E78C      LDI	R24,0x7C
+    FDF1 E09F      LDI	R25,0xF
+    FDF2 0FE8      ADD	R30,R24
+    FDF3 1FF9      ADC	R31,R25
+    FDF4 9508      RET
+    FDF5 8220      STD	Z+0,R2
+    FDF6 E08F      LDI	R24,0xF
+    FDF7 9F80      MUL	R24,R16
+    FDF8 01F0      MOVW	R30,R0
+    FDF9 9508      RET
+    FDFA 2422      CLR	R2
+    FDFB 9220 00EE STS	0x00EE,R2
+    FDFD E988      LDI	R24,0x98
+    FDFE 9380 00EF STS	0x00EF,R24
+    FE00 9508      RET
+    FE01 91E0 0102 LDS	R30,rx_pointer_index
+    FE03 91F0 0103 LDS	R31,rx_pointer_index+1
+    FE05 0FE6      ADD	R30,R22
+    FE06 1FF7      ADC	R31,R23
+    FE07 9508      RET
+    FE08 9020 105F LDS	R2,0x105F
+    FE0A E08F      LDI	R24,0xF
+    FE0B 9D82      MUL	R24,R2
+    FE0C 01F0      MOVW	R30,R0
+    FE0D 9508      RET
+    FE0E 0FE8      ADD	R30,R24
+    FE0F 1FF9      ADC	R31,R25
+    FE10 E081      LDI	R24,1
+    FE11 8380      STD	Z+0,R24
+    FE12 9508      RET
+    FE13 E78C      LDI	R24,0x7C
+    FE14 E09F      LDI	R25,0xF
+    FE15 0FE8      ADD	R30,R24
+    FE16 1FF9      ADC	R31,R25
+    FE17 9508      RET
+    FE18 01F0      MOVW	R30,R0
+    FE19 E880      LDI	R24,0x80
+    FE1A E09F      LDI	R25,0xF
+    FE1B 0FE8      ADD	R30,R24
+    FE1C 1FF9      ADC	R31,R25
+    FE1D 9508      RET
+    FE1E 91E0 0102 LDS	R30,rx_pointer_index
+    FE20 91F0 0103 LDS	R31,rx_pointer_index+1
+    FE22 9508      RET
+    FE23 01F0      MOVW	R30,R0
+    FE24 E889      LDI	R24,0x89
+    FE25 E09F      LDI	R25,0xF
+    FE26 0FE8      ADD	R30,R24
+    FE27 1FF9      ADC	R31,R25
+    FE28 9508      RET
+    FE29 E08F      LDI	R24,0xF
+    FE2A 9D8C      MUL	R24,R12
+    FE2B 0170      MOVW	R14,R0
+    FE2C E78B      LDI	R24,0x7B
+    FE2D E09F      LDI	R25,0xF
+    FE2E 01F7      MOVW	R30,R14
+    FE2F 0FE8      ADD	R30,R24
+    FE30 1FF9      ADC	R31,R25
+    FE31 8020      LDD	R2,Z+0
+    FE32 2433      CLR	R3
+    FE33 823F      STD	Y+7,R3
+    FE34 822E      STD	Y+6,R2
+    FE35 2C2C      MOV	R2,R12
+    FE36 2433      CLR	R3
+    FE37 823D      STD	Y+5,R3
+    FE38 822C      STD	Y+4,R2
+    FE39 E78F      LDI	R24,0x7F
+    FE3A E09F      LDI	R25,0xF
+    FE3B 01F7      MOVW	R30,R14
+    FE3C 0FE8      ADD	R30,R24
+    FE3D 1FF9      ADC	R31,R25
+    FE3E 8020      LDD	R2,Z+0
+    FE3F 822A      STD	Y+2,R2
+    FE40 E588      LDI	R24,0x58
+    FE41 E092      LDI	R25,2
+    FE42 8399      STD	Y+1,R25
+    FE43 8388      STD	Y+0,R24
+    FE44 E282      LDI	R24,0x22
+    FE45 E091      LDI	R25,1
+    FE46 01FE      MOVW	R30,R28
+    FE47 9638      ADIW	R30,0x8
+    FE48 E006      LDI	R16,6
+    FE49 E010      LDI	R17,0
+    FE4A 93FA      ST	R31,-Y
+    FE4B 93EA      ST	R30,-Y
+    FE4C 939A      ST	R25,-Y
+    FE4D 938A      ST	R24,-Y
+    FE4E 9508      RET
+    FE4F E880      LDI	R24,0x80
+    FE50 E09F      LDI	R25,0xF
+    FE51 0FE8      ADD	R30,R24
+    FE52 1FF9      ADC	R31,R25
+    FE53 9508      RET
+    FE54 EF8C      LDI	R24,0xFC
+    FE55 9380 00F4 STS	0x00F4,R24
+    FE57 2422      CLR	R2
+    FE58 9220 00F5 STS	0x00F5,R2
+    FE5A E38F      LDI	R24,0x3F
+    FE5B 9380 00F6 STS	0x00F6,R24
+    FE5D 9220 00F7 STS	0x00F7,R2
+    FE5F 9508      RET
+    FE60 0FE8      ADD	R30,R24
+    FE61 1FF9      ADC	R31,R25
+    FE62 8020      LDD	R2,Z+0
+    FE63 0C22      LSL	R2
+    FE64 0C22      LSL	R2
+    FE65 0C22      LSL	R2
+    FE66 9508      RET
+    FE67 E09F      LDI	R25,0xF
+    FE68 0FE8      ADD	R30,R24
+    FE69 1FF9      ADC	R31,R25
+    FE6A 2422      CLR	R2
+    FE6B 8220      STD	Z+0,R2
+    FE6C 9508      RET
+    FE6D 01F0      MOVW	R30,R0
+    FE6E E78D      LDI	R24,0x7D
+    FE6F E09F      LDI	R25,0xF
+    FE70 0FE8      ADD	R30,R24
+    FE71 1FF9      ADC	R31,R25
+    FE72 9508      RET
+    FE73 0FE8      ADD	R30,R24
+    FE74 1FF9      ADC	R31,R25
+    FE75 2422      CLR	R2
+    FE76 8220      STD	Z+0,R2
+    FE77 9508      RET
+    FE78 01F0      MOVW	R30,R0
+    FE79 E78B      LDI	R24,0x7B
+    FE7A E09F      LDI	R25,0xF
+    FE7B 0FE8      ADD	R30,R24
+    FE7C 1FF9      ADC	R31,R25
+    FE7D 9508      RET
+    FE7E E881      LDI	R24,0x81
+    FE7F E09F      LDI	R25,0xF
+    FE80 0FE8      ADD	R30,R24
+    FE81 1FF9      ADC	R31,R25
+    FE82 9508      RET
+    FE83 E78D      LDI	R24,0x7D
+    FE84 E09F      LDI	R25,0xF
+    FE85 0FE8      ADD	R30,R24
+    FE86 1FF9      ADC	R31,R25
+    FE87 9508      RET
+    FE88 9380 00ED STS	0x00ED,R24
+    FE8A 9180 00EE LDS	R24,0x00EE
+    FE8C 718F      ANDI	R24,0x1F
+    FE8D 9508      RET
+    FE8E E78D      LDI	R24,0x7D
+    FE8F E09F      LDI	R25,0xF
+    FE90 01F0      MOVW	R30,R0
+    FE91 0FE8      ADD	R30,R24
+    FE92 1FF9      ADC	R31,R25
+    FE93 8180      LDD	R24,Z+0
+    FE94 7083      ANDI	R24,3
+    FE95 2E28      MOV	R2,R24
+    FE96 0C22      LSL	R2
+    FE97 0C22      LSL	R2
+    FE98 0C22      LSL	R2
+    FE99 0C22      LSL	R2
+    FE9A 0C22      LSL	R2
+    FE9B 0C22      LSL	R2
+    FE9C E78C      LDI	R24,0x7C
+    FE9D E09F      LDI	R25,0xF
+    FE9E 01F0      MOVW	R30,R0
+    FE9F 0FE8      ADD	R30,R24
+    FEA0 1FF9      ADC	R31,R25
+    FEA1 8030      LDD	R3,Z+0
+    FEA2 2832      OR	R3,R2
+    FEA3 9230 00F2 STS	0x00F2,R3
+    FEA5 E08F      LDI	R24,0xF
+    FEA6 9508      RET
+    FEA7 0C22      LSL	R2
+    FEA8 0C22      LSL	R2
+    FEA9 0C22      LSL	R2
+    FEAA 9220 00F0 STS	0x00F0,R2
+    FEAC 9508      RET
+    FEAD 2477      CLR	R7
+    FEAE 2488      CLR	R8
+    FEAF 2499      CLR	R9
+    FEB0 2826      OR	R2,R6
+    FEB1 2837      OR	R3,R7
+    FEB2 2848      OR	R4,R8
+    FEB3 2859      OR	R5,R9
+    FEB4 9230 0142 STS	0x0142,R3
+    FEB6 9220 0141 STS	0x0141,R2
+    FEB8 9250 0144 STS	0x0144,R5
+    FEBA 9240 0143 STS	0x0143,R4
+    FEBC 9508      RET
+    FEBD 2477      CLR	R7
+    FEBE 2488      CLR	R8
+    FEBF 2499      CLR	R9
+    FEC0 2826      OR	R2,R6
+    FEC1 2837      OR	R3,R7
+    FEC2 2848      OR	R4,R8
+    FEC3 2859      OR	R5,R9
+    FEC4 9230 0146 STS	0x0146,R3
+    FEC6 9220 0145 STS	0x0145,R2
+    FEC8 9250 0148 STS	0x0148,R5
+    FECA 9240 0147 STS	0x0147,R4
+    FECC 9508      RET
+    FECD E78E      LDI	R24,0x7E
+    FECE E09F      LDI	R25,0xF
+    FECF 0FE8      ADD	R30,R24
+    FED0 1FF9      ADC	R31,R25
+    FED1 9508      RET
+    FED2 E09F      LDI	R25,0xF
+    FED3 01F0      MOVW	R30,R0
+    FED4 0FE8      ADD	R30,R24
+    FED5 1FF9      ADC	R31,R25
+    FED6 9508      RET
+    FED7 EF8F      LDI	R24,0xFF
+    FED8 9380 00DC STS	0x00DC,R24
+    FEDA 9380 00DD STS	0x00DD,R24
+    FEDC 9380 00DE STS	0x00DE,R24
+    FEDE 9380 00DF STS	0x00DF,R24
+    FEE0 9220 00E0 STS	0x00E0,R2
+    FEE2 9220 00E1 STS	0x00E1,R2
+    FEE4 9508      RET
+    FEE5 0110      MOVW	R2,R0
+    FEE6 E881      LDI	R24,0x81
+    FEE7 E09F      LDI	R25,0xF
+    FEE8 0E28      ADD	R2,R24
+    FEE9 1E39      ADC	R3,R25
+    FEEA 2FE4      MOV	R30,R20
+    FEEB 27FF      CLR	R31
+    FEEC 0DE2      ADD	R30,R2
+    FEED 1DF3      ADC	R31,R3
+    FEEE 9508      RET
+    FEEF E091      LDI	R25,1
+    FEF0 01FE      MOVW	R30,R28
+    FEF1 9638      ADIW	R30,0x8
+    FEF2 E006      LDI	R16,6
+    FEF3 E010      LDI	R17,0
+    FEF4 93FA      ST	R31,-Y
+    FEF5 93EA      ST	R30,-Y
+    FEF6 939A      ST	R25,-Y
+    FEF7 938A      ST	R24,-Y
+    FEF8 9508      RET
+    FEF9 E882      LDI	R24,0x82
+    FEFA E09F      LDI	R25,0xF
+    FEFB 0FE8      ADD	R30,R24
+    FEFC 1FF9      ADC	R31,R25
+    FEFD 9508      RET
+    FEFE 8220      STD	Z+0,R2
+    FEFF E00F      LDI	R16,0xF
+    FF00 E010      LDI	R17,0
+    FF01 0196      MOVW	R18,R12
+    FF02 9508      RET
+    FF03 E883      LDI	R24,0x83
+    FF04 E09F      LDI	R25,0xF
+    FF05 0FE8      ADD	R30,R24
+    FF06 1FF9      ADC	R31,R25
+    FF07 9508      RET
+    FF08 C001      RJMP	0xFF0A
+    FF09 95A8      WDR
+    FF0A B627      IN	R2,0x37
+    FF0B FE26      SBRS	R2,6
+    FF0C CFFC      RJMP	0xFF09
+    FF0D 2744      CLR	R20
+    FF0E 6141      ORI	R20,0x11
+    FF0F 2F04      MOV	R16,R20
+    FF10 9508      RET
+    FF11 9586      LSR	R24
+    FF12 9586      LSR	R24
+    FF13 9586      LSR	R24
+    FF14 9586      LSR	R24
+    FF15 9508      RET
+    FF16 E088      LDI	R24,0x8
+    FF17 E090      LDI	R25,0
+    FF18 0181      MOVW	R16,R2
+    FF19 0192      MOVW	R18,R4
+    FF1A 938A      ST	R24,-Y
+    FF1B 9508      RET
+    FF1C E0A0      LDI	R26,0
+    FF1D E0B0      LDI	R27,0
+    FF1E 842C      LDD	R2,Y+12
+    FF1F 843D      LDD	R3,Y+13
+    FF20 844E      LDD	R4,Y+14
+    FF21 845F      LDD	R5,Y+15
+    FF22 2228      AND	R2,R24
+    FF23 2239      AND	R3,R25
+    FF24 224A      AND	R4,R26
+    FF25 225B      AND	R5,R27
+    FF26 9508      RET
+    FF27 E884      LDI	R24,0x84
+    FF28 E09F      LDI	R25,0xF
+    FF29 0FE8      ADD	R30,R24
+    FF2A 1FF9      ADC	R31,R25
+    FF2B 9508      RET
+    FF2C E0A0      LDI	R26,0
+    FF2D E0B0      LDI	R27,0
+    FF2E 8428      LDD	R2,Y+8
+    FF2F 8439      LDD	R3,Y+9
+    FF30 844A      LDD	R4,Y+10
+    FF31 845B      LDD	R5,Y+11
+    FF32 2228      AND	R2,R24
+    FF33 2239      AND	R3,R25
+    FF34 224A      AND	R4,R26
+    FF35 225B      AND	R5,R27
+    FF36 9508      RET
+    FF37 8040      LDD	R4,Z+0
+    FF38 8051      LDD	R5,Z+1
+    FF39 2842      OR	R4,R2
+    FF3A 2853      OR	R5,R3
+    FF3B 8251      STD	Z+1,R5
+    FF3C 8240      STD	Z+0,R4
+    FF3D E00F      LDI	R16,0xF
+    FF3E E010      LDI	R17,0
+    FF3F 0196      MOVW	R18,R12
+    FF40 9508      RET
+    FF41 9380 0107 STS	ad_flag,R24
+    FF43 EE88      LDI	R24,0xE8
+    FF44 E093      LDI	R25,3
+    FF45 9390 0106 STS	ad_counter+1,R25
+    FF47 9380 0105 STS	ad_counter,R24
+    FF49 9508      RET
+    FF4A 9180 00F2 LDS	R24,0x00F2
+    FF4C 738F      ANDI	R24,0x3F
+    FF4D 8380      STD	Z+0,R24
+    FF4E 9508      RET
+    FF4F 2C2C      MOV	R2,R12
+    FF50 2433      CLR	R3
+    FF51 823D      STD	Y+5,R3
+    FF52 822C      STD	Y+4,R2
+    FF53 9508      RET
+    FF54 9180 0120 LDS	R24,message_type
+    FF56 6880      ORI	R24,0x80
+    FF57 9380 011F STS	message_type_response,R24
+    FF59 9508      RET
+    FF5A 8180      LDD	R24,Z+0
+    FF5B 738C      ANDI	R24,0x3C
+    FF5C 9586      LSR	R24
+    FF5D 9586      LSR	R24
+    FF5E 2982      OR	R24,R2
+    FF5F 9380 00F3 STS	0x00F3,R24
+    FF61 9508      RET
+    FF62 95A8      WDR
+    FF63 9020 00ED LDS	R2,0x00ED
+    FF65 2A24      OR	R2,R20
+    FF66 9220 00ED STS	0x00ED,R2
+    FF68 E08F      LDI	R24,0xF
+    FF69 9508      RET
+    FF6A 2308      AND	R16,R24
+    FF6B 2319      AND	R17,R25
+    FF6C 232A      AND	R18,R26
+    FF6D 233B      AND	R19,R27
+    FF6E E088      LDI	R24,0x8
+    FF6F E090      LDI	R25,0
+    FF70 938A      ST	R24,-Y
+    FF71 9508      RET
+    FF72 9230 0109 STS	ad_result+1,R3
+    FF74 9220 0108 STS	ad_result,R2
+    FF76 9508      RET
+    FF77 9100 105F LDS	R16,0x105F
+    FF79 940E F892 CALL	_CANTX
+    FF7B 9508      RET
+    FF7C 90A9      LD	R10,Y+
+    FF7D 90B9      LD	R11,Y+
+    FF7E 90C9      LD	R12,Y+
+    FF7F 90D9      LD	R13,Y+
+    FF80 9508      RET
+    FF81 937A      ST	R23,-Y
+    FF82 936A      ST	R22,-Y
+    FF83 935A      ST	R21,-Y
+    FF84 934A      ST	R20,-Y
+    FF85 9508      RET
+    FF86 0FE8      ADD	R30,R24
+    FF87 1FF9      ADC	R31,R25
+    FF88 8220      STD	Z+0,R2
+    FF89 5F4F      SUBI	R20,0xFF
+    FF8A 4F5F      SBCI	R21,0xFF
+    FF8B 9508      RET
+    FF8C 019E      MOVW	R18,R28
+    FF8D 5F28      SUBI	R18,0xF8
+    FF8E 4F3F      SBCI	R19,0xFF
+    FF8F E40D      LDI	R16,0x4D
+    FF90 E011      LDI	R17,1
+    FF91 9508      RET
+    FF92 019E      MOVW	R18,R28
+    FF93 5F28      SUBI	R18,0xF8
+    FF94 4F3F      SBCI	R19,0xFF
+    FF95 E202      LDI	R16,0x22
+    FF96 E011      LDI	R17,1
+    FF97 9508      RET
+    FF98 8223      STD	Z+3,R2
+    FF99 E00F      LDI	R16,0xF
+    FF9A E010      LDI	R17,0
+    FF9B 0196      MOVW	R18,R12
+    FF9C 9508      RET
+    FF9D 8225      STD	Z+5,R2
+    FF9E E00F      LDI	R16,0xF
+    FF9F E010      LDI	R17,0
+    FFA0 0196      MOVW	R18,R12
+    FFA1 9508      RET
+    FFA2 8226      STD	Z+6,R2
+    FFA3 E00F      LDI	R16,0xF
+    FFA4 E010      LDI	R17,0
+    FFA5 0196      MOVW	R18,R12
+    FFA6 9508      RET
+    FFA7 8224      STD	Z+4,R2
+    FFA8 E00F      LDI	R16,0xF
+    FFA9 E010      LDI	R17,0
+    FFAA 0196      MOVW	R18,R12
+    FFAB 9508      RET
+    FFAC E080      LDI	R24,0
+    FFAD EF9F      LDI	R25,0xFF
+    FFAE E0A0      LDI	R26,0
+    FFAF E0B0      LDI	R27,0
+    FFB0 9508      RET
+    FFB1 E08F      LDI	R24,0xF
+    FFB2 E093      LDI	R25,3
+    FFB3 1780      CP	R24,R16
+    FFB4 0791      CPC	R25,R17
+    FFB5 9508      RET
+    FFB6 E08F      LDI	R24,0xF
+    FFB7 E092      LDI	R25,2
+    FFB8 1780      CP	R24,R16
+    FFB9 0791      CPC	R25,R17
+    FFBA 9508      RET
+    FFBB 9390 0103 STS	rx_pointer_index+1,R25
+    FFBD 9380 0102 STS	rx_pointer_index,R24
+    FFBF 9508      RET
+    FFC0 850C      LDD	R16,Y+12
+    FFC1 851D      LDD	R17,Y+13
+    FFC2 852E      LDD	R18,Y+14
+    FFC3 853F      LDD	R19,Y+15
+    FFC4 9508      RET
+    FFC5 9020 00FA LDS	R2,0x00FA
+    FFC7 8220      STD	Z+0,R2
+    FFC8 9543      INC	R20
+    FFC9 9508      RET
+    FFCA 91F9      LD	R31,Y+
+    FFCB 91E9      LD	R30,Y+
+    FFCC 91B9      LD	R27,Y+
+    FFCD 91A9      LD	R26,Y+
+    FFCE 9508      RET
+    FFCF 9230 0103 STS	rx_pointer_index+1,R3
+    FFD1 9220 0102 STS	rx_pointer_index,R2
+    FFD3 9508      RET
+    FFD4 93AA      ST	R26,-Y
+    FFD5 93BA      ST	R27,-Y
+    FFD6 93EA      ST	R30,-Y
+    FFD7 93FA      ST	R31,-Y
+    FFD8 9508      RET
+    FFD9 EF8F      LDI	R24,0xFF
+    FFDA EF9F      LDI	R25,0xFF
+    FFDB E0A0      LDI	R26,0
+    FFDC E0B0      LDI	R27,0
+    FFDD 9508      RET
+    FFDE 8222      STD	Z+2,R2
+    FFDF E00F      LDI	R16,0xF
+    FFE0 E010      LDI	R17,0
+    FFE1 0196      MOVW	R18,R12
+    FFE2 9508      RET
+    FFE3 8221      STD	Z+1,R2
+    FFE4 E00F      LDI	R16,0xF
+    FFE5 E010      LDI	R17,0
+    FFE6 0196      MOVW	R18,R12
+    FFE7 9508      RET

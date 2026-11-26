@@ -1,0 +1,564 @@
+//one-wire_serial.c
+//portg,2 to do the serial comm
+
+#include <ioCAN128v.h>
+#include <macros.h>
+#include "common.h"
+#include "paramdef.h"
+#include "OpenGear.h"
+#include "owserial.h"
+
+//#define OUTPORTADDRESS	 PORTG
+#define OUTPORTADDRESS	 DDRG
+#define INPORTADDRESS	 PING
+#define BITADDRESS	 	 BIT2
+#define PIN_LOCATION	 2
+
+#define DELAY_OFFSET	 DELAY_8MHZ_OFFSET
+
+// 'tick' values
+int A,B,C,D,E,F,G,H,I,J;
+unsigned char offset = DELAY_OFFSET;
+
+
+void psu_serial_init(void);
+// send 'databyte' to 'port'
+int output(unsigned char port, unsigned char pin, int databyte);
+// read byte from 'port'
+int input(unsigned char port, unsigned char pin);
+// Pause for exactly 'tick' number of ticks = 0.125us
+//int OWOverdriveSkip(unsigned char *data, int data_len);
+void SetSpeed(int standard);
+
+void OWWriteBit(int bit);
+void OWWriteByte(int data);
+
+int OWReadBit(void);
+int OWReadByte(void);
+
+int OWTouchReset(void);
+int OWTouchByte(int data);
+
+void OWBlock(unsigned char *data, int data_len);
+
+int ConvertVoltage(void);
+int ConvertVoltageInit(void);
+int ConvertTemperature(void);
+int ROMInit(void);
+
+void tickDelayL(int tick); // Implementation is platform specific
+void tickDelay(int tick); // Implementation is platform specific
+void tickDelayC(char tick); // Implementation is platform specific
+
+/**************************************************************
+				SUBROUTINES
+/**************************************************************/
+void psu_serial_init(void)
+{
+ DDRG |= BIT2;  // make it an output
+ // set the speed to 'standard'
+ SetSpeed(1);
+}
+void output_pin_init(void)
+{
+ DDRG |= BIT2;  // make it an output
+}
+void input_pin_init(void)
+{
+ DDRG &= ~BIT2;  // make it an input
+}
+/***********************************/
+void tickDelay(int tick)
+{
+ 	while(tick){
+		WDR();
+		//NOP();
+		//NOP();
+		tick--;
+		}
+}
+/***********************************/
+void tickDelayL(int tick)
+{
+ 	while(tick){
+		WDR();
+		NOP();
+		NOP();
+		tick--;
+		}
+}
+/***********************************/
+void tickDelayC(char tick)
+{
+ 	while(tick){
+		WDR();
+		//NOP();
+		//NOP();
+		tick--;
+		}
+}
+/***********************************/
+int output(unsigned char port, unsigned char pin, int databyte)
+{
+ unsigned char i;
+  
+ if (databyte != 0)
+ 	port &= ~pin;  //the pin is an input - resulting in high
+ else
+ 	port |= pin;   //the pin is an output - resulting in low
+	  
+ return 0;
+}
+/***********************************/
+int input(unsigned char port, unsigned char pin)
+{
+ unsigned char i;
+ unsigned int result = 0;
+  
+ //PORTG &= ~BIT0;
+ 
+ if ((port & pin) == 0)
+ 	result &= ~BIT0;
+ else
+ 	result |= BIT0;
+  
+ return result;
+}
+	 
+//-----------------------------------------------------------------------------
+// Set the 1-Wire timing to 'standard' (standard=1) or 'overdrive' (standard=0).
+//
+void SetSpeed(int standard)
+{
+ // Adjust tick values depending on speed
+ // 8 MHz clock
+ if (standard){
+ 	// Standard Speed
+ 	A = 4 * offset;    //6 us
+	B = 68 * offset;   //64
+	C = 76 * offset;   //70
+	D = 8 * offset;    //10
+	E = 3 * offset;    //10
+	F = 48 * offset;   //55
+	G = 0;
+ 	H = 425 * offset;  //480
+	I = 75 * offset;   //70
+	J = 360 * offset;  //410
+	}
+ else{
+	// Overdrive Speed
+	A = 1.5 * offset;
+	B = 7.5 * offset;
+	C = 7.5 * offset;
+	D = 2.5 * offset;
+	E = 0.75 * offset;
+	F = 7 * offset;
+	G = 2.5 * offset;
+	H = 70 * offset;
+	I = 8.5 * offset;
+	J = 40 * offset;
+	}
+}
+//-----------------------------------------------------------------------------
+// Generate a 1-Wire reset, return 1 if no presence detect was found,
+// return 0 otherwise.
+// (NOTE: Does not handle alarm presence from DS2404/DS1994)
+//
+int OWTouchReset(void)
+{
+ 
+ int result;
+ 
+ output_pin_init();
+ 
+ //tickDelay(G);  // 0us
+ output(OUTPORTADDRESS, BITADDRESS, 0x00); // Drives DQ low
+ tickDelayL(H); // 480us
+ output(OUTPORTADDRESS, BITADDRESS, 0x01); // Releases the bus
+ 
+ input_pin_init();
+  
+ tickDelay(I); // 70us
+ result = input(INPORTADDRESS, BITADDRESS); // Sample for presence pulse from slave
+ PORTG |= BIT0;
+ tickDelayL(J); // 410us Complete the reset sequence recovery
+ PORTG &= ~BIT0;
+ 
+ return result; // Return sample presence pulse result
+}
+//-----------------------------------------------------------------------------
+// Send a 1-Wire write bit. Provide 10us recovery time.
+//
+void OWWriteBit(int bit)
+{
+ if (bit){
+   output_pin_init();
+   
+   // Write '1' bit - make the pin an input
+   output(OUTPORTADDRESS, BITADDRESS, 0x00); // Drives DQ low
+   tickDelay(A); // 6us
+   output(OUTPORTADDRESS, BITADDRESS, 0x01); // Releases the bus
+   tickDelay(B); // 64us - Complete the time slot and 10us recovery
+   
+   }
+ 
+ else{
+   output_pin_init();
+ 
+   // Write '0' bit - make the pin an output
+   output(OUTPORTADDRESS, BITADDRESS, 0x00); // Drives DQ low
+   tickDelay(C); // 70us
+   output(OUTPORTADDRESS, BITADDRESS, 0x01); // Releases the bus
+   tickDelay(D); // 10us
+   
+   }
+}
+//-----------------------------------------------------------------------------
+// Read a bit from the 1-Wire bus and return it. Provide 10us recovery time.
+//
+int OWReadBit(void)
+{
+
+ int result;
+
+ output_pin_init();	 //1.4us
+
+ output(OUTPORTADDRESS, BITADDRESS, 0x00); // Drives DQ low
+ //tickDelayC(A); // 5us
+ NOP();
+ NOP();
+ NOP();
+ NOP();
+ NOP();
+ NOP();
+ NOP();
+ NOP();
+ NOP();
+ NOP();
+ NOP();
+ NOP();
+ 
+ output(OUTPORTADDRESS, BITADDRESS, 0x01); // Releases the bus
+ tickDelayC(E); // 10us
+ 
+ input_pin_init();	 //1.4us
+ result = input(INPORTADDRESS, BITADDRESS); // 
+ tickDelay(F); // 60us - Complete the time slot and 10us recovery
+ 
+ return result;
+}
+//-----------------------------------------------------------------------------
+// Write 1-Wire data byte
+//
+void OWWriteByte(int data)
+{
+ int loop;
+ 
+ // Loop to write each bit in the byte, LS-bit first
+ for (loop = 0; loop < 8; loop++){
+ 	OWWriteBit(data & 0x01);
+	
+	// shift the data byte for the next bit
+	data >>= 1;
+	}
+}
+//-----------------------------------------------------------------------------
+// Read 1-Wire data byte and return it
+//
+int OWReadByte(void)
+{
+
+ int loop, result=0;
+ 
+ for (loop = 0; loop < 8; loop++){
+ 	 // shift the result to get it ready for the next bit
+ 	 result >>= 1;
+ 	 
+	 // if result is one, then set MS bit
+ 	 if (OWReadBit())
+ 	 	result |= 0x80;
+     }
+	 
+ return result;
+}
+//-----------------------------------------------------------------------------
+// Write a 1-Wire data byte and return the sampled result.
+//
+int OWTouchByte(int data)
+{
+
+ int loop, result=0;
+
+ for (loop = 0; loop < 8; loop++){
+ 	 // shift the result to get it ready for the next bit
+	 result >>= 1;
+	 
+	 // If sending a '1' then read a bit else write a '0'
+	 if (data & 0x01){
+	 	if (OWReadBit())
+		   result |= 0x80;
+        }
+     else
+	   OWWriteBit(0);
+
+     // shift the data byte for the next bit
+	 data >>= 1;
+	 }
+
+	 
+return result;
+}
+//-----------------------------------------------------------------------------
+// Write a block 1-Wire data bytes and return the sampled result in the same
+// buffer.
+//
+void OWBlock(unsigned char *data, int data_len)
+{
+
+ int loop;
+ for (loop = 0; loop < data_len; loop++){
+ 	 data[loop] = OWTouchByte(data[loop]);
+	 }
+}
+//-----------------------------------------------------------------------------
+// Set all devices on 1-Wire to overdrive speed. Return '1' if at least one
+// overdrive capable device is detected.
+/*
+int OWOverdriveSkip(unsigned char *data, int data_len)
+{
+ // set the speed to 'standard'
+ SetSpeed(1);
+
+ // reset all devices
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+
+ // overdrive skip command
+ OWWriteByte(0x3C);
+
+ // set the speed to 'overdrive'
+ SetSpeed(0);
+ 
+ // do a 1-Wire reset in 'overdrive' and return presence result
+ return OWTouchReset();
+}
+*/
+//-----------------------------------------------------------------------------
+int ConvertVoltageInit(void)
+{
+ // select the device
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+ 
+ OWWriteByte(0xCC); // Send Skip ROM command to select single device
+ //tickDelay(6);
+ 
+ OWWriteByte(0xB4); // convert voltage
+ 
+ //if (OWTouchReset()) // Reset the 1-Wire bus
+ //	return 0; // Return if no devices found
+ 
+ return 0;
+ 
+}
+/*-----------------------------------------------------------------------------
+int ROMInit(void)
+{
+ int result = 0, temp1 =0, temp2=0;
+ char i = 0;
+ int one_wire_buffer[10];
+
+   
+ //while ((one_wire_buffer[0] & BIT6) != 0){
+
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+ 
+ OWWriteByte(0x55); // Match ROM command to select single device
+ i = 0;
+ while (i<64){
+   	 WDR();
+   	 temp1 = OWReadBit();
+   	 i++;
+   	 }
+ 
+ // select the device
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+
+ 
+
+ return result;
+}
+/*******************************************************************/
+int ROMInit(void)
+{
+ int result = 0, temp =0;
+ char i = 0;
+ int one_wire_buffer[10];
+
+   
+ //while ((one_wire_buffer[0] & BIT6) != 0){
+
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+ 
+ //OWWriteByte(0xF0); // Search ROM command to select single device
+ OWWriteByte(0x33); // Read ROM command to select single device
+ 
+  while (i<10){
+ 	one_wire_buffer[i] = BIT6;
+	i++;
+	}
+  
+  i = 0;
+  while (i<10){
+   	 WDR();
+   	 one_wire_buffer[i] = OWReadByte();
+   	 i++;
+   	 }
+ 
+ // select the device
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+
+ 
+
+ return result;
+}
+//-----------------------------------------------------------------------------
+int ConvertVoltage(void)
+{
+ int result = 0, temp =0;
+ char i = 0;
+ int one_wire_buffer[10];
+
+   
+ //while ((one_wire_buffer[0] & BIT6) != 0){
+
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+ 
+ OWWriteByte(0xCC); // Send Skip ROM command to select single device
+ tickDelay(1);
+ 
+ OWWriteByte(0x44); // convert temperature
+ 
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+ 
+ OWWriteByte(0xCC); // Send Skip ROM command to select single device
+ tickDelay(1);
+ 
+ OWWriteByte(0xB4); // convert voltage
+
+ // select the device
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+ 
+ OWWriteByte(0xCC); // Send Skip ROM command to select single device
+ 
+ OWWriteByte(0xB8); // Recall Memory
+ OWWriteByte(0x00); // page 0 for configuration and status
+ 
+ // select the device
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+ 
+ OWWriteByte(0xCC); // Send Skip ROM command to select single device
+ 
+ OWWriteByte(0xBE); // Read Scratchpad
+ OWWriteByte(0x00); // 
+
+// PORTG |= BIT0;
+ //tickDelayL(3500); // 4ms
+ //PORTG &= ~BIT0;
+ 
+ while (i<10){
+ 	one_wire_buffer[i] = BIT6;
+	i++;
+	}
+  
+// while ((one_wire_buffer[0] & BIT6) != 0){
+	   i = 0;
+ 	   while (i<10){
+ 	   	 WDR();
+	   	 one_wire_buffer[i] = OWReadByte();
+ 	   	 i++;
+	   	 }
+//	   }
+	   
+ temp = one_wire_buffer[0] & BIT6;
+ 
+ if ((one_wire_buffer[0] & BIT6) == 0){ //if A/D bit is 0 voltage is good
+ 	result = one_wire_buffer[4];
+	result = (result << 8) | one_wire_buffer[3];
+	}
+ if ((one_wire_buffer[0] & BIT4) == 0){ //if A/D bit is 0 temperature is good
+ 	result = one_wire_buffer[2];
+	result = (result << 8) | one_wire_buffer[1];
+	}
+ 
+ // select the device
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+
+ 
+
+ return result;
+}
+//-----------------------------------------------------------------------------
+int ConvertTemperature(void)
+{
+ int result = 0, temp = 0;
+ char i = 0;
+ int one_wire_buffer[10];
+
+ // select the device
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+ 
+ OWWriteByte(0xCC); // Send Skip ROM command to select single device
+
+ OWWriteByte(0x44); // convert temperature
+  
+ // select the device
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+ 
+ OWWriteByte(0xCC); // Send Skip ROM command to select single device
+ 
+ OWWriteByte(0xB8); // Recall Memory
+ OWWriteByte(0x00); // page 0 for configuration and status
+ 
+ // select the device
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+ 
+ OWWriteByte(0xCC); // Send Skip ROM command to select single device
+ 
+ OWWriteByte(0xBE); // Read Scratchpad
+ OWWriteByte(0x00); // 
+
+ i = 0;
+ while (i<10){
+ 	WDR();
+	one_wire_buffer[i] = OWReadByte();
+ 	i++;
+	}
+ 
+ temp = one_wire_buffer[0] & BIT4;
+ 
+ if ((one_wire_buffer[0] & BIT4) == 0){ //if TB bit is 0 temperature is good
+ 	result = one_wire_buffer[2];
+	result = (result << 8) | one_wire_buffer[1];
+	}
+ 
+ // select the device
+ if (OWTouchReset()) // Reset the 1-Wire bus
+ 	return 0; // Return if no devices found
+
+ 
+
+ return result;
+}

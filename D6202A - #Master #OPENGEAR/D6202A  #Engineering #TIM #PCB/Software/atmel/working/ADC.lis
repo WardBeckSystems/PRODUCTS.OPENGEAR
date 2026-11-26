@@ -1,0 +1,832 @@
+                        .module ADC.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6202A\Software\atmel\working\ADC.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6202A\Software\atmel\working\ADC.c
+ 0000           _ad_result::
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\OPENGE~1\D62XX\D6202A\Software\atmel\working\ADC.c
+ 0002                   .dbsym e ad_result _ad_result i
+ 0002           _ad_flag::
+ 0002                   .blkb 1
+                        .area idata
+ 0002 01                .byte 1
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\OPENGE~1\D62XX\D6202A\Software\atmel\working\ADC.c
+ 0003                   .dbsym e ad_flag _ad_flag c
+ 0003           _ad_counter::
+ 0003                   .blkb 2
+                        .area idata
+ 0003 E803              .word 1000
+                        .area data(ram, con, rel)
+ 0005                   .dbfile H:\OPENGE~1\D62XX\D6202A\Software\atmel\working\ADC.c
+ 0005                   .dbsym e ad_counter _ad_counter i
+ 0005           _counter::
+ 0005                   .blkb 1
+                        .area idata
+ 0005 03                .byte 3
+                        .area data(ram, con, rel)
+ 0006                   .dbfile H:\OPENGE~1\D62XX\D6202A\Software\atmel\working\ADC.c
+ 0006                   .dbsym e counter _counter c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6202A\Software\atmel\working\ADC.c
+ 0000                   .dbfunc e adc_init _adc_init fV
+                        .even
+ 0000           _adc_init::
+ 0000                   .dbline -1
+ 0000                   .dbline 29
+ 0000           ; // ADC.C
+ 0000           ; 
+ 0000           ; //#include <iom128v.h>
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; #include "common.h"
+ 0000           ; #include "paramdef.h"
+ 0000           ; #include "OpenGear.h"
+ 0000           ; #include "CANmsg.h"
+ 0000           ; #include "ADC.h"
+ 0000           ; 
+ 0000           ; unsigned int ad_result = 0;
+ 0000           ; unsigned char ad_flag = READ;
+ 0000           ; unsigned int ad_counter = AD_CONVERTER_CONSTANT;
+ 0000           ; unsigned char counter = COUNTER_CONSTANT;
+ 0000           ; 
+ 0000           ; /* AD CONVERTER */
+ 0000           ; 
+ 0000           ; void AD_CONVERTER_RESULT(void);
+ 0000           ; unsigned char ADDRESS_TABLE(unsigned int raw_data);
+ 0000           ; void adc_init(void);
+ 0000           ; void AD_CONVERTER_SETUP(void);
+ 0000           ; 
+ 0000           ; 
+ 0000           ; /**************************************************************/
+ 0000           ; //ADC initialize
+ 0000           ; // Conversion time: 104uS
+ 0000           ; void adc_init(void)
+ 0000           ; {
+ 0000                   .dbline 30
+ 0000           ;  ADCSRA = 0x00; //disable adc
+ 0000 2224              clr R2
+ 0002 20927A00          sts 122,R2
+ 0006                   .dbline 31
+ 0006           ;  ADMUX = 0x00; //select adc input 0
+ 0006 20927C00          sts 124,R2
+ 000A                   .dbline 32
+ 000A           ;  ACSR  = 0x80;
+ 000A 80E8              ldi R24,128
+ 000C 80BF              out 0x30,R24
+ 000E                   .dbline 33
+ 000E           ;  ADCSRA = 0xC6;
+ 000E 86EC              ldi R24,198
+ 0010 80937A00          sts 122,R24
+ 0014                   .dbline -2
+ 0014           L3:
+ 0014                   .dbline 0 ; func end
+ 0014 0895              ret
+ 0016                   .dbend
+ 0016                   .dbfunc e AD_CONVERTER_RESULT _AD_CONVERTER_RESULT fV
+ 0016           ; ad_result_lower -> R16
+ 0016           ; ad_result_upper -> R18
+                        .even
+ 0016           _AD_CONVERTER_RESULT::
+ 0016                   .dbline -1
+ 0016                   .dbline 49
+ 0016           ; }
+ 0016           ; /*//ADC initialize
+ 0016           ; // Conversion time: 52uS
+ 0016           ; void adc_init(void)
+ 0016           ; {
+ 0016           ;  ADCSRA = 0x00; //disable adc
+ 0016           ;  ADMUX = 0x00; //select adc input 0
+ 0016           ;  ACSR  = 0x80;
+ 0016           ;  ADCSRA = 0xE5;
+ 0016           ; }*/
+ 0016           ; 
+ 0016           ; /*****************************************************/
+ 0016           ; //   A-to-D CONVERTER SUBROUTINES
+ 0016           ; /*****************************************************/
+ 0016           ; void AD_CONVERTER_RESULT(void)
+ 0016           ; {
+ 0016                   .dbline 52
+ 0016           ;  unsigned char ad_result_upper, ad_result_lower;
+ 0016           ;  
+ 0016           ;  if ((ADCSRA & BIT6) == 0){      // IS CONVERSION IS COMPLETE
+ 0016 20907A00          lds R2,122
+ 001A 26FC              sbrc R2,6
+ 001C 24C0              rjmp L5
+ 001E           X0:
+ 001E                   .dbline 52
+ 001E                   .dbline 53
+ 001E           ;       ad_result_lower = ADCL;
+ 001E 00917800          lds R16,120
+ 0022                   .dbline 54
+ 0022           ;       ad_result_upper = ADCH;
+ 0022 20917900          lds R18,121
+ 0026                   .dbline 56
+ 0026           ;       
+ 0026           ;       ad_result = ad_result_upper;
+ 0026 222E              mov R2,R18
+ 0028 3324              clr R3
+ 002A 30920100          sts _ad_result+1,R3
+ 002E 20920000          sts _ad_result,R2
+ 0032                   .dbline 57
+ 0032           ;       ad_result = ad_result << 8;
+ 0032 322C              mov R3,R2
+ 0034 2224              clr R2
+ 0036 30920100          sts _ad_result+1,R3
+ 003A 20920000          sts _ad_result,R2
+ 003E                   .dbline 58
+ 003E           ;       ad_result = ad_result | ad_result_lower;
+ 003E 202E              mov R2,R16
+ 0040 3324              clr R3
+ 0042 40900000          lds R4,_ad_result
+ 0046 50900100          lds R5,_ad_result+1
+ 004A 4228              or R4,R2
+ 004C 5328              or R5,R3
+ 004E 50920100          sts _ad_result+1,R5
+ 0052 40920000          sts _ad_result,R4
+ 0056                   .dbline 59
+ 0056           ;       ad_flag = WAIT;
+ 0056 2224              clr R2
+ 0058 20920200          sts _ad_flag,R2
+ 005C                   .dbline 60
+ 005C           ;       counter--;
+ 005C 80910500          lds R24,_counter
+ 0060 8150              subi R24,1
+ 0062 80930500          sts _counter,R24
+ 0066                   .dbline 61
+ 0066           ;       }
+ 0066           L5:
+ 0066                   .dbline -2
+ 0066           L4:
+ 0066                   .dbline 0 ; func end
+ 0066 0895              ret
+ 0068                   .dbsym r ad_result_lower 16 c
+ 0068                   .dbsym r ad_result_upper 18 c
+ 0068                   .dbend
+ 0068                   .dbfunc e AD_CONVERTER_SETUP _AD_CONVERTER_SETUP fV
+                        .even
+ 0068           _AD_CONVERTER_SETUP::
+ 0068                   .dbline -1
+ 0068                   .dbline 65
+ 0068           ; }
+ 0068           ; /*****************************************************/
+ 0068           ; void AD_CONVERTER_SETUP(void)
+ 0068           ; {
+ 0068                   .dbline 66
+ 0068           ;  if (ad_flag == READ){
+ 0068 80910200          lds R24,_ad_flag
+ 006C 8130              cpi R24,1
+ 006E 11F4              brne L8
+ 0070           X1:
+ 0070                   .dbline 66
+ 0070                   .dbline 67
+ 0070           ;       AD_CONVERTER_RESULT();
+ 0070 D2DF              xcall _AD_CONVERTER_RESULT
+ 0072                   .dbline 68
+ 0072           ;       }
+ 0072 2DC0              xjmp L9
+ 0074           L8:
+ 0074                   .dbline 69
+ 0074           ;  else if (ad_flag == WAIT){
+ 0074 20900200          lds R2,_ad_flag
+ 0078 2220              tst R2
+ 007A C9F4              brne L10
+ 007C           X2:
+ 007C                   .dbline 69
+ 007C                   .dbline 70
+ 007C           ;       if (ad_counter != 0){
+ 007C 20900300          lds R2,_ad_counter
+ 0080 30900400          lds R3,_ad_counter+1
+ 0084 2220              tst R2
+ 0086 11F4              brne X3
+ 0088 3320              tst R3
+ 008A 39F0              breq L12
+ 008C           X3:
+ 008C                   .dbline 70
+ 008C                   .dbline 71
+ 008C           ;          ad_counter--;
+ 008C C101              movw R24,R2
+ 008E 0197              sbiw R24,1
+ 0090 90930400          sts _ad_counter+1,R25
+ 0094 80930300          sts _ad_counter,R24
+ 0098                   .dbline 72
+ 0098           ;          }
+ 0098 1AC0              xjmp L11
+ 009A           L12:
+ 009A                   .dbline 73
+ 009A           ;       else{
+ 009A                   .dbline 74
+ 009A           ;          ad_flag = RESET;
+ 009A 82E0              ldi R24,2
+ 009C 80930200          sts _ad_flag,R24
+ 00A0                   .dbline 75
+ 00A0           ;          ad_counter = AD_CONVERTER_CONSTANT;
+ 00A0 88EE              ldi R24,1000
+ 00A2 93E0              ldi R25,3
+ 00A4 90930400          sts _ad_counter+1,R25
+ 00A8 80930300          sts _ad_counter,R24
+ 00AC                   .dbline 76
+ 00AC           ;          }
+ 00AC                   .dbline 77
+ 00AC           ;       }
+ 00AC 10C0              xjmp L11
+ 00AE           L10:
+ 00AE                   .dbline 78
+ 00AE           ;  else if (ad_flag == RESET){
+ 00AE 80910200          lds R24,_ad_flag
+ 00B2 8230              cpi R24,2
+ 00B4 49F4              brne L14
+ 00B6           X4:
+ 00B6                   .dbline 78
+ 00B6                   .dbline 83
+ 00B6           ;       //ADCSRA = 0x00;         //disable adc
+ 00B6           ;       //ADMUX = 0x00;          //select adc input 0
+ 00B6           ;       //ACSR  = 0x80;
+ 00B6           ;       //ADCSRA = 0xC6;
+ 00B6           ;       ADCSRA |= BIT6;
+ 00B6 80917A00          lds R24,122
+ 00BA 8064              ori R24,64
+ 00BC 80937A00          sts 122,R24
+ 00C0                   .dbline 84
+ 00C0           ;       ad_flag = READ;
+ 00C0 81E0              ldi R24,1
+ 00C2 80930200          sts _ad_flag,R24
+ 00C6                   .dbline 85
+ 00C6           ;       }
+ 00C6 03C0              xjmp L15
+ 00C8           L14:
+ 00C8                   .dbline 86
+ 00C8           ;  else{
+ 00C8                   .dbline 87
+ 00C8           ;         ad_flag = WAIT;
+ 00C8 2224              clr R2
+ 00CA 20920200          sts _ad_flag,R2
+ 00CE                   .dbline 88
+ 00CE           ;         }
+ 00CE           L15:
+ 00CE           L11:
+ 00CE           L9:
+ 00CE                   .dbline -2
+ 00CE           L7:
+ 00CE                   .dbline 0 ; func end
+ 00CE 0895              ret
+ 00D0                   .dbend
+ 00D0                   .dbfunc e ADDRESS_TABLE _ADDRESS_TABLE fc
+ 00D0           ;         result -> R20
+ 00D0           ;       raw_data -> R16,R17
+                        .even
+ 00D0           _ADDRESS_TABLE::
+ 00D0 4A93              st -y,R20
+ 00D2 5A93              st -y,R21
+ 00D4                   .dbline -1
+ 00D4                   .dbline 95
+ 00D4           ; }
+ 00D4           ; /*****************************************************/
+ 00D4           ; // COMMON SUBROUTINES
+ 00D4           ; /*****************************************************/
+ 00D4           ; #ifndef MF6220
+ 00D4           ; unsigned char ADDRESS_TABLE(unsigned int raw_data)
+ 00D4           ; {
+ 00D4                   .dbline 96
+ 00D4           ;  unsigned char result = 0;
+ 00D4 4427              clr R20
+ 00D6                   .dbline 98
+ 00D6           ;  
+ 00D6           ;  if ((raw_data > 1012) && (raw_data <= 1023)){
+ 00D6 84EF              ldi R24,1012
+ 00D8 93E0              ldi R25,3
+ 00DA 8017              cp R24,R16
+ 00DC 9107              cpc R25,R17
+ 00DE 30F4              brsh L17
+ 00E0           X5:
+ 00E0 8FEF              ldi R24,255
+ 00E2 8017              cp R24,R16
+ 00E4 9107              cpc R25,R17
+ 00E6 10F0              brlo L17
+ 00E8           X6:
+ 00E8                   .dbline 98
+ 00E8                   .dbline 99
+ 00E8           ;       result = 1;
+ 00E8 41E0              ldi R20,1
+ 00EA                   .dbline 100
+ 00EA           ;       }
+ 00EA D4C0              xjmp L18
+ 00EC           L17:
+ 00EC                   .dbline 101
+ 00EC           ;  else if ((raw_data > 975) && (raw_data <= 1012)){
+ 00EC 8FEC              ldi R24,975
+ 00EE 93E0              ldi R25,3
+ 00F0 8017              cp R24,R16
+ 00F2 9107              cpc R25,R17
+ 00F4 30F4              brsh L19
+ 00F6           X7:
+ 00F6 84EF              ldi R24,244
+ 00F8 8017              cp R24,R16
+ 00FA 9107              cpc R25,R17
+ 00FC 10F0              brlo L19
+ 00FE           X8:
+ 00FE                   .dbline 101
+ 00FE                   .dbline 102
+ 00FE           ;       result = 2;
+ 00FE 42E0              ldi R20,2
+ 0100                   .dbline 103
+ 0100           ;       }
+ 0100 C9C0              xjmp L20
+ 0102           L19:
+ 0102                   .dbline 104
+ 0102           ;  else if ((raw_data > 943) && (raw_data <= 975)){
+ 0102 8FEA              ldi R24,943
+ 0104 93E0              ldi R25,3
+ 0106 8017              cp R24,R16
+ 0108 9107              cpc R25,R17
+ 010A 30F4              brsh L21
+ 010C           X9:
+ 010C 8FEC              ldi R24,207
+ 010E 8017              cp R24,R16
+ 0110 9107              cpc R25,R17
+ 0112 10F0              brlo L21
+ 0114           X10:
+ 0114                   .dbline 104
+ 0114                   .dbline 105
+ 0114           ;       result = 3;
+ 0114 43E0              ldi R20,3
+ 0116                   .dbline 106
+ 0116           ;       }
+ 0116 BEC0              xjmp L22
+ 0118           L21:
+ 0118                   .dbline 107
+ 0118           ;  else if ((raw_data > 911) && (raw_data <= 943)){
+ 0118 8FE8              ldi R24,911
+ 011A 93E0              ldi R25,3
+ 011C 8017              cp R24,R16
+ 011E 9107              cpc R25,R17
+ 0120 30F4              brsh L23
+ 0122           X11:
+ 0122 8FEA              ldi R24,175
+ 0124 8017              cp R24,R16
+ 0126 9107              cpc R25,R17
+ 0128 10F0              brlo L23
+ 012A           X12:
+ 012A                   .dbline 107
+ 012A                   .dbline 108
+ 012A           ;       result = 4;
+ 012A 44E0              ldi R20,4
+ 012C                   .dbline 109
+ 012C           ;       }
+ 012C B3C0              xjmp L24
+ 012E           L23:
+ 012E                   .dbline 110
+ 012E           ;  else if ((raw_data > 879) && (raw_data <= 911)){
+ 012E 8FE6              ldi R24,879
+ 0130 93E0              ldi R25,3
+ 0132 8017              cp R24,R16
+ 0134 9107              cpc R25,R17
+ 0136 30F4              brsh L25
+ 0138           X13:
+ 0138 8FE8              ldi R24,143
+ 013A 8017              cp R24,R16
+ 013C 9107              cpc R25,R17
+ 013E 10F0              brlo L25
+ 0140           X14:
+ 0140                   .dbline 110
+ 0140                   .dbline 111
+ 0140           ;       result = 5;
+ 0140 45E0              ldi R20,5
+ 0142                   .dbline 112
+ 0142           ;       }
+ 0142 A8C0              xjmp L26
+ 0144           L25:
+ 0144                   .dbline 113
+ 0144           ;  else if ((raw_data > 847) && (raw_data <= 879)){
+ 0144 8FE4              ldi R24,847
+ 0146 93E0              ldi R25,3
+ 0148 8017              cp R24,R16
+ 014A 9107              cpc R25,R17
+ 014C 30F4              brsh L27
+ 014E           X15:
+ 014E 8FE6              ldi R24,111
+ 0150 8017              cp R24,R16
+ 0152 9107              cpc R25,R17
+ 0154 10F0              brlo L27
+ 0156           X16:
+ 0156                   .dbline 113
+ 0156                   .dbline 114
+ 0156           ;       result = 6;
+ 0156 46E0              ldi R20,6
+ 0158                   .dbline 115
+ 0158           ;       }
+ 0158 9DC0              xjmp L28
+ 015A           L27:
+ 015A                   .dbline 116
+ 015A           ;  else if ((raw_data > 815) && (raw_data <= 847)){
+ 015A 8FE2              ldi R24,815
+ 015C 93E0              ldi R25,3
+ 015E 8017              cp R24,R16
+ 0160 9107              cpc R25,R17
+ 0162 30F4              brsh L29
+ 0164           X17:
+ 0164 8FE4              ldi R24,79
+ 0166 8017              cp R24,R16
+ 0168 9107              cpc R25,R17
+ 016A 10F0              brlo L29
+ 016C           X18:
+ 016C                   .dbline 116
+ 016C                   .dbline 117
+ 016C           ;       result = 7;
+ 016C 47E0              ldi R20,7
+ 016E                   .dbline 118
+ 016E           ;       }
+ 016E 92C0              xjmp L30
+ 0170           L29:
+ 0170                   .dbline 119
+ 0170           ;  else if ((raw_data > 783) && (raw_data <= 815)){
+ 0170 8FE0              ldi R24,783
+ 0172 93E0              ldi R25,3
+ 0174 8017              cp R24,R16
+ 0176 9107              cpc R25,R17
+ 0178 30F4              brsh L31
+ 017A           X19:
+ 017A 8FE2              ldi R24,47
+ 017C 8017              cp R24,R16
+ 017E 9107              cpc R25,R17
+ 0180 10F0              brlo L31
+ 0182           X20:
+ 0182                   .dbline 119
+ 0182                   .dbline 120
+ 0182           ;       result = 8;
+ 0182 48E0              ldi R20,8
+ 0184                   .dbline 121
+ 0184           ;       }
+ 0184 87C0              xjmp L32
+ 0186           L31:
+ 0186                   .dbline 122
+ 0186           ;  else if ((raw_data > 751) && (raw_data <= 783)){
+ 0186 8FEE              ldi R24,751
+ 0188 92E0              ldi R25,2
+ 018A 8017              cp R24,R16
+ 018C 9107              cpc R25,R17
+ 018E 38F4              brsh L33
+ 0190           X21:
+ 0190 8FE0              ldi R24,783
+ 0192 93E0              ldi R25,3
+ 0194 8017              cp R24,R16
+ 0196 9107              cpc R25,R17
+ 0198 10F0              brlo L33
+ 019A           X22:
+ 019A                   .dbline 122
+ 019A                   .dbline 123
+ 019A           ;       result = 9;
+ 019A 49E0              ldi R20,9
+ 019C                   .dbline 124
+ 019C           ;       }
+ 019C 7BC0              xjmp L34
+ 019E           L33:
+ 019E                   .dbline 125
+ 019E           ;  else if ((raw_data > 719) && (raw_data <= 751)){
+ 019E 8FEC              ldi R24,719
+ 01A0 92E0              ldi R25,2
+ 01A2 8017              cp R24,R16
+ 01A4 9107              cpc R25,R17
+ 01A6 30F4              brsh L35
+ 01A8           X23:
+ 01A8 8FEE              ldi R24,239
+ 01AA 8017              cp R24,R16
+ 01AC 9107              cpc R25,R17
+ 01AE 10F0              brlo L35
+ 01B0           X24:
+ 01B0                   .dbline 125
+ 01B0                   .dbline 126
+ 01B0           ;       result = 10;
+ 01B0 4AE0              ldi R20,10
+ 01B2                   .dbline 127
+ 01B2           ;       }
+ 01B2 70C0              xjmp L36
+ 01B4           L35:
+ 01B4                   .dbline 128
+ 01B4           ;  else if ((raw_data > 687) && (raw_data <= 719)){
+ 01B4 8FEA              ldi R24,687
+ 01B6 92E0              ldi R25,2
+ 01B8 8017              cp R24,R16
+ 01BA 9107              cpc R25,R17
+ 01BC 30F4              brsh L37
+ 01BE           X25:
+ 01BE 8FEC              ldi R24,207
+ 01C0 8017              cp R24,R16
+ 01C2 9107              cpc R25,R17
+ 01C4 10F0              brlo L37
+ 01C6           X26:
+ 01C6                   .dbline 128
+ 01C6                   .dbline 129
+ 01C6           ;       result = 11;
+ 01C6 4BE0              ldi R20,11
+ 01C8                   .dbline 130
+ 01C8           ;       }
+ 01C8 65C0              xjmp L38
+ 01CA           L37:
+ 01CA                   .dbline 131
+ 01CA           ;  else if ((raw_data > 655) && (raw_data <= 687)){
+ 01CA 8FE8              ldi R24,655
+ 01CC 92E0              ldi R25,2
+ 01CE 8017              cp R24,R16
+ 01D0 9107              cpc R25,R17
+ 01D2 30F4              brsh L39
+ 01D4           X27:
+ 01D4 8FEA              ldi R24,175
+ 01D6 8017              cp R24,R16
+ 01D8 9107              cpc R25,R17
+ 01DA 10F0              brlo L39
+ 01DC           X28:
+ 01DC                   .dbline 131
+ 01DC                   .dbline 132
+ 01DC           ;       result = 12;
+ 01DC 4CE0              ldi R20,12
+ 01DE                   .dbline 133
+ 01DE           ;       }
+ 01DE 5AC0              xjmp L40
+ 01E0           L39:
+ 01E0                   .dbline 134
+ 01E0           ;  else if ((raw_data > 623) && (raw_data <= 655)){
+ 01E0 8FE6              ldi R24,623
+ 01E2 92E0              ldi R25,2
+ 01E4 8017              cp R24,R16
+ 01E6 9107              cpc R25,R17
+ 01E8 30F4              brsh L41
+ 01EA           X29:
+ 01EA 8FE8              ldi R24,143
+ 01EC 8017              cp R24,R16
+ 01EE 9107              cpc R25,R17
+ 01F0 10F0              brlo L41
+ 01F2           X30:
+ 01F2                   .dbline 134
+ 01F2                   .dbline 135
+ 01F2           ;       result = 13;
+ 01F2 4DE0              ldi R20,13
+ 01F4                   .dbline 136
+ 01F4           ;       }
+ 01F4 4FC0              xjmp L42
+ 01F6           L41:
+ 01F6                   .dbline 137
+ 01F6           ;  else if ((raw_data > 591) && (raw_data <= 623)){
+ 01F6 8FE4              ldi R24,591
+ 01F8 92E0              ldi R25,2
+ 01FA 8017              cp R24,R16
+ 01FC 9107              cpc R25,R17
+ 01FE 30F4              brsh L43
+ 0200           X31:
+ 0200 8FE6              ldi R24,111
+ 0202 8017              cp R24,R16
+ 0204 9107              cpc R25,R17
+ 0206 10F0              brlo L43
+ 0208           X32:
+ 0208                   .dbline 137
+ 0208                   .dbline 138
+ 0208           ;       result = 14;
+ 0208 4EE0              ldi R20,14
+ 020A                   .dbline 139
+ 020A           ;       }
+ 020A 44C0              xjmp L44
+ 020C           L43:
+ 020C                   .dbline 140
+ 020C           ;  else if ((raw_data > 559) && (raw_data <= 591)){
+ 020C 8FE2              ldi R24,559
+ 020E 92E0              ldi R25,2
+ 0210 8017              cp R24,R16
+ 0212 9107              cpc R25,R17
+ 0214 30F4              brsh L45
+ 0216           X33:
+ 0216 8FE4              ldi R24,79
+ 0218 8017              cp R24,R16
+ 021A 9107              cpc R25,R17
+ 021C 10F0              brlo L45
+ 021E           X34:
+ 021E                   .dbline 140
+ 021E                   .dbline 141
+ 021E           ;       result = 15;
+ 021E 4FE0              ldi R20,15
+ 0220                   .dbline 142
+ 0220           ;       }
+ 0220 39C0              xjmp L46
+ 0222           L45:
+ 0222                   .dbline 143
+ 0222           ;  else if ((raw_data > 527) && (raw_data <= 559)){
+ 0222 8FE0              ldi R24,527
+ 0224 92E0              ldi R25,2
+ 0226 8017              cp R24,R16
+ 0228 9107              cpc R25,R17
+ 022A 30F4              brsh L47
+ 022C           X35:
+ 022C 8FE2              ldi R24,47
+ 022E 8017              cp R24,R16
+ 0230 9107              cpc R25,R17
+ 0232 10F0              brlo L47
+ 0234           X36:
+ 0234                   .dbline 143
+ 0234                   .dbline 144
+ 0234           ;       result = 16;
+ 0234 40E1              ldi R20,16
+ 0236                   .dbline 145
+ 0236           ;       }
+ 0236 2EC0              xjmp L48
+ 0238           L47:
+ 0238                   .dbline 146
+ 0238           ;  else if ((raw_data > 495) && (raw_data <= 527)){
+ 0238 8FEE              ldi R24,495
+ 023A 91E0              ldi R25,1
+ 023C 8017              cp R24,R16
+ 023E 9107              cpc R25,R17
+ 0240 38F4              brsh L49
+ 0242           X37:
+ 0242 8FE0              ldi R24,527
+ 0244 92E0              ldi R25,2
+ 0246 8017              cp R24,R16
+ 0248 9107              cpc R25,R17
+ 024A 10F0              brlo L49
+ 024C           X38:
+ 024C                   .dbline 146
+ 024C                   .dbline 147
+ 024C           ;       result = 17;
+ 024C 41E1              ldi R20,17
+ 024E                   .dbline 148
+ 024E           ;       }
+ 024E 22C0              xjmp L50
+ 0250           L49:
+ 0250                   .dbline 149
+ 0250           ;  else if ((raw_data > 465) && (raw_data <= 495)){
+ 0250 81ED              ldi R24,465
+ 0252 91E0              ldi R25,1
+ 0254 8017              cp R24,R16
+ 0256 9107              cpc R25,R17
+ 0258 30F4              brsh L51
+ 025A           X39:
+ 025A 8FEE              ldi R24,239
+ 025C 8017              cp R24,R16
+ 025E 9107              cpc R25,R17
+ 0260 10F0              brlo L51
+ 0262           X40:
+ 0262                   .dbline 149
+ 0262                   .dbline 150
+ 0262           ;       result = 18;
+ 0262 42E1              ldi R20,18
+ 0264                   .dbline 151
+ 0264           ;       }
+ 0264 17C0              xjmp L52
+ 0266           L51:
+ 0266                   .dbline 152
+ 0266           ;  else if ((raw_data > 431) && (raw_data <= 465)){
+ 0266 8FEA              ldi R24,431
+ 0268 91E0              ldi R25,1
+ 026A 8017              cp R24,R16
+ 026C 9107              cpc R25,R17
+ 026E 30F4              brsh L53
+ 0270           X41:
+ 0270 81ED              ldi R24,209
+ 0272 8017              cp R24,R16
+ 0274 9107              cpc R25,R17
+ 0276 10F0              brlo L53
+ 0278           X42:
+ 0278                   .dbline 152
+ 0278                   .dbline 153
+ 0278           ;       result = 19;
+ 0278 43E1              ldi R20,19
+ 027A                   .dbline 154
+ 027A           ;       }
+ 027A 0CC0              xjmp L54
+ 027C           L53:
+ 027C                   .dbline 155
+ 027C           ;  else if ((raw_data > 399) && (raw_data <= 431)){
+ 027C 8FE8              ldi R24,399
+ 027E 91E0              ldi R25,1
+ 0280 8017              cp R24,R16
+ 0282 9107              cpc R25,R17
+ 0284 30F4              brsh L55
+ 0286           X43:
+ 0286 8FEA              ldi R24,175
+ 0288 8017              cp R24,R16
+ 028A 9107              cpc R25,R17
+ 028C 10F0              brlo L55
+ 028E           X44:
+ 028E                   .dbline 155
+ 028E                   .dbline 156
+ 028E           ;       result = 20;
+ 028E 44E1              ldi R20,20
+ 0290                   .dbline 157
+ 0290           ;       }
+ 0290 01C0              xjmp L56
+ 0292           L55:
+ 0292                   .dbline 160
+ 0292           ;  else
+ 0292           ;        //result = 0;
+ 0292           ;        result = 21;
+ 0292 45E1              ldi R20,21
+ 0294           L56:
+ 0294           L54:
+ 0294           L52:
+ 0294           L50:
+ 0294           L48:
+ 0294           L46:
+ 0294           L44:
+ 0294           L42:
+ 0294           L40:
+ 0294           L38:
+ 0294           L36:
+ 0294           L34:
+ 0294           L32:
+ 0294           L30:
+ 0294           L28:
+ 0294           L26:
+ 0294           L24:
+ 0294           L22:
+ 0294           L20:
+ 0294           L18:
+ 0294                   .dbline 162
+ 0294           ;        
+ 0294           ;  return result;
+ 0294 042F              mov R16,R20
+ 0296                   .dbline -2
+ 0296           L16:
+ 0296                   .dbline 0 ; func end
+ 0296 5991              ld R21,y+
+ 0298 4991              ld R20,y+
+ 029A 0895              ret
+ 029C                   .dbsym r result 20 c
+ 029C                   .dbsym r raw_data 16 i
+ 029C                   .dbend
+ 029C           ; }
+ 029C           ; #endif
+ 029C           ; #ifdef MF6220
+ 029C           ; unsigned char ADDRESS_TABLE(unsigned int raw_data)
+ 029C           ; {
+ 029C           ;  unsigned char result = 0;
+ 029C           ;  
+ 029C           ;  if ((raw_data > 672) && (raw_data <= 705)){
+ 029C           ;       result = 1;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 992) && (raw_data <= 1024)){
+ 029C           ;       result = 2;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 637) && (raw_data <= 672)){
+ 029C           ;       result = 3;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 960) && (raw_data <= 992)){
+ 029C           ;       result = 4;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 609) && (raw_data <= 637)){
+ 029C           ;       result = 5;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 928) && (raw_data <= 960)){
+ 029C           ;       result = 6;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 572) && (raw_data <= 609)){
+ 029C           ;       result = 7;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 896) && (raw_data <= 928)){
+ 029C           ;       result = 8;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 543) && (raw_data <= 572)){
+ 029C           ;       result = 9;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 862) && (raw_data <= 896)){
+ 029C           ;       result = 10;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 512) && (raw_data <= 543)){
+ 029C           ;       result = 11;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 831) && (raw_data <= 862)){
+ 029C           ;       result = 12;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 481) && (raw_data <= 512)){
+ 029C           ;       result = 13;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 799) && (raw_data <= 831)){
+ 029C           ;       result = 14;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 450) && (raw_data <= 481)){
+ 029C           ;       result = 15;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 768) && (raw_data <= 799)){
+ 029C           ;       result = 16;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 414) && (raw_data <= 450)){
+ 029C           ;       result = 17;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 735) && (raw_data <= 768)){
+ 029C           ;       result = 18;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 705) && (raw_data <= 735)){
+ 029C           ;       result = 19;
+ 029C           ;       }
+ 029C           ;  else if ((raw_data > 385) && (raw_data <= 414)){
+ 029C           ;       result = 20;
+ 029C           ;       }
+ 029C           ;  else
+ 029C           ;        //result = 0;
+ 029C           ;        result = 21;
+ 029C           ; 
+ 029C           ;  return result;
+ 029C           ; }
+ 029C           ; #endif
+ 029C           ; 

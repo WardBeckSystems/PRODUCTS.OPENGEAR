@@ -1,0 +1,1307 @@
+                        .module psu_serial.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\atmel\TESTPS~1\psu_serial.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\atmel\TESTPS~1\psu_serial.c
+ 0000           _offset::
+ 0000                   .blkb 1
+                        .area idata
+ 0000 01                .byte 1
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\atmel\TESTPS~1\psu_serial.c
+ 0001                   .dbsym e offset _offset c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\atmel\TESTPS~1\psu_serial.c
+ 0000                   .dbfunc e psu_serial_init _psu_serial_init fV
+                        .even
+ 0000           _psu_serial_init::
+ 0000                   .dbline -1
+ 0000                   .dbline 43
+ 0000           ; //psu_serial.c
+ 0000           ; //portg,2 to do the serial comm
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; #include "common.h"
+ 0000           ; #include "paramdef.h"
+ 0000           ; #include "OpenGear.h"
+ 0000           ; #include "psuserial.h"
+ 0000           ; 
+ 0000           ; #define OUTPORTADDRESS         PORTG
+ 0000           ; #define INPORTADDRESS  PING
+ 0000           ; #define BITADDRESS             BIT2
+ 0000           ; 
+ 0000           ; #define DELAY_OFFSET   DELAY_8MHZ_OFFSET
+ 0000           ; 
+ 0000           ; // 'tick' values
+ 0000           ; int A,B,C,D,E,F,G,H,I,J;
+ 0000           ; unsigned char offset = DELAY_OFFSET;
+ 0000           ; 
+ 0000           ; void psu_serial_init(void);
+ 0000           ; // send 'databyte' to 'port'
+ 0000           ; int output(unsigned char port, unsigned char pin, int databyte);
+ 0000           ; // read byte from 'port'
+ 0000           ; int input(unsigned char port, unsigned char pin);
+ 0000           ; // Pause for exactly 'tick' number of ticks = 0.25us
+ 0000           ; void tickDelay(int tick); // Implementation is platform specific
+ 0000           ; int OWOverdriveSkip(unsigned char *data, int data_len);
+ 0000           ; void SetSpeed(int standard);
+ 0000           ; int OWTouchReset(void);
+ 0000           ; void OWWriteBit(int bit);
+ 0000           ; int OWReadBit(void);
+ 0000           ; void OWWriteByte(int data);
+ 0000           ; int OWReadByte(void);
+ 0000           ; int OWTouchByte(int data);
+ 0000           ; void OWBlock(unsigned char *data, int data_len);
+ 0000           ; int ConvertVoltage(void);
+ 0000           ; 
+ 0000           ; /**************************************************************
+ 0000           ;                               SUBROUTINES
+ 0000           ; /**************************************************************/
+ 0000           ; void psu_serial_init(void)
+ 0000           ; {
+ 0000                   .dbline 44
+ 0000           ;  DDRG |= BIT2;  // make it an output
+ 0000 9A9A              sbi 0x13,2
+ 0002                   .dbline -2
+ 0002           L3:
+ 0002                   .dbline 0 ; func end
+ 0002 0895              ret
+ 0004                   .dbend
+ 0004                   .dbfunc e output_pin_init _output_pin_init fV
+                        .even
+ 0004           _output_pin_init::
+ 0004                   .dbline -1
+ 0004                   .dbline 47
+ 0004           ; }
+ 0004           ; void output_pin_init(void)
+ 0004           ; {
+ 0004                   .dbline 48
+ 0004           ;  DDRG |= BIT2;  // make it an output
+ 0004 9A9A              sbi 0x13,2
+ 0006                   .dbline -2
+ 0006           L4:
+ 0006                   .dbline 0 ; func end
+ 0006 0895              ret
+ 0008                   .dbend
+ 0008                   .dbfunc e input_pin_init _input_pin_init fV
+                        .even
+ 0008           _input_pin_init::
+ 0008                   .dbline -1
+ 0008                   .dbline 51
+ 0008           ; }
+ 0008           ; void input_pin_init(void)
+ 0008           ; {
+ 0008                   .dbline 52
+ 0008           ;  DDRG &= ~BIT2;  // make it an input
+ 0008 9A98              cbi 0x13,2
+ 000A                   .dbline -2
+ 000A           L5:
+ 000A                   .dbline 0 ; func end
+ 000A 0895              ret
+ 000C                   .dbend
+ 000C                   .dbfunc e tickDelay _tickDelay fV
+ 000C           ;           tick -> R16,R17
+                        .even
+ 000C           _tickDelay::
+ 000C                   .dbline -1
+ 000C                   .dbline 56
+ 000C           ; }
+ 000C           ; /***********************************/
+ 000C           ; void tickDelay(int tick)
+ 000C           ; {
+ 000C 05C0              xjmp L8
+ 000E           L7:
+ 000E                   .dbline 57
+ 000E           ;       while(tick){
+ 000E                   .dbline 58
+ 000E           ;               WDR();
+ 000E A895              wdr
+ 0010                   .dbline 59
+ 0010           ;               NOP();
+ 0010 0000              nop
+ 0012                   .dbline 60
+ 0012           ;               NOP();
+ 0012 0000              nop
+ 0014                   .dbline 61
+ 0014           ;               tick--;
+ 0014 0150              subi R16,1
+ 0016 1040              sbci R17,0
+ 0018                   .dbline 62
+ 0018           ;               }
+ 0018           L8:
+ 0018                   .dbline 57
+ 0018 0030              cpi R16,0
+ 001A 0107              cpc R16,R17
+ 001C C1F7              brne L7
+ 001E           X0:
+ 001E                   .dbline -2
+ 001E           L6:
+ 001E                   .dbline 0 ; func end
+ 001E 0895              ret
+ 0020                   .dbsym r tick 16 I
+ 0020                   .dbend
+ 0020                   .dbfunc e output _output fI
+ 0020           ;              i -> R20
+ 0020           ;       databyte -> R10,R11
+ 0020           ;            pin -> R12
+ 0020           ;           port -> R14
+                        .even
+ 0020           _output::
+ 0020 0E940000          xcall push_xgset30FC
+ 0024 C22E              mov R12,R18
+ 0026 E02E              mov R14,R16
+ 0028 A884              ldd R10,y+8
+ 002A B984              ldd R11,y+9
+ 002C                   .dbline -1
+ 002C                   .dbline 66
+ 002C           ; }
+ 002C           ; /***********************************/
+ 002C           ; int output(unsigned char port, unsigned char pin, int databyte)
+ 002C           ; {
+ 002C                   .dbline 69
+ 002C           ;  unsigned char i;
+ 002C           ;  
+ 002C           ;  output_pin_init();
+ 002C EBDF              xcall _output_pin_init
+ 002E                   .dbline 71
+ 002E           ;  
+ 002E           ;  for (i=0; i<SIZE_OF_BYTE; i++){
+ 002E 4427              clr R20
+ 0030 0AC0              xjmp L14
+ 0032           L11:
+ 0032                   .dbline 71
+ 0032                   .dbline 72
+ 0032           ;        if ((databyte & BIT0) == 0)
+ 0032 A0FC              sbrc R10,0
+ 0034 04C0              rjmp L15
+ 0036           X1:
+ 0036                   .dbline 73
+ 0036           ;               port &= ~pin;
+ 0036 2C2C              mov R2,R12
+ 0038 2094              com R2
+ 003A E220              and R14,R2
+ 003C 01C0              xjmp L16
+ 003E           L15:
+ 003E                   .dbline 75
+ 003E           ;        else
+ 003E           ;               port |= pin;
+ 003E EC28              or R14,R12
+ 0040           L16:
+ 0040                   .dbline 77
+ 0040           ;        
+ 0040           ;        databyte = databyte >> 1;
+ 0040 B594              asr R11
+ 0042 A794              ror R10
+ 0044                   .dbline 78
+ 0044           ;        }
+ 0044           L12:
+ 0044                   .dbline 71
+ 0044 4395              inc R20
+ 0046           L14:
+ 0046                   .dbline 71
+ 0046 4830              cpi R20,8
+ 0048 A0F3              brlo L11
+ 004A           X2:
+ 004A                   .dbline 80
+ 004A           ;       
+ 004A           ;  input_pin_init();
+ 004A DEDF              xcall _input_pin_init
+ 004C                   .dbline 82
+ 004C           ;   
+ 004C           ;  return 0;
+ 004C 0027              clr R16
+ 004E 1127              clr R17
+ 0050                   .dbline -2
+ 0050           L10:
+ 0050                   .dbline 0 ; func end
+ 0050 0C940000          xjmp pop_xgset30FC
+ 0054                   .dbsym r i 20 c
+ 0054                   .dbsym r databyte 10 I
+ 0054                   .dbsym r pin 12 c
+ 0054                   .dbsym r port 14 c
+ 0054                   .dbend
+ 0054                   .dbfunc e input _input fI
+ 0054           ;              i -> R22
+ 0054           ;         result -> R20,R21
+ 0054           ;            pin -> R18
+ 0054           ;           port -> R16
+                        .even
+ 0054           _input::
+ 0054 0E940000          xcall push_xgsetF000
+ 0058                   .dbline -1
+ 0058                   .dbline 86
+ 0058           ; }
+ 0058           ; /***********************************/
+ 0058           ; int input(unsigned char port, unsigned char pin)
+ 0058           ; {
+ 0058                   .dbline 90
+ 0058           ;  unsigned char i;
+ 0058           ;  unsigned int result;
+ 0058           ;   
+ 0058           ;  for (i=0; i<SIZE_OF_INT; i++){
+ 0058 6627              clr R22
+ 005A 09C0              xjmp L21
+ 005C           L18:
+ 005C                   .dbline 90
+ 005C                   .dbline 91
+ 005C           ;    result = result >> 1;
+ 005C 5695              lsr R21
+ 005E 4795              ror R20
+ 0060                   .dbline 92
+ 0060           ;    if ((port & pin) == 0)
+ 0060 202E              mov R2,R16
+ 0062 2222              and R2,R18
+ 0064 11F4              brne L22
+ 0066           X3:
+ 0066                   .dbline 93
+ 0066           ;       result &= ~BIT15;
+ 0066 5F77              andi R21,127
+ 0068 01C0              xjmp L23
+ 006A           L22:
+ 006A                   .dbline 95
+ 006A           ;    else
+ 006A           ;       result |= BIT15;
+ 006A 5068              ori R21,128
+ 006C           L23:
+ 006C                   .dbline 96
+ 006C           ;    }
+ 006C           L19:
+ 006C                   .dbline 90
+ 006C 6395              inc R22
+ 006E           L21:
+ 006E                   .dbline 90
+ 006E 6031              cpi R22,16
+ 0070 A8F3              brlo L18
+ 0072           X4:
+ 0072                   .dbline 98
+ 0072           ;        
+ 0072           ;  return result;
+ 0072 8A01              movw R16,R20
+ 0074                   .dbline -2
+ 0074           L17:
+ 0074                   .dbline 0 ; func end
+ 0074 0C940000          xjmp pop_xgsetF000
+ 0078                   .dbsym r i 22 c
+ 0078                   .dbsym r result 20 i
+ 0078                   .dbsym r pin 18 c
+ 0078                   .dbsym r port 16 c
+ 0078                   .dbend
+ 0078                   .dbfunc e SetSpeed _SetSpeed fV
+ 0078           ;       standard -> R10,R11
+                        .even
+ 0078           _SetSpeed::
+ 0078 AA92              st -y,R10
+ 007A BA92              st -y,R11
+ 007C 5801              movw R10,R16
+ 007E                   .dbline -1
+ 007E                   .dbline 105
+ 007E           ; }
+ 007E           ;        
+ 007E           ; //-----------------------------------------------------------------------------
+ 007E           ; // Set the 1-Wire timing to 'standard' (standard=1) or 'overdrive' (standard=0).
+ 007E           ; //
+ 007E           ; void SetSpeed(int standard)
+ 007E           ; {
+ 007E                   .dbline 108
+ 007E           ;  // Adjust tick values depending on speed
+ 007E           ;  // 8 MHz clock
+ 007E           ;  if (standard){
+ 007E AA20              tst R10
+ 0080 19F4              brne X5
+ 0082 BB20              tst R11
+ 0084 09F4              brne X6
+ 0086 4AC0              xjmp L25
+ 0088           X6:
+ 0088           X5:
+ 0088                   .dbline 108
+ 0088                   .dbline 110
+ 0088           ;       // Standard Speed
+ 0088           ;       A = 6 * offset;  //6 us
+ 0088 20900000          lds R2,_offset
+ 008C 86E0              ldi R24,6
+ 008E 829D              mul R24,R2
+ 0090 10921300          sts _A+1,R1
+ 0094 00921200          sts _A,R0
+ 0098                   .dbline 111
+ 0098           ;       B = 64 * offset;        //64
+ 0098 80E4              ldi R24,64
+ 009A 829D              mul R24,R2
+ 009C 10921100          sts _B+1,R1
+ 00A0 00921000          sts _B,R0
+ 00A4                   .dbline 112
+ 00A4           ;       C = 60 * offset; //60
+ 00A4 8CE3              ldi R24,60
+ 00A6 829D              mul R24,R2
+ 00A8 10920F00          sts _C+1,R1
+ 00AC 00920E00          sts _C,R0
+ 00B0                   .dbline 113
+ 00B0           ;       D = 10 * offset; //10
+ 00B0 8AE0              ldi R24,10
+ 00B2 829D              mul R24,R2
+ 00B4 10920D00          sts _D+1,R1
+ 00B8 00920C00          sts _D,R0
+ 00BC                   .dbline 114
+ 00BC           ;       E = 9 * offset;  //9
+ 00BC 89E0              ldi R24,9
+ 00BE 829D              mul R24,R2
+ 00C0 10920B00          sts _E+1,R1
+ 00C4 00920A00          sts _E,R0
+ 00C8                   .dbline 115
+ 00C8           ;       F = 55 * offset;        //55
+ 00C8 87E3              ldi R24,55
+ 00CA 829D              mul R24,R2
+ 00CC 10920900          sts _F+1,R1
+ 00D0 00920800          sts _F,R0
+ 00D4                   .dbline 116
+ 00D4           ;       G = 0;
+ 00D4 2224              clr R2
+ 00D6 3324              clr R3
+ 00D8 30920700          sts _G+1,R3
+ 00DC 20920600          sts _G,R2
+ 00E0                   .dbline 117
+ 00E0           ;       H = 480 * offset; //480
+ 00E0 20910000          lds R18,_offset
+ 00E4 3327              clr R19
+ 00E6 00EE              ldi R16,480
+ 00E8 11E0              ldi R17,1
+ 00EA 0E940000          xcall empy16s
+ 00EE 10930500          sts _H+1,R17
+ 00F2 00930400          sts _H,R16
+ 00F6                   .dbline 118
+ 00F6           ;       I = 70 * offset;  //70
+ 00F6 20900000          lds R2,_offset
+ 00FA 86E4              ldi R24,70
+ 00FC 829D              mul R24,R2
+ 00FE 10920300          sts _I+1,R1
+ 0102 00920200          sts _I,R0
+ 0106                   .dbline 119
+ 0106           ;       J = 410 * offset; //410
+ 0106 222D              mov R18,R2
+ 0108 3327              clr R19
+ 010A 0AE9              ldi R16,410
+ 010C 11E0              ldi R17,1
+ 010E 0E940000          xcall empy16s
+ 0112 10930100          sts _J+1,R17
+ 0116 00930000          sts _J,R16
+ 011A                   .dbline 120
+ 011A           ;       }
+ 011A C7C0              xjmp L26
+ 011C           L25:
+ 011C                   .dbline 121
+ 011C           ;  else{
+ 011C                   .dbline 123
+ 011C           ;       // Overdrive Speed
+ 011C           ;       A = 1.5 * offset;
+ 011C 00E0              ldi R16,<L27
+ 011E 10E0              ldi R17,>L27
+ 0120 0E940000          xcall lpm32
+ 0124 1801              movw R2,R16
+ 0126 2901              movw R4,R18
+ 0128 00910000          lds R16,_offset
+ 012C 1127              clr R17
+ 012E 0E940000          xcall int2fp
+ 0132 3A93              st -y,R19
+ 0134 2A93              st -y,R18
+ 0136 1A93              st -y,R17
+ 0138 0A93              st -y,R16
+ 013A 8101              movw R16,R2
+ 013C 9201              movw R18,R4
+ 013E 0E940000          xcall fpmule2
+ 0142 0E940000          xcall fpint
+ 0146 10931300          sts _A+1,R17
+ 014A 00931200          sts _A,R16
+ 014E                   .dbline 124
+ 014E           ;       B = 7.5 * offset;
+ 014E 00E0              ldi R16,<L28
+ 0150 10E0              ldi R17,>L28
+ 0152 0E940000          xcall lpm32
+ 0156 1801              movw R2,R16
+ 0158 2901              movw R4,R18
+ 015A 00910000          lds R16,_offset
+ 015E 1127              clr R17
+ 0160 0E940000          xcall int2fp
+ 0164 3A93              st -y,R19
+ 0166 2A93              st -y,R18
+ 0168 1A93              st -y,R17
+ 016A 0A93              st -y,R16
+ 016C 8101              movw R16,R2
+ 016E 9201              movw R18,R4
+ 0170 0E940000          xcall fpmule2
+ 0174 0E940000          xcall fpint
+ 0178 10931100          sts _B+1,R17
+ 017C 00931000          sts _B,R16
+ 0180                   .dbline 125
+ 0180           ;       C = 7.5 * offset;
+ 0180 00E0              ldi R16,<L28
+ 0182 10E0              ldi R17,>L28
+ 0184 0E940000          xcall lpm32
+ 0188 1801              movw R2,R16
+ 018A 2901              movw R4,R18
+ 018C 00910000          lds R16,_offset
+ 0190 1127              clr R17
+ 0192 0E940000          xcall int2fp
+ 0196 3A93              st -y,R19
+ 0198 2A93              st -y,R18
+ 019A 1A93              st -y,R17
+ 019C 0A93              st -y,R16
+ 019E 8101              movw R16,R2
+ 01A0 9201              movw R18,R4
+ 01A2 0E940000          xcall fpmule2
+ 01A6 0E940000          xcall fpint
+ 01AA 10930F00          sts _C+1,R17
+ 01AE 00930E00          sts _C,R16
+ 01B2                   .dbline 126
+ 01B2           ;       D = 2.5 * offset;
+ 01B2 00E0              ldi R16,<L29
+ 01B4 10E0              ldi R17,>L29
+ 01B6 0E940000          xcall lpm32
+ 01BA 1801              movw R2,R16
+ 01BC 2901              movw R4,R18
+ 01BE 00910000          lds R16,_offset
+ 01C2 1127              clr R17
+ 01C4 0E940000          xcall int2fp
+ 01C8 3A93              st -y,R19
+ 01CA 2A93              st -y,R18
+ 01CC 1A93              st -y,R17
+ 01CE 0A93              st -y,R16
+ 01D0 8101              movw R16,R2
+ 01D2 9201              movw R18,R4
+ 01D4 0E940000          xcall fpmule2
+ 01D8 0E940000          xcall fpint
+ 01DC 10930D00          sts _D+1,R17
+ 01E0 00930C00          sts _D,R16
+ 01E4                   .dbline 127
+ 01E4           ;       E = 0.75 * offset;
+ 01E4 00E0              ldi R16,<L30
+ 01E6 10E0              ldi R17,>L30
+ 01E8 0E940000          xcall lpm32
+ 01EC 1801              movw R2,R16
+ 01EE 2901              movw R4,R18
+ 01F0 00910000          lds R16,_offset
+ 01F4 1127              clr R17
+ 01F6 0E940000          xcall int2fp
+ 01FA 3A93              st -y,R19
+ 01FC 2A93              st -y,R18
+ 01FE 1A93              st -y,R17
+ 0200 0A93              st -y,R16
+ 0202 8101              movw R16,R2
+ 0204 9201              movw R18,R4
+ 0206 0E940000          xcall fpmule2
+ 020A 0E940000          xcall fpint
+ 020E 10930B00          sts _E+1,R17
+ 0212 00930A00          sts _E,R16
+ 0216                   .dbline 128
+ 0216           ;       F = 7 * offset;
+ 0216 20900000          lds R2,_offset
+ 021A 87E0              ldi R24,7
+ 021C 829D              mul R24,R2
+ 021E 10920900          sts _F+1,R1
+ 0222 00920800          sts _F,R0
+ 0226                   .dbline 129
+ 0226           ;       G = 2.5 * offset;
+ 0226 00E0              ldi R16,<L29
+ 0228 10E0              ldi R17,>L29
+ 022A 0E940000          xcall lpm32
+ 022E 1801              movw R2,R16
+ 0230 2901              movw R4,R18
+ 0232 00910000          lds R16,_offset
+ 0236 1127              clr R17
+ 0238 0E940000          xcall int2fp
+ 023C 3A93              st -y,R19
+ 023E 2A93              st -y,R18
+ 0240 1A93              st -y,R17
+ 0242 0A93              st -y,R16
+ 0244 8101              movw R16,R2
+ 0246 9201              movw R18,R4
+ 0248 0E940000          xcall fpmule2
+ 024C 0E940000          xcall fpint
+ 0250 10930700          sts _G+1,R17
+ 0254 00930600          sts _G,R16
+ 0258                   .dbline 130
+ 0258           ;       H = 70 * offset;
+ 0258 20900000          lds R2,_offset
+ 025C 86E4              ldi R24,70
+ 025E 829D              mul R24,R2
+ 0260 10920500          sts _H+1,R1
+ 0264 00920400          sts _H,R0
+ 0268                   .dbline 131
+ 0268           ;       I = 8.5 * offset;
+ 0268 00E0              ldi R16,<L31
+ 026A 10E0              ldi R17,>L31
+ 026C 0E940000          xcall lpm32
+ 0270 1801              movw R2,R16
+ 0272 2901              movw R4,R18
+ 0274 00910000          lds R16,_offset
+ 0278 1127              clr R17
+ 027A 0E940000          xcall int2fp
+ 027E 3A93              st -y,R19
+ 0280 2A93              st -y,R18
+ 0282 1A93              st -y,R17
+ 0284 0A93              st -y,R16
+ 0286 8101              movw R16,R2
+ 0288 9201              movw R18,R4
+ 028A 0E940000          xcall fpmule2
+ 028E 0E940000          xcall fpint
+ 0292 10930300          sts _I+1,R17
+ 0296 00930200          sts _I,R16
+ 029A                   .dbline 132
+ 029A           ;       J = 40 * offset;
+ 029A 20900000          lds R2,_offset
+ 029E 88E2              ldi R24,40
+ 02A0 829D              mul R24,R2
+ 02A2 10920100          sts _J+1,R1
+ 02A6 00920000          sts _J,R0
+ 02AA                   .dbline 133
+ 02AA           ;       }
+ 02AA           L26:
+ 02AA                   .dbline -2
+ 02AA           L24:
+ 02AA                   .dbline 0 ; func end
+ 02AA B990              ld R11,y+
+ 02AC A990              ld R10,y+
+ 02AE 0895              ret
+ 02B0                   .dbsym r standard 10 I
+ 02B0                   .dbend
+ 02B0                   .dbfunc e OWTouchReset _OWTouchReset fI
+ 02B0           ;         result -> R20,R21
+                        .even
+ 02B0           _OWTouchReset::
+ 02B0 4A93              st -y,R20
+ 02B2 5A93              st -y,R21
+ 02B4 2297              sbiw R28,2
+ 02B6                   .dbline -1
+ 02B6                   .dbline 141
+ 02B6           ; }
+ 02B6           ; //-----------------------------------------------------------------------------
+ 02B6           ; // Generate a 1-Wire reset, return 1 if no presence detect was found,
+ 02B6           ; // return 0 otherwise.
+ 02B6           ; // (NOTE: Does not handle alarm presence from DS2404/DS1994)
+ 02B6           ; //
+ 02B6           ; int OWTouchReset(void)
+ 02B6           ; {
+ 02B6                   .dbline 145
+ 02B6           ;  
+ 02B6           ;  int result;
+ 02B6           ; 
+ 02B6           ;  tickDelay(G);
+ 02B6 00910600          lds R16,_G
+ 02BA 10910700          lds R17,_G+1
+ 02BE A6DE              xcall _tickDelay
+ 02C0                   .dbline 146
+ 02C0           ;  output(OUTPORTADDRESS, BITADDRESS, 0x00); // Drives DQ low
+ 02C0 2224              clr R2
+ 02C2 3324              clr R3
+ 02C4 3982              std y+1,R3
+ 02C6 2882              std y+0,R2
+ 02C8 24E0              ldi R18,4
+ 02CA 04B3              in R16,0x14
+ 02CC A9DE              xcall _output
+ 02CE                   .dbline 147
+ 02CE           ;  tickDelay(H);
+ 02CE 00910400          lds R16,_H
+ 02D2 10910500          lds R17,_H+1
+ 02D6 9ADE              xcall _tickDelay
+ 02D8                   .dbline 148
+ 02D8           ;  output(OUTPORTADDRESS, BITADDRESS, 0x01); // Releases the bus
+ 02D8 81E0              ldi R24,1
+ 02DA 90E0              ldi R25,0
+ 02DC 9983              std y+1,R25
+ 02DE 8883              std y+0,R24
+ 02E0 24E0              ldi R18,4
+ 02E2 04B3              in R16,0x14
+ 02E4 9DDE              xcall _output
+ 02E6                   .dbline 150
+ 02E6           ;  
+ 02E6           ;  PORTG |= BIT0;
+ 02E6 A09A              sbi 0x14,0
+ 02E8                   .dbline 151
+ 02E8           ;  tickDelay(I);
+ 02E8 00910200          lds R16,_I
+ 02EC 10910300          lds R17,_I+1
+ 02F0 8DDE              xcall _tickDelay
+ 02F2                   .dbline 152
+ 02F2           ;  PORTG &= ~BIT0;
+ 02F2 A098              cbi 0x14,0
+ 02F4                   .dbline 154
+ 02F4           ;  
+ 02F4           ;  result = input(INPORTADDRESS, BITADDRESS) & 0x01; // Sample for presence pulse from slave
+ 02F4 24E0              ldi R18,4
+ 02F6 02B3              in R16,0x12
+ 02F8 ADDE              xcall _input
+ 02FA A801              movw R20,R16
+ 02FC 4170              andi R20,1
+ 02FE 5070              andi R21,0
+ 0300                   .dbline 155
+ 0300           ;  tickDelay(J); // Complete the reset sequence recovery
+ 0300 00910000          lds R16,_J
+ 0304 10910100          lds R17,_J+1
+ 0308 81DE              xcall _tickDelay
+ 030A                   .dbline 157
+ 030A           ;  
+ 030A           ;  return result; // Return sample presence pulse result
+ 030A 8A01              movw R16,R20
+ 030C                   .dbline -2
+ 030C           L32:
+ 030C                   .dbline 0 ; func end
+ 030C 2296              adiw R28,2
+ 030E 5991              ld R21,y+
+ 0310 4991              ld R20,y+
+ 0312 0895              ret
+ 0314                   .dbsym r result 20 I
+ 0314                   .dbend
+ 0314                   .dbfunc e OWWriteBit _OWWriteBit fV
+ 0314           ;            bit -> R10,R11
+                        .even
+ 0314           _OWWriteBit::
+ 0314 AA92              st -y,R10
+ 0316 BA92              st -y,R11
+ 0318 5801              movw R10,R16
+ 031A 2297              sbiw R28,2
+ 031C                   .dbline -1
+ 031C                   .dbline 163
+ 031C           ; }
+ 031C           ; //-----------------------------------------------------------------------------
+ 031C           ; // Send a 1-Wire write bit. Provide 10us recovery time.
+ 031C           ; //
+ 031C           ; void OWWriteBit(int bit)
+ 031C           ; {
+ 031C                   .dbline 164
+ 031C           ;  if (bit){
+ 031C AA20              tst R10
+ 031E 11F4              brne X7
+ 0320 BB20              tst R11
+ 0322 C9F0              breq L34
+ 0324           X7:
+ 0324                   .dbline 164
+ 0324                   .dbline 166
+ 0324           ;    // Write '1' bit
+ 0324           ;    output(OUTPORTADDRESS, BITADDRESS, 0x00); // Drives DQ low
+ 0324 2224              clr R2
+ 0326 3324              clr R3
+ 0328 3982              std y+1,R3
+ 032A 2882              std y+0,R2
+ 032C 24E0              ldi R18,4
+ 032E 04B3              in R16,0x14
+ 0330 77DE              xcall _output
+ 0332                   .dbline 167
+ 0332           ;    tickDelay(A);
+ 0332 00911200          lds R16,_A
+ 0336 10911300          lds R17,_A+1
+ 033A 68DE              xcall _tickDelay
+ 033C                   .dbline 168
+ 033C           ;    output(OUTPORTADDRESS, BITADDRESS, 0x01); // Releases the bus
+ 033C 81E0              ldi R24,1
+ 033E 90E0              ldi R25,0
+ 0340 9983              std y+1,R25
+ 0342 8883              std y+0,R24
+ 0344 24E0              ldi R18,4
+ 0346 04B3              in R16,0x14
+ 0348 6BDE              xcall _output
+ 034A                   .dbline 169
+ 034A           ;    tickDelay(B); // Complete the time slot and 10us recovery
+ 034A 00911000          lds R16,_B
+ 034E 10911100          lds R17,_B+1
+ 0352 5CDE              xcall _tickDelay
+ 0354                   .dbline 170
+ 0354           ;    }
+ 0354 18C0              xjmp L35
+ 0356           L34:
+ 0356                   .dbline 172
+ 0356           ;  
+ 0356           ;  else{
+ 0356                   .dbline 174
+ 0356           ;    // Write '0' bit
+ 0356           ;    output(OUTPORTADDRESS, BITADDRESS, 0x00); // Drives DQ low
+ 0356 2224              clr R2
+ 0358 3324              clr R3
+ 035A 3982              std y+1,R3
+ 035C 2882              std y+0,R2
+ 035E 24E0              ldi R18,4
+ 0360 04B3              in R16,0x14
+ 0362 5EDE              xcall _output
+ 0364                   .dbline 175
+ 0364           ;    tickDelay(C);
+ 0364 00910E00          lds R16,_C
+ 0368 10910F00          lds R17,_C+1
+ 036C 4FDE              xcall _tickDelay
+ 036E                   .dbline 176
+ 036E           ;    output(OUTPORTADDRESS, BITADDRESS, 0x01); // Releases the bus
+ 036E 81E0              ldi R24,1
+ 0370 90E0              ldi R25,0
+ 0372 9983              std y+1,R25
+ 0374 8883              std y+0,R24
+ 0376 24E0              ldi R18,4
+ 0378 04B3              in R16,0x14
+ 037A 52DE              xcall _output
+ 037C                   .dbline 177
+ 037C           ;    tickDelay(D);
+ 037C 00910C00          lds R16,_D
+ 0380 10910D00          lds R17,_D+1
+ 0384 43DE              xcall _tickDelay
+ 0386                   .dbline 178
+ 0386           ;    }
+ 0386           L35:
+ 0386                   .dbline -2
+ 0386           L33:
+ 0386                   .dbline 0 ; func end
+ 0386 2296              adiw R28,2
+ 0388 B990              ld R11,y+
+ 038A A990              ld R10,y+
+ 038C 0895              ret
+ 038E                   .dbsym r bit 10 I
+ 038E                   .dbend
+ 038E                   .dbfunc e OWReadBit _OWReadBit fI
+ 038E           ;         result -> R10,R11
+                        .even
+ 038E           _OWReadBit::
+ 038E AA92              st -y,R10
+ 0390 BA92              st -y,R11
+ 0392 2297              sbiw R28,2
+ 0394                   .dbline -1
+ 0394                   .dbline 184
+ 0394           ; }
+ 0394           ; //-----------------------------------------------------------------------------
+ 0394           ; // Read a bit from the 1-Wire bus and return it. Provide 10us recovery time.
+ 0394           ; //
+ 0394           ; int OWReadBit(void)
+ 0394           ; {
+ 0394                   .dbline 188
+ 0394           ; 
+ 0394           ;  int result;
+ 0394           ; 
+ 0394           ;  output(OUTPORTADDRESS, BITADDRESS, 0x00); // Drives DQ low
+ 0394 2224              clr R2
+ 0396 3324              clr R3
+ 0398 3982              std y+1,R3
+ 039A 2882              std y+0,R2
+ 039C 24E0              ldi R18,4
+ 039E 04B3              in R16,0x14
+ 03A0 3FDE              xcall _output
+ 03A2                   .dbline 189
+ 03A2           ;  tickDelay(A);
+ 03A2 00911200          lds R16,_A
+ 03A6 10911300          lds R17,_A+1
+ 03AA 30DE              xcall _tickDelay
+ 03AC                   .dbline 190
+ 03AC           ;  output(OUTPORTADDRESS, BITADDRESS, 0x01); // Releases the bus
+ 03AC 81E0              ldi R24,1
+ 03AE 90E0              ldi R25,0
+ 03B0 9983              std y+1,R25
+ 03B2 8883              std y+0,R24
+ 03B4 24E0              ldi R18,4
+ 03B6 04B3              in R16,0x14
+ 03B8 33DE              xcall _output
+ 03BA                   .dbline 191
+ 03BA           ;  tickDelay(E);
+ 03BA 00910A00          lds R16,_E
+ 03BE 10910B00          lds R17,_E+1
+ 03C2 24DE              xcall _tickDelay
+ 03C4                   .dbline 192
+ 03C4           ;  result = input(INPORTADDRESS, BITADDRESS); // 
+ 03C4 24E0              ldi R18,4
+ 03C6 02B3              in R16,0x12
+ 03C8 45DE              xcall _input
+ 03CA 5801              movw R10,R16
+ 03CC                   .dbline 193
+ 03CC           ;  tickDelay(F); // Complete the time slot and 10us recovery
+ 03CC 00910800          lds R16,_F
+ 03D0 10910900          lds R17,_F+1
+ 03D4 1BDE              xcall _tickDelay
+ 03D6                   .dbline 195
+ 03D6           ; 
+ 03D6           ;  return result;
+ 03D6 8501              movw R16,R10
+ 03D8                   .dbline -2
+ 03D8           L36:
+ 03D8                   .dbline 0 ; func end
+ 03D8 2296              adiw R28,2
+ 03DA B990              ld R11,y+
+ 03DC A990              ld R10,y+
+ 03DE 0895              ret
+ 03E0                   .dbsym r result 10 I
+ 03E0                   .dbend
+ 03E0                   .dbfunc e OWWriteByte _OWWriteByte fV
+ 03E0           ;           loop -> R20,R21
+ 03E0           ;           data -> R22,R23
+                        .even
+ 03E0           _OWWriteByte::
+ 03E0 0E940000          xcall push_xgsetF000
+ 03E4 B801              movw R22,R16
+ 03E6                   .dbline -1
+ 03E6                   .dbline 201
+ 03E6           ; }
+ 03E6           ; //-----------------------------------------------------------------------------
+ 03E6           ; // Write 1-Wire data byte
+ 03E6           ; //
+ 03E6           ; void OWWriteByte(int data)
+ 03E6           ; {
+ 03E6                   .dbline 205
+ 03E6           ;  int loop;
+ 03E6           ;  
+ 03E6           ;  // Loop to write each bit in the byte, LS-bit first
+ 03E6           ;  for (loop = 0; loop < 8; loop++){
+ 03E6 4427              clr R20
+ 03E8 5527              clr R21
+ 03EA           L38:
+ 03EA                   .dbline 205
+ 03EA                   .dbline 206
+ 03EA           ;       OWWriteBit(data & 0x01);
+ 03EA 8B01              movw R16,R22
+ 03EC 0170              andi R16,1
+ 03EE 1070              andi R17,0
+ 03F0 91DF              xcall _OWWriteBit
+ 03F2                   .dbline 209
+ 03F2           ;       
+ 03F2           ;       // shift the data byte for the next bit
+ 03F2           ;       data >>= 1;
+ 03F2 7595              asr R23
+ 03F4 6795              ror R22
+ 03F6                   .dbline 210
+ 03F6           ;       }
+ 03F6           L39:
+ 03F6                   .dbline 205
+ 03F6 4F5F              subi R20,255  ; offset = 1
+ 03F8 5F4F              sbci R21,255
+ 03FA                   .dbline 205
+ 03FA 4830              cpi R20,8
+ 03FC E0E0              ldi R30,0
+ 03FE 5E07              cpc R21,R30
+ 0400 A4F3              brlt L38
+ 0402           X8:
+ 0402                   .dbline -2
+ 0402           L37:
+ 0402                   .dbline 0 ; func end
+ 0402 0C940000          xjmp pop_xgsetF000
+ 0406                   .dbsym r loop 20 I
+ 0406                   .dbsym r data 22 I
+ 0406                   .dbend
+ 0406                   .dbfunc e OWReadByte _OWReadByte fI
+ 0406           ;         result -> R20,R21
+ 0406           ;           loop -> R22,R23
+                        .even
+ 0406           _OWReadByte::
+ 0406 0E940000          xcall push_xgsetF000
+ 040A                   .dbline -1
+ 040A                   .dbline 216
+ 040A           ; }
+ 040A           ; //-----------------------------------------------------------------------------
+ 040A           ; // Read 1-Wire data byte and return it
+ 040A           ; //
+ 040A           ; int OWReadByte(void)
+ 040A           ; {
+ 040A                   .dbline 218
+ 040A           ; 
+ 040A           ;  int loop, result=0;
+ 040A 4427              clr R20
+ 040C 5527              clr R21
+ 040E                   .dbline 220
+ 040E           ;  
+ 040E           ;  for (loop = 0; loop < 8; loop++){
+ 040E 6627              clr R22
+ 0410 7727              clr R23
+ 0412           L43:
+ 0412                   .dbline 220
+ 0412                   .dbline 222
+ 0412           ;        // shift the result to get it ready for the next bit
+ 0412           ;        result >>= 1;
+ 0412 5595              asr R21
+ 0414 4795              ror R20
+ 0416                   .dbline 225
+ 0416           ;        
+ 0416           ;        // if result is one, then set MS bit
+ 0416           ;        if (OWReadBit())
+ 0416 BBDF              xcall _OWReadBit
+ 0418 0030              cpi R16,0
+ 041A 0107              cpc R16,R17
+ 041C 09F0              breq L47
+ 041E           X9:
+ 041E                   .dbline 226
+ 041E           ;               result |= 0x80;
+ 041E 4068              ori R20,128
+ 0420           L47:
+ 0420                   .dbline 227
+ 0420           ;      }
+ 0420           L44:
+ 0420                   .dbline 220
+ 0420 6F5F              subi R22,255  ; offset = 1
+ 0422 7F4F              sbci R23,255
+ 0424                   .dbline 220
+ 0424 6830              cpi R22,8
+ 0426 E0E0              ldi R30,0
+ 0428 7E07              cpc R23,R30
+ 042A 9CF3              brlt L43
+ 042C           X10:
+ 042C                   .dbline 229
+ 042C           ;        
+ 042C           ;  return result;
+ 042C 8A01              movw R16,R20
+ 042E                   .dbline -2
+ 042E           L42:
+ 042E                   .dbline 0 ; func end
+ 042E 0C940000          xjmp pop_xgsetF000
+ 0432                   .dbsym r result 20 I
+ 0432                   .dbsym r loop 22 I
+ 0432                   .dbend
+ 0432                   .dbfunc e OWTouchByte _OWTouchByte fI
+ 0432           ;         result -> R20,R21
+ 0432           ;           loop -> R22,R23
+ 0432           ;           data -> R10,R11
+                        .even
+ 0432           _OWTouchByte::
+ 0432 0E940000          xcall push_xgsetF00C
+ 0436 5801              movw R10,R16
+ 0438                   .dbline -1
+ 0438                   .dbline 235
+ 0438           ; }
+ 0438           ; //-----------------------------------------------------------------------------
+ 0438           ; // Write a 1-Wire data byte and return the sampled result.
+ 0438           ; //
+ 0438           ; int OWTouchByte(int data)
+ 0438           ; {
+ 0438                   .dbline 237
+ 0438           ; 
+ 0438           ;  int loop, result=0;
+ 0438 4427              clr R20
+ 043A 5527              clr R21
+ 043C                   .dbline 239
+ 043C           ; 
+ 043C           ;  for (loop = 0; loop < 8; loop++){
+ 043C 6627              clr R22
+ 043E 7727              clr R23
+ 0440           L50:
+ 0440                   .dbline 239
+ 0440                   .dbline 241
+ 0440           ;        // shift the result to get it ready for the next bit
+ 0440           ;        result >>= 1;
+ 0440 5595              asr R21
+ 0442 4795              ror R20
+ 0444                   .dbline 244
+ 0444           ;        
+ 0444           ;        // If sending a '1' then read a bit else write a '0'
+ 0444           ;        if (data & 0x01){
+ 0444 A0FE              sbrs R10,0
+ 0446 06C0              rjmp L54
+ 0448           X11:
+ 0448                   .dbline 244
+ 0448                   .dbline 245
+ 0448           ;               if (OWReadBit())
+ 0448 A2DF              xcall _OWReadBit
+ 044A 0030              cpi R16,0
+ 044C 0107              cpc R16,R17
+ 044E 29F0              breq L55
+ 0450           X12:
+ 0450                   .dbline 246
+ 0450           ;                  result |= 0x80;
+ 0450 4068              ori R20,128
+ 0452                   .dbline 247
+ 0452           ;         }
+ 0452 03C0              xjmp L55
+ 0454           L54:
+ 0454                   .dbline 249
+ 0454           ;      else
+ 0454           ;          OWWriteBit(0);
+ 0454 0027              clr R16
+ 0456 1127              clr R17
+ 0458 5DDF              xcall _OWWriteBit
+ 045A           L55:
+ 045A                   .dbline 252
+ 045A           ; 
+ 045A           ;      // shift the data byte for the next bit
+ 045A           ;        data >>= 1;
+ 045A B594              asr R11
+ 045C A794              ror R10
+ 045E                   .dbline 253
+ 045E           ;        }
+ 045E           L51:
+ 045E                   .dbline 239
+ 045E 6F5F              subi R22,255  ; offset = 1
+ 0460 7F4F              sbci R23,255
+ 0462                   .dbline 239
+ 0462 6830              cpi R22,8
+ 0464 E0E0              ldi R30,0
+ 0466 7E07              cpc R23,R30
+ 0468 5CF3              brlt L50
+ 046A           X13:
+ 046A                   .dbline 255
+ 046A           ;        
+ 046A           ; return result;
+ 046A 8A01              movw R16,R20
+ 046C                   .dbline -2
+ 046C           L49:
+ 046C                   .dbline 0 ; func end
+ 046C 0C940000          xjmp pop_xgsetF00C
+ 0470                   .dbsym r result 20 I
+ 0470                   .dbsym r loop 22 I
+ 0470                   .dbsym r data 10 I
+ 0470                   .dbend
+ 0470                   .dbfunc e OWBlock _OWBlock fV
+ 0470           ;           loop -> R20,R21
+ 0470           ;       data_len -> R10,R11
+ 0470           ;           data -> R12,R13
+                        .even
+ 0470           _OWBlock::
+ 0470 0E940000          xcall push_xgset303C
+ 0474 5901              movw R10,R18
+ 0476 6801              movw R12,R16
+ 0478                   .dbline -1
+ 0478                   .dbline 262
+ 0478           ; }
+ 0478           ; //-----------------------------------------------------------------------------
+ 0478           ; // Write a block 1-Wire data bytes and return the sampled result in the same
+ 0478           ; // buffer.
+ 0478           ; //
+ 0478           ; void OWBlock(unsigned char *data, int data_len)
+ 0478           ; {
+ 0478                   .dbline 265
+ 0478           ; 
+ 0478           ;  int loop;
+ 0478           ;  for (loop = 0; loop < data_len; loop++){
+ 0478 4427              clr R20
+ 047A 5527              clr R21
+ 047C 0EC0              xjmp L62
+ 047E           L59:
+ 047E                   .dbline 265
+ 047E                   .dbline 266
+ 047E           ;        data[loop] = OWTouchByte(data[loop]);
+ 047E 1A01              movw R2,R20
+ 0480 2C0C              add R2,R12
+ 0482 3D1C              adc R3,R13
+ 0484 F101              movw R30,R2
+ 0486 0081              ldd R16,z+0
+ 0488 1127              clr R17
+ 048A EF93              push R30
+ 048C FF93              push R31
+ 048E D1DF              xcall _OWTouchByte
+ 0490 FF91              pop R31
+ 0492 EF91              pop R30
+ 0494 0083              std z+0,R16
+ 0496                   .dbline 267
+ 0496           ;        }
+ 0496           L60:
+ 0496                   .dbline 265
+ 0496 4F5F              subi R20,255  ; offset = 1
+ 0498 5F4F              sbci R21,255
+ 049A           L62:
+ 049A                   .dbline 265
+ 049A 4A15              cp R20,R10
+ 049C 5B05              cpc R21,R11
+ 049E 7CF3              brlt L59
+ 04A0           X14:
+ 04A0                   .dbline -2
+ 04A0           L58:
+ 04A0                   .dbline 0 ; func end
+ 04A0 0C940000          xjmp pop_xgset303C
+ 04A4                   .dbsym r loop 20 I
+ 04A4                   .dbsym r data_len 10 I
+ 04A4                   .dbsym r data 12 pc
+ 04A4                   .dbend
+ 04A4                   .dbfunc e OWOverdriveSkip _OWOverdriveSkip fI
+ 04A4           ;       data_len -> R10,R11
+ 04A4           ;           data -> R12,R13
+                        .even
+ 04A4           _OWOverdriveSkip::
+ 04A4 0E940000          xcall push_xgset003C
+ 04A8 5901              movw R10,R18
+ 04AA 6801              movw R12,R16
+ 04AC                   .dbline -1
+ 04AC                   .dbline 274
+ 04AC           ; }
+ 04AC           ; //-----------------------------------------------------------------------------
+ 04AC           ; // Set all devices on 1-Wire to overdrive speed. Return '1' if at least one
+ 04AC           ; // overdrive capable device is detected.
+ 04AC           ; //
+ 04AC           ; int OWOverdriveSkip(unsigned char *data, int data_len)
+ 04AC           ; {
+ 04AC                   .dbline 276
+ 04AC           ;  // set the speed to 'standard'
+ 04AC           ;  SetSpeed(1);
+ 04AC 01E0              ldi R16,1
+ 04AE 10E0              ldi R17,0
+ 04B0 E3DD              xcall _SetSpeed
+ 04B2                   .dbline 279
+ 04B2           ; 
+ 04B2           ;  // reset all devices
+ 04B2           ;  if (OWTouchReset()) // Reset the 1-Wire bus
+ 04B2 FEDE              xcall _OWTouchReset
+ 04B4 0030              cpi R16,0
+ 04B6 0107              cpc R16,R17
+ 04B8 19F0              breq L64
+ 04BA           X15:
+ 04BA                   .dbline 280
+ 04BA           ;       return 0; // Return if no devices found
+ 04BA 0027              clr R16
+ 04BC 1127              clr R17
+ 04BE 07C0              xjmp L63
+ 04C0           L64:
+ 04C0                   .dbline 283
+ 04C0           ; 
+ 04C0           ;  // overdrive skip command
+ 04C0           ;  OWWriteByte(0x3C);
+ 04C0 0CE3              ldi R16,60
+ 04C2 10E0              ldi R17,0
+ 04C4 8DDF              xcall _OWWriteByte
+ 04C6                   .dbline 286
+ 04C6           ; 
+ 04C6           ;  // set the speed to 'overdrive'
+ 04C6           ;  SetSpeed(0);
+ 04C6 0027              clr R16
+ 04C8 1127              clr R17
+ 04CA D6DD              xcall _SetSpeed
+ 04CC                   .dbline 289
+ 04CC           ;  
+ 04CC           ;  // do a 1-Wire reset in 'overdrive' and return presence result
+ 04CC           ;  return OWTouchReset();
+ 04CC F1DE              xcall _OWTouchReset
+ 04CE                   .dbline -2
+ 04CE           L63:
+ 04CE                   .dbline 0 ; func end
+ 04CE 0C940000          xjmp pop_xgset003C
+ 04D2                   .dbsym r data_len 10 I
+ 04D2                   .dbsym r data 12 pc
+ 04D2                   .dbend
+ 04D2                   .dbfunc e ConvertVoltage _ConvertVoltage fI
+ 04D2           ;              i -> <dead>
+ 04D2           ;         result -> R10,R11
+ 04D2           ;           temp -> R12
+                        .even
+ 04D2           _ConvertVoltage::
+ 04D2 0E940000          xcall push_xgset003C
+ 04D6                   .dbline -1
+ 04D6                   .dbline 293
+ 04D6           ; }
+ 04D6           ; //-----------------------------------------------------------------------------
+ 04D6           ; int ConvertVoltage(void)
+ 04D6           ; {
+ 04D6                   .dbline 294
+ 04D6           ;  int i, result = 0;
+ 04D6 AA24              clr R10
+ 04D8 BB24              clr R11
+ 04DA                   .dbline 295
+ 04DA           ;  char temp =0;
+ 04DA CC24              clr R12
+ 04DC                   .dbline 298
+ 04DC           ;  
+ 04DC           ;  // set the speed to 'standard'
+ 04DC           ;  SetSpeed(1);
+ 04DC 01E0              ldi R16,1
+ 04DE 10E0              ldi R17,0
+ 04E0 CBDD              xcall _SetSpeed
+ 04E2                   .dbline 301
+ 04E2           ; 
+ 04E2           ;  // select the device
+ 04E2           ;  if (OWTouchReset()) // Reset the 1-Wire bus
+ 04E2 E6DE              xcall _OWTouchReset
+ 04E4 0030              cpi R16,0
+ 04E6 0107              cpc R16,R17
+ 04E8 19F0              breq L67
+ 04EA           X16:
+ 04EA                   .dbline 302
+ 04EA           ;       return 0; // Return if no devices found
+ 04EA 0027              clr R16
+ 04EC 1127              clr R17
+ 04EE 14C0              xjmp L66
+ 04F0           L67:
+ 04F0                   .dbline 304
+ 04F0           ;  
+ 04F0           ;  OWWriteByte(0xCC); // Send Skip ROM command to select single device
+ 04F0 0CEC              ldi R16,204
+ 04F2 10E0              ldi R17,0
+ 04F4 75DF              xcall _OWWriteByte
+ 04F6                   .dbline 306
+ 04F6           ; 
+ 04F6           ;  OWWriteByte(0xB4); // convert voltage
+ 04F6 04EB              ldi R16,180
+ 04F8 10E0              ldi R17,0
+ 04FA 72DF              xcall _OWWriteByte
+ 04FC                   .dbline 308
+ 04FC           ;  
+ 04FC           ;  OWWriteByte(0x00); // page 0
+ 04FC 0027              clr R16
+ 04FE 1127              clr R17
+ 0500 6FDF              xcall _OWWriteByte
+ 0502                   .dbline 309
+ 0502           ;  OWWriteByte(0x00); // byte 0 for configuration and status
+ 0502 0027              clr R16
+ 0504 1127              clr R17
+ 0506 6CDF              xcall _OWWriteByte
+ 0508                   .dbline 311
+ 0508           ;  
+ 0508           ;  temp = OWReadByte();
+ 0508 7EDF              xcall _OWReadByte
+ 050A C02E              mov R12,R16
+ 050C 01C0              xjmp L70
+ 050E           L69:
+ 050E                   .dbline 314
+ 050E           ;  
+ 050E           ;  while ((temp & BIT6) != 0) //if A/D bit is 0 voltage is good
+ 050E           ;       WDR();
+ 050E A895              wdr
+ 0510           L70:
+ 0510                   .dbline 313
+ 0510 C6FC              sbrc R12,6
+ 0512 FDCF              rjmp L69
+ 0514           X17:
+ 0514                   .dbline 316
+ 0514           ; 
+ 0514           ;  NOP();
+ 0514 0000              nop
+ 0516                   .dbline 320
+ 0516           ;  
+ 0516           ;  
+ 0516           ; 
+ 0516           ;  return result;
+ 0516 8501              movw R16,R10
+ 0518                   .dbline -2
+ 0518           L66:
+ 0518                   .dbline 0 ; func end
+ 0518 0C940000          xjmp pop_xgset003C
+ 051C                   .dbsym l i 1 I
+ 051C                   .dbsym r result 10 I
+ 051C                   .dbsym r temp 12 c
+ 051C                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\atmel\TESTPS~1\psu_serial.c
+ 0000           _J::
+ 0000                   .blkb 2
+ 0002                   .dbsym e J _J I
+ 0002           _I::
+ 0002                   .blkb 2
+ 0004                   .dbsym e I _I I
+ 0004           _H::
+ 0004                   .blkb 2
+ 0006                   .dbsym e H _H I
+ 0006           _G::
+ 0006                   .blkb 2
+ 0008                   .dbsym e G _G I
+ 0008           _F::
+ 0008                   .blkb 2
+ 000A                   .dbsym e F _F I
+ 000A           _E::
+ 000A                   .blkb 2
+ 000C                   .dbsym e E _E I
+ 000C           _D::
+ 000C                   .blkb 2
+ 000E                   .dbsym e D _D I
+ 000E           _C::
+ 000E                   .blkb 2
+ 0010                   .dbsym e C _C I
+ 0010           _B::
+ 0010                   .blkb 2
+ 0012                   .dbsym e B _B I
+ 0012           _A::
+ 0012                   .blkb 2
+ 0014                   .dbsym e A _A I
+                        .area lit(rom, con, rel)
+ 0000           L31:
+ 0000 00000841          .word 0x0,0x4108
+ 0004           L30:
+ 0004 0000403F          .word 0x0,0x3f40
+ 0008           L29:
+ 0008 00002040          .word 0x0,0x4020
+ 000C           L28:
+ 000C 0000F040          .word 0x0,0x40f0
+ 0010           L27:
+ 0010 0000C03F          .word 0x0,0x3fc0
+ 0014           ; 
+ 0014           ; }

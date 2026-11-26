@@ -1,0 +1,2539 @@
+ 0000           ;The routine writes one page of data from RAM to Flash
+ 0000           ;       the first data location in RAM is pointed to by the Y-pointer
+ 0000           ;       the first data location in Flash is pointed to by the Z-pointer
+ 0000           ;The error handling is not included
+ 0000           ;The routine must be placed inside the boot space (atleast the Do_spm subroutine).
+ 0000           ;       Only code inside NoReadWhileWrite section can read during self-programming (page erase and page write).
+ 0000           ;Registers used: r0, r1, temp1 (r16), temp2 (r17), looplo (r24), loophi (r25), spmcrval (r20).
+ 0000           ;       Storing and restoring of registers is not included in the routine register usage can
+ 0000           ;       be optimized at the expense of code size.
+ 0000           ;It is assumed that either the intrerrupt table is moved to the Boot Loader section or that
+ 0000           ;       the interrupts are disabled.
+ 0000           
+ 1FFFF           FLASHEND    =0x1FFFF
+ 0FFF           E2END       =0xFFF
+ 0100           RAMSTART    =0x100
+ 10FF           RAMEND      =0x10FF
+ FFFF           XRAMEND     =0xFFFF
+ 0000           ;
+ 0000           ;
+ 0000           ; Port G
+ 0063           PING        =0x63 ; memory mapped io
+ 0064           DDRG        =0x64 ; memory mapped io
+ 0065           PORTG       =0x65 ; memory mapped io
+ 0000           ;
+ 0000           ; Port F
+ 0000           PINF        =0x00
+ 0061           DDRF        =0x61 ; memory mapped io
+ 0062           PORTF       =0x62 ; memory mapped io
+ 0000           ;
+ 0000           ; Port E
+ 0001           PINE        =0x01
+ 0002           DDRE        =0x02
+ 0003           PORTE       =0x03
+ 0000           ;
+ 0000           ; Port D
+ 0010           PIND        =0x10
+ 0011           DDRD        =0x11
+ 0012           PORTD       =0x12
+ 0000           ;
+ 0000           ; Port C
+ 0013           PINC        =0x13
+ 0014           DDRC        =0x14
+ 0015           PORTC       =0x15
+ 0000           ;
+ 0000           ; Port B
+ 0016           PINB        =0x16
+ 0017           DDRB        =0x17
+ 0018           PORTB       =0x18
+ 0000           ;
+ 0000           ; Port A
+ 0019           PINA        =0x19
+ 001A           DDRA        =0x1A
+ 001B           PORTA       =0x1B
+ 0000           ;
+ 0000           ; ADC
+ 0004           ADC         =0x04
+ 0004           ADCL        =0x04
+ 0005           ADCH        =0x05
+ 0006           ADCSRA      =0x06
+ 0007           ADEN        =7
+ 0006           ADSC        =6
+ 0005           ADFR        =5
+ 0005           ADATE       =5
+ 0004           ADIF        =4
+ 0003           ADIE        =3
+ 0002           ADPS2       =2
+ 0001           ADPS1       =1
+ 0000           ADPS0       =0
+ 0007           ADMUX       =0x07
+ 0007           REFS1       =7
+ 0006           REFS0       =6
+ 0005           ADLAR       =5
+ 0004           MUX4        =4
+ 0003           MUX3        =3
+ 0002           MUX2        =2
+ 0001           MUX1        =1
+ 0000           MUX0        =0
+ 0000           ;
+ 0000           ; Analog Comparator Control and Status Register
+ 0008           ACSR        =0x08
+ 0007           ACD         =7
+ 0006           ACBG        =6
+ 0005           ACO         =5
+ 0004           ACI         =4
+ 0003           ACIE        =3
+ 0002           ACIC        =2
+ 0001           ACIS1       =1
+ 0000           ACIS0       =0
+ 0000           ;
+ 0000           ; USART0
+ 0090           UBRR0H      =0x90 ; memory mapped io
+ 0009           UBRR0L      =0x09
+ 0095           UCSR0C      =0x95 ; memory mapped io
+ 0006           UMSEL0      =6
+ 0005           UPM01       =5
+ 0004           UPM00       =4
+ 0003           USBS0       =3
+ 0002           UCSZ01      =2
+ 0001           UCSZ00      =1
+ 0000           UCPOL0      =0
+ 000A           UCSR0B      =0x0A
+ 0007           RXCIE0      =7
+ 0006           TXCIE0      =6
+ 0005           UDRIE0      =5
+ 0004           RXEN0       =4
+ 0003           TXEN0       =3
+ 0002           UCSZ02      =2
+ 0001           RXB80       =1
+ 0000           TXB80       =0
+ 000B           UCSR0A      =0x0B
+ 0007           RXC0        =7
+ 0006           TXC0        =6
+ 0005           UDRE0       =5
+ 0004           FE0         =4
+ 0003           DOR0        =3
+ 0002           UPE0        =2
+ 0001           U2X0        =1
+ 0000           MPCM0       =0
+ 000C           UDR0        =0x0C
+ 0000           ;
+ 0000           ; USART1
+ 0098           UBRR1H      =0x98 ; memory mapped io
+ 0099           UBRR1L      =0x99 ; memory mapped io
+ 009D           UCSR1C      =0x9D ; memory mapped io
+ 0006           UMSEL1      =6
+ 0005           UPM11       =5
+ 0004           UPM10       =4
+ 0003           USBS1       =3
+ 0002           UCSZ11      =2
+ 0001           UCSZ10      =1
+ 0000           UCPOL1      =0
+ 009A           UCSR1B      =0x9A ; memory mapped io
+ 0007           RXCIE1      =7
+ 0006           TXCIE1      =6
+ 0005           UDRIE1      =5
+ 0004           RXEN1       =4
+ 0003           TXEN1       =3
+ 0002           UCSZ12      =2
+ 0001           RXB81       =1
+ 0000           TXB81       =0
+ 009B           UCSR1A      =0x9B ; memory mapped io
+ 0007           RXC1        =7
+ 0006           TXC1        =6
+ 0005           UDRE1       =5
+ 0004           FE1         =4
+ 0003           DOR1        =3
+ 0002           UPE1        =2
+ 0001           U2X1        =1
+ 0000           MPCM1       =0
+ 009C           UDR1        =0x9C ; memory mapped io
+ 0000           ;
+ 0000           ; 2-wire SI
+ 0070           TWBR        =0x70 ; memory mapped io
+ 0071           TWSR        =0x71 ; memory mapped io
+ 0001           TWPS1       =1
+ 0000           TWPS0       =0
+ 0072           TWAR        =0x72 ; memory mapped io
+ 0000           TWGCE       =0
+ 0073           TWDR        =0x73 ; memory mapped io
+ 0074           TWCR        =0x74 ; memory mapped io
+ 0007           TWINT       =7
+ 0006           TWEA        =6
+ 0005           TWSTA       =5
+ 0004           TWSTO       =4
+ 0003           TWWC        =3
+ 0002           TWEN        =2
+ 0000           TWIE        =0
+ 0000           ;
+ 0000           ; SPI
+ 000D           SPCR        =0x0D
+ 0007           SPIE        =7
+ 0006           SPE         =6
+ 0005           DORD        =5
+ 0004           MSTR        =4
+ 0003           CPOL        =3
+ 0002           CPHA        =2
+ 0001           SPR1        =1
+ 0000           SPR0        =0
+ 000E           SPSR        =0x0E
+ 0007           SPIF        =7
+ 0006           WCOL        =6
+ 0000           SPI2X       =0
+ 000F           SPDR        =0x0F
+ 0000           ;
+ 0000           ; EEPROM
+ 001C           EECR        =0x1C
+ 0003           EERIE       =3
+ 0002           EEMWE       =2
+ 0001           EEWE        =1
+ 0000           EERE        =0
+ 001D           EEDR        =0x1D
+ 001E           EEAR        =0x1E
+ 001E           EEARL       =0x1E
+ 001F           EEARH       =0x1F
+ 0000           ;
+ 0000           ; Special Function IO Register
+ 0020           SFIOR       =0x20
+ 0007           TSM         =7
+ 0004           ADHSM       =4
+ 0003           ACME        =3
+ 0002           PUD         =2
+ 0001           PSR0        =1
+ 0000           PSR321      =0
+ 0000           ;
+ 0000           ; Watchdog Timer Control Register
+ 0021           WDTCR       =0x21
+ 0004           WDCE        =4
+ 0003           WDE         =3
+ 0002           WDP2        =2
+ 0001           WDP1        =1
+ 0000           WDP0        =0
+ 0000           ;
+ 0000           ; OCDR
+ 0022           OCDR        =0x22
+ 0007           IDRD        =7
+ 0000           ;
+ 0000           ; Timer/Counter3
+ 0080           ICR3        =0x80 ; memory mapped io
+ 0080           ICR3L       =0x80 ; memory mapped io
+ 0081           ICR3H       =0x81 ; memory mapped io
+ 0082           OCR3C       =0x82 ; memory mapped io
+ 0082           OCR3CL      =0x82 ; memory mapped io
+ 0083           OCR3CH      =0x83 ; memory mapped io
+ 0084           OCR3B       =0x84 ; memory mapped io
+ 0084           OCR3BL      =0x84 ; memory mapped io
+ 0085           OCR3BH      =0x85 ; memory mapped io
+ 0086           OCR3A       =0x86 ; memory mapped io
+ 0086           OCR3AL      =0x86 ; memory mapped io
+ 0087           OCR3AH      =0x87 ; memory mapped io
+ 0088           TCNT3       =0x88 ; memory mapped io
+ 0088           TCNT3L      =0x88 ; memory mapped io
+ 0089           TCNT3H      =0x89 ; memory mapped io
+ 008C           TCCR3C      =0x8C ; memory mapped io
+ 0007           FOC3A       =7
+ 0006           FOC3B       =6
+ 0005           FOC3C       =5
+ 008A           TCCR3B      =0x8A ; memory mapped io
+ 0007           ICNC3       =7
+ 0006           ICES3       =6
+ 0004           WGM33       =4
+ 0003           WGM32       =3
+ 0002           CS32        =2
+ 0001           CS31        =1
+ 0000           CS30        =0
+ 008B           TCCR3A      =0x8B ; memory mapped io
+ 0007           COM3A1      =7
+ 0006           COM3A0      =6
+ 0005           COM3B1      =5
+ 0004           COM3B0      =4
+ 0003           COM3C1      =3
+ 0002           COM3C0      =2
+ 0001           WGM31       =1
+ 0000           WGM30       =0
+ 0000           ;
+ 0000           ; Timer/Counter2
+ 0023           OCR2        =0x23
+ 0024           TCNT2       =0x24
+ 0025           TCCR2       =0x25
+ 0007           FOC2        =7
+ 0006           WGM20       =6
+ 0005           COM21       =5
+ 0004           COM20       =4
+ 0003           WGM21       =3
+ 0002           CS22        =2
+ 0001           CS21        =1
+ 0000           CS20        =0
+ 0000           ;
+ 0000           ; Timer/Counter1
+ 0026           ICR1        =0x26
+ 0026           ICR1L       =0x26
+ 0027           ICR1H       =0x27
+ 0078           OCR1C       =0x78 ; memory mapped io
+ 0078           OCR1CL      =0x78 ; memory mapped io
+ 0079           OCR1CH      =0x79 ; memory mapped io
+ 0028           OCR1B       =0x28
+ 0028           OCR1BL      =0x28
+ 0029           OCR1BH      =0x29
+ 002A           OCR1A       =0x2A
+ 002A           OCR1AL      =0x2A
+ 002B           OCR1AH      =0x2B
+ 002C           TCNT1       =0x2C
+ 002C           TCNT1L      =0x2C
+ 002D           TCNT1H      =0x2D
+ 007A           TCCR1C      =0x7A ; memory mapped io
+ 0007           FOC1A       =7
+ 0006           FOC1B       =6
+ 0005           FOC1C       =5
+ 002E           TCCR1B      =0x2E
+ 0007           ICNC1       =7
+ 0006           ICES1       =6
+ 0004           WGM13       =4
+ 0003           WGM12       =3
+ 0002           CS12        =2
+ 0001           CS11        =1
+ 0000           CS10        =0
+ 002F           TCCR1A      =0x2F
+ 0007           COM1A1      =7
+ 0006           COM1A0      =6
+ 0005           COM1B1      =5
+ 0004           COM1B0      =4
+ 0003           COM1C1      =3
+ 0002           COM1C0      =2
+ 0001           WGM11       =1
+ 0000           WGM10       =0
+ 0000           ;
+ 0000           ; Timer/Counter 0
+ 0030           ASSR        =0x30
+ 0003           AS0         =3
+ 0002           TCN0UB      =2
+ 0001           OCR0UB      =1
+ 0000           TCR0UB      =0
+ 0031           OCR0        =0x31
+ 0032           TCNT0       =0x32
+ 0033           TCCR0       =0x33
+ 0007           FOC0        =7
+ 0006           WGM00       =6
+ 0005           COM01       =5
+ 0004           COM00       =4
+ 0003           WGM01       =3
+ 0002           CS02        =2
+ 0001           CS01        =1
+ 0000           CS00        =0
+ 0000           ;
+ 0000           ; Oscillator Calibration Register
+ 006F           OSCCAL      =0x6F ; memory mapped io
+ 0000           ;
+ 0000           ; MCU
+ 0034           MCUSR       =0x34
+ 0034           MCUCSR      =0x34
+ 0007           JTD         =7
+ 0004           JTRF        =4
+ 0003           WDRF        =3
+ 0002           BORF        =2
+ 0001           EXTRF       =1
+ 0000           PORF        =0
+ 0035           MCUCR       =0x35
+ 0007           SRE         =7
+ 0006           SRW10       =6
+ 0005           SE          =5
+ 0004           SM1         =4
+ 0003           SM0         =3
+ 0002           SM2         =2
+ 0001           IVSEL       =1
+ 0000           IVCE        =0
+ 0000           ;
+ 0000           ; SPM Control and Status Register
+ 0068           SPMCSR      =0x68 ; memory mapped io
+ 0007           SPMIE       =7
+ 0006           RWWSB       =6
+ 0004           RWWSRE      =4
+ 0003           BLBSET      =3
+ 0002           PGWRT       =2
+ 0001           PGERS       =1
+ 0000           SPMEN       =0
+ 0000           ;
+ 0000           ; Timer/Counter Interrupts
+ 0036           TIFR        =0x36
+ 0007           OCF2        =7
+ 0006           TOV2        =6
+ 0005           ICF1        =5
+ 0004           OCF1A       =4
+ 0003           OCF1B       =3
+ 0002           TOV1        =2
+ 0001           OCF0        =1
+ 0000           TOV0        =0
+ 0037           TIMSK       =0x37
+ 0007           OCIE2       =7
+ 0006           TOIE2       =6
+ 0005           TICIE1      =5
+ 0004           OCIE1A      =4
+ 0003           OCIE1B      =3
+ 0002           TOIE1       =2
+ 0001           OCIE0       =1
+ 0000           TOIE0       =0
+ 007C           ETIFR       =0x7C ; memory mapped io
+ 0005           ICF3        =5
+ 0004           OCF3A       =4
+ 0003           OCF3B       =3
+ 0002           TOV3        =2
+ 0001           OCF3C       =1
+ 0000           OCF1C       =0
+ 007D           ETIMSK      =0x7D ; memory mapped io
+ 0005           TICIE3      =5
+ 0004           OCIE3A      =4
+ 0003           OCIE3B      =3
+ 0002           TOIE3       =2
+ 0001           OCIE3C      =1
+ 0000           OCIE1C      =0
+ 0000           ; Èxternal Interrupts 
+ 0038           EIFR        =0x38
+ 0007           INTF7       =7
+ 0006           INTF6       =6
+ 0005           INTF5       =5
+ 0004           INTF4       =4
+ 0003           INTF3       =3
+ 0002           INTF2       =2
+ 0001           INTF1       =1
+ 0000           INTF0       =0
+ 0039           EIMSK       =0x39
+ 0007           INT7        =7
+ 0006           INT6        =6
+ 0005           INT5        =5
+ 0004           INT4        =4
+ 0003           INT3        =3
+ 0002           INT2        =2
+ 0001           INT1        =1
+ 0000           INT0        =0
+ 003A           EICRB       =0x3A
+ 0007           ISC71       =7
+ 0006           ISC70       =6
+ 0005           ISC61       =5
+ 0004           ISC60       =4
+ 0003           ISC51       =3
+ 0002           ISC50       =2
+ 0001           ISC41       =1
+ 0000           ISC40       =0
+ 006A           EICRA       =0x6A ; memory mapped io
+ 0007           ISC31       =7
+ 0006           ISC30       =6
+ 0005           ISC21       =5
+ 0004           ISC20       =4
+ 0003           ISC11       =3
+ 0002           ISC10       =2
+ 0001           ISC01       =1
+ 0000           ISC00       =0
+ 0000           ;
+ 0000           ; RAM page Z-pointer
+ 003B           RAMPZ       =0x3B
+ 0000           ;
+ 0000           ; XDIV Divide control register
+ 003C           XDIV        =0x3C
+ 0007           XDIVEN      =7
+ 0000           ;
+ 0000           ; Stack Pointer
+ 003D           SP          =0x3D
+ 003D           SPL         =0x3D
+ 003E           SPH         =0x3E
+ 0000           ;
+ 0000           ; Status REGister
+ 003F           SREG        =0x3F
+ 0000           ; eXternal Memory Control Register 
+ 006C           XMCRB       =0x6C ; memory mapped io
+ 0007           XMBK        =7
+ 0002           XMM2        =2
+ 0001           XMM1        =1
+ 0000           XMM0        =0
+ 006D           XMCRA       =0x6D ; memory mapped io
+ 0006           SRL2        =6
+ 0005           SRL1        =5
+ 0004           SRL0        =4
+ 0003           SRW01       =3
+ 0002           SRW00       =2
+ 0001           SRW11       =1
+ 0000           ;
+ 0000           ; Port A bits
+ 0007           PORTA7      =7
+ 0006           PORTA6      =6
+ 0005           PORTA5      =5
+ 0004           PORTA4      =4
+ 0003           PORTA3      =3
+ 0002           PORTA2      =2
+ 0001           PORTA1      =1
+ 0000           PORTA0      =0
+ 0007           PA7         =7
+ 0006           PA6         =6
+ 0005           PA5         =5
+ 0004           PA4         =4
+ 0003           PA3         =3
+ 0002           PA2         =2
+ 0001           PA1         =1
+ 0000           PA0         =0
+ 0007           DDA7        =7
+ 0006           DDA6        =6
+ 0005           DDA5        =5
+ 0004           DDA4        =4
+ 0003           DDA3        =3
+ 0002           DDA2        =2
+ 0001           DDA1        =1
+ 0000           DDA0        =0
+ 0007           PINA7       =7
+ 0006           PINA6       =6
+ 0005           PINA5       =5
+ 0004           PINA4       =4
+ 0003           PINA3       =3
+ 0002           PINA2       =2
+ 0001           PINA1       =1
+ 0000           PINA0       =0
+ 0000           ;
+ 0000           ; Port B bits
+ 0007           PORTB7      =7
+ 0006           PORTB6      =6
+ 0005           PORTB5      =5
+ 0004           PORTB4      =4
+ 0003           PORTB3      =3
+ 0002           PORTB2      =2
+ 0001           PORTB1      =1
+ 0000           PORTB0      =0
+ 0007           PB7         =7
+ 0006           PB6         =6
+ 0005           PB5         =5
+ 0004           PB4         =4
+ 0003           PB3         =3
+ 0002           PB2         =2
+ 0001           PB1         =1
+ 0000           PB0         =0
+ 0007           DDB7        =7
+ 0006           DDB6        =6
+ 0005           DDB5        =5
+ 0004           DDB4        =4
+ 0003           DDB3        =3
+ 0002           DDB2        =2
+ 0001           DDB1        =1
+ 0000           DDB0        =0
+ 0007           PINB7       =7
+ 0006           PINB6       =6
+ 0005           PINB5       =5
+ 0004           PINB4       =4
+ 0003           PINB3       =3
+ 0002           PINB2       =2
+ 0001           PINB1       =1
+ 0000           PINB0       =0
+ 0000           ;
+ 0000           ; Port C bits
+ 0007           PORTC7      =7
+ 0006           PORTC6      =6
+ 0005           PORTC5      =5
+ 0004           PORTC4      =4
+ 0003           PORTC3      =3
+ 0002           PORTC2      =2
+ 0001           PORTC1      =1
+ 0000           PORTC0      =0
+ 0007           PC7         =7
+ 0006           PC6         =6
+ 0005           PC5         =5
+ 0004           PC4         =4
+ 0003           PC3         =3
+ 0002           PC2         =2
+ 0001           PC1         =1
+ 0000           PC0         =0
+ 0007           DDC7        =7
+ 0006           DDC6        =6
+ 0005           DDC5        =5
+ 0004           DDC4        =4
+ 0003           DDC3        =3
+ 0002           DDC2        =2
+ 0001           DDC1        =1
+ 0000           DDC0        =0
+ 0007           PINC7       =7
+ 0006           PINC6       =6
+ 0005           PINC5       =5
+ 0004           PINC4       =4
+ 0003           PINC3       =3
+ 0002           PINC2       =2
+ 0001           PINC1       =1
+ 0000           PINC0       =0
+ 0000           ;
+ 0000           ; Port D bits
+ 0007           PORTD7      =7
+ 0006           PORTD6      =6
+ 0005           PORTD5      =5
+ 0004           PORTD4      =4
+ 0003           PORTD3      =3
+ 0002           PORTD2      =2
+ 0001           PORTD1      =1
+ 0000           PORTD0      =0
+ 0007           PD7         =7
+ 0006           PD6         =6
+ 0005           PD5         =5
+ 0004           PD4         =4
+ 0003           PD3         =3
+ 0002           PD2         =2
+ 0001           PD1         =1
+ 0000           PD0         =0
+ 0007           DDD7        =7
+ 0006           DDD6        =6
+ 0005           DDD5        =5
+ 0004           DDD4        =4
+ 0003           DDD3        =3
+ 0002           DDD2        =2
+ 0001           DDD1        =1
+ 0000           DDD0        =0
+ 0007           PIND7       =7
+ 0006           PIND6       =6
+ 0005           PIND5       =5
+ 0004           PIND4       =4
+ 0003           PIND3       =3
+ 0002           PIND2       =2
+ 0001           PIND1       =1
+ 0000           PIND0       =0
+ 0000           ;
+ 0000           ; Port E bits
+ 0007           PORTE7      =7
+ 0006           PORTE6      =6
+ 0005           PORTE5      =5
+ 0004           PORTE4      =4
+ 0003           PORTE3      =3
+ 0002           PORTE2      =2
+ 0001           PORTE1      =1
+ 0000           PORTE0      =0
+ 0007           PE7         =7
+ 0006           PE6         =6
+ 0005           PE5         =5
+ 0004           PE4         =4
+ 0003           PE3         =3
+ 0002           PE2         =2
+ 0001           PE1         =1
+ 0000           PE0         =0
+ 0007           DDE7        =7
+ 0006           DDE6        =6
+ 0005           DDE5        =5
+ 0004           DDE4        =4
+ 0003           DDE3        =3
+ 0002           DDE2        =2
+ 0001           DDE1        =1
+ 0000           DDE0        =0
+ 0007           PINE7       =7
+ 0006           PINE6       =6
+ 0005           PINE5       =5
+ 0004           PINE4       =4
+ 0003           PINE3       =3
+ 0002           PINE2       =2
+ 0001           PINE1       =1
+ 0000           PINE0       =0
+ 0000           ;
+ 0000           ; Port F bits
+ 0007           PORTF7      =7
+ 0006           PORTF6      =6
+ 0005           PORTF5      =5
+ 0004           PORTF4      =4
+ 0003           PORTF3      =3
+ 0002           PORTF2      =2
+ 0001           PORTF1      =1
+ 0000           PORTF0      =0
+ 0007           PF7         =7
+ 0006           PF6         =6
+ 0005           PF5         =5
+ 0004           PF4         =4
+ 0003           PF3         =3
+ 0002           PF2         =2
+ 0001           PF1         =1
+ 0000           PF0         =0
+ 0007           DDF7        =7
+ 0006           DDF6        =6
+ 0005           DDF5        =5
+ 0004           DDF4        =4
+ 0003           DDF3        =3
+ 0002           DDF2        =2
+ 0001           DDF1        =1
+ 0000           DDF0        =0
+ 0007           PINF7       =7
+ 0006           PINF6       =6
+ 0005           PINF5       =5
+ 0004           PINF4       =4
+ 0003           PINF3       =3
+ 0002           PINF2       =2
+ 0001           PINF1       =1
+ 0000           PINF0       =0
+ 0000           ;
+ 0000           ; Port G bits
+ 0004           PORTG4      =4
+ 0003           PORTG3      =3
+ 0002           PORTG2      =2
+ 0001           PORTG1      =1
+ 0000           PORTG0      =0
+ 0004           PG4         =4
+ 0003           PG3         =3
+ 0002           PG2         =2
+ 0001           PG1         =1
+ 0000           PG0         =0
+ 0004           DDG4        =4
+ 0003           DDG3        =3
+ 0002           DDG2        =2
+ 0001           DDG1        =1
+ 0000           DDG0        =0
+ 0004           PING4       =4
+ 0003           PING3       =3
+ 0002           PING2       =2
+ 0001           PING1       =1
+ 0000           PING0       =0
+ 0000           ;
+ 0000           ; Lock and Fuse Bits with LPM/SPM instructions
+ 0000           ; lock bits 
+ 0005           BLB12       =5
+ 0004           BLB11       =4
+ 0003           BLB02       =3
+ 0002           BLB01       =2
+ 0001           LB2         =1
+ 0000           LB1         =0
+ 0000           ;
+ 0000           ; fuses low bits
+ 0007           BODLEVEL    =7
+ 0006           BODEN       =6
+ 0005           SUT1        =5
+ 0004           SUT0        =4
+ 0003           CKSEL3      =3
+ 0002           CKSEL2      =2
+ 0001           CKSEL1      =1
+ 0000           CKSEL0      =0
+ 0000           ;
+ 0000           ; fuses high bits
+ 0007           OCDEN       =7
+ 0006           JTAGEN      =6
+ 0005           SPIEN       =5
+ 0004           CKOPT       =4
+ 0003           EESAVE      =3
+ 0002           BOOTSZ1     =2
+ 0001           BOOTSZ0     =1
+ 0000           BOOTRST     =0
+ 0000           ;
+ 0000           ; extended fuses
+ 0001           M103C       =1
+ 0000           WDTON       =0
+ 0000           ;
+ 0000           ;
+ 0000           ; Interrupt Vectors
+ 0000           ;
+ 0000           .macro set_vector_INT0
+ 0000            .area vector (abs)
+ 0000            .org  4
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT0
+ 0000            .area vector (abs)
+ 0000            .org  4
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT1
+ 0000            .area vector (abs)
+ 0000            .org  8
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT1
+ 0000            .area vector (abs)
+ 0000            .org  8
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT2
+ 0000            .area vector (abs)
+ 0000            .org  12
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT2
+ 0000            .area vector (abs)
+ 0000            .org  12
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT3
+ 0000            .area vector (abs)
+ 0000            .org  16
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT3
+ 0000            .area vector (abs)
+ 0000            .org  16
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT4
+ 0000            .area vector (abs)
+ 0000            .org  20
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT4
+ 0000            .area vector (abs)
+ 0000            .org  20
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT5
+ 0000            .area vector (abs)
+ 0000            .org  24
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT5
+ 0000            .area vector (abs)
+ 0000            .org  24
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT6
+ 0000            .area vector (abs)
+ 0000            .org  28
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT6
+ 0000            .area vector (abs)
+ 0000            .org  28
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT7
+ 0000            .area vector (abs)
+ 0000            .org  32
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT7
+ 0000            .area vector (abs)
+ 0000            .org  32
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER2_COMPA
+ 0000            .area vector (abs)
+ 0000            .org  36
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER2_COMP
+ 0000            .area vector (abs)
+ 0000            .org  36
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM2_COMP
+ 0000            .area vector (abs)
+ 0000            .org  36
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER2_OVF
+ 0000            .area vector (abs)
+ 0000            .org  40
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM2_OVF
+ 0000            .area vector (abs)
+ 0000            .org  40
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER1_CAPT
+ 0000            .area vector (abs)
+ 0000            .org  44
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM1_CAPT
+ 0000            .area vector (abs)
+ 0000            .org  44
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER1_COMPA
+ 0000            .area vector (abs)
+ 0000            .org  48
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM1_COMPA
+ 0000            .area vector (abs)
+ 0000            .org  48
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER1_COMPB
+ 0000            .area vector (abs)
+ 0000            .org  52
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM1_COMPB
+ 0000            .area vector (abs)
+ 0000            .org  52
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER1_OVF
+ 0000            .area vector (abs)
+ 0000            .org  56
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM1_OVF
+ 0000            .area vector (abs)
+ 0000            .org  56
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER0_COMPA
+ 0000            .area vector (abs)
+ 0000            .org  60
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER0_COMP
+ 0000            .area vector (abs)
+ 0000            .org  60
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM0_COMP
+ 0000            .area vector (abs)
+ 0000            .org  60
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER0_OVF
+ 0000            .area vector (abs)
+ 0000            .org  64
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM0_OVF
+ 0000            .area vector (abs)
+ 0000            .org  64
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_SPI_STC
+ 0000            .area vector (abs)
+ 0000            .org  68
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_RX
+ 0000            .area vector (abs)
+ 0000            .org  72
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_RXC
+ 0000            .area vector (abs)
+ 0000            .org  72
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_DRE
+ 0000            .area vector (abs)
+ 0000            .org  76
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_UDRE
+ 0000            .area vector (abs)
+ 0000            .org  76
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_TX
+ 0000            .area vector (abs)
+ 0000            .org  80
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_TXC
+ 0000            .area vector (abs)
+ 0000            .org  80
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_ADC
+ 0000            .area vector (abs)
+ 0000            .org  84
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EE_RDY
+ 0000            .area vector (abs)
+ 0000            .org  88
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EE_READY
+ 0000            .area vector (abs)
+ 0000            .org  88
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_ANA_COMP
+ 0000            .area vector (abs)
+ 0000            .org  92
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_ANALOG_COMP
+ 0000            .area vector (abs)
+ 0000            .org  92
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER1_COMPC
+ 0000            .area vector (abs)
+ 0000            .org  96
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM1_COMPC
+ 0000            .area vector (abs)
+ 0000            .org  96
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER3_CAPT
+ 0000            .area vector (abs)
+ 0000            .org  100
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM3_CAPT
+ 0000            .area vector (abs)
+ 0000            .org  100
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER3_COMPA
+ 0000            .area vector (abs)
+ 0000            .org  104
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM3_COMPA
+ 0000            .area vector (abs)
+ 0000            .org  104
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER3_COMPB
+ 0000            .area vector (abs)
+ 0000            .org  108
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM3_COMPB
+ 0000            .area vector (abs)
+ 0000            .org  108
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER3_COMPC
+ 0000            .area vector (abs)
+ 0000            .org  112
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM3_COMPC
+ 0000            .area vector (abs)
+ 0000            .org  112
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER3_OVF
+ 0000            .area vector (abs)
+ 0000            .org  116
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM3_OVF
+ 0000            .area vector (abs)
+ 0000            .org  116
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_RX
+ 0000            .area vector (abs)
+ 0000            .org  120
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_RXC
+ 0000            .area vector (abs)
+ 0000            .org  120
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_DRE
+ 0000            .area vector (abs)
+ 0000            .org  124
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_UDRE
+ 0000            .area vector (abs)
+ 0000            .org  124
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_TX
+ 0000            .area vector (abs)
+ 0000            .org  128
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_TXC
+ 0000            .area vector (abs)
+ 0000            .org  128
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TWI
+ 0000            .area vector (abs)
+ 0000            .org  132
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TWSI
+ 0000            .area vector (abs)
+ 0000            .org  132
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_SPM_RDY
+ 0000            .area vector (abs)
+ 0000            .org  136
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_SPM_READY
+ 0000            .area vector (abs)
+ 0000            .org  136
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .define temp1     r16
+ 0000           .define temp2     r17
+ 0000           .define spmcrval  r20
+ 0000           .define addresshi  r21
+ 0000           .define addresslo  r22
+ 0000           .define looplo    r24
+ 0000           .define loophi    r25
+ 0000           
+ 0000           .define XL                 r26          ; X pointer low
+ 0000           .define XH                 r27          ; X pointer high
+ 0000           .define YL                 r28          ; Y pointer low
+ 0000           .define YH                 r29          ; Y pointer high
+ 0000           .define ZL                 r30          ; Z pointer low
+ 0000           .define ZH                 r31          ; Z pointer high
+ 0000           
+ 0100           PAGESIZEB = 0x0100
+ 0000           low_PAGESIZEB = 0x00
+ 0010           high_PAGESIZEB = 0x10
+ 0000           
+ 0000           ;********** CODE *************************************
+ 1FFFF           FLASHEND    =0x1FFFF
+ 0FFF           E2END       =0xFFF
+ 10FF           RAMEND      =0x10FF
+ FFFF           XRAMEND     =0xFFFF
+ 0000           ;
+ 0000           ;
+ 0000           ; Port A
+ 0000           PINA        =0x00
+ 0007           PINA7       =7
+ 0006           PINA6       =6
+ 0005           PINA5       =5
+ 0004           PINA4       =4
+ 0003           PINA3       =3
+ 0002           PINA2       =2
+ 0001           PINA1       =1
+ 0000           PINA0       =0
+ 0001           DDRA        =0x01
+ 0007           DDA7        =7
+ 0006           DDA6        =6
+ 0005           DDA5        =5
+ 0004           DDA4        =4
+ 0003           DDA3        =3
+ 0002           DDA2        =2
+ 0001           DDA1        =1
+ 0000           DDA0        =0
+ 0002           PORTA       =0x02
+ 0007           PORTA7      =7
+ 0006           PORTA6      =6
+ 0005           PORTA5      =5
+ 0004           PORTA4      =4
+ 0003           PORTA3      =3
+ 0002           PORTA2      =2
+ 0001           PORTA1      =1
+ 0000           PORTA0      =0
+ 0007           PA7         =7
+ 0006           PA6         =6
+ 0005           PA5         =5
+ 0004           PA4         =4
+ 0003           PA3         =3
+ 0002           PA2         =2
+ 0001           PA1         =1
+ 0000           PA0         =0
+ 0000           ;
+ 0000           ; Port B
+ 0003           PINB        =0x03
+ 0007           PINB7       =7
+ 0006           PINB6       =6
+ 0005           PINB5       =5
+ 0004           PINB4       =4
+ 0003           PINB3       =3
+ 0002           PINB2       =2
+ 0001           PINB1       =1
+ 0000           PINB0       =0
+ 0004           DDRB        =0x04
+ 0007           DDB7        =7
+ 0006           DDB6        =6
+ 0005           DDB5        =5
+ 0004           DDB4        =4
+ 0003           DDB3        =3
+ 0002           DDB2        =2
+ 0001           DDB1        =1
+ 0000           DDB0        =0
+ 0005           PORTB       =0x05
+ 0007           PORTB7      =7
+ 0006           PORTB6      =6
+ 0005           PORTB5      =5
+ 0004           PORTB4      =4
+ 0003           PORTB3      =3
+ 0002           PORTB2      =2
+ 0001           PORTB1      =1
+ 0000           PORTB0      =0
+ 0007           PB7         =7
+ 0006           PB6         =6
+ 0005           PB5         =5
+ 0004           PB4         =4
+ 0003           PB3         =3
+ 0002           PB2         =2
+ 0001           PB1         =1
+ 0000           PB0         =0
+ 0000           ;
+ 0000           ; Port C
+ 0006           PINC        =0x06
+ 0007           PINC7       =7
+ 0006           PINC6       =6
+ 0005           PINC5       =5
+ 0004           PINC4       =4
+ 0003           PINC3       =3
+ 0002           PINC2       =2
+ 0001           PINC1       =1
+ 0000           PINC0       =0
+ 0007           DDRC        =0x07
+ 0007           DDC7        =7
+ 0006           DDC6        =6
+ 0005           DDC5        =5
+ 0004           DDC4        =4
+ 0003           DDC3        =3
+ 0002           DDC2        =2
+ 0001           DDC1        =1
+ 0000           DDC0        =0
+ 0008           PORTC       =0x08
+ 0007           PORTC7      =7
+ 0006           PORTC6      =6
+ 0005           PORTC5      =5
+ 0004           PORTC4      =4
+ 0003           PORTC3      =3
+ 0002           PORTC2      =2
+ 0001           PORTC1      =1
+ 0000           PORTC0      =0
+ 0007           PC7         =7
+ 0006           PC6         =6
+ 0005           PC5         =5
+ 0004           PC4         =4
+ 0003           PC3         =3
+ 0002           PC2         =2
+ 0001           PC1         =1
+ 0000           PC0         =0
+ 0000           ;
+ 0000           ; Port D
+ 0009           PIND        =0x09
+ 0007           PIND7       =7
+ 0006           PIND6       =6
+ 0005           PIND5       =5
+ 0004           PIND4       =4
+ 0003           PIND3       =3
+ 0002           PIND2       =2
+ 0001           PIND1       =1
+ 0000           PIND0       =0
+ 000A           DDRD        =0x0A
+ 0007           DDD7        =7
+ 0006           DDD6        =6
+ 0005           DDD5        =5
+ 0004           DDD4        =4
+ 0003           DDD3        =3
+ 0002           DDD2        =2
+ 0001           DDD1        =1
+ 0000           DDD0        =0
+ 000B           PORTD       =0x0B
+ 0007           PORTD7      =7
+ 0006           PORTD6      =6
+ 0005           PORTD5      =5
+ 0004           PORTD4      =4
+ 0003           PORTD3      =3
+ 0002           PORTD2      =2
+ 0001           PORTD1      =1
+ 0000           PORTD0      =0
+ 0007           PD7         =7
+ 0006           PD6         =6
+ 0005           PD5         =5
+ 0004           PD4         =4
+ 0003           PD3         =3
+ 0002           PD2         =2
+ 0001           PD1         =1
+ 0000           PD0         =0
+ 0000           ;
+ 0000           ; Port E
+ 000C           PINE        =0x0C
+ 0007           PINE7       =7
+ 0006           PINE6       =6
+ 0005           PINE5       =5
+ 0004           PINE4       =4
+ 0003           PINE3       =3
+ 0002           PINE2       =2
+ 0001           PINE1       =1
+ 0000           PINE0       =0
+ 000D           DDRE        =0x0D
+ 0007           DDE7        =7
+ 0006           DDE6        =6
+ 0005           DDE5        =5
+ 0004           DDE4        =4
+ 0003           DDE3        =3
+ 0002           DDE2        =2
+ 0001           DDE1        =1
+ 0000           DDE0        =0
+ 000E           PORTE       =0x0E
+ 0007           PORTE7      =7
+ 0006           PORTE6      =6
+ 0005           PORTE5      =5
+ 0004           PORTE4      =4
+ 0003           PORTE3      =3
+ 0002           PORTE2      =2
+ 0001           PORTE1      =1
+ 0000           PORTE0      =0
+ 0007           PE7         =7
+ 0006           PE6         =6
+ 0005           PE5         =5
+ 0004           PE4         =4
+ 0003           PE3         =3
+ 0002           PE2         =2
+ 0001           PE1         =1
+ 0000           PE0         =0
+ 0000           ;
+ 0000           ; Port F
+ 000F           PINF        =0x0F
+ 0007           PINF7       =7
+ 0006           PINF6       =6
+ 0005           PINF5       =5
+ 0004           PINF4       =4
+ 0003           PINF3       =3
+ 0002           PINF2       =2
+ 0001           PINF1       =1
+ 0000           PINF0       =0
+ 0010           DDRF        =0x10
+ 0007           DDF7        =7
+ 0006           DDF6        =6
+ 0005           DDF5        =5
+ 0004           DDF4        =4
+ 0003           DDF3        =3
+ 0002           DDF2        =2
+ 0001           DDF1        =1
+ 0000           DDF0        =0
+ 0011           PORTF       =0x11
+ 0007           PORTF7      =7
+ 0006           PORTF6      =6
+ 0005           PORTF5      =5
+ 0004           PORTF4      =4
+ 0003           PORTF3      =3
+ 0002           PORTF2      =2
+ 0001           PORTF1      =1
+ 0000           PORTF0      =0
+ 0007           PF7         =7
+ 0006           PF6         =6
+ 0005           PF5         =5
+ 0004           PF4         =4
+ 0003           PF3         =3
+ 0002           PF2         =2
+ 0001           PF1         =1
+ 0000           PF0         =0
+ 0000           ;
+ 0000           ; Port G
+ 0012           PING        =0x12
+ 0004           PING4       =4
+ 0003           PING3       =3
+ 0002           PING2       =2
+ 0001           PING1       =1
+ 0000           PING0       =0
+ 0013           DDRG        =0x13
+ 0004           DDG4        =4
+ 0003           DDG3        =3
+ 0002           DDG2        =2
+ 0001           DDG1        =1
+ 0000           DDG0        =0
+ 0014           PORTG       =0x14
+ 0004           PORTG4      =4
+ 0003           PORTG3      =3
+ 0002           PORTG2      =2
+ 0001           PORTG1      =1
+ 0000           PORTG0      =0
+ 0004           PG4         =4
+ 0003           PG3         =3
+ 0002           PG2         =2
+ 0001           PG1         =1
+ 0000           PG0         =0
+ 0000           ;
+ 0000           ; Timer/Counter Interrupts
+ 0015           TIFR0       =0x15
+ 0001           OCF0A       =1
+ 0001           OCF0        =1
+ 0000           TOV0        =0
+ 0016           TIFR1       =0x16
+ 0005           ICF1        =5
+ 0003           OCF1C       =3
+ 0002           OCF1B       =2
+ 0001           OCF1A       =1
+ 0000           TOV1        =0
+ 0017           TIFR2       =0x17
+ 0001           OCF2A       =1
+ 0001           OCF2        =1
+ 0000           TOV2        =0
+ 0018           TIFR3       =0x18
+ 0005           ICF3        =5
+ 0003           OCF3C       =3
+ 0002           OCF3B       =2
+ 0001           OCF3A       =1
+ 0000           TOV3        =0
+ 0000           ;
+ 0000           ; External Interrupt Flags and Masks
+ 001C           EIFR        =0x1C
+ 0007           INTF7       =7
+ 0006           INTF6       =6
+ 0005           INTF5       =5
+ 0004           INTF4       =4
+ 0003           INTF3       =3
+ 0002           INTF2       =2
+ 0001           INTF1       =1
+ 0000           INTF0       =0
+ 001D           EIMSK       =0x1D
+ 0007           INT7        =7
+ 0006           INT6        =6
+ 0005           INT5        =5
+ 0004           INT4        =4
+ 0003           INT3        =3
+ 0002           INT2        =2
+ 0001           INT1        =1
+ 0000           INT0        =0
+ 0000           ;
+ 0000           ; GPIO Registers
+ 001E           GPIOR0      =0x1E
+ 002A           GPIOR1      =0x2A
+ 002B           GPIOR2      =0x2B
+ 0000           ;
+ 0000           ; EEPROM
+ 001F           EECR        =0x1F
+ 0003           EERIE       =3
+ 0002           EEMWE       =2
+ 0001           EEWE        =1
+ 0000           EERE        =0
+ 0020           EEDR        =0x20
+ 0021           EEAR        =0x21
+ 0021           EEARL       =0x21
+ 0022           EEARH       =0x22
+ 0000           ;
+ 0000           ; General Timer Control
+ 0023           GTCCR       =0x23
+ 0007           TSM         =7
+ 0001           PSR2        =1
+ 0000           PSR310      =0
+ 0000           ; to enable multi-part lib writing 
+ FFFFFFFF           PSR3        =-1
+ FFFFFFFF           PSR1        =-1
+ FFFFFFFF           PSR0        =-1
+ 0000           ;
+ 0000           ; Timer/Counter 0
+ 0024           TCCR0A      =0x24
+ 0024           TCCR0       =0x24
+ 0007           FOC0        =7
+ 0007           FOC0A       =7
+ 0006           WGM00       =6
+ 0005           COM01       =5
+ 0004           COM00       =4
+ 0005           COM0A1      =5
+ 0004           COM0A0      =4
+ 0003           WGM01       =3
+ 0002           CS02        =2
+ 0001           CS01        =1
+ 0000           CS00        =0
+ 0026           TCNT0       =0x26
+ 0027           OCR0        =0x27
+ 0000           ;
+ 0000           ; SPI
+ 002C           SPCR        =0x2C
+ 0007           SPIE        =7
+ 0006           SPE         =6
+ 0005           DORD        =5
+ 0004           MSTR        =4
+ 0003           CPOL        =3
+ 0002           CPHA        =2
+ 0001           SPR1        =1
+ 0000           SPR0        =0
+ 002D           SPSR        =0x2D
+ 0007           SPIF        =7
+ 0006           WCOL        =6
+ 0000           SPI2X       =0
+ 002E           SPDR        =0x2E
+ 0000           ;
+ 0000           ; Analog Comparator
+ 0030           ACSR        =0x30
+ 0007           ACD         =7
+ 0006           ACBG        =6
+ 0005           ACO         =5
+ 0004           ACI         =4
+ 0003           ACIE        =3
+ 0002           ACIC        =2
+ 0001           ACIS1       =1
+ 0000           ACIS0       =0
+ 0000           ;
+ 0000           ; OCDR
+ 0031           OCDR        =0x31
+ 0007           IDRD        =7
+ 0007           OCD7        =7
+ 0006           OCD6        =6
+ 0005           OCD5        =5
+ 0004           OCD4        =4
+ 0003           OCD3        =3
+ 0002           OCD2        =2
+ 0001           OCD1        =1
+ 0000           OCD0        =0
+ 0000           ;
+ 0000           ; MCU general
+ 0033           SMCR        =0x33
+ 0003           SM2         =3
+ 0002           SM1         =2
+ 0001           SM0         =1
+ 0000           SE          =0
+ 0034           MCUSR       =0x34
+ 0004           JTRF        =4
+ 0003           WDRF        =3
+ 0002           BORF        =2
+ 0001           EXTRF       =1
+ 0000           PORF        =0
+ 0035           MCUCR       =0x35
+ 0007           JTD         =7
+ 0004           PUD         =4
+ 0001           IVSEL       =1
+ 0000           IVCE        =0
+ 0000           ;
+ 0000           ; SPM Conrol Register
+ 0037           SPMCSR      =0x37
+ 0007           SPMIE       =7
+ 0006           RWWSB       =6
+ 0004           RWWSRE      =4
+ 0003           BLBSET      =3
+ 0002           PGWRT       =2
+ 0001           PGERS       =1
+ 0000           SPMEN       =0
+ 0000           ;
+ 0000           ; ProgRAm Memory msb address Z-Pointer
+ 003B           RAMPZ       =0x3B
+ 0000           ;
+ 0000           ; Stack Pointer
+ 003D           SP          =0x3D
+ 003D           SPL         =0x3D
+ 003E           SPH         =0x3E
+ 0000           ;
+ 0000           ; Status REGister
+ 003F           SREG        =0x3F
+ 0000           ; --------------------------------------
+ 0000           ; rest is memory mapped 
+ 0000           ; --------------------------------------
+ 0000           ;
+ 0000           ; Watchdog Timer Control Register
+ 0060           WDTCR       =0x60 ; memory mapped io
+ 0004           WDTOE       =4
+ 0004           WDCE        =4
+ 0003           WDE         =3
+ 0002           WDP2        =2
+ 0001           WDP1        =1
+ 0000           WDP0        =0
+ 0000           ;
+ 0000           ; Oscillator
+ 0061           CLKPR       =0x61 ; memory mapped io
+ 0007           CLKPCE      =7
+ 0003           CLKPS3      =3
+ 0002           CLKPS2      =2
+ 0001           CLKPS1      =1
+ 0000           CLKPS0      =0
+ 0066           OSCCAL      =0x66 ; memory mapped io
+ 0000           ;
+ 0000           ; External Interrupt configuration
+ 0069           EICRA       =0x69 ; memory mapped io
+ 0007           ISC31       =7
+ 0006           ISC30       =6
+ 0005           ISC21       =5
+ 0004           ISC20       =4
+ 0003           ISC11       =3
+ 0002           ISC10       =2
+ 0001           ISC01       =1
+ 0000           ISC00       =0
+ 006A           EICRB       =0x6A ; memory mapped io
+ 0007           ISC71       =7
+ 0006           ISC70       =6
+ 0005           ISC61       =5
+ 0004           ISC60       =4
+ 0003           ISC51       =3
+ 0002           ISC50       =2
+ 0001           ISC41       =1
+ 0000           ISC40       =0
+ 0000           ;
+ 0000           ; Timer/Counter Interrupts
+ 006E           TIMSK0      =0x6e ; memory mapped io
+ 0001           OCIE0A      =1
+ 0001           OCIE0       =1
+ 0000           TOIE0       =0
+ 006F           TIMSK1      =0x6f ; memory mapped io
+ 0005           TICIE1      =5
+ 0005           ICIE1       =5
+ 0003           OCIE1C      =3
+ 0002           OCIE1B      =2
+ 0001           OCIE1A      =1
+ 0000           TOIE1       =0
+ 0070           TIMSK2      =0x70 ; memory mapped io
+ 0001           OCIE2A      =1
+ 0001           OCIE2       =1
+ 0000           TOIE2       =0
+ 0071           TIMSK3      =0x71 ; memory mapped io
+ 0005           TICIE3      =5
+ 0005           ICIE3       =5
+ 0003           OCIE3C      =3
+ 0002           OCIE3B      =2
+ 0001           OCIE3A      =1
+ 0000           TOIE3       =0
+ 0000           ; eXternal Memory Control Register 
+ 0074           XMCRA       =0x74 ; memory mapped io
+ 0007           SRE         =7
+ 0006           SRL2        =6
+ 0005           SRL1        =5
+ 0004           SRL0        =4
+ 0003           SRW11       =3
+ 0002           SRW10       =2
+ 0001           SRW01       =1
+ 0000           SRW00       =0
+ 0075           XMCRB       =0x75 ; memory mapped io
+ 0007           XMBK        =7
+ 0002           XMM2        =2
+ 0001           XMM1        =1
+ 0000           XMM0        =0
+ 0000           ;
+ 0000           ; Analog Digital Converter
+ 0078           ADC         =0x78 ; memory mapped io
+ 0078           ADCL        =0x78 ; memory mapped io
+ 0079           ADCH        =0x79 ; memory mapped io
+ 007A           ADCSRA      =0x7a ; memory mapped io
+ 0007           ADEN        =7
+ 0006           ADSC        =6
+ 0005           ADATE       =5
+ 0005           ADFR        =5
+ 0004           ADIF        =4
+ 0003           ADIE        =3
+ 0002           ADPS2       =2
+ 0001           ADPS1       =1
+ 0000           ADPS0       =0
+ 007B           ADCSRB      =0x7b ; memory mapped io
+ 0007           ADHSM       =7
+ 0006           ACME        =6
+ 0002           ADTS2       =2
+ 0001           ADTS1       =1
+ 0000           ADTS0       =0
+ 007C           ADMUX       =0x7c ; memory mapped io
+ 0007           REFS1       =7
+ 0006           REFS0       =6
+ 0005           ADLAR       =5
+ 0004           MUX4        =4
+ 0003           MUX3        =3
+ 0002           MUX2        =2
+ 0001           MUX1        =1
+ 0000           MUX0        =0
+ 007F           DIDR1       =0x7f ; memory mapped io
+ 0001           AIN1D       =1
+ 0000           AIN0D       =0
+ 007E           DIDR0       =0x7e ; memory mapped io
+ 0007           ADC7D       =7
+ 0006           ADC6D       =6
+ 0005           ADC5D       =5
+ 0004           ADC4D       =4
+ 0003           ADC3D       =3
+ 0002           ADC2D       =2
+ 0001           ADC1D       =1
+ 0000           ADC0D       =0
+ 0000           ;
+ 0000           ; Timer/Counter 1
+ 0080           TCCR1A      =0x80 ; memory mapped io
+ 0007           COM1A1      =7
+ 0006           COM1A0      =6
+ 0005           COM1B1      =5
+ 0004           COM1B0      =4
+ 0003           COM1C1      =3
+ 0002           COM1C0      =2
+ 0001           WGM11       =1
+ 0000           WGM10       =0
+ 0081           TCCR1B      =0x81 ; memory mapped io
+ 0007           ICNC1       =7
+ 0006           ICES1       =6
+ 0004           WGM13       =4
+ 0003           WGM12       =3
+ 0002           CS12        =2
+ 0001           CS11        =1
+ 0000           CS10        =0
+ 0082           TCCR1C      =0x82 ; memory mapped io
+ 0007           FOC1A       =7
+ 0006           FOC1B       =6
+ 0005           FOC1C       =5
+ 0084           TCNT1       =0x84 ; memory mapped io
+ 0084           TCNT1L      =0x84 ; memory mapped io
+ 0085           TCNT1H      =0x85 ; memory mapped io
+ 0086           ICR1        =0x86 ; memory mapped io
+ 0086           ICR1L       =0x86 ; memory mapped io
+ 0087           ICR1H       =0x87 ; memory mapped io
+ 0088           OCR1A       =0x88 ; memory mapped io
+ 0088           OCR1AL      =0x88 ; memory mapped io
+ 0089           OCR1AH      =0x89 ; memory mapped io
+ 008A           OCR1B       =0x8a ; memory mapped io
+ 008A           OCR1BL      =0x8a ; memory mapped io
+ 008B           OCR1BH      =0x8b ; memory mapped io
+ 008C           OCR1C       =0x8c ; memory mapped io
+ 008C           OCR1CL      =0x8c ; memory mapped io
+ 008D           OCR1CH      =0x8d ; memory mapped io
+ 0000           ;
+ 0000           ; Timer/Counter 3
+ 0090           TCCR3A      =0x90 ; memory mapped io
+ 0007           COM3A1      =7
+ 0006           COM3A0      =6
+ 0005           COM3B1      =5
+ 0004           COM3B0      =4
+ 0003           COM3C1      =3
+ 0002           COM3C0      =2
+ 0001           WGM31       =1
+ 0000           WGM30       =0
+ 0091           TCCR3B      =0x91 ; memory mapped io
+ 0007           ICNC3       =7
+ 0006           ICES3       =6
+ 0004           WGM33       =4
+ 0003           WGM32       =3
+ 0002           CS32        =2
+ 0001           CS31        =1
+ 0000           CS30        =0
+ 0092           TCCR3C      =0x92 ; memory mapped io
+ 0007           FOC3A       =7
+ 0006           FOC3B       =6
+ 0005           FOC3C       =5
+ 0094           TCNT3       =0x94 ; memory mapped io
+ 0094           TCNT3L      =0x94 ; memory mapped io
+ 0095           TCNT3H      =0x95 ; memory mapped io
+ 0096           ICR3        =0x96 ; memory mapped io
+ 0096           ICR3L       =0x96 ; memory mapped io
+ 0097           ICR3H       =0x97 ; memory mapped io
+ 0098           OCR3A       =0x98 ; memory mapped io
+ 0098           OCR3AL      =0x98 ; memory mapped io
+ 0099           OCR3AH      =0x99 ; memory mapped io
+ 009A           OCR3B       =0x9a ; memory mapped io
+ 009A           OCR3BL      =0x9a ; memory mapped io
+ 009B           OCR3BH      =0x9b ; memory mapped io
+ 009C           OCR3C       =0x9c ; memory mapped io
+ 009C           OCR3CL      =0x9c ; memory mapped io
+ 009D           OCR3CH      =0x9d ; memory mapped io
+ 0000           ;
+ 0000           ; Timer/Counter 2
+ 00B0           TCCR2A      =0xb0 ; memory mapped io
+ 00B0           TCCR2       =0xb0 ; memory mapped io
+ 0007           FOC2        =7
+ 0007           FOC2A       =7
+ 0006           WGM20       =6
+ 0005           COM21       =5
+ 0004           COM20       =4
+ 0005           COM2A1      =5
+ 0004           COM2A0      =4
+ 0003           WGM21       =3
+ 0002           CS22        =2
+ 0001           CS21        =1
+ 0000           CS20        =0
+ 00B2           TCNT2       =0xb2 ; memory mapped io
+ 00B3           OCR2A       =0xb3 ; memory mapped io
+ 00B3           OCR2        =0xb3 ; memory mapped io
+ 00B6           ASSR        =0xb6 ; memory mapped io
+ 0004           EXCLK       =4
+ 0003           AS2         =3
+ 0002           TCN2UB      =2
+ 0001           OCR2UB      =1
+ 0000           TCR2UB      =0
+ 0000           ;
+ 0000           ; Two-Wire serial Interface
+ 00B8           TWBR        =0xb8 ; memory mapped io
+ 00B9           TWSR        =0xb9 ; memory mapped io
+ 0007           TWS7        =7
+ 0006           TWS6        =6
+ 0005           TWS5        =5
+ 0004           TWS4        =4
+ 0003           TWS3        =3
+ 0003           TWS         =3
+ 0001           TWPS1       =1
+ 0000           TWPS0       =0
+ 00BA           TWAR        =0xba ; memory mapped io
+ 0007           TWA6        =7
+ 0006           TWA5        =6
+ 0005           TWA4        =5
+ 0004           TWA3        =4
+ 0003           TWA2        =3
+ 0002           TWA1        =2
+ 0001           TWA0        =1
+ 0001           TWA         =1
+ 0000           TWGCE       =0
+ 00BB           TWDR        =0xbb ; memory mapped io
+ 00BC           TWCR        =0xbc ; memory mapped io
+ 0007           TWINT       =7
+ 0006           TWEA        =6
+ 0005           TWSTA       =5
+ 0004           TWSTO       =4
+ 0003           TWWC        =3
+ 0002           TWEN        =2
+ 0000           TWIE        =0
+ 0000           ;
+ 0000           ; USART-0 (default USART)
+ 00C0           UCSR0A      =0xc0 ; memory mapped io
+ 00C0           UCSRA       =0xc0 ; memory mapped io
+ 0007           RXC0        =7
+ 0006           TXC0        =6
+ 0005           UDRE0       =5
+ 0004           FE0         =4
+ 0003           DOR0        =3
+ 0002           UPE0        =2
+ 0001           U2X0        =1
+ 0000           MPCM0       =0
+ 0007           RXC         =7
+ 0006           TXC         =6
+ 0005           UDRE        =5
+ 0004           FE          =4
+ 0003           DOR         =3
+ 0003           OVR         =3
+ 0002           UPE         =2
+ 0002           PE          =2
+ 0001           U2X         =1
+ 0000           MPCM        =0
+ 00C1           UCSR0B      =0xc1 ; memory mapped io
+ 00C1           UCSRB       =0xc1 ; memory mapped io
+ 0007           RXCIE0      =7
+ 0006           TXCIE0      =6
+ 0005           UDRIE0      =5
+ 0004           RXEN0       =4
+ 0003           TXEN0       =3
+ 0002           UCSZ02      =2
+ 0001           RXB80       =1
+ 0000           TXB80       =0
+ 0007           RXCIE       =7
+ 0006           TXCIE       =6
+ 0005           UDRIE       =5
+ 0004           RXEN        =4
+ 0003           TXEN        =3
+ 0002           UCSZ2       =2
+ 0001           RXB8        =1
+ 0000           TXB8        =0
+ 00C2           UCSR0C      =0xc2 ; memory mapped io
+ 00C2           UCSRC       =0xc2 ; memory mapped io
+ 0006           UMSEL0      =6
+ 0005           UPM01       =5
+ 0004           UPM00       =4
+ 0003           USBS0       =3
+ 0002           UCSZ01      =2
+ 0001           UCSZ00      =1
+ 0000           UCPOL0      =0
+ 0006           UMSEL       =6
+ 0005           UPM1        =5
+ 0004           UPM0        =4
+ 0003           USBS        =3
+ 0002           UCSZ1       =2
+ 0001           UCSZ0       =1
+ 0000           UCPOL       =0
+ 00C4           UBRR0       =0xc4 ; memory mapped io
+ 00C4           UBRR        =0xc4 ; memory mapped io
+ 00C4           UBRR0L      =0xc4 ; memory mapped io
+ 00C4           UBRRL       =0xc4 ; memory mapped io
+ 00C5           UBRR0H      =0xc5 ; memory mapped io
+ 00C5           UBRRH       =0xc5 ; memory mapped io
+ 00C6           UDR0        =0xc6 ; memory mapped io
+ 00C6           UDR         =0xc6 ; memory mapped io
+ 0000           ;
+ 0000           ; USART-1
+ 00C8           UCSR1A      =0xc8 ; memory mapped io
+ 0007           RXC1        =7
+ 0006           TXC1        =6
+ 0005           UDRE1       =5
+ 0004           FE1         =4
+ 0003           DOR1        =3
+ 0002           UPE1        =2
+ 0001           U2X1        =1
+ 0000           MPCM1       =0
+ 00C9           UCSR1B      =0xc9 ; memory mapped io
+ 0007           RXCIE1      =7
+ 0006           TXCIE1      =6
+ 0005           UDRIE1      =5
+ 0004           RXEN1       =4
+ 0003           TXEN1       =3
+ 0002           UCSZ12      =2
+ 0001           RXB81       =1
+ 0000           TXB81       =0
+ 00CA           UCSR1C      =0xca ; memory mapped io
+ 0006           UMSEL1      =6
+ 0005           UPM11       =5
+ 0004           UPM10       =4
+ 0003           USBS1       =3
+ 0002           UCSZ11      =2
+ 0001           UCSZ10      =1
+ 0000           UCPOL1      =0
+ 00CC           UBRR1       =0xcc ; memory mapped io
+ 00CC           UBRR1L      =0xcc ; memory mapped io
+ 00CD           UBRR1H      =0xcd ; memory mapped io
+ 00CE           UDR1        =0xce ; memory mapped io
+ 0000           ;
+ 0000           ; C.A.N
+ 00D8           CANGCON     =0xd8 ; memory mapped io
+ 0007           ABRQ        =7
+ 0006           OVRQ        =6
+ 0005           TTC         =5
+ 0004           SYNCTTC     =4
+ 0003           LISTEN      =3
+ 0002           TEST        =2
+ 0001           ENA         =1
+ 0000           SWRES       =0
+ 00D9           CANGSTA     =0xd9 ; memory mapped io
+ 0006           OVFG        =6
+ 0006           OVRG        =6
+ 0004           TXBSY       =4
+ 0003           RXBSY       =3
+ 0002           ENFG        =2
+ 0001           BOFF        =1
+ 0000           ERRP        =0
+ 00DA           CANGIT      =0xda ; memory mapped io
+ 0007           CANIT       =7
+ 0006           BOFFIT      =6
+ 0005           OVRTIM      =5
+ 0004           OVRBUF      =4
+ 0004           BXOK        =4
+ 0003           SERG        =3
+ 0002           CERG        =2
+ 0001           FERG        =1
+ 0000           AERG        =0
+ 000F           ERR_GEN_MSK =15
+ 003F           INT_GEN_MSK =0x3F
+ 00DB           CANGIE      =0xdb ; memory mapped io
+ 0007           ENIT        =7
+ 0006           ENBOFF      =6
+ 0005           ENRX        =5
+ 0004           ENTX        =4
+ 0003           ENERMOB     =3
+ 0003           ENERR       =3
+ 0002           ENBUF       =2
+ 0002           ENBX        =2
+ 0001           ENERG       =1
+ 0000           ENOVRT      =0
+ 00DC           CANEN2      =0xdc ; memory mapped io
+ 00DD           CANEN1      =0xdd ; memory mapped io
+ 00DE           CANIE2      =0xde ; memory mapped io
+ 00DF           CANIE1      =0xdf ; memory mapped io
+ 00E0           CANSIT2     =0xe0 ; memory mapped io
+ 00E1           CANSIT1     =0xe1 ; memory mapped io
+ 00E2           CANBT1      =0xe2 ; memory mapped io
+ 0001           BRP         =1
+ 007E           BRP_MSK     =0x7e ; memory mapped io
+ 00E3           CANBT2      =0xe3 ; memory mapped io
+ 0006           SJW1        =6
+ 0005           SJW0        =5
+ 0005           SJW         =5
+ 0003           PRS2        =3
+ 0002           PRS1        =2
+ 0001           PRS0        =1
+ 0001           PRS         =1
+ 0060           SJW_MSK     =0x60 ; memory mapped io
+ 000E           PRS_MSK     =14
+ 00E4           CANBT3      =0xe4 ; memory mapped io
+ 0006           PHS22       =6
+ 0005           PHS21       =5
+ 0004           PHS20       =4
+ 0004           PHS2        =4
+ 0003           PHS12       =3
+ 0002           PHS11       =2
+ 0001           PHS10       =1
+ 0001           PHS1        =1
+ 0000           SMP         =0
+ 0070           PHS2_MSK    =0x70 ; memory mapped io
+ 000E           PHS1_MSK    =14
+ 00E5           CANTCON     =0xe5 ; memory mapped io
+ 00E6           CANTIM      =0xe6 ; memory mapped io
+ 00E6           CANTIML     =0xe6 ; memory mapped io
+ 00E7           CANTIMH     =0xe7 ; memory mapped io
+ 00E8           CANTTC      =0xe8 ; memory mapped io
+ 00E8           CANTTCL     =0xe8 ; memory mapped io
+ 00E9           CANTTCH     =0xe9 ; memory mapped io
+ 00EA           CANTEC      =0xea ; memory mapped io
+ 00EB           CANREC      =0xeb ; memory mapped io
+ 00EC           CANHPMOB    =0xec ; memory mapped io
+ 0007           HPMOB3      =7
+ 0006           HPMOB2      =6
+ 0005           HPMOB1      =5
+ 0004           HPMOB0      =4
+ 0004           HPMOB       =4
+ 00F0           HPMOB_MSK   =0xf0 ; memory mapped io
+ 0003           CGP33       =3
+ 0002           CGP32       =2
+ 0001           CGP31       =1
+ 0000           CGP30       =0
+ 0000           CGP         =0
+ 00ED           CANPAGE     =0xed ; memory mapped io
+ 0007           MOBNB3      =7
+ 0006           MOBNB2      =6
+ 0005           MOBNB1      =5
+ 0004           MOBNB0      =4
+ 0004           MOBNB       =4
+ 00F0           MOBNB_MSK   =0xf0 ; memory mapped io
+ 0003           AINC        =3
+ 0002           INDX2       =2
+ 0001           INDX1       =1
+ 0000           INDX0       =0
+ 0000           INDX        =0
+ 0007           INDX_MSK    =7
+ 00EE           CANSTMOB    =0xee ; memory mapped io
+ 0007           DLCW        =7
+ 0006           TXOK        =6
+ 0005           RXOK        =5
+ 0004           BERR        =4
+ 0003           SERR        =3
+ 0002           CERR        =2
+ 0001           FERR        =1
+ 0000           AERR        =0
+ 001F           ERR_MOB_MSK =31
+ 007F           INT_MOB_MSK =0x7f ; memory mapped io
+ 00EF           CANCDMOB    =0xef ; memory mapped io
+ 0007           CONMOB1     =7
+ 0006           CONMOB0     =6
+ 0006           CONMOB      =6
+ 0005           RPLV        =5
+ 0004           IDE         =4
+ 0003           DLC3        =3
+ 0002           DLC2        =2
+ 0001           DLC1        =1
+ 0000           DLC0        =0
+ 0000           DLC         =0
+ 00C0           CONMOB_MSK  =0xc0 ; memory mapped io
+ 000F           DLC_MSK     =15
+ 00F0           CANIDT4     =0xf0 ; memory mapped io
+ 0002           RTRTAG      =2
+ 0001           RB1TAG      =1
+ 0000           RB0TAG      =0
+ 00F1           CANIDT3     =0xf1 ; memory mapped io
+ 00F2           CANIDT2     =0xf2 ; memory mapped io
+ 00F3           CANIDT1     =0xf3 ; memory mapped io
+ 00F4           CANIDM4     =0xf4 ; memory mapped io
+ 0002           RTRMSK      =2
+ 0000           IDEMSK      =0
+ 00F5           CANIDM3     =0xf5 ; memory mapped io
+ 00F6           CANIDM2     =0xf6 ; memory mapped io
+ 00F7           CANIDM1     =0xf7 ; memory mapped io
+ 00F8           CANSTM      =0xf8 ; memory mapped io
+ 00F8           CANSTML     =0xf8 ; memory mapped io
+ 00F9           CANSTMH     =0xf9 ; memory mapped io
+ 00FA           CANMSG      =0xfa ; memory mapped io
+ 0000           ; --------------------
+ 0000           ;
+ 0000           ; Lock and Fuse Bits
+ 0000           ; --------------------
+ 0000           ; lock bits 
+ 0005           BLB12       =5
+ 0004           BLB11       =4
+ 0003           BLB02       =3
+ 0002           BLB01       =2
+ 0002           BLB         =2
+ 0001           LB2         =1
+ 0000           LB1         =0
+ 0000           LB          =0
+ 0000           ;
+ 0000           ; fuses extended bits
+ 0003           BODLEVEL2   =3
+ 0002           BODLEVEL1   =2
+ 0001           BODLEVEL0   =1
+ 0001           BODLEVEL    =1
+ 0000           TA0SEL      =0
+ 0000           ;
+ 0000           ; fuses high bits
+ 0007           OCDEN       =7
+ 0006           JTAGEN      =6
+ 0005           SPIEN       =5
+ 0004           WDTON       =4
+ 0003           EESAVE      =3
+ 0002           BOOTSZ1     =2
+ 0001           BOOTSZ0     =1
+ 0001           BOOTSZ      =1
+ 0000           BOOTRST     =0
+ 0000           ;
+ 0000           ; fuses low bits
+ 0007           CKDIV8      =7
+ 0006           CKOUT       =6
+ 0005           SUT1        =5
+ 0004           SUT0        =4
+ 0004           SUT         =4
+ 0003           CKSEL3      =3
+ 0002           CKSEL2      =2
+ 0001           CKSEL1      =1
+ 0000           CKSEL0      =0
+ 0000           CKSEL       =0
+ 0000           ; --------------------------
+ 0000           ;
+ 0000           ;
+ 0000           ; Interrupt Vectors
+ 0000           ;
+ 0000           ; --------------------------
+ 0000           .macro set_vector_INT0
+ 0000            .area vector (abs)
+ 0000            .org  4
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT0
+ 0000            .area vector (abs)
+ 0000            .org  4
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT1
+ 0000            .area vector (abs)
+ 0000            .org  8
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT1
+ 0000            .area vector (abs)
+ 0000            .org  8
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT2
+ 0000            .area vector (abs)
+ 0000            .org  12
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT2
+ 0000            .area vector (abs)
+ 0000            .org  12
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT3
+ 0000            .area vector (abs)
+ 0000            .org  16
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT3
+ 0000            .area vector (abs)
+ 0000            .org  16
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT4
+ 0000            .area vector (abs)
+ 0000            .org  20
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT4
+ 0000            .area vector (abs)
+ 0000            .org  20
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT5
+ 0000            .area vector (abs)
+ 0000            .org  24
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT5
+ 0000            .area vector (abs)
+ 0000            .org  24
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT6
+ 0000            .area vector (abs)
+ 0000            .org  28
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT6
+ 0000            .area vector (abs)
+ 0000            .org  28
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_INT7
+ 0000            .area vector (abs)
+ 0000            .org  32
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EXT_INT7
+ 0000            .area vector (abs)
+ 0000            .org  32
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM2_COMP
+ 0000            .area vector (abs)
+ 0000            .org  36
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER2_COMP
+ 0000            .area vector (abs)
+ 0000            .org  36
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM2_OVF
+ 0000            .area vector (abs)
+ 0000            .org  40
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER2_OVF
+ 0000            .area vector (abs)
+ 0000            .org  40
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM1_CAPT
+ 0000            .area vector (abs)
+ 0000            .org  44
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER1_CAPT
+ 0000            .area vector (abs)
+ 0000            .org  44
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM1_COMPA
+ 0000            .area vector (abs)
+ 0000            .org  48
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER1_COMPA
+ 0000            .area vector (abs)
+ 0000            .org  48
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM1_COMPB
+ 0000            .area vector (abs)
+ 0000            .org  52
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER1_COMPB
+ 0000            .area vector (abs)
+ 0000            .org  52
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM1_COMPC
+ 0000            .area vector (abs)
+ 0000            .org  56
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER1_COMPC
+ 0000            .area vector (abs)
+ 0000            .org  56
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM1_OVF
+ 0000            .area vector (abs)
+ 0000            .org  60
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER1_OVF
+ 0000            .area vector (abs)
+ 0000            .org  60
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM0_COMP
+ 0000            .area vector (abs)
+ 0000            .org  64
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER0_COMP
+ 0000            .area vector (abs)
+ 0000            .org  64
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM0_OVF
+ 0000            .area vector (abs)
+ 0000            .org  68
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER0_OVF
+ 0000            .area vector (abs)
+ 0000            .org  68
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_CAN_IT
+ 0000            .area vector (abs)
+ 0000            .org  72
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_CANIT
+ 0000            .area vector (abs)
+ 0000            .org  72
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_CAN
+ 0000            .area vector (abs)
+ 0000            .org  72
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_CAN_TRANSFER
+ 0000            .area vector (abs)
+ 0000            .org  72
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_CTIM_OVF
+ 0000            .area vector (abs)
+ 0000            .org  76
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_OVRIT
+ 0000            .area vector (abs)
+ 0000            .org  76
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_CAN_TIM_OVF
+ 0000            .area vector (abs)
+ 0000            .org  76
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_CAN_TIM_OVR
+ 0000            .area vector (abs)
+ 0000            .org  76
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_SPI_STC
+ 0000            .area vector (abs)
+ 0000            .org  80
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_RX
+ 0000            .area vector (abs)
+ 0000            .org  84
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_RXC
+ 0000            .area vector (abs)
+ 0000            .org  84
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_DRE
+ 0000            .area vector (abs)
+ 0000            .org  88
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_UDRE
+ 0000            .area vector (abs)
+ 0000            .org  88
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_TX
+ 0000            .area vector (abs)
+ 0000            .org  92
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART0_TXC
+ 0000            .area vector (abs)
+ 0000            .org  92
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_ANA_COMP
+ 0000            .area vector (abs)
+ 0000            .org  96
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_ANALOG_COMP
+ 0000            .area vector (abs)
+ 0000            .org  96
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_ADC
+ 0000            .area vector (abs)
+ 0000            .org  100
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EE_RDY
+ 0000            .area vector (abs)
+ 0000            .org  104
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_EE_READY
+ 0000            .area vector (abs)
+ 0000            .org  104
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM3_CAPT
+ 0000            .area vector (abs)
+ 0000            .org  108
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER3_CAPT
+ 0000            .area vector (abs)
+ 0000            .org  108
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM3_COMPA
+ 0000            .area vector (abs)
+ 0000            .org  112
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER3_COMPA
+ 0000            .area vector (abs)
+ 0000            .org  112
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM3_COMPB
+ 0000            .area vector (abs)
+ 0000            .org  116
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER3_COMPB
+ 0000            .area vector (abs)
+ 0000            .org  116
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM3_COMPC
+ 0000            .area vector (abs)
+ 0000            .org  120
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER3_COMPC
+ 0000            .area vector (abs)
+ 0000            .org  120
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIM3_OVF
+ 0000            .area vector (abs)
+ 0000            .org  124
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TIMER3_OVF
+ 0000            .area vector (abs)
+ 0000            .org  124
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_RX
+ 0000            .area vector (abs)
+ 0000            .org  128
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_RXC
+ 0000            .area vector (abs)
+ 0000            .org  128
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_DRE
+ 0000            .area vector (abs)
+ 0000            .org  132
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_UDRE
+ 0000            .area vector (abs)
+ 0000            .org  132
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_TX
+ 0000            .area vector (abs)
+ 0000            .org  136
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_USART1_TXC
+ 0000            .area vector (abs)
+ 0000            .org  136
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TWI
+ 0000            .area vector (abs)
+ 0000            .org  140
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_TWSI
+ 0000            .area vector (abs)
+ 0000            .org  140
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_SPM_RDY
+ 0000            .area vector (abs)
+ 0000            .org  144
+ 0000             jmp  @0
+ 0000            .area text
+ 0000           .macro set_vector_SPM_READY
+ 0000            .area vector (abs)
+ 0000            .org  144
+ 0000             jmp  @0
+ 0000            .area text
+                        .area bootloader
+                
+ 0000           Writepage::
+ 0000           	;page erase
+ 0000           
+ 0000           	;NEED TO PUT BEGINNING ADDRESS FOR PAGE ERASE
+ 0000           	
+ 0000 F12F              mov             ZH,temp2
+ 0002 E02F              mov             ZL,temp1
+ 0004 43E0              ldi             spmcrval, (1<<PGERS) | (1<<SPMEN)       ;(reading PGERS and SPMEN, mask the rest)
+ 0006                   ;ldi            spmcrval, 0x03                                          ;(set PGERS(1) and SPMEN(0))
+ 0006 0E943600          call    Do_Spm                                                          ;(if PGERS and SPMEN = 1, page erase will begin)
+ 000A                   
+ 000A                   ;re-enable the ReadWhileWrite
+ 000A           
+ 000A 41E1              ldi             spmcrval, (1<<RWWSRE)|  (1<<SPMEN)      ;(reading RWWSRE and SPMEN, mask the rest)
+ 000C                   ;ldi            spmcrval, 0x11                                          ;(set RWWSRE(4) and SPMEN(0))
+ 000C 0E943600          call    Do_Spm                                                          ;(if RWWSRE and SPMEN = 1, re-enable the RWW section)
+ 0010                   
+ 0010                   ;transfer data from RAM to FLASH page buffer
+ 0010                   ;PAGESIZEB = $0100
+ 0010           
+ 0010 F52F              mov             ZH, addresshi
+ 0012 E62F              mov             ZL, addresslo                   ;(move address to z pointer)
+ 0014 80E0              ldi             looplo, low_PAGESIZEB   ;initial loop variable (looplo = $00)
+ 0016 90E1              ldi             loophi, high_PAGESIZEB  ;not required for PAGESIZEB<=256 (loophi = $01)
+ 0018                   ;ret
+ 0018                   
+ 0018           Wrloop:
+ 0018           	;ADD READ UART DATA FROM TO BE STORED IN PROGRAM MEMORY
+ 0018 0990              ld              r0, Y+                          ;r0 = Y pointer, then increment Y
+ 001A 1990              ld              r1,     Y+                              ;r1 = Y pointer, then increment Y (r1:r0 = Y+1:Y)
+ 001C 41E0              ldi             spmcrval, (1<<SPMEN)    ;(reading SPMEN, mask the rest)
+ 001E                   ;ldi            spmcrval, 0x01          ;(set SPMEN(0) to fill temp register)
+ 001E 0E943600          call    Do_Spm                          ;(enable the SPM, store R1:R0 in temporary page buffer addressed by Z-pointer)
+ 0022 3296              adiw    ZL, 2                       ;(ZH:ZL = ZH:ZL + 2)
+ 0024 0297              sbiw    looplo, 2                   ;use subi for PAGESIZEB<=256 (loophi:looplo = loophi:looplo - 2)
+ 0026 C1F7              brne    Wrloop                          ;(branch if not equal to zero)
+ 0028                   
+ 0028                   ;execute page write
+ 0028           
+ 0028 E050              subi    ZL,     low_PAGESIZEB   ;restore pointer (ZL = ZL - $00)
+ 002A F041              sbci    ZH,     high_PAGESIZEB  ;not required for PAGESIZEB<<256 (ZH = ZH - $01)
+ 002C 45E0              ldi             spmcrval, (1<<PGWRT)|(1<<SPMEN) ;(reading PGWRT and SPMEN, mask the rest)
+ 002E                   ;ldi            spmcrval, 0x05          ;(set PGWRT(2) and SPMEN(0) for page write)
+ 002E 0E943600          call    Do_Spm                          ;(page write data stored in he temporary page buffer)
+ 0032 0895              ret
+ 0034                   
+ 0034           WrLockBits:
+ 0034           
+ 0034           	;THE LOCK DATA SHOULD BE LOCK BOOTLOADER SECTION AND READ AND WRITE TO FLASH SECTION
+ 0034           
+ 0034 012E              mov             r0, temp2                       ;(move lock data to temp2)
+ 0036 49E0              ldi             spmcrval, 0x09          ;(set BLBSET(3) and SPMEN(0))
+ 0038 0E943600          call    Do_Spm
+ 003C           
+ 003C                   ;re-enable the ReadWhileWrite section
+ 003C           
+ 003C 41E1              ldi             spmcrval, (1<<RWWSRE)|(1<<SPMEN)        ;(reading RWWSRE and SPMEN, mask the rest)
+ 003E                   ;ldi            spmcrval, 0x11          ;(set RWWSRE(4) and SPMEN(0))
+ 003E 0E943600          call    Do_Spm                          ;(if RWWSRE and SPMEN = 1, re-enable the RWW section)
+ 0042 0895              ret
+ 0044                   
+ 0044           VerifyData::
+ 0044           	;read back and check, optional
+ 0044           
+ 0044 80E0              ldi             looplo, low_PAGESIZEB   ;initial loop variable (looplo = $00)
+ 0046 90E1              ldi             loophi, high_PAGESIZEB  ;not required for PAGESIZEB<=256 (loophi = $01)
+ 0048 C050              subi    YL,     low_PAGESIZEB           ;restore pointer (YL = $00)
+ 004A D041              sbci    YH,     high_PAGESIZEB          ; (YH = $01)
+ 004C           
+ 004C           Rdloop:
+ 004C A895              wdr
+ 004E 0590              lpm             r0,     Z+                      ;Load Program Memory (r0 = ZH:ZL, increment Z)
+ 0050 1990              ld              r1,     Y+                      ;Load Buffer (r1= YH:YL, increment Y)
+ 0052 0110              cpse    r0,     r1                      ;Compare skip if equal
+ 0054 0C944300          jmp             Error
+ 0058 0197              sbiw    looplo,1            ;use subi for PAGESIZEB<=256 (loophi:looplo = loophi:looplo - 1)
+ 005A C1F7              brne    Rdloop                  ;(branch if not equal to zero)
+ 005C                           
+ 005C                   ;return to ReadWhileWrite section
+ 005C                   ;Verify that ReadWhileWrite section is safe to read
+ 005C           
+ 005C           Return:
+ 005C 00913700          lds             temp1, SPMCSR   ;(Load from SRAM <- SPMCSR)
+ 0060 06FF              sbrs    temp1, RWWSB    ;if RWWSB is set, the section is not ready yet (skip if bit set)
+ 0062 0895              ret
+ 0064           
+ 0064                   ;re-enable the RWW section
+ 0064           
+ 0064 41E1              ldi             spmcrval,(1<<RWWSRE)|(1<<SPMEN) ;(reading RWWSRE and SPMEN, mask the rest)
+ 0066                   ;ldi            spmcrval, 0x11                                  ;(set RWWSRE(4) and SPMEN(0))
+ 0066 0E943600          call    Do_Spm                                                  ;(if RWWSRE and SPMEN = 1, re-enable he RWW section)
+ 006A F8CF              rjmp    Return
+ 006C           
+ 006C           ;****************************************************************************
+ 006C           
+ 006C           Do_Spm:
+ 006C           	;check if previous SPM complete
+ 006C           Wait_Spm:
+ 006C 00913700          lds             temp1, SPMCSR   ;(Load from SRAM <- SPMCSR)
+ 0070 00FD              sbrc    temp1, SPMEN    ;(skip if bit cleared)
+ 0072 FCCF              rjmp    Wait_Spm
+ 0074           
+ 0074                   ;input: spmcrval determines SPM action
+ 0074                   ;disable interrupts if enabled, store status
+ 0074           
+ 0074 1FB7              in              temp2, SREG             ;(input SREG(status) -> temp2)
+ 0076 F894              cli                                             ;(disable global interrupts)
+ 0078                   
+ 0078                   ;check that no EEPROM write access is present
+ 0078           
+ 0078           Wait_ee:
+ 0078 F999              sbic    EECR, EEWE              ;(skip if bit cleared)
+ 007A FECF              rjmp    Wait_ee
+ 007C           
+ 007C                   ;SPM time sequence
+ 007C           
+ 007C 40933700          sts             SPMCSR, spmcrval        ;(store to SRAM(SPMCR) <- spmcrval)
+ 0080 E895              spm                                             ;(store program memory R1:R0)
+ 0082                   
+ 0082                   ;restore SREG (to enable interrupts if originally enabled)
+ 0082           
+ 0082 1FBF              out             SREG, temp2             ;(output temp2 -> SREG)
+ 0084 0895              ret                                             ;(return from subroutine)
+ 0086                   
+ 0086           ;*******************************************************************
+ 0086           
+ 0086           Error:
+ 0086           	;if error occurs in read program memeory then restart software
+ 0086 0895              ret
+ 0088           
