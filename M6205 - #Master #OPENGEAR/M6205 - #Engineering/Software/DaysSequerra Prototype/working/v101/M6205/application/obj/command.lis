@@ -1,0 +1,528 @@
+                        .module command.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\working\v101\M6205\zeuslib\common\command.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\working\v101\M6205\zeuslib\common\command.c
+ 0000           _menu:
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\working\v101\M6205\zeuslib\common\command.c
+ 0002                   .dbstruct 0 6 sMenuItem
+ 0002                   .dbfield 0 handler pfV
+ 0002                   .dbfield 2 name pkc
+ 0002                   .dbfield 4 description pkc
+ 0002                   .dbend
+ 0002                   .dbsym s menu _menu pkS[sMenuItem]
+ 0002           _menuSize:
+ 0002                   .blkb 1
+                        .area idata
+ 0002 00                .byte 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\working\v101\M6205\zeuslib\common\command.c
+ 0003                   .dbsym s menuSize _menuSize c
+ 0003           _uploadHandler:
+ 0003                   .blkb 2
+                        .area idata
+ 0003 0000              .word 0
+                        .area data(ram, con, rel)
+ 0005                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\working\v101\M6205\zeuslib\common\command.c
+ 0005                   .dbsym s uploadHandler _uploadHandler pfV
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\working\v101\M6205\zeuslib\common\command.c
+ 0000                   .dbfunc e initCliMenu _initCliMenu fV
+ 0000           ;       numItems -> R18
+ 0000           ;      menuItems -> R16,R17
+                        .even
+ 0000           _initCliMenu::
+ 0000                   .dbline -1
+ 0000                   .dbline 68
+ 0000           ; // Filename: command.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:47 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Implements command interface menu.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include <stdio.h>
+ 0000           ; #include <string.h>
+ 0000           ; 
+ 0000           ; #include "common/types.h"
+ 0000           ; #include "common/command.h"
+ 0000           ; #include "common/strutil.h"
+ 0000           ; 
+ 0000           ; // maximum number of command-line tokens
+ 0000           ; #define MAXTOK 16
+ 0000           ; 
+ 0000           ; // structure for holding menu info
+ 0000           ; static const MenuItem *menu = NULL;
+ 0000           ; 
+ 0000           ; // number of items in the menu
+ 0000           ; static char menuSize = 0;
+ 0000           ; 
+ 0000           ; // function to process code upload (hex files)
+ 0000           ; static UploadHandler uploadHandler = NULL;
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  * initialize the command line menu
+ 0000           ;  */
+ 0000           ; void initCliMenu(const MenuItem *menuItems, char numItems)
+ 0000           ; {
+ 0000                   .dbline 69
+ 0000           ;    if (menuItems != NULL)
+ 0000 0030              cpi R16,0
+ 0002 0107              cpc R16,R17
+ 0004 39F0              breq L2
+ 0006           X0:
+ 0006                   .dbline 70
+ 0006           ;    {
+ 0006                   .dbline 71
+ 0006           ;       menu = menuItems;
+ 0006 10930100          sts _menu+1,R17
+ 000A 00930000          sts _menu,R16
+ 000E                   .dbline 72
+ 000E           ;       menuSize = numItems;
+ 000E 20930200          sts _menuSize,R18
+ 0012                   .dbline 73
+ 0012           ;    }
+ 0012 03C0              xjmp L3
+ 0014           L2:
+ 0014                   .dbline 75
+ 0014           ;    else
+ 0014           ;    {
+ 0014                   .dbline 76
+ 0014           ;       menuSize = 0;
+ 0014 2224              clr R2
+ 0016 20920200          sts _menuSize,R2
+ 001A                   .dbline 77
+ 001A           ;    }
+ 001A           L3:
+ 001A                   .dbline -2
+ 001A           L1:
+ 001A                   .dbline 0 ; func end
+ 001A 0895              ret
+ 001C                   .dbsym r numItems 18 c
+ 001C                   .dbsym r menuItems 16 pkS[sMenuItem]
+ 001C                   .dbend
+ 001C                   .dbfunc e setUploadHandler _setUploadHandler fV
+ 001C           ;        handler -> R16,R17
+                        .even
+ 001C           _setUploadHandler::
+ 001C                   .dbline -1
+ 001C                   .dbline 84
+ 001C           ; }
+ 001C           ; 
+ 001C           ; /**
+ 001C           ;  * set the function to handle hex upload
+ 001C           ;  */
+ 001C           ; void setUploadHandler(UploadHandler handler)
+ 001C           ; {
+ 001C                   .dbline 85
+ 001C           ;    uploadHandler = handler;
+ 001C 10930400          sts _uploadHandler+1,R17
+ 0020 00930300          sts _uploadHandler,R16
+ 0024                   .dbline -2
+ 0024           L4:
+ 0024                   .dbline 0 ; func end
+ 0024 0895              ret
+ 0026                   .dbsym r handler 16 pfV
+ 0026                   .dbend
+ 0026                   .dbfunc e showCliMenu _showCliMenu fV
+ 0026           ;       menuName -> y+0
+ 0026           ;             ix -> R10
+                        .even
+ 0026           _showCliMenu::
+ 0026 AA92              st -y,R10
+ 0028 6097              sbiw R28,16
+ 002A                   .dbline -1
+ 002A                   .dbline 92
+ 002A           ; }
+ 002A           ; 
+ 002A           ; /**
+ 002A           ;  *  display the menu
+ 002A           ;  */
+ 002A           ; void showCliMenu(void)
+ 002A           ; {
+ 002A                   .dbline 96
+ 002A           ;    char menuName[16];  // data space copy of menu name
+ 002A           ;    char ix;            // loop counter
+ 002A           ; 
+ 002A           ;    cprintf("Options:\n");
+ 002A 00E0              ldi R16,<L6
+ 002C 10E0              ldi R17,>L6
+ 002E 0E940000          xcall _cprintf
+ 0032                   .dbline 98
+ 0032           ; 
+ 0032           ;    for (ix = 0; ix < menuSize; ix++)
+ 0032 AA24              clr R10
+ 0034 27C0              xjmp L10
+ 0036           L7:
+ 0036                   .dbline 99
+ 0036           ;    {
+ 0036                   .dbline 100
+ 0036           ;       cstrcpy(menuName, menu[ix].name);
+ 0036 86E0              ldi R24,6
+ 0038 8A9D              mul R24,R10
+ 003A F001              movw R30,R0
+ 003C 20900000          lds R2,_menu
+ 0040 30900100          lds R3,_menu+1
+ 0044 E20D              add R30,R2
+ 0046 F31D              adc R31,R3
+ 0048 3296              adiw R30,2
+ 004A 2791              elpm R18,Z+
+ 004C 3691              elpm R19,Z
+ 004E 8E01              movw R16,R28
+ 0050 0E940000          xcall _cstrcpy
+ 0054                   .dbline 101
+ 0054           ;       cprintf("  %6s - ", menuName);
+ 0054 9E01              movw R18,R28
+ 0056 00E0              ldi R16,<L11
+ 0058 10E0              ldi R17,>L11
+ 005A 0E940000          xcall _cprintf
+ 005E                   .dbline 102
+ 005E           ;       cprintf(menu[ix].description);
+ 005E 86E0              ldi R24,6
+ 0060 8A9D              mul R24,R10
+ 0062 F001              movw R30,R0
+ 0064 20900000          lds R2,_menu
+ 0068 30900100          lds R3,_menu+1
+ 006C E20D              add R30,R2
+ 006E F31D              adc R31,R3
+ 0070 3496              adiw R30,4
+ 0072 0791              elpm R16,Z+
+ 0074 1691              elpm R17,Z
+ 0076 0E940000          xcall _cprintf
+ 007A                   .dbline 103
+ 007A           ;       cprintf("\n");
+ 007A 00E0              ldi R16,<L12
+ 007C 10E0              ldi R17,>L12
+ 007E 0E940000          xcall _cprintf
+ 0082                   .dbline 104
+ 0082           ;    }
+ 0082           L8:
+ 0082                   .dbline 98
+ 0082 A394              inc R10
+ 0084           L10:
+ 0084                   .dbline 98
+ 0084 20900200          lds R2,_menuSize
+ 0088 A214              cp R10,R2
+ 008A 08F4              brsh X2
+ 008C D4CF              xjmp L7
+ 008E           X2:
+ 008E           X1:
+ 008E                   .dbline -2
+ 008E           L5:
+ 008E                   .dbline 0 ; func end
+ 008E 6096              adiw R28,16
+ 0090 A990              ld R10,y+
+ 0092 0895              ret
+ 0094                   .dbsym l menuName 0 A[16:16]c
+ 0094                   .dbsym r ix 10 c
+ 0094                   .dbend
+ 0094                   .dbfunc s showError _showError fV
+ 0094           ;           line -> R10,R11
+                        .even
+ 0094           _showError:
+ 0094 AA92              st -y,R10
+ 0096 BA92              st -y,R11
+ 0098 5801              movw R10,R16
+ 009A                   .dbline -1
+ 009A                   .dbline 111
+ 009A           ; }
+ 009A           ; 
+ 009A           ; /**
+ 009A           ;  *  display an error message
+ 009A           ;  */
+ 009A           ; static void showError(char* line)
+ 009A           ; {
+ 009A                   .dbline 112
+ 009A           ;    cprintf("Unrecognized input: %s\n", line);
+ 009A 9501              movw R18,R10
+ 009C 00E0              ldi R16,<L14
+ 009E 10E0              ldi R17,>L14
+ 00A0 0E940000          xcall _cprintf
+ 00A4                   .dbline 113
+ 00A4           ;    cprintf("type <help> for help\n");
+ 00A4 00E0              ldi R16,<L15
+ 00A6 10E0              ldi R17,>L15
+ 00A8 0E940000          xcall _cprintf
+ 00AC                   .dbline -2
+ 00AC           L13:
+ 00AC                   .dbline 0 ; func end
+ 00AC B990              ld R11,y+
+ 00AE A990              ld R10,y+
+ 00B0 0895              ret
+ 00B2                   .dbsym r line 10 pc
+ 00B2                   .dbend
+ 00B2                   .dbfunc e showPrompt _showPrompt fV
+                        .even
+ 00B2           _showPrompt::
+ 00B2                   .dbline -1
+ 00B2                   .dbline 120
+ 00B2           ; }
+ 00B2           ; 
+ 00B2           ; /**
+ 00B2           ;  *  display a prompt symbol to show we are ready for input
+ 00B2           ;  */
+ 00B2           ; void showPrompt(void)
+ 00B2           ; {
+ 00B2                   .dbline 121
+ 00B2           ;   putchar('>');
+ 00B2 0EE3              ldi R16,62
+ 00B4 0E940000          xcall _putchar$device_specific$
+ 00B8                   .dbline -2
+ 00B8           L16:
+ 00B8                   .dbline 0 ; func end
+ 00B8 0895              ret
+ 00BA                   .dbend
+ 00BA                   .dbfunc e processLine _processLine fV
+ 00BA           ;            cmd -> R10,R11
+ 00BA           ;             ix -> R12
+ 00BA           ;           argv -> y+2
+ 00BA           ;           argc -> R14,R15
+ 00BA           ;           line -> R10,R11
+                        .even
+ 00BA           _processLine::
+ 00BA 0E940000          xcall push_xgset00FC
+ 00BE 5801              movw R10,R16
+ 00C0 A297              sbiw R28,34
+ 00C2                   .dbline -1
+ 00C2                   .dbline 128
+ 00C2           ; }
+ 00C2           ; 
+ 00C2           ; /**
+ 00C2           ;  *  process a line of input
+ 00C2           ;  */
+ 00C2           ; void processLine(char* line)
+ 00C2           ; {
+ 00C2                   .dbline 132
+ 00C2           ;    int argc;
+ 00C2           ;    char* argv[MAXTOK];
+ 00C2           ; 
+ 00C2           ;    argc = strparse(line, argv, MAXTOK);
+ 00C2 80E1              ldi R24,16
+ 00C4 90E0              ldi R25,0
+ 00C6 9983              std y+1,R25
+ 00C8 8883              std y+0,R24
+ 00CA 9E01              movw R18,R28
+ 00CC 2E5F              subi R18,254  ; offset = 2
+ 00CE 3F4F              sbci R19,255
+ 00D0 8501              movw R16,R10
+ 00D2 0E940000          xcall _strparse
+ 00D6 7801              movw R14,R16
+ 00D8                   .dbline 135
+ 00D8           ;    
+ 00D8           ;    // process line if it is not blank
+ 00D8           ;    if (argc > 0)
+ 00D8 2224              clr R2
+ 00DA 3324              clr R3
+ 00DC 2016              cp R2,R16
+ 00DE 3106              cpc R3,R17
+ 00E0 0CF0              brlt X11
+ 00E2 55C0              xjmp L18
+ 00E4           X11:
+ 00E4           X3:
+ 00E4                   .dbline 136
+ 00E4           ;    {
+ 00E4                   .dbline 138
+ 00E4           ;       char ix;
+ 00E4           ;       char* cmd = argv[0];
+ 00E4 AA80              ldd R10,y+2
+ 00E6 BB80              ldd R11,y+3
+ 00E8                   .dbline 141
+ 00E8           ;    
+ 00E8           ;       // pass hex file on to upload handler
+ 00E8           ;       if (*cmd == ':' && uploadHandler != NULL)
+ 00E8 F501              movw R30,R10
+ 00EA 8081              ldd R24,z+0
+ 00EC 8A33              cpi R24,58
+ 00EE 69F4              brne L20
+ 00F0           X4:
+ 00F0 20900300          lds R2,_uploadHandler
+ 00F4 30900400          lds R3,_uploadHandler+1
+ 00F8 2220              tst R2
+ 00FA 11F4              brne X5
+ 00FC 3320              tst R3
+ 00FE 29F0              breq L20
+ 0100           X5:
+ 0100                   .dbline 142
+ 0100           ;       {
+ 0100                   .dbline 143
+ 0100           ;          uploadHandler(cmd);
+ 0100 8F01              movw R16,R30
+ 0102 F101              movw R30,R2
+ 0104 0E940000          xcall xicallx
+ 0108                   .dbline 144
+ 0108           ;          return;
+ 0108 43C0              xjmp L17
+ 010A           L20:
+ 010A                   .dbline 147
+ 010A           ;       }
+ 010A           ; 
+ 010A           ;       for (ix = 0; ix < menuSize; ix++)
+ 010A CC24              clr R12
+ 010C 14C0              xjmp L25
+ 010E           L22:
+ 010E                   .dbline 148
+ 010E           ;       {
+ 010E                   .dbline 149
+ 010E           ;          if (cstrcmp(menu[ix].name, cmd) == 0)
+ 010E 9501              movw R18,R10
+ 0110 86E0              ldi R24,6
+ 0112 8C9D              mul R24,R12
+ 0114 F001              movw R30,R0
+ 0116 20900000          lds R2,_menu
+ 011A 30900100          lds R3,_menu+1
+ 011E E20D              add R30,R2
+ 0120 F31D              adc R31,R3
+ 0122 3296              adiw R30,2
+ 0124 0791              elpm R16,Z+
+ 0126 1691              elpm R17,Z
+ 0128 0E940000          xcall _cstrcmp
+ 012C 0030              cpi R16,0
+ 012E 0107              cpc R16,R17
+ 0130 09F4              brne L26
+ 0132           X6:
+ 0132                   .dbline 150
+ 0132           ;          break;
+ 0132 05C0              xjmp L24
+ 0134           L26:
+ 0134                   .dbline 151
+ 0134           ;       }
+ 0134           L23:
+ 0134                   .dbline 147
+ 0134 C394              inc R12
+ 0136           L25:
+ 0136                   .dbline 147
+ 0136 20900200          lds R2,_menuSize
+ 013A C214              cp R12,R2
+ 013C 40F3              brlo L22
+ 013E           X7:
+ 013E           L24:
+ 013E                   .dbline 152
+ 013E           ;       if (ix < menuSize)
+ 013E 20900200          lds R2,_menuSize
+ 0142 C214              cp R12,R2
+ 0144 98F4              brsh L28
+ 0146           X8:
+ 0146                   .dbline 153
+ 0146           ;          menu[ix].handler(argc, argv);
+ 0146 9E01              movw R18,R28
+ 0148 2E5F              subi R18,254  ; offset = 2
+ 014A 3F4F              sbci R19,255
+ 014C 8701              movw R16,R14
+ 014E 86E0              ldi R24,6
+ 0150 8C9D              mul R24,R12
+ 0152 F001              movw R30,R0
+ 0154 20900000          lds R2,_menu
+ 0158 30900100          lds R3,_menu+1
+ 015C E20D              add R30,R2
+ 015E F31D              adc R31,R3
+ 0160 0790              elpm R0,Z+
+ 0162 1690              elpm R1,Z
+ 0164 F001              movw R30,R0
+ 0166 0E940000          xcall xicallx
+ 016A 11C0              xjmp L29
+ 016C           L28:
+ 016C                   .dbline 154
+ 016C           ;       else if (cstrcmp("help", cmd) == 0)
+ 016C 9501              movw R18,R10
+ 016E 00E0              ldi R16,<L32
+ 0170 10E0              ldi R17,>L32
+ 0172 0E940000          xcall _cstrcmp
+ 0176 6801              movw R12,R16
+ 0178 0030              cpi R16,0
+ 017A 0107              cpc R16,R17
+ 017C 11F4              brne L30
+ 017E           X9:
+ 017E                   .dbline 155
+ 017E           ;          showCliMenu();
+ 017E 53DF              xcall _showCliMenu
+ 0180 06C0              xjmp L31
+ 0182           L30:
+ 0182                   .dbline 156
+ 0182           ;       else if (*cmd != ':')
+ 0182 F501              movw R30,R10
+ 0184 8081              ldd R24,z+0
+ 0186 8A33              cpi R24,58
+ 0188 11F0              breq L33
+ 018A           X10:
+ 018A                   .dbline 157
+ 018A           ;          showError(cmd);
+ 018A 8F01              movw R16,R30
+ 018C 83DF              xcall _showError
+ 018E           L33:
+ 018E           L31:
+ 018E           L29:
+ 018E                   .dbline 158
+ 018E           ;    }
+ 018E           L18:
+ 018E                   .dbline 160
+ 018E           ; 
+ 018E           ;    showPrompt();
+ 018E 91DF              xcall _showPrompt
+ 0190                   .dbline -2
+ 0190           L17:
+ 0190                   .dbline 0 ; func end
+ 0190 A296              adiw R28,34
+ 0192 0C940000          xjmp pop_xgset00FC
+ 0196                   .dbsym r cmd 10 pc
+ 0196                   .dbsym r ix 12 c
+ 0196                   .dbsym l argv 2 A[32:16]pc
+ 0196                   .dbsym r argc 14 I
+ 0196                   .dbsym r line 10 pc
+ 0196                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L32:
+ 0000 68656C7000        .byte 'h,'e,'l,'p,0
+ 0005           L15:
+ 0005 74797065203C68656C703E20666F7220  .byte 't,'y,'p,'e,32,60,'h,'e,'l,'p,62,32,'f,'o,'r,32
+ 0015 68656C700A00      .byte 'h,'e,'l,'p,10,0
+ 001B           L14:
+ 001B 556E7265636F676E697A656420696E70  .byte 'U,'n,'r,'e,'c,'o,'g,'n,'i,'z,'e,'d,32,'i,'n,'p
+ 002B 75743A2025730A00  .byte 'u,'t,58,32,37,'s,10,0
+ 0033           L12:
+ 0033 0A00              .byte 10,0
+ 0035           L11:
+ 0035 2020253673202D2000        .byte 32,32,37,54,'s,32,45,32,0
+ 003E           L6:
+ 003E 4F7074696F6E733A0A00      .byte 'O,'p,'t,'i,'o,'n,'s,58,10,0
+ 0048           ; }

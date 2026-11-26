@@ -1,0 +1,3975 @@
+                        .module candrv.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+                        .area vector(rom, abs)
+                        .org 72
+ 0048 0C94A001          jmp _canISR
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0000           _rxrp:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0001                   .dbsym s rxrp _rxrp c
+ 0001           _rxwp:
+ 0001                   .blkb 1
+                        .area idata
+ 0001 00                .byte 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0002                   .dbsym s rxwp _rxwp c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0000                   .dbfunc e rxAvail _rxAvail fc
+ 0000           ;            len -> R16
+                        .even
+ 0000           _rxAvail::
+ 0000                   .dbline -1
+ 0000                   .dbline 204
+ 0000           ; // Filename: candrv.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:47 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Driver for CAN communications on the Atmel AT90CAN128.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; #ifndef BOOT_AVR
+ 0000           ;    #include <stdio.h>
+ 0000           ; #endif
+ 0000           ; 
+ 0000           ; #include "common/candrv.h"
+ 0000           ; #include "common/clock.h"
+ 0000           ; #include "common/crc16.h"
+ 0000           ; #include "common/gearos.h"
+ 0000           ; #include "common/ogp.h"
+ 0000           ; 
+ 0000           ; // this is the interrupt
+ 0000           ; #pragma interrupt_handler canISR:iv_CAN
+ 0000           ; 
+ 0000           ; /*** CONSTANT DEFINITIONS     ***/
+ 0000           ; 
+ 0000           ; // OGP-specific constants
+ 0000           ; // mask limiting CAN address to 6 bits
+ 0000           ; #define CANADDRMASK      OGP_ADDRESS_MASK
+ 0000           ; // Invalid CAN address for modules
+ 0000           ; #define CANADDR_NONE     OGP_ADDR_NONE
+ 0000           ; // maximum length of CAN message - same as OGP
+ 0000           ; #define CANMAXMSG        OGP_MTU
+ 0000           ; 
+ 0000           ; // CAN-specific constants
+ 0000           ; // maximum length of CAN frame
+ 0000           ; #define CANMAXLEN        8
+ 0000           ; 
+ 0000           ; // length of header for multiframe messages
+ 0000           ; #define CANMSGHDR        4
+ 0000           ; 
+ 0000           ; // flags for multiframe messages
+ 0000           ; #define CANMSG_FIRST   0x10
+ 0000           ; #define CANMSG_LAST    0x08
+ 0000           ; 
+ 0000           ; // number of MOBs
+ 0000           ; #define CANMOBS    15
+ 0000           ; 
+ 0000           ; #define CANPORT     PORTD   // CAN transceiver loopback ctrl
+ 0000           ; #define CANDIR      DDRD
+ 0000           ; #define CANLPBKPIN  BIT(PIND7)
+ 0000           ; 
+ 0000           ; // macros for controlling the CAN unit in general
+ 0000           ; #define CAN_CONTROLLER_ENABLE    { CANGCON |= BIT(ENA);  }
+ 0000           ; #define CAN_CONTROLLER_DISABLE   { CANGCON &= ~BIT(ENA); }
+ 0000           ; #define CAN_CONTROLLER_RESET     { CANGCON |= BIT(SWRES); }
+ 0000           ; 
+ 0000           ; // macros for enabling and disabling CAN interrupts
+ 0000           ; #define CAN_IT_ENABLE            { CANGIE |= (BIT(ENIT)); }
+ 0000           ; #define CAN_IT_DISABLE           { CANGIE &= (~(BIT(ENIT))); }
+ 0000           ; 
+ 0000           ; // Can Interrupt macros
+ 0000           ; #define CANTIM_IT_ENABLE         { CANGIE |= (BIT(ENOVRT)); }
+ 0000           ; #define CANTIM_IT_DISABLE        { CANGIE &= (~(BIT(ENOVRT))); }
+ 0000           ; #define CAN_RX_IT_ENABLE         { CANGIE |= (BIT(ENRX));  }
+ 0000           ; #define CAN_RX_IT_DISABLE        { CANGIE &= (~(BIT(ENRX))); }
+ 0000           ; #define CAN_TX_IT_ENABLE         { CANGIE |= (BIT(ENTX));  }
+ 0000           ; #define CAN_TX_IT_DISABLE        { CANGIE &= (~(BIT(ENTX))); }
+ 0000           ; #define CAN_ERCH_IT_ENABLE       { CANGIE |= (BIT(ENERMOB));  }
+ 0000           ; #define CAN_ERCH_IT_DISABLE      { CANGIE &= (~(BIT(ENERMOB))); }
+ 0000           ; #define CAN_ERG_IT_ENABLE        { CANGIE |= (BIT(ENERG));  }
+ 0000           ; #define CAN_ERG_IT_DISABLE       { CANGIE &= (~(BIT(ENERG))); }
+ 0000           ; #define CAN_BUF_IT_ENABLE        { CANGIE |= (BIT(ENBX)); }
+ 0000           ; #define CAN_BUF_IT_DISABLE       { CANGIE &= (~(BIT(ENBX))); }
+ 0000           ; 
+ 0000           ; // Can MOB interrupt macros
+ 0000           ; #define CAN_CHANNEL_IT_ENABLE(mob)  {(mob < 8)?(CANIE2 |=   (BIT(mob))) :(CANIE1 |=   (BIT((mob-8)))); }
+ 0000           ; #define CAN_CHANNEL_IT_DISABLE(mob) {(mob < 8)?(CANIE2 &= (~(BIT(mob)))):(CANIE1 &= (~(BIT((mob-8)))));}
+ 0000           ; 
+ 0000           ; // Mob selection macros
+ 0000           ; #define CAN_SET_CHANNEL(mob)     (CANPAGE = (mob << MOBNB))
+ 0000           ; #define CAN_GET_CHANNEL          (CANPAGE >> MOBNB)
+ 0000           ; 
+ 0000           ; // Macros to control the CAN timer
+ 0000           ; #define CAN_SET_TIME1(prescalar)     {CANBT1 = prescalar << BRP;}
+ 0000           ; #define CAN_SET_TIME2(propag,sjw)    {CANBT2 = (sjw<<SJW)|(propag << PRS);}
+ 0000           ; #define CAN_SET_TIME3(phs1,phs2,smp) {CANBT3 = (smp<<SMP)|(phs2 << PHS2)|(phs1 << PHS1);}
+ 0000           ; 
+ 0000           ; // macros for setting Mobs into Transmit or recieve mode
+ 0000           ; #define CH_DISA    0
+ 0000           ; #define CH_TxENA   1
+ 0000           ; #define CH_RxENA   2
+ 0000           ; #define CH_RxBENA  3
+ 0000           ; #define DISABLE_CHANNEL        ( CANCDMOB &= ~CONMOB_MSK)
+ 0000           ; #define ENABLE_CHANNEL_TX      { DISABLE_CHANNEL; CANCDMOB |= (CH_TxENA  << CONMOB); }
+ 0000           ; #define ENABLE_CHANNEL_RX      { DISABLE_CHANNEL; CANCDMOB |= (CH_RxENA  << CONMOB); }
+ 0000           ; #define ENABLE_CHANNEL_BUFFER  { DISABLE_CHANNEL; CANCDMOB |= (CH_RxBENA << CONMOB); }
+ 0000           ; 
+ 0000           ; // macros for reading mob status
+ 0000           ; #define MOB_STATUS(mob)        ((mob < 8)?CANEN2 & BIT(mob):CANEN1 & BIT(mob-8))
+ 0000           ; #define MOB_ERROR (BIT(AERR) | BIT(FERR) | BIT(CERR) | BIT(SERR) | BIT(BERR))
+ 0000           ; 
+ 0000           ; // constants for transmitter state
+ 0000           ; #define CANTX_BUSY       1      // transmitter is busy
+ 0000           ; #define CANTX_IDLE       0      // transmitter is idle
+ 0000           ; 
+ 0000           ; #define ACKERR_LIMIT    10      // max number of ack error before giving up
+ 0000           ; 
+ 0000           ; /*** TYPE DEFINITIONS     ***/
+ 0000           ; 
+ 0000           ; // structure holding the info for a CAN frame
+ 0000           ; typedef struct
+ 0000           ; {
+ 0000           ;    unsigned char id1;
+ 0000           ;    unsigned char id2;
+ 0000           ;    unsigned char id3;
+ 0000           ;    unsigned char id4;
+ 0000           ;    unsigned char len;
+ 0000           ;    unsigned char data[CANMAXLEN];
+ 0000           ; } CanFrame;
+ 0000           ; 
+ 0000           ; typedef struct
+ 0000           ; {
+ 0000           ;    unsigned char source;  // source address
+ 0000           ;    unsigned char dest;    // destination address
+ 0000           ;    unsigned char msg;     // message type
+ 0000           ;    unsigned char rxstart; // time that first frame was received
+ 0000           ;    unsigned int  datalen; // length of message body
+ 0000           ;    unsigned int  crc;     // crc for the message (from header)
+ 0000           ;    unsigned int  rxcount; // number of bytes received so far
+ 0000           ;    unsigned char data[CANMAXMSG]; // the reconstructed message
+ 0000           ; } CanRxMessage;
+ 0000           ; 
+ 0000           ; // structure holding the error counts
+ 0000           ; typedef struct
+ 0000           ; {
+ 0000           ;    unsigned int ackErr;    // acknowledgement errors
+ 0000           ;    unsigned int formErr;   // format errors
+ 0000           ;    unsigned int crcErr;    // crc errors
+ 0000           ;    unsigned int stuffErr;  // stuffing errors
+ 0000           ;    unsigned int bitErr;    // stuffing errors
+ 0000           ;    unsigned int genErr;    // general errors
+ 0000           ;    unsigned int ovrErr;    // overrun errors
+ 0000           ;    unsigned int rxDiscards;  // discarded incoming frames
+ 0000           ;    unsigned int txDiscards;  // discarded transmit frames
+ 0000           ; } CanErrors;
+ 0000           ; 
+ 0000           ; // the size of the receive buffer in frames
+ 0000           ; // this should large enough to receive the MTU (260 bytes = 33 frames)
+ 0000           ; // We could use simpler code if RBXLEN was a power of two (see TXBLEN),
+ 0000           ; // but there is insufficient RAM to increase this to 64
+ 0000           ; #define RXBLEN   36
+ 0000           ; #define RXWRAP   (2 * RXBLEN)
+ 0000           ; #define RXLAST   (RXWRAP - 1)
+ 0000           ; 
+ 0000           ; // receive buffer with read and write pointer
+ 0000           ; static CanFrame rxbuff[RXBLEN];
+ 0000           ; static unsigned char rxrp = 0;
+ 0000           ; static unsigned char rxwp = 0;
+ 0000           ; 
+ 0000           ; // macro to increment an rx counter, wrapping at RXWRAP
+ 0000           ; #define incRx(rxp) (rxp = (rxp < RXLAST ? rxp + 1 : 0))
+ 0000           ; 
+ 0000           ; // macro to get the rx buffer index from an rx counter
+ 0000           ; #define rxIndex(rxp) (rxp < RXBLEN ? rxp : rxp - RXBLEN)
+ 0000           ; 
+ 0000           ; // function to compute the number of frames in the rx buffer
+ 0000           ; uint8 rxAvail(void)
+ 0000           ; {
+ 0000                   .dbline 205
+ 0000           ;    int8 len = rxwp - rxrp;
+ 0000 20900000          lds R2,_rxrp
+ 0004 00910100          lds R16,_rxwp
+ 0008 0219              sub R16,R2
+ 000A                   .dbline 206
+ 000A           ;    if (len < 0)
+ 000A 0030              cpi R16,0
+ 000C 0CF4              brge L8
+ 000E           X0:
+ 000E                   .dbline 207
+ 000E           ;       len += RXWRAP;
+ 000E 085B              subi R16,184    ; addi 72
+ 0010           L8:
+ 0010                   .dbline 208
+ 0010           ;    return len;
+ 0010                   .dbline -2
+ 0010           L7:
+ 0010                   .dbline 0 ; func end
+ 0010 0895              ret
+ 0012                   .dbsym r len 16 C
+ 0012                   .dbend
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0002           _txrp:
+ 0002                   .blkb 1
+                        .area idata
+ 0002 00                .byte 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0003                   .dbsym s txrp _txrp c
+ 0003           _txwp:
+ 0003                   .blkb 1
+                        .area idata
+ 0003 00                .byte 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0004                   .dbsym s txwp _txwp c
+ 0004           _rxAddr:
+ 0004                   .blkb 2
+                        .area idata
+ 0004 0000              .byte 0,0
+                        .area data(ram, con, rel)
+ 0006                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0006                   .blkb 2
+                        .area idata
+ 0006 0000              .byte 0,0
+                        .area data(ram, con, rel)
+ 0008                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0008                   .dbsym s rxAddr _rxAddr A[4:4]c
+ 0008           _txmob:
+ 0008                   .blkb 1
+                        .area idata
+ 0008 0A                .byte 10
+                        .area data(ram, con, rel)
+ 0009                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0009                   .dbsym s txmob _txmob c
+ 0009           _txState:
+ 0009                   .blkb 1
+                        .area idata
+ 0009 00                .byte 0
+                        .area data(ram, con, rel)
+ 000A                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 000A                   .dbsym s txState _txState c
+ 000A           _rxHandler:
+ 000A                   .blkb 2
+                        .area idata
+ 000A 0000              .word 0
+                        .area data(ram, con, rel)
+ 000C                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 000C                   .dbsym s rxHandler _rxHandler pfV
+ 000C           _canTaskID:
+ 000C                   .blkb 1
+                        .area idata
+ 000C FF                .byte 255
+                        .area data(ram, con, rel)
+ 000D                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 000D                   .dbsym s canTaskID _canTaskID c
+                        .area text(rom, con, rel)
+ 0012                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0012                   .dbfunc e canInit _canInit fV
+ 0012           ;             ix -> R20
+ 0012           ;           addr -> R10
+                        .even
+ 0012           _canInit::
+ 0012 AA92              st -y,R10
+ 0014 4A93              st -y,R20
+ 0016 A02E              mov R10,R16
+ 0018                   .dbline -1
+ 0018                   .dbline 292
+ 0018           ; }
+ 0018           ; 
+ 0018           ; // the size of the transmit buffer in frames (power of two)
+ 0018           ; #define TXBLEN   64
+ 0018           ; #define TXBMSK   (TXBLEN - 1)
+ 0018           ; 
+ 0018           ; // transmit buffer with read and write pointer
+ 0018           ; static CanFrame txbuff[TXBLEN];
+ 0018           ; static unsigned char txrp = 0;
+ 0018           ; static unsigned char txwp = 0;
+ 0018           ; 
+ 0018           ; // place to store errors
+ 0018           ; static CanErrors canErrors;
+ 0018           ; 
+ 0018           ; // the addresses that we are listening on
+ 0018           ; #define RX_TABLE_SIZE 4
+ 0018           ; static unsigned char rxAddr[RX_TABLE_SIZE] =
+ 0018           ; {
+ 0018           ;    CANADDR_NONE,
+ 0018           ;    CANADDR_NONE,
+ 0018           ;    CANADDR_NONE,
+ 0018           ;    CANADDR_NONE
+ 0018           ; };
+ 0018           ; 
+ 0018           ; // mob assignments
+ 0018           ; #define FIRST_RX_MOB   0
+ 0018           ; #define FIRST_TX_MOB  10
+ 0018           ; #define MOB_COUNT     15
+ 0018           ; 
+ 0018           ; // which mob is used for transmit
+ 0018           ; static unsigned char txmob = FIRST_TX_MOB;
+ 0018           ; static unsigned char txState = CANTX_IDLE;
+ 0018           ; 
+ 0018           ; // used to indicate a receive buffer is unused
+ 0018           ; #define RXUNUSED  0xffff
+ 0018           ; 
+ 0018           ; // receive timeout (what units?)
+ 0018           ; #define RXTIMEOUT   128
+ 0018           ; 
+ 0018           ; // message buffers for reconstruction of fragmented messages
+ 0018           ; #ifdef FINC_AVR
+ 0018           ; #define RXMLEN    4
+ 0018           ; #else
+ 0018           ; #define RXMLEN    3
+ 0018           ; #endif
+ 0018           ; static CanRxMessage rxMessage[RXMLEN];
+ 0018           ; 
+ 0018           ; // callback function to handle received messages
+ 0018           ; static OgpHandler rxHandler = NULL;
+ 0018           ; 
+ 0018           ; // task id used to signal task in GearOS
+ 0018           ; static uint8 canTaskID = NO_TASKID;
+ 0018           ; 
+ 0018           ; /*** FUNCTION PROTOTYPES     ***/
+ 0018           ; void canResetMob(unsigned char mob);
+ 0018           ; static void startTx(unsigned char mob);
+ 0018           ; static OgpHandler getRxHandler(void);
+ 0018           ; unsigned char receiveFrame(CanFrame* frame);
+ 0018           ; 
+ 0018           ; /*****************************************************************************
+ 0018           ;  * NAME:
+ 0018           ;  *    canInit
+ 0018           ;  *
+ 0018           ;  * SYNOPSYS:
+ 0018           ;  *    void canInit(unsigned char addr)
+ 0018           ;  *
+ 0018           ;  * DESCRIPTION:
+ 0018           ;  *    Initializes CAN bus for communications
+ 0018           ;  *
+ 0018           ;  * PARAMETERS:
+ 0018           ;  *    addr - the local address for outgoing messages
+ 0018           ;  *
+ 0018           ;  * OUTPUTS:
+ 0018           ;  *    None
+ 0018           ;  *
+ 0018           ;  * REVISION HISTORY:
+ 0018           ;  *    Glenn Greig (21 Feb 2005)
+ 0018           ;  *       Created.
+ 0018           ;  *    Glenn Greig (08 Sept 2007)
+ 0018           ;  *        Changed CAN Bus initialization to use SMP 0.
+ 0018           ;  *        This was required to fix bus timing errors on newer Atmel micros.
+ 0018           ;  ****************************************************************************/
+ 0018           ; void canInit(unsigned char addr)
+ 0018           ; {
+ 0018                   .dbline 296
+ 0018           ;    unsigned char ix;          // loop variable
+ 0018           ; 
+ 0018           ;    // make sure the receive and transmit buffers are empty
+ 0018           ;    canClearErrors();
+ 0018 01D1              xcall _canClearErrors
+ 001A                   .dbline 299
+ 001A           ; 
+ 001A           ;    // clear the receive message buffers
+ 001A           ;    for (ix = 0; ix < RXMLEN; ix++)
+ 001A 4427              clr R20
+ 001C 10C0              xjmp L14
+ 001E           L11:
+ 001E                   .dbline 300
+ 001E           ;       rxMessage[ix].datalen = RXUNUSED;
+ 001E 242F              mov R18,R20
+ 0020 3327              clr R19
+ 0022 0EE0              ldi R16,270
+ 0024 11E0              ldi R17,1
+ 0026 0E940000          xcall empy16s
+ 002A F801              movw R30,R16
+ 002C 80E0              ldi R24,<_rxMessage+4
+ 002E 90E0              ldi R25,>_rxMessage+4
+ 0030 E80F              add R30,R24
+ 0032 F91F              adc R31,R25
+ 0034 8FEF              ldi R24,65535
+ 0036 9FEF              ldi R25,255
+ 0038 9183              std z+1,R25
+ 003A 8083              std z+0,R24
+ 003C           L12:
+ 003C                   .dbline 299
+ 003C 4395              inc R20
+ 003E           L14:
+ 003E                   .dbline 299
+ 003E 4330              cpi R20,3
+ 0040 70F3              brlo L11
+ 0042           X1:
+ 0042                   .dbline 303
+ 0042           ; 
+ 0042           ;    // initialize the CAN controller
+ 0042           ;    CANGIE = 0;
+ 0042 2224              clr R2
+ 0044 2092DB00          sts 219,R2
+ 0048                   .dbline 304
+ 0048           ;    CAN_CONTROLLER_RESET;
+ 0048                   .dbline 304
+ 0048 8091D800          lds R24,216
+ 004C 8160              ori R24,1
+ 004E 8093D800          sts 216,R24
+ 0052                   .dbline 304
+ 0052                   .dbline 304
+ 0052                   .dbline 307
+ 0052           ; 
+ 0052           ;    // Set up the CAN bus timing for 1 Mbps
+ 0052           ;    CAN_SET_TIME1(0);          // prescaler
+ 0052                   .dbline 307
+ 0052 2092E200          sts 226,R2
+ 0056                   .dbline 307
+ 0056                   .dbline 307
+ 0056                   .dbline 308
+ 0056           ;    CAN_SET_TIME2(2, 0);       // propagation, re-synch jump width
+ 0056                   .dbline 308
+ 0056 84E0              ldi R24,4
+ 0058 8093E300          sts 227,R24
+ 005C                   .dbline 308
+ 005C                   .dbline 308
+ 005C                   .dbline 309
+ 005C           ;    CAN_SET_TIME3(1, 1, 0);    // phase 1, phase 2, sampling point
+ 005C                   .dbline 309
+ 005C 82E1              ldi R24,18
+ 005E 8093E400          sts 228,R24
+ 0062                   .dbline 309
+ 0062                   .dbline 309
+ 0062                   .dbline 312
+ 0062           ; 
+ 0062           ;    // Make sure we are not in loopback mode
+ 0062           ;    CANDIR  |= CANLPBKPIN;     // micro to talk to CAN txcvr
+ 0062 579A              sbi 0xa,7
+ 0064                   .dbline 313
+ 0064           ;    CANPORT &= CANLPBKPIN;     // CAN txcvr not in loopback
+ 0064 8BB1              in R24,0xb
+ 0066 8078              andi R24,128
+ 0068 8BB9              out 0xb,R24
+ 006A                   .dbline 316
+ 006A           ; 
+ 006A           ;    // clear all mob registers and allow them to interrupt
+ 006A           ;    for (ix = 0; ix < MOB_COUNT; ix++)
+ 006A 4427              clr R20
+ 006C 19C0              xjmp L19
+ 006E           L16:
+ 006E                   .dbline 317
+ 006E           ;    {
+ 006E                   .dbline 318
+ 006E           ;       canResetMob(ix);
+ 006E 042F              mov R16,R20
+ 0070 4CD1              xcall _canResetMob
+ 0072                   .dbline 319
+ 0072           ;       CAN_CHANNEL_IT_ENABLE(ix);
+ 0072                   .dbline 319
+ 0072 4830              cpi R20,8
+ 0074 50F4              brsh L20
+ 0076           X2:
+ 0076 01E0              ldi R16,1
+ 0078 142F              mov R17,R20
+ 007A 0E940000          xcall lsl8
+ 007E 2090DE00          lds R2,222
+ 0082 202A              or R2,R16
+ 0084 2092DE00          sts 222,R2
+ 0088 0AC0              xjmp L21
+ 008A           L20:
+ 008A 142F              mov R17,R20
+ 008C 1850              subi R17,8
+ 008E 01E0              ldi R16,1
+ 0090 0E940000          xcall lsl8
+ 0094 2090DF00          lds R2,223
+ 0098 202A              or R2,R16
+ 009A 2092DF00          sts 223,R2
+ 009E           L21:
+ 009E                   .dbline 319
+ 009E                   .dbline 319
+ 009E                   .dbline 320
+ 009E           ;    }
+ 009E           L17:
+ 009E                   .dbline 316
+ 009E 4395              inc R20
+ 00A0           L19:
+ 00A0                   .dbline 316
+ 00A0 4F30              cpi R20,15
+ 00A2 28F3              brlo L16
+ 00A4           X3:
+ 00A4                   .dbline 323
+ 00A4           ; 
+ 00A4           ;    // listen for messages on the local address
+ 00A4           ;    canAddRxAddress(addr);
+ 00A4 0A2D              mov R16,R10
+ 00A6 79D0              xcall _canAddRxAddress
+ 00A8                   .dbline 326
+ 00A8           ; 
+ 00A8           ;    // finally set up all the interrupts
+ 00A8           ;    CAN_TX_IT_ENABLE;          // enable tx interrupts
+ 00A8                   .dbline 326
+ 00A8 8091DB00          lds R24,219
+ 00AC 8061              ori R24,16
+ 00AE 8093DB00          sts 219,R24
+ 00B2                   .dbline 326
+ 00B2                   .dbline 326
+ 00B2                   .dbline 327
+ 00B2           ;    CAN_RX_IT_ENABLE;          // enable rx interrupts
+ 00B2                   .dbline 327
+ 00B2 8091DB00          lds R24,219
+ 00B6 8062              ori R24,32
+ 00B8 8093DB00          sts 219,R24
+ 00BC                   .dbline 327
+ 00BC                   .dbline 327
+ 00BC                   .dbline 328
+ 00BC           ;    CAN_ERG_IT_ENABLE          // enable general error interrupt
+ 00BC                   .dbline 328
+ 00BC 8091DB00          lds R24,219
+ 00C0 8260              ori R24,2
+ 00C2 8093DB00          sts 219,R24
+ 00C6                   .dbline 328
+ 00C6                   .dbline 329
+ 00C6           ;    CAN_ERCH_IT_ENABLE;        // enable mob-specific error interrupt
+ 00C6                   .dbline 329
+ 00C6 8091DB00          lds R24,219
+ 00CA 8860              ori R24,8
+ 00CC 8093DB00          sts 219,R24
+ 00D0                   .dbline 329
+ 00D0                   .dbline 329
+ 00D0                   .dbline 330
+ 00D0           ;    CAN_CONTROLLER_ENABLE;     // enable the CAN controller
+ 00D0                   .dbline 330
+ 00D0 8091D800          lds R24,216
+ 00D4 8260              ori R24,2
+ 00D6 8093D800          sts 216,R24
+ 00DA                   .dbline 330
+ 00DA                   .dbline 330
+ 00DA                   .dbline 331
+ 00DA           ;    CAN_IT_ENABLE;             // enable CAN interrupts
+ 00DA                   .dbline 331
+ 00DA 8091DB00          lds R24,219
+ 00DE 8068              ori R24,128
+ 00E0 8093DB00          sts 219,R24
+ 00E4                   .dbline 331
+ 00E4                   .dbline 331
+ 00E4                   .dbline -2
+ 00E4           L10:
+ 00E4                   .dbline 0 ; func end
+ 00E4 4991              ld R20,y+
+ 00E6 A990              ld R10,y+
+ 00E8 0895              ret
+ 00EA                   .dbsym r ix 20 c
+ 00EA                   .dbsym r addr 10 c
+ 00EA                   .dbend
+ 00EA                   .dbfunc e setCanTaskID _setCanTaskID fV
+ 00EA           ;         taskid -> R16
+                        .even
+ 00EA           _setCanTaskID::
+ 00EA                   .dbline -1
+ 00EA                   .dbline 355
+ 00EA           ; }
+ 00EA           ; 
+ 00EA           ; /*****************************************************************************
+ 00EA           ;  * NAME:
+ 00EA           ;  *    setCanTaskID
+ 00EA           ;  *
+ 00EA           ;  * SYNOPSYS:
+ 00EA           ;  *    void setCanTaskID(uint8 taskid)
+ 00EA           ;  *
+ 00EA           ;  * DESCRIPTION:
+ 00EA           ;  *    Sets the task id to be notified on receive
+ 00EA           ;  *
+ 00EA           ;  * PARAMETERS:
+ 00EA           ;  *    taskid - the task to be notified when a CAN frame is received
+ 00EA           ;  *
+ 00EA           ;  * OUTPUTS:
+ 00EA           ;  *    None
+ 00EA           ;  *
+ 00EA           ;  * REVISION HISTORY:
+ 00EA           ;  *    Glenn Greig (03 July 2005)
+ 00EA           ;  *       Created.
+ 00EA           ;  ****************************************************************************/
+ 00EA           ; void setCanTaskID(uint8 taskid)
+ 00EA           ; {
+ 00EA                   .dbline 356
+ 00EA           ;    canTaskID = taskid;
+ 00EA 00930C00          sts _canTaskID,R16
+ 00EE                   .dbline -2
+ 00EE           L22:
+ 00EE                   .dbline 0 ; func end
+ 00EE 0895              ret
+ 00F0                   .dbsym r taskid 16 c
+ 00F0                   .dbend
+ 00F0                   .dbfunc s enableRxMob _enableRxMob fV
+ 00F0           ;           addr -> R18
+ 00F0           ;            mob -> R16
+                        .even
+ 00F0           _enableRxMob:
+ 00F0                   .dbline -1
+ 00F0                   .dbline 380
+ 00F0           ; }
+ 00F0           ; 
+ 00F0           ; /*****************************************************************************
+ 00F0           ;  * NAME:
+ 00F0           ;  *    enableRxMob
+ 00F0           ;  *
+ 00F0           ;  * SYNOPSYS:
+ 00F0           ;  *    void enableRxMob(unsigned char mob, unsigned char addr)
+ 00F0           ;  *
+ 00F0           ;  * DESCRIPTION:
+ 00F0           ;  *    Configures the address / mask registers for the specified MOB.
+ 00F0           ;  *
+ 00F0           ;  * PARAMETERS:
+ 00F0           ;  *    mob - the mob index
+ 00F0           ;  *
+ 00F0           ;  * OUTPUTS:
+ 00F0           ;  *    None
+ 00F0           ;  *
+ 00F0           ;  * REVISION HISTORY:
+ 00F0           ;  *    Glenn Greig (07 May 2005)
+ 00F0           ;  *       Created.
+ 00F0           ;  ****************************************************************************/
+ 00F0           ; static void enableRxMob(unsigned char mob, unsigned char addr)
+ 00F0           ; {
+ 00F0                   .dbline 381
+ 00F0           ;    CAN_SET_CHANNEL(mob);
+ 00F0 802F              mov R24,R16
+ 00F2 8F70              andi R24,#0x0F
+ 00F4 8295              swap R24
+ 00F6 8093ED00          sts 237,R24
+ 00FA                   .dbline 382
+ 00FA           ;    DISABLE_CHANNEL;
+ 00FA 8091EF00          lds R24,239
+ 00FE 8F73              andi R24,63
+ 0100 8093EF00          sts 239,R24
+ 0104                   .dbline 385
+ 0104           ; 
+ 0104           ;    // accept only messages with the specified destination address
+ 0104           ;    CANIDT1   = 0;
+ 0104 2224              clr R2
+ 0106 2092F300          sts 243,R2
+ 010A                   .dbline 386
+ 010A           ;    CANIDT2   = addr & CANADDRMASK;
+ 010A 822F              mov R24,R18
+ 010C 8F73              andi R24,63
+ 010E 8093F200          sts 242,R24
+ 0112                   .dbline 387
+ 0112           ;    CANIDT3   = 0;
+ 0112 2092F100          sts 241,R2
+ 0116                   .dbline 388
+ 0116           ;    CANIDT4   = 0;
+ 0116 2092F000          sts 240,R2
+ 011A                   .dbline 390
+ 011A           ; 
+ 011A           ;    CANIDM1   = 0;
+ 011A 2092F700          sts 247,R2
+ 011E                   .dbline 391
+ 011E           ;    CANIDM2   = CANADDRMASK;
+ 011E 8FE3              ldi R24,63
+ 0120 8093F600          sts 246,R24
+ 0124                   .dbline 392
+ 0124           ;    CANIDM3   = 0;
+ 0124 2092F500          sts 245,R2
+ 0128                   .dbline 393
+ 0128           ;    CANIDM4   = 0;
+ 0128 2092F400          sts 244,R2
+ 012C                   .dbline 396
+ 012C           ; 
+ 012C           ;    // use extended identifier
+ 012C           ;    CANCDMOB = BIT(IDE);
+ 012C 80E1              ldi R24,16
+ 012E 8093EF00          sts 239,R24
+ 0132                   .dbline 399
+ 0132           ; 
+ 0132           ;    // clear status reg
+ 0132           ;    CANSTMOB = 0;
+ 0132 2092EE00          sts 238,R2
+ 0136                   .dbline 401
+ 0136           ;    // enable rx on this mob
+ 0136           ;    ENABLE_CHANNEL_RX;
+ 0136                   .dbline 401
+ 0136 8091EF00          lds R24,239
+ 013A 8F73              andi R24,63
+ 013C 8093EF00          sts 239,R24
+ 0140                   .dbline 401
+ 0140 8091EF00          lds R24,239
+ 0144 8068              ori R24,128
+ 0146 8093EF00          sts 239,R24
+ 014A                   .dbline 401
+ 014A                   .dbline 401
+ 014A                   .dbline -2
+ 014A           L23:
+ 014A                   .dbline 0 ; func end
+ 014A 0895              ret
+ 014C                   .dbsym r addr 18 c
+ 014C                   .dbsym r mob 16 c
+ 014C                   .dbend
+ 014C                   .dbfunc s disableRxMob _disableRxMob fV
+ 014C           ;           sreg -> R10
+ 014C           ;            mob -> R16
+                        .even
+ 014C           _disableRxMob:
+ 014C AA92              st -y,R10
+ 014E                   .dbline -1
+ 014E                   .dbline 425
+ 014E           ; }
+ 014E           ; 
+ 014E           ; /*****************************************************************************
+ 014E           ;  * NAME:
+ 014E           ;  *    disableRxMob
+ 014E           ;  *
+ 014E           ;  * SYNOPSYS:
+ 014E           ;  *    void disableRxMob(unsigned char mob)
+ 014E           ;  *
+ 014E           ;  * DESCRIPTION:
+ 014E           ;  *    Disables the specified MOB from receiving.
+ 014E           ;  *
+ 014E           ;  * PARAMETERS:
+ 014E           ;  *    mob - the mob index
+ 014E           ;  *
+ 014E           ;  * OUTPUTS:
+ 014E           ;  *    None
+ 014E           ;  *
+ 014E           ;  * REVISION HISTORY:
+ 014E           ;  *    Glenn Greig (07 May 2005)
+ 014E           ;  *       Created.
+ 014E           ;  ****************************************************************************/
+ 014E           ; static void disableRxMob(unsigned char mob)
+ 014E           ; {
+ 014E                   .dbline 426
+ 014E           ;    char sreg = SREG;
+ 014E AFB6              in R10,0x3f
+ 0150                   .dbline 427
+ 0150           ;    CLI();
+ 0150 F894              cli
+ 0152                   .dbline 431
+ 0152           ; 
+ 0152           ;    // disable the channel and clear the status register
+ 0152           ;    // must do this with interrupts disabled
+ 0152           ;    CAN_SET_CHANNEL(mob);
+ 0152 802F              mov R24,R16
+ 0154 8F70              andi R24,#0x0F
+ 0156 8295              swap R24
+ 0158 8093ED00          sts 237,R24
+ 015C                   .dbline 432
+ 015C           ;    DISABLE_CHANNEL;
+ 015C 8091EF00          lds R24,239
+ 0160 8F73              andi R24,63
+ 0162 8093EF00          sts 239,R24
+ 0166                   .dbline 433
+ 0166           ;    CANSTMOB = 0;
+ 0166 2224              clr R2
+ 0168 2092EE00          sts 238,R2
+ 016C                   .dbline 435
+ 016C           ; 
+ 016C           ;    SEI();
+ 016C 7894              sei
+ 016E                   .dbline -2
+ 016E           L24:
+ 016E                   .dbline 0 ; func end
+ 016E A990              ld R10,y+
+ 0170 0895              ret
+ 0172                   .dbsym r sreg 10 c
+ 0172                   .dbsym r mob 16 c
+ 0172                   .dbend
+ 0172                   .dbfunc e findRxAddress _findRxAddress fc
+ 0172           ;             ix -> R20
+ 0172           ;           addr -> R16
+                        .even
+ 0172           _findRxAddress::
+ 0172 4A93              st -y,R20
+ 0174                   .dbline -1
+ 0174                   .dbline 460
+ 0174           ; }
+ 0174           ; 
+ 0174           ; /*****************************************************************************
+ 0174           ;  * NAME:
+ 0174           ;  *    findRxAddress
+ 0174           ;  *
+ 0174           ;  * SYNOPSYS:
+ 0174           ;  *    char findRxAddress(unsigned char addr)
+ 0174           ;  *
+ 0174           ;  * DESCRIPTION:
+ 0174           ;  *    Finds the index of the specified address in the rx address table.
+ 0174           ;  *    Utility function for address add/remove functions.
+ 0174           ;  *
+ 0174           ;  * PARAMETERS:
+ 0174           ;  *    addr - the address to find
+ 0174           ;  *
+ 0174           ;  * OUTPUTS:
+ 0174           ;  *    Returns the index of the address, or RX_TABLE_SIZE if not found
+ 0174           ;  *
+ 0174           ;  * REVISION HISTORY:
+ 0174           ;  *    Glenn Greig (07 May 2005)
+ 0174           ;  *       Created.
+ 0174           ;  ****************************************************************************/
+ 0174           ; char findRxAddress(unsigned char addr)
+ 0174           ; {
+ 0174                   .dbline 462
+ 0174           ;    char ix;
+ 0174           ;    for (ix = 0; ix < RX_TABLE_SIZE; ix++)
+ 0174 4427              clr R20
+ 0176 0CC0              xjmp L29
+ 0178           L26:
+ 0178                   .dbline 463
+ 0178           ;    {
+ 0178                   .dbline 464
+ 0178           ;       if (rxAddr[ix] == addr)
+ 0178 80E0              ldi R24,<_rxAddr
+ 017A 90E0              ldi R25,>_rxAddr
+ 017C E42F              mov R30,R20
+ 017E FF27              clr R31
+ 0180 E80F              add R30,R24
+ 0182 F91F              adc R31,R25
+ 0184 2080              ldd R2,z+0
+ 0186 2016              cp R2,R16
+ 0188 11F4              brne L30
+ 018A           X4:
+ 018A                   .dbline 465
+ 018A           ;          return ix;
+ 018A 042F              mov R16,R20
+ 018C 04C0              xjmp L25
+ 018E           L30:
+ 018E                   .dbline 466
+ 018E           ;    }
+ 018E           L27:
+ 018E                   .dbline 462
+ 018E 4395              inc R20
+ 0190           L29:
+ 0190                   .dbline 462
+ 0190 4430              cpi R20,4
+ 0192 90F3              brlo L26
+ 0194           X5:
+ 0194                   .dbline 467
+ 0194           ;    return RX_TABLE_SIZE;
+ 0194 04E0              ldi R16,4
+ 0196                   .dbline -2
+ 0196           L25:
+ 0196                   .dbline 0 ; func end
+ 0196 4991              ld R20,y+
+ 0198 0895              ret
+ 019A                   .dbsym r ix 20 c
+ 019A                   .dbsym r addr 16 c
+ 019A                   .dbend
+ 019A                   .dbfunc e canAddRxAddress _canAddRxAddress fc
+ 019A           ;             ix -> R20
+ 019A           ;           addr -> R22
+                        .even
+ 019A           _canAddRxAddress::
+ 019A 4A93              st -y,R20
+ 019C 6A93              st -y,R22
+ 019E 602F              mov R22,R16
+ 01A0                   .dbline -1
+ 01A0                   .dbline 491
+ 01A0           ; }
+ 01A0           ; 
+ 01A0           ; /*****************************************************************************
+ 01A0           ;  * NAME:
+ 01A0           ;  *    canAddRxAddress
+ 01A0           ;  *
+ 01A0           ;  * SYNOPSYS:
+ 01A0           ;  *    boolean canAddRxAddress(unsigned char addr)
+ 01A0           ;  *
+ 01A0           ;  * DESCRIPTION:
+ 01A0           ;  *    Starts listening for messages on the specified address.
+ 01A0           ;  *
+ 01A0           ;  * PARAMETERS:
+ 01A0           ;  *    addr - the address on which to receive
+ 01A0           ;  *
+ 01A0           ;  * OUTPUTS:
+ 01A0           ;  *    Returns TRUE on success, FALSE if address cannot be added
+ 01A0           ;  *
+ 01A0           ;  * REVISION HISTORY:
+ 01A0           ;  *    Glenn Greig (07 May 2005)
+ 01A0           ;  *       Created.
+ 01A0           ;  ****************************************************************************/
+ 01A0           ; boolean canAddRxAddress(unsigned char addr)
+ 01A0           ; {
+ 01A0                   .dbline 495
+ 01A0           ;    char ix;  // loop variable
+ 01A0           ; 
+ 01A0           ;    // make sure the address is valid
+ 01A0           ;    addr &= CANADDRMASK;
+ 01A0 6F73              andi R22,63
+ 01A2                   .dbline 498
+ 01A2           ; 
+ 01A2           ;    // if this is an invalid address, return failure
+ 01A2           ;    if (addr == CANADDR_NONE)
+ 01A2 11F4              brne L33
+ 01A4           X6:
+ 01A4                   .dbline 499
+ 01A4           ;    {
+ 01A4                   .dbline 500
+ 01A4           ;       return FALSE;
+ 01A4 0027              clr R16
+ 01A6 1FC0              xjmp L32
+ 01A8           L33:
+ 01A8                   .dbline 504
+ 01A8           ;    }
+ 01A8           ; 
+ 01A8           ;    // if we are already subscribed, return success
+ 01A8           ;    ix = findRxAddress(addr);
+ 01A8 062F              mov R16,R22
+ 01AA E3DF              xcall _findRxAddress
+ 01AC 402F              mov R20,R16
+ 01AE                   .dbline 505
+ 01AE           ;    if (ix < RX_TABLE_SIZE)
+ 01AE 0430              cpi R16,4
+ 01B0 10F4              brsh L35
+ 01B2           X7:
+ 01B2                   .dbline 506
+ 01B2           ;    {
+ 01B2                   .dbline 507
+ 01B2           ;       return TRUE;
+ 01B2 01E0              ldi R16,1
+ 01B4 18C0              xjmp L32
+ 01B6           L35:
+ 01B6                   .dbline 511
+ 01B6           ;    }
+ 01B6           ; 
+ 01B6           ;    // find an unused receiver - if none, return failure
+ 01B6           ;    ix = findRxAddress(CANADDR_NONE);
+ 01B6 0027              clr R16
+ 01B8 DCDF              xcall _findRxAddress
+ 01BA 402F              mov R20,R16
+ 01BC                   .dbline 512
+ 01BC           ;    if (ix == RX_TABLE_SIZE)
+ 01BC 0430              cpi R16,4
+ 01BE 11F4              brne L37
+ 01C0           X8:
+ 01C0                   .dbline 513
+ 01C0           ;    {
+ 01C0                   .dbline 514
+ 01C0           ;       return FALSE;
+ 01C0 0027              clr R16
+ 01C2 11C0              xjmp L32
+ 01C4           L37:
+ 01C4                   .dbline 518
+ 01C4           ;    }
+ 01C4           ; 
+ 01C4           ;    // add the address to the table and configure the rx mobs
+ 01C4           ;    rxAddr[ix] = addr;
+ 01C4 80E0              ldi R24,<_rxAddr
+ 01C6 90E0              ldi R25,>_rxAddr
+ 01C8 E42F              mov R30,R20
+ 01CA FF27              clr R31
+ 01CC E80F              add R30,R24
+ 01CE F91F              adc R31,R25
+ 01D0 6083              std z+0,R22
+ 01D2                   .dbline 519
+ 01D2           ;    enableRxMob(FIRST_RX_MOB + 2 * ix,     addr);
+ 01D2 262F              mov R18,R22
+ 01D4 042F              mov R16,R20
+ 01D6 000F              lsl R16
+ 01D8 8BDF              xcall _enableRxMob
+ 01DA                   .dbline 520
+ 01DA           ;    enableRxMob(FIRST_RX_MOB + 2 * ix + 1, addr);
+ 01DA 262F              mov R18,R22
+ 01DC 042F              mov R16,R20
+ 01DE 000F              lsl R16
+ 01E0 0F5F              subi R16,255    ; addi 1
+ 01E2 86DF              xcall _enableRxMob
+ 01E4                   .dbline 522
+ 01E4           ; 
+ 01E4           ;    return TRUE;
+ 01E4 01E0              ldi R16,1
+ 01E6                   .dbline -2
+ 01E6           L32:
+ 01E6                   .dbline 0 ; func end
+ 01E6 6991              ld R22,y+
+ 01E8 4991              ld R20,y+
+ 01EA 0895              ret
+ 01EC                   .dbsym r ix 20 c
+ 01EC                   .dbsym r addr 22 c
+ 01EC                   .dbend
+ 01EC                   .dbfunc e canRemoveRxAddress _canRemoveRxAddress fV
+ 01EC           ;             ix -> R20
+ 01EC           ;           addr -> R20
+                        .even
+ 01EC           _canRemoveRxAddress::
+ 01EC 4A93              st -y,R20
+ 01EE 402F              mov R20,R16
+ 01F0                   .dbline -1
+ 01F0                   .dbline 546
+ 01F0           ; }
+ 01F0           ; 
+ 01F0           ; /*****************************************************************************
+ 01F0           ;  * NAME:
+ 01F0           ;  *    canRemoveRxAddress
+ 01F0           ;  *
+ 01F0           ;  * SYNOPSYS:
+ 01F0           ;  *    void canRemoveRxAddress(unsigned char addr)
+ 01F0           ;  *
+ 01F0           ;  * DESCRIPTION:
+ 01F0           ;  *    Stops listening for messages on the specified address.
+ 01F0           ;  *
+ 01F0           ;  * PARAMETERS:
+ 01F0           ;  *    addr - the address to close
+ 01F0           ;  *
+ 01F0           ;  * OUTPUTS:
+ 01F0           ;  *    None
+ 01F0           ;  *
+ 01F0           ;  * REVISION HISTORY:
+ 01F0           ;  *    Glenn Greig (07 May 2005)
+ 01F0           ;  *       Created.
+ 01F0           ;  ****************************************************************************/
+ 01F0           ; void canRemoveRxAddress(unsigned char addr)
+ 01F0           ; {
+ 01F0                   .dbline 550
+ 01F0           ;    char ix;  // loop variable
+ 01F0           ; 
+ 01F0           ;    // make sure the address is valid
+ 01F0           ;    addr &= CANADDRMASK;
+ 01F0 4F73              andi R20,63
+ 01F2                   .dbline 553
+ 01F2           ; 
+ 01F2           ;    // find the entry, and remove it
+ 01F2           ;    ix = findRxAddress(addr);
+ 01F2 042F              mov R16,R20
+ 01F4 BEDF              xcall _findRxAddress
+ 01F6 402F              mov R20,R16
+ 01F8                   .dbline 554
+ 01F8           ;    if (ix < RX_TABLE_SIZE)
+ 01F8 0430              cpi R16,4
+ 01FA 70F4              brsh L40
+ 01FC           X9:
+ 01FC                   .dbline 555
+ 01FC           ;    {
+ 01FC                   .dbline 556
+ 01FC           ;       rxAddr[ix] = CANADDR_NONE;
+ 01FC 80E0              ldi R24,<_rxAddr
+ 01FE 90E0              ldi R25,>_rxAddr
+ 0200 E42F              mov R30,R20
+ 0202 FF27              clr R31
+ 0204 E80F              add R30,R24
+ 0206 F91F              adc R31,R25
+ 0208 2224              clr R2
+ 020A 2082              std z+0,R2
+ 020C                   .dbline 557
+ 020C           ;       disableRxMob(FIRST_RX_MOB + 2 * ix);
+ 020C 000F              lsl R16
+ 020E 9EDF              xcall _disableRxMob
+ 0210                   .dbline 558
+ 0210           ;       disableRxMob(FIRST_RX_MOB + 2 * ix + 1);
+ 0210 042F              mov R16,R20
+ 0212 000F              lsl R16
+ 0214 0F5F              subi R16,255    ; addi 1
+ 0216 9ADF              xcall _disableRxMob
+ 0218                   .dbline 559
+ 0218           ;    }
+ 0218           L40:
+ 0218                   .dbline -2
+ 0218           L39:
+ 0218                   .dbline 0 ; func end
+ 0218 4991              ld R20,y+
+ 021A 0895              ret
+ 021C                   .dbsym r ix 20 c
+ 021C                   .dbsym r addr 20 c
+ 021C                   .dbend
+ 021C                   .dbfunc e canClearErrors _canClearErrors fV
+                        .even
+ 021C           _canClearErrors::
+ 021C                   .dbline -1
+ 021C                   .dbline 583
+ 021C           ; }
+ 021C           ; 
+ 021C           ; /*****************************************************************************
+ 021C           ;  * NAME:
+ 021C           ;  *    canClearErrors
+ 021C           ;  *
+ 021C           ;  * SYNOPSYS:
+ 021C           ;  *    void canClearErrors(void)
+ 021C           ;  *
+ 021C           ;  * DESCRIPTION:
+ 021C           ;  *    Resets all of the error counts to zero
+ 021C           ;  *
+ 021C           ;  * PARAMETERS:
+ 021C           ;  *    None
+ 021C           ;  *
+ 021C           ;  * OUTPUTS:
+ 021C           ;  *    None
+ 021C           ;  *
+ 021C           ;  * REVISION HISTORY:
+ 021C           ;  *    Glenn Greig (21 Feb 2005)
+ 021C           ;  *       Created.
+ 021C           ;  ****************************************************************************/
+ 021C           ; void canClearErrors(void)
+ 021C           ; {
+ 021C                   .dbline 584
+ 021C           ;    canErrors.ackErr   = 0;
+ 021C 2224              clr R2
+ 021E 3324              clr R3
+ 0220 30922B03          sts _canErrors+1,R3
+ 0224 20922A03          sts _canErrors,R2
+ 0228                   .dbline 585
+ 0228           ;    canErrors.formErr  = 0;
+ 0228 30922D03          sts _canErrors+2+1,R3
+ 022C 20922C03          sts _canErrors+2,R2
+ 0230                   .dbline 586
+ 0230           ;    canErrors.crcErr   = 0;
+ 0230 30922F03          sts _canErrors+4+1,R3
+ 0234 20922E03          sts _canErrors+4,R2
+ 0238                   .dbline 587
+ 0238           ;    canErrors.stuffErr = 0;
+ 0238 30923103          sts _canErrors+6+1,R3
+ 023C 20923003          sts _canErrors+6,R2
+ 0240                   .dbline 588
+ 0240           ;    canErrors.bitErr   = 0;
+ 0240 30923303          sts _canErrors+8+1,R3
+ 0244 20923203          sts _canErrors+8,R2
+ 0248                   .dbline 589
+ 0248           ;    canErrors.genErr   = 0;
+ 0248 30923503          sts _canErrors+10+1,R3
+ 024C 20923403          sts _canErrors+10,R2
+ 0250                   .dbline 590
+ 0250           ;    canErrors.ovrErr   = 0;
+ 0250 30923703          sts _canErrors+12+1,R3
+ 0254 20923603          sts _canErrors+12,R2
+ 0258                   .dbline 591
+ 0258           ;    canErrors.rxDiscards = 0;
+ 0258 30923903          sts _canErrors+14+1,R3
+ 025C 20923803          sts _canErrors+14,R2
+ 0260                   .dbline 592
+ 0260           ;    canErrors.txDiscards = 0;
+ 0260 30923B03          sts _canErrors+16+1,R3
+ 0264 20923A03          sts _canErrors+16,R2
+ 0268                   .dbline -2
+ 0268           L42:
+ 0268                   .dbline 0 ; func end
+ 0268 0895              ret
+ 026A                   .dbend
+ 026A                   .dbfunc e canErrorReport _canErrorReport fV
+ 026A           ;        message -> R10,R11
+                        .even
+ 026A           _canErrorReport::
+ 026A AA92              st -y,R10
+ 026C BA92              st -y,R11
+ 026E 5801              movw R10,R16
+ 0270 6297              sbiw R28,18
+ 0272                   .dbline -1
+ 0272                   .dbline 617
+ 0272           ; }
+ 0272           ; 
+ 0272           ; /*****************************************************************************
+ 0272           ;  * NAME:
+ 0272           ;  *    void canErrorReport
+ 0272           ;  *
+ 0272           ;  * SYNOPSYS:
+ 0272           ;  *    void canErrorReport(unsigned char *message)
+ 0272           ;  *
+ 0272           ;  * DESCRIPTION:
+ 0272           ;  *    Builds an error report for the CAN bus
+ 0272           ;  *
+ 0272           ;  * PARAMETERS:
+ 0272           ;  *    message - where to write the message
+ 0272           ;  *
+ 0272           ;  * OUTPUTS:
+ 0272           ;  *    None
+ 0272           ;  *
+ 0272           ;  * REVISION HISTORY:
+ 0272           ;  *    Glenn Greig (11 Mar 2005)
+ 0272           ;  *       Created.
+ 0272           ;  ****************************************************************************/
+ 0272           ; #ifndef BOOT_AVR
+ 0272           ; void canErrorReport(unsigned char *message)
+ 0272           ; {
+ 0272                   .dbline 618
+ 0272           ;    csprintf(message, "a:%u f:%u c:%u s:%u b:%u g:%u r:%u rxd:%u txd:%u\n",
+ 0272 20903A03          lds R2,_canErrors+16
+ 0276 30903B03          lds R3,_canErrors+16+1
+ 027A 398A              std y+17,R3
+ 027C 288A              std y+16,R2
+ 027E 20903803          lds R2,_canErrors+14
+ 0282 30903903          lds R3,_canErrors+14+1
+ 0286 3F86              std y+15,R3
+ 0288 2E86              std y+14,R2
+ 028A 20903603          lds R2,_canErrors+12
+ 028E 30903703          lds R3,_canErrors+12+1
+ 0292 3D86              std y+13,R3
+ 0294 2C86              std y+12,R2
+ 0296 20903403          lds R2,_canErrors+10
+ 029A 30903503          lds R3,_canErrors+10+1
+ 029E 3B86              std y+11,R3
+ 02A0 2A86              std y+10,R2
+ 02A2 20903203          lds R2,_canErrors+8
+ 02A6 30903303          lds R3,_canErrors+8+1
+ 02AA 3986              std y+9,R3
+ 02AC 2886              std y+8,R2
+ 02AE 20903003          lds R2,_canErrors+6
+ 02B2 30903103          lds R3,_canErrors+6+1
+ 02B6 3F82              std y+7,R3
+ 02B8 2E82              std y+6,R2
+ 02BA 20902E03          lds R2,_canErrors+4
+ 02BE 30902F03          lds R3,_canErrors+4+1
+ 02C2 3D82              std y+5,R3
+ 02C4 2C82              std y+4,R2
+ 02C6 20902C03          lds R2,_canErrors+2
+ 02CA 30902D03          lds R3,_canErrors+2+1
+ 02CE 3B82              std y+3,R3
+ 02D0 2A82              std y+2,R2
+ 02D2 20902A03          lds R2,_canErrors
+ 02D6 30902B03          lds R3,_canErrors+1
+ 02DA 3982              std y+1,R3
+ 02DC 2882              std y+0,R2
+ 02DE 20E0              ldi R18,<L52
+ 02E0 30E0              ldi R19,>L52
+ 02E2 8501              movw R16,R10
+ 02E4 0E940000          xcall _csprintf
+ 02E8                   .dbline -2
+ 02E8           L51:
+ 02E8                   .dbline 0 ; func end
+ 02E8 6296              adiw R28,18
+ 02EA B990              ld R11,y+
+ 02EC A990              ld R10,y+
+ 02EE 0895              ret
+ 02F0                   .dbsym r message 10 pc
+ 02F0                   .dbend
+ 02F0                   .dbfunc e canClearBuffers _canClearBuffers fV
+ 02F0           ;           sreg -> R16
+                        .even
+ 02F0           _canClearBuffers::
+ 02F0                   .dbline -1
+ 02F0                   .dbline 653
+ 02F0           ;                      canErrors.ackErr,
+ 02F0           ;                      canErrors.formErr,
+ 02F0           ;                      canErrors.crcErr,
+ 02F0           ;                      canErrors.stuffErr,
+ 02F0           ;                      canErrors.bitErr,
+ 02F0           ;                      canErrors.genErr,
+ 02F0           ;                      canErrors.ovrErr,
+ 02F0           ;                      canErrors.rxDiscards,
+ 02F0           ;                      canErrors.txDiscards);
+ 02F0           ; }
+ 02F0           ; #endif
+ 02F0           ; 
+ 02F0           ; /*****************************************************************************
+ 02F0           ;  * NAME:
+ 02F0           ;  *    canClearBuffers
+ 02F0           ;  *
+ 02F0           ;  * SYNOPSYS:
+ 02F0           ;  *    void canClearBuffers(void)
+ 02F0           ;  *
+ 02F0           ;  * DESCRIPTION:
+ 02F0           ;  *    Clears the rx and tx buffers
+ 02F0           ;  *
+ 02F0           ;  * PARAMETERS:
+ 02F0           ;  *    None
+ 02F0           ;  *
+ 02F0           ;  * OUTPUTS:
+ 02F0           ;  *    None
+ 02F0           ;  *
+ 02F0           ;  * REVISION HISTORY:
+ 02F0           ;  *    Glenn Greig (21 Feb 2005)
+ 02F0           ;  *       Created.
+ 02F0           ;  ****************************************************************************/
+ 02F0           ; #ifndef BOOT_AVR
+ 02F0           ; void canClearBuffers(void)
+ 02F0           ; {
+ 02F0                   .dbline 655
+ 02F0           ;    // reset read and write pointers (synchronized)
+ 02F0           ;    unsigned char sreg = SREG;
+ 02F0 0FB7              in R16,0x3f
+ 02F2                   .dbline 656
+ 02F2           ;    CLI();
+ 02F2 F894              cli
+ 02F4                   .dbline 657
+ 02F4           ;    rxrp = 0;
+ 02F4 2224              clr R2
+ 02F6 20920000          sts _rxrp,R2
+ 02FA                   .dbline 658
+ 02FA           ;    rxwp = 0;
+ 02FA 20920100          sts _rxwp,R2
+ 02FE                   .dbline 659
+ 02FE           ;    txrp = 0;
+ 02FE 20920200          sts _txrp,R2
+ 0302                   .dbline 660
+ 0302           ;    txwp = 0;
+ 0302 20920300          sts _txwp,R2
+ 0306                   .dbline 661
+ 0306           ;    SREG = sreg;
+ 0306 0FBF              out 0x3f,R16
+ 0308                   .dbline -2
+ 0308           L61:
+ 0308                   .dbline 0 ; func end
+ 0308 0895              ret
+ 030A                   .dbsym r sreg 16 c
+ 030A                   .dbend
+ 030A                   .dbfunc e canResetMob _canResetMob fV
+ 030A           ;            mob -> R16
+                        .even
+ 030A           _canResetMob::
+ 030A                   .dbline -1
+ 030A                   .dbline 689
+ 030A           ; }
+ 030A           ; #endif
+ 030A           ; 
+ 030A           ; /*****************************************************************************
+ 030A           ;  * NAME:
+ 030A           ;  *    canResetMob
+ 030A           ;  *
+ 030A           ;  * SYNOPSYS:
+ 030A           ;  *    void canResetMob(unsigned char mob)
+ 030A           ;  *
+ 030A           ;  * DESCRIPTION:
+ 030A           ;  *    Clears the selected MOB
+ 030A           ;  *
+ 030A           ;  * PARAMETERS:
+ 030A           ;  *    mob - the mob index
+ 030A           ;  *
+ 030A           ;  * OUTPUTS:
+ 030A           ;  *    None
+ 030A           ;  *
+ 030A           ;  * EXTERNAL VARIABLES MODIFIED:
+ 030A           ;  *    Changes the value of CANPAGE.
+ 030A           ;  *
+ 030A           ;  * REVISION HISTORY:
+ 030A           ;  *    Glenn Greig (21 Feb 2005)
+ 030A           ;  *       Created.
+ 030A           ;  ****************************************************************************/
+ 030A           ; void canResetMob(unsigned char mob)
+ 030A           ; {
+ 030A                   .dbline 690
+ 030A           ;    CAN_SET_CHANNEL(mob);
+ 030A 802F              mov R24,R16
+ 030C 8F70              andi R24,#0x0F
+ 030E 8295              swap R24
+ 0310 8093ED00          sts 237,R24
+ 0314                   .dbline 692
+ 0314           ; 
+ 0314           ;    CANCDMOB  = 0;  // clear control and DLC reg
+ 0314 2224              clr R2
+ 0316 2092EF00          sts 239,R2
+ 031A                   .dbline 693
+ 031A           ;    CANSTMOB  = 0;  // clear status reg
+ 031A 2092EE00          sts 238,R2
+ 031E                   .dbline 694
+ 031E           ;    CANIDT1   = 0;  // clear ID tag regs
+ 031E 2092F300          sts 243,R2
+ 0322                   .dbline 695
+ 0322           ;    CANIDT2   = 0;
+ 0322 2092F200          sts 242,R2
+ 0326                   .dbline 696
+ 0326           ;    CANIDT3   = 0;
+ 0326 2092F100          sts 241,R2
+ 032A                   .dbline 697
+ 032A           ;    CANIDT4   = 0;
+ 032A 2092F000          sts 240,R2
+ 032E                   .dbline 698
+ 032E           ;    CANIDM1   = 0;  // clear ID mask for tag regs
+ 032E 2092F700          sts 247,R2
+ 0332                   .dbline 699
+ 0332           ;    CANIDM2   = 0;
+ 0332 2092F600          sts 246,R2
+ 0336                   .dbline 700
+ 0336           ;    CANIDM3   = 0;
+ 0336 2092F500          sts 245,R2
+ 033A                   .dbline 701
+ 033A           ;    CANIDM4   = 0;
+ 033A 2092F400          sts 244,R2
+ 033E                   .dbline -2
+ 033E           L62:
+ 033E                   .dbline 0 ; func end
+ 033E 0895              ret
+ 0340                   .dbsym r mob 16 c
+ 0340                   .dbend
+                        .area data(ram, con, rel)
+ 000D                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 000D           L64:
+ 000D                   .blkb 1
+                        .area idata
+ 000D 00                .byte 0
+                        .area data(ram, con, rel)
+ 000E                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+                        .area text(rom, con, rel)
+ 0340                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0340                   .dbfunc e canISR _canISR fV
+ 0340                   .dbstruct 0 13 .4
+ 0340                   .dbfield 0 id1 c
+ 0340                   .dbfield 1 id2 c
+ 0340                   .dbfield 2 id3 c
+ 0340                   .dbfield 3 id4 c
+ 0340                   .dbfield 4 len c
+ 0340                   .dbfield 5 data A[8:8]c
+ 0340                   .dbend
+ 0340                   .dbsym s ackErrSinceTx L64 c
+ 0340           ;            len -> R22
+ 0340           ;          frame -> R12,R13
+ 0340           ;             ix -> R14
+ 0340           ;        canpage -> R10
+ 0340           ;         cangit -> R20
+ 0340           ;          hpmob -> y+0
+ 0340           ;       canstmob -> R20
+                        .even
+ 0340           _canISR::
+ 0340 0A92              st -y,R0
+ 0342 1A92              st -y,R1
+ 0344 2A92              st -y,R2
+ 0346 3A92              st -y,R3
+ 0348 4A92              st -y,R4
+ 034A 5A92              st -y,R5
+ 034C 6A92              st -y,R6
+ 034E 7A92              st -y,R7
+ 0350 8A92              st -y,R8
+ 0352 9A92              st -y,R9
+ 0354 AA92              st -y,R10
+ 0356 CA92              st -y,R12
+ 0358 DA92              st -y,R13
+ 035A EA92              st -y,R14
+ 035C 0A93              st -y,R16
+ 035E 1A93              st -y,R17
+ 0360 2A93              st -y,R18
+ 0362 3A93              st -y,R19
+ 0364 4A93              st -y,R20
+ 0366 6A93              st -y,R22
+ 0368 7A93              st -y,R23
+ 036A 8A93              st -y,R24
+ 036C 9A93              st -y,R25
+ 036E AA93              st -y,R26
+ 0370 BA93              st -y,R27
+ 0372 EA93              st -y,R30
+ 0374 FA93              st -y,R31
+ 0376 0FB6              in R0,0x3f
+ 0378 0A92              st -y,R0
+ 037A 0E940000          xcall push_xgsetF0FC
+ 037E 2197              sbiw R28,1
+ 0380                   .dbline -1
+ 0380                   .dbline 725
+ 0380           ; }
+ 0380           ; 
+ 0380           ; /*****************************************************************************
+ 0380           ;  * NAME:
+ 0380           ;  *    canISR
+ 0380           ;  *
+ 0380           ;  * SYNOPSYS:
+ 0380           ;  *    void canISR(void)
+ 0380           ;  *
+ 0380           ;  * DESCRIPTION:
+ 0380           ;  *    CAN Interrupt handler.
+ 0380           ;  *
+ 0380           ;  * PARAMETERS:
+ 0380           ;  *    None.
+ 0380           ;  *
+ 0380           ;  * OUTPUTS:
+ 0380           ;  *    None
+ 0380           ;  *
+ 0380           ;  * REVISION HISTORY:
+ 0380           ;  *    Glenn Greig (21 Feb 2005)
+ 0380           ;  *       Created.
+ 0380           ;  ****************************************************************************/
+ 0380           ; void canISR(void)
+ 0380           ; {
+ 0380                   .dbline 734
+ 0380           ;    // keep count of ack errors since last successful tx
+ 0380           ;    static unsigned char ackErrSinceTx = 0;
+ 0380           ;    unsigned char cangit;   // local copy of CAN general interrupt register
+ 0380           ;    unsigned char hpmob;    // which mob interrupted
+ 0380           ;    unsigned char canpage;  // place to save canpage
+ 0380           ;    unsigned char canstmob; // the mob status register (reason for interrupt)
+ 0380           ; 
+ 0380           ;    // handle general errors
+ 0380           ;    cangit = CANGIT & ~BIT(CANIT);
+ 0380 4091DA00          lds R20,218
+ 0384 4F77              andi R20,127
+ 0386                   .dbline 735
+ 0386           ;    if (cangit)
+ 0386 79F0              breq L65
+ 0388           X10:
+ 0388                   .dbline 736
+ 0388           ;    {
+ 0388                   .dbline 738
+ 0388           ;       // increment the error count and clear the interrupt
+ 0388           ;       canErrors.genErr++;
+ 0388 80913403          lds R24,_canErrors+10
+ 038C 90913503          lds R25,_canErrors+10+1
+ 0390 0196              adiw R24,1
+ 0392 90933503          sts _canErrors+10+1,R25
+ 0396 80933403          sts _canErrors+10,R24
+ 039A                   .dbline 740
+ 039A           ; 
+ 039A           ;       CANGIT |= cangit;
+ 039A 2090DA00          lds R2,218
+ 039E 242A              or R2,R20
+ 03A0 2092DA00          sts 218,R2
+ 03A4                   .dbline 741
+ 03A4           ;       return;
+ 03A4 E6C0              xjmp L63
+ 03A6           L65:
+ 03A6                   .dbline 745
+ 03A6           ;    }
+ 03A6           ; 
+ 03A6           ;    // see what channel to process (highest priority mob)
+ 03A6           ;    hpmob = CANHPMOB >> HPMOB;
+ 03A6 8091EC00          lds R24,236
+ 03AA 8295              swap R24
+ 03AC 8F70              andi R24,#0x0F
+ 03AE 8883              std y+0,R24
+ 03B0                   .dbline 748
+ 03B0           ; 
+ 03B0           ;    // if no mob has interrupted, return
+ 03B0           ;    if (hpmob >= CANMOBS)
+ 03B0 8F30              cpi R24,15
+ 03B2 08F0              brlo L68
+ 03B4           X11:
+ 03B4                   .dbline 749
+ 03B4           ;       return;
+ 03B4 DEC0              xjmp L63
+ 03B6           L68:
+ 03B6                   .dbline 752
+ 03B6           ; 
+ 03B6           ;    // allow other interrupts (but not CAN)
+ 03B6           ;    CAN_IT_DISABLE;
+ 03B6                   .dbline 752
+ 03B6 8091DB00          lds R24,219
+ 03BA 8F77              andi R24,127
+ 03BC 8093DB00          sts 219,R24
+ 03C0                   .dbline 752
+ 03C0                   .dbline 752
+ 03C0                   .dbline 753
+ 03C0           ;    SEI();
+ 03C0 7894              sei
+ 03C2                   .dbline 756
+ 03C2           ; 
+ 03C2           ;    // save current can page in case it is in use by mainline
+ 03C2           ;    canpage = CANPAGE;
+ 03C2 A090ED00          lds R10,237
+ 03C6                   .dbline 759
+ 03C6           ; 
+ 03C6           ;    // set the page to the mob that interrupted
+ 03C6           ;    CAN_SET_CHANNEL(hpmob);
+ 03C6 8881              ldd R24,y+0
+ 03C8 8F70              andi R24,#0x0F
+ 03CA 8295              swap R24
+ 03CC 8093ED00          sts 237,R24
+ 03D0                   .dbline 762
+ 03D0           ; 
+ 03D0           ;    // reason for the interrupt is in CANSTMOB
+ 03D0           ;    canstmob = CANSTMOB;
+ 03D0 4091EE00          lds R20,238
+ 03D4                   .dbline 763
+ 03D4           ;    CANSTMOB = 0;
+ 03D4 2224              clr R2
+ 03D6 2092EE00          sts 238,R2
+ 03DA                   .dbline 766
+ 03DA           ; 
+ 03DA           ;    // receive interrupt
+ 03DA           ;    if (canstmob & BIT(RXOK))
+ 03DA 45FF              sbrs R20,5
+ 03DC 5EC0              rjmp L70
+ 03DE           X12:
+ 03DE                   .dbline 767
+ 03DE           ;    {
+ 03DE                   .dbline 769
+ 03DE           ;       // if there is room in the rx buffer, store the frame
+ 03DE           ;       if (rxAvail() < RXBLEN)
+ 03DE 10DE              xcall _rxAvail
+ 03E0 0432              cpi R16,36
+ 03E2 08F0              brlo X26
+ 03E4 43C0              xjmp L72
+ 03E6           X26:
+ 03E6           X13:
+ 03E6                   .dbline 770
+ 03E6           ;       {
+ 03E6                   .dbline 771
+ 03E6           ;          CanFrame *frame = &rxbuff[rxIndex(rxwp)];
+ 03E6 80910100          lds R24,_rxwp
+ 03EA 8432              cpi R24,36
+ 03EC 18F4              brsh L74
+ 03EE           X14:
+ 03EE 682F              mov R22,R24
+ 03F0 7727              clr R23
+ 03F2 05C0              xjmp L75
+ 03F4           L74:
+ 03F4 60910100          lds R22,_rxwp
+ 03F8 7727              clr R23
+ 03FA 6452              subi R22,36
+ 03FC 7040              sbci R23,0
+ 03FE           L75:
+ 03FE 0DE0              ldi R16,13
+ 0400 10E0              ldi R17,0
+ 0402 9B01              movw R18,R22
+ 0404 0E940000          xcall empy16s
+ 0408 6801              movw R12,R16
+ 040A 80E0              ldi R24,<_rxbuff
+ 040C 90E0              ldi R25,>_rxbuff
+ 040E C80E              add R12,R24
+ 0410 D91E              adc R13,R25
+ 0412                   .dbline 773
+ 0412           ;          unsigned char ix, len;
+ 0412           ;          frame->id1 = CANIDT1;
+ 0412 2090F300          lds R2,243
+ 0416 F601              movw R30,R12
+ 0418 2082              std z+0,R2
+ 041A                   .dbline 774
+ 041A           ;          frame->id2 = CANIDT2;
+ 041A 2090F200          lds R2,242
+ 041E 2182              std z+1,R2
+ 0420                   .dbline 775
+ 0420           ;          frame->id3 = CANIDT3;
+ 0420 2090F100          lds R2,241
+ 0424 2282              std z+2,R2
+ 0426                   .dbline 776
+ 0426           ;          frame->id4 = CANIDT4;
+ 0426 2090F000          lds R2,240
+ 042A 2382              std z+3,R2
+ 042C                   .dbline 777
+ 042C           ;          frame->len = CANCDMOB & DLC_MSK;
+ 042C 8091EF00          lds R24,239
+ 0430 8F70              andi R24,15
+ 0432 8483              std z+4,R24
+ 0434                   .dbline 778
+ 0434           ;          len = frame->len;
+ 0434 6481              ldd R22,z+4
+ 0436                   .dbline 779
+ 0436           ;          for (ix = 0; ix < len; ix++)
+ 0436 EE24              clr R14
+ 0438 0AC0              xjmp L79
+ 043A           L76:
+ 043A                   .dbline 780
+ 043A           ;             frame->data[ix] = CANMSG;
+ 043A C601              movw R24,R12
+ 043C 0596              adiw R24,5
+ 043E EE2D              mov R30,R14
+ 0440 FF27              clr R31
+ 0442 E80F              add R30,R24
+ 0444 F91F              adc R31,R25
+ 0446 2090FA00          lds R2,250
+ 044A 2082              std z+0,R2
+ 044C           L77:
+ 044C                   .dbline 779
+ 044C E394              inc R14
+ 044E           L79:
+ 044E                   .dbline 779
+ 044E E616              cp R14,R22
+ 0450 A0F3              brlo L76
+ 0452           X15:
+ 0452                   .dbline 783
+ 0452           ; 
+ 0452           ;          // increment the write pointer
+ 0452           ;          incRx(rxwp);
+ 0452 80910100          lds R24,_rxwp
+ 0456 8734              cpi R24,71
+ 0458 20F4              brsh L80
+ 045A           X16:
+ 045A 9927              clr R25
+ 045C 0196              adiw R24,1
+ 045E 6C01              movw R12,R24
+ 0460 02C0              xjmp L81
+ 0462           L80:
+ 0462 CC24              clr R12
+ 0464 DD24              clr R13
+ 0466           L81:
+ 0466 C0920100          sts _rxwp,R12
+ 046A                   .dbline 784
+ 046A           ;       }
+ 046A 09C0              xjmp L73
+ 046C           L72:
+ 046C                   .dbline 788
+ 046C           ; 
+ 046C           ;       // otherwise discard it and call it an overrun error
+ 046C           ;       else
+ 046C           ;       {
+ 046C                   .dbline 789
+ 046C           ;          canErrors.ovrErr++;
+ 046C 80913603          lds R24,_canErrors+12
+ 0470 90913703          lds R25,_canErrors+12+1
+ 0474 0196              adiw R24,1
+ 0476 90933703          sts _canErrors+12+1,R25
+ 047A 80933603          sts _canErrors+12,R24
+ 047E                   .dbline 790
+ 047E           ;       }
+ 047E           L73:
+ 047E                   .dbline 792
+ 047E           ;       // reenable this receiver
+ 047E           ;       ENABLE_CHANNEL_RX;
+ 047E                   .dbline 792
+ 047E 8091EF00          lds R24,239
+ 0482 8F73              andi R24,63
+ 0484 8093EF00          sts 239,R24
+ 0488                   .dbline 792
+ 0488 8091EF00          lds R24,239
+ 048C 8068              ori R24,128
+ 048E 8093EF00          sts 239,R24
+ 0492                   .dbline 792
+ 0492                   .dbline 792
+ 0492                   .dbline 795
+ 0492           ; 
+ 0492           ;       // signal the OS that there is something in the buffer
+ 0492           ;       osSignal(canTaskID);
+ 0492 00910C00          lds R16,_canTaskID
+ 0496 0E940000          xcall _osSignal
+ 049A                   .dbline 796
+ 049A           ;    }
+ 049A           L70:
+ 049A                   .dbline 799
+ 049A           ; 
+ 049A           ;    // transmit interrupt
+ 049A           ;    if (canstmob & BIT(TXOK))
+ 049A 46FF              sbrs R20,6
+ 049C 0FC0              rjmp L83
+ 049E           X17:
+ 049E                   .dbline 800
+ 049E           ;    {
+ 049E                   .dbline 801
+ 049E           ;       ackErrSinceTx = 0;
+ 049E 2224              clr R2
+ 04A0 20920D00          sts L64,R2
+ 04A4                   .dbline 803
+ 04A4           ; 
+ 04A4           ;       if (txwp != txrp)
+ 04A4 20900200          lds R2,_txrp
+ 04A8 30900300          lds R3,_txwp
+ 04AC 3214              cp R3,R2
+ 04AE 19F0              breq L85
+ 04B0           X18:
+ 04B0                   .dbline 804
+ 04B0           ;          startTx(hpmob);
+ 04B0 0881              ldd R16,y+0
+ 04B2 A2D0              xcall _startTx
+ 04B4 03C0              xjmp L86
+ 04B6           L85:
+ 04B6                   .dbline 806
+ 04B6           ;       else
+ 04B6           ;          txState = CANTX_IDLE;
+ 04B6 2224              clr R2
+ 04B8 20920900          sts _txState,R2
+ 04BC           L86:
+ 04BC                   .dbline 807
+ 04BC           ;    }
+ 04BC           L83:
+ 04BC                   .dbline 810
+ 04BC           ; 
+ 04BC           ;    // if it is an error, just increment the error count
+ 04BC           ;    if (canstmob & MOB_ERROR)
+ 04BC 842F              mov R24,R20
+ 04BE 8F71              andi R24,31
+ 04C0 09F4              brne X27
+ 04C2 4FC0              xjmp L87
+ 04C4           X27:
+ 04C4           X19:
+ 04C4                   .dbline 811
+ 04C4           ;    {
+ 04C4                   .dbline 812
+ 04C4           ;       if (canstmob & BIT(AERR))
+ 04C4 40FF              sbrs R20,0
+ 04C6 21C0              rjmp L89
+ 04C8           X20:
+ 04C8                   .dbline 813
+ 04C8           ;       {
+ 04C8                   .dbline 814
+ 04C8           ;          canErrors.ackErr++;
+ 04C8 80912A03          lds R24,_canErrors
+ 04CC 90912B03          lds R25,_canErrors+1
+ 04D0 0196              adiw R24,1
+ 04D2 90932B03          sts _canErrors+1,R25
+ 04D6 80932A03          sts _canErrors,R24
+ 04DA                   .dbline 817
+ 04DA           ;          // if nobody is listening, flush the tx queue and turn off
+ 04DA           ;          // the transmit mob to eliminate the error interrupts
+ 04DA           ;          if (++ackErrSinceTx > ACKERR_LIMIT)
+ 04DA 80910D00          lds R24,L64
+ 04DE 8F5F              subi R24,255    ; addi 1
+ 04E0 282E              mov R2,R24
+ 04E2 20920D00          sts L64,R2
+ 04E6 8AE0              ldi R24,10
+ 04E8 8215              cp R24,R2
+ 04EA 78F4              brsh L91
+ 04EC           X21:
+ 04EC                   .dbline 818
+ 04EC           ;          {
+ 04EC                   .dbline 819
+ 04EC           ;             DISABLE_CHANNEL;
+ 04EC 8091EF00          lds R24,239
+ 04F0 8F73              andi R24,63
+ 04F2 8093EF00          sts 239,R24
+ 04F6                   .dbline 820
+ 04F6           ;             ackErrSinceTx = 0;
+ 04F6 2224              clr R2
+ 04F8 20920D00          sts L64,R2
+ 04FC                   .dbline 821
+ 04FC           ;             txrp = txwp;
+ 04FC 20900300          lds R2,_txwp
+ 0500 20920200          sts _txrp,R2
+ 0504                   .dbline 822
+ 0504           ;             txState = CANTX_IDLE;
+ 0504 2224              clr R2
+ 0506 20920900          sts _txState,R2
+ 050A                   .dbline 823
+ 050A           ;          }
+ 050A           L91:
+ 050A                   .dbline 824
+ 050A           ;       }
+ 050A           L89:
+ 050A                   .dbline 826
+ 050A           ; 
+ 050A           ;       if (canstmob & BIT(FERR))
+ 050A 41FF              sbrs R20,1
+ 050C 09C0              rjmp L93
+ 050E           X22:
+ 050E                   .dbline 827
+ 050E           ;          canErrors.formErr++;
+ 050E 80912C03          lds R24,_canErrors+2
+ 0512 90912D03          lds R25,_canErrors+2+1
+ 0516 0196              adiw R24,1
+ 0518 90932D03          sts _canErrors+2+1,R25
+ 051C 80932C03          sts _canErrors+2,R24
+ 0520           L93:
+ 0520                   .dbline 829
+ 0520           ; 
+ 0520           ;       if (canstmob & BIT(CERR))
+ 0520 42FF              sbrs R20,2
+ 0522 09C0              rjmp L96
+ 0524           X23:
+ 0524                   .dbline 830
+ 0524           ;          canErrors.crcErr++;
+ 0524 80912E03          lds R24,_canErrors+4
+ 0528 90912F03          lds R25,_canErrors+4+1
+ 052C 0196              adiw R24,1
+ 052E 90932F03          sts _canErrors+4+1,R25
+ 0532 80932E03          sts _canErrors+4,R24
+ 0536           L96:
+ 0536                   .dbline 832
+ 0536           ; 
+ 0536           ;       if (canstmob & BIT(SERR))
+ 0536 43FF              sbrs R20,3
+ 0538 09C0              rjmp L99
+ 053A           X24:
+ 053A                   .dbline 833
+ 053A           ;          canErrors.stuffErr++;
+ 053A 80913003          lds R24,_canErrors+6
+ 053E 90913103          lds R25,_canErrors+6+1
+ 0542 0196              adiw R24,1
+ 0544 90933103          sts _canErrors+6+1,R25
+ 0548 80933003          sts _canErrors+6,R24
+ 054C           L99:
+ 054C                   .dbline 835
+ 054C           ; 
+ 054C           ;       if (canstmob & BIT(BERR))
+ 054C 44FF              sbrs R20,4
+ 054E 09C0              rjmp L102
+ 0550           X25:
+ 0550                   .dbline 836
+ 0550           ;          canErrors.bitErr++;
+ 0550 80913203          lds R24,_canErrors+8
+ 0554 90913303          lds R25,_canErrors+8+1
+ 0558 0196              adiw R24,1
+ 055A 90933303          sts _canErrors+8+1,R25
+ 055E 80933203          sts _canErrors+8,R24
+ 0562           L102:
+ 0562                   .dbline 837
+ 0562           ;    }
+ 0562           L87:
+ 0562                   .dbline 840
+ 0562           ; 
+ 0562           ;    // restore CANPAGE
+ 0562           ;    CANPAGE = canpage;
+ 0562 A092ED00          sts 237,R10
+ 0566                   .dbline 843
+ 0566           ; 
+ 0566           ;    // re-enable CAN interrupts but CLI first to ensure no nesting
+ 0566           ;    CLI();
+ 0566 F894              cli
+ 0568                   .dbline 844
+ 0568           ;    CAN_IT_ENABLE;
+ 0568                   .dbline 844
+ 0568 8091DB00          lds R24,219
+ 056C 8068              ori R24,128
+ 056E 8093DB00          sts 219,R24
+ 0572                   .dbline 844
+ 0572                   .dbline 844
+ 0572                   .dbline -2
+ 0572           L63:
+ 0572                   .dbline 0 ; func end
+ 0572 2196              adiw R28,1
+ 0574 0E940000          xcall pop_xgsetF0FC
+ 0578 0990              ld R0,y+
+ 057A 0FBE              out 0x3f,R0
+ 057C F991              ld R31,y+
+ 057E E991              ld R30,y+
+ 0580 B991              ld R27,y+
+ 0582 A991              ld R26,y+
+ 0584 9991              ld R25,y+
+ 0586 8991              ld R24,y+
+ 0588 7991              ld R23,y+
+ 058A 6991              ld R22,y+
+ 058C 4991              ld R20,y+
+ 058E 3991              ld R19,y+
+ 0590 2991              ld R18,y+
+ 0592 1991              ld R17,y+
+ 0594 0991              ld R16,y+
+ 0596 E990              ld R14,y+
+ 0598 D990              ld R13,y+
+ 059A C990              ld R12,y+
+ 059C A990              ld R10,y+
+ 059E 9990              ld R9,y+
+ 05A0 8990              ld R8,y+
+ 05A2 7990              ld R7,y+
+ 05A4 6990              ld R6,y+
+ 05A6 5990              ld R5,y+
+ 05A8 4990              ld R4,y+
+ 05AA 3990              ld R3,y+
+ 05AC 2990              ld R2,y+
+ 05AE 1990              ld R1,y+
+ 05B0 0990              ld R0,y+
+ 05B2 1895              reti
+ 05B4                   .dbsym r len 22 c
+ 05B4                   .dbsym r frame 12 pS[.4]
+ 05B4                   .dbsym r ix 14 c
+ 05B4                   .dbsym r canpage 10 c
+ 05B4                   .dbsym r cangit 20 c
+ 05B4                   .dbsym l hpmob 0 c
+ 05B4                   .dbsym r canstmob 20 c
+ 05B4                   .dbend
+ 05B4                   .dbfunc e canTxSpace _canTxSpace fi
+ 05B4           ;          avail -> R16
+ 05B4           ;           size -> R16,R17
+                        .even
+ 05B4           _canTxSpace::
+ 05B4                   .dbline -1
+ 05B4                   .dbline 868
+ 05B4           ; }
+ 05B4           ; 
+ 05B4           ; /*****************************************************************************
+ 05B4           ;  * NAME:
+ 05B4           ;  *    canTxSpace
+ 05B4           ;  *
+ 05B4           ;  * SYNOPSYS:
+ 05B4           ;  *    unsigned int canTxSpace(void)
+ 05B4           ;  *
+ 05B4           ;  * DESCRIPTION:
+ 05B4           ;  *    Returns the amount of space currently available on the CAN tx buffer.
+ 05B4           ;  *
+ 05B4           ;  * PARAMETERS:
+ 05B4           ;  *    None.
+ 05B4           ;  *
+ 05B4           ;  * OUTPUTS:
+ 05B4           ;  *    Returns the number of bytes available.
+ 05B4           ;  *
+ 05B4           ;  * REVISION HISTORY:
+ 05B4           ;  *    Glenn Greig (22 Feb 2005)
+ 05B4           ;  *       Created.
+ 05B4           ;  ****************************************************************************/
+ 05B4           ; unsigned int canTxSpace(void)
+ 05B4           ; {
+ 05B4                   .dbline 869
+ 05B4           ;    unsigned char avail = TXBLEN - (txwp - txrp);
+ 05B4 20900200          lds R2,_txrp
+ 05B8 30900300          lds R3,_txwp
+ 05BC 3218              sub R3,R2
+ 05BE 00E4              ldi R16,64
+ 05C0 0319              sub R16,R3
+ 05C2                   .dbline 870
+ 05C2           ;    int size = avail * CANMAXLEN;
+ 05C2 202E              mov R2,R16
+ 05C4 3324              clr R3
+ 05C6 220C              lsl R2
+ 05C8 331C              rol R3
+ 05CA 220C              lsl R2
+ 05CC 331C              rol R3
+ 05CE 220C              lsl R2
+ 05D0 331C              rol R3
+ 05D2 8101              movw R16,R2
+ 05D4                   .dbline 872
+ 05D4           ;    // correct for overhead on multiframe messages
+ 05D4           ;    if (size > CANMAXLEN)
+ 05D4 88E0              ldi R24,8
+ 05D6 90E0              ldi R25,0
+ 05D8 8215              cp R24,R2
+ 05DA 9305              cpc R25,R3
+ 05DC 14F4              brge L106
+ 05DE           X28:
+ 05DE                   .dbline 873
+ 05DE           ;       size -= 4;
+ 05DE 0450              subi R16,4
+ 05E0 1040              sbci R17,0
+ 05E2           L106:
+ 05E2                   .dbline 874
+ 05E2           ;    return size;
+ 05E2                   .dbline -2
+ 05E2           L105:
+ 05E2                   .dbline 0 ; func end
+ 05E2 0895              ret
+ 05E4                   .dbsym r avail 16 c
+ 05E4                   .dbsym r size 16 I
+ 05E4                   .dbend
+ 05E4                   .dbfunc e canSetRxHandler _canSetRxHandler fV
+ 05E4           ;        handler -> R16,R17
+                        .even
+ 05E4           _canSetRxHandler::
+ 05E4                   .dbline -1
+ 05E4                   .dbline 899
+ 05E4           ; }
+ 05E4           ; 
+ 05E4           ; /*****************************************************************************
+ 05E4           ;  * NAME:
+ 05E4           ;  *    canSetRxHandler
+ 05E4           ;  *
+ 05E4           ;  * SYNOPSYS:
+ 05E4           ;  *    void canSetRxHandler(OgpHandler handler)
+ 05E4           ;  *
+ 05E4           ;  * DESCRIPTION:
+ 05E4           ;  *    Installs the specified function as a callback handler for
+ 05E4           ;  *    incoming CAN messages.
+ 05E4           ;  *
+ 05E4           ;  * PARAMETERS:
+ 05E4           ;  *    handler - function to be called when a message is received
+ 05E4           ;  *
+ 05E4           ;  * OUTPUTS:
+ 05E4           ;  *    None
+ 05E4           ;  *
+ 05E4           ;  * REVISION HISTORY:
+ 05E4           ;  *    Glenn Greig (07 May 2005)
+ 05E4           ;  *       Created.
+ 05E4           ;  ****************************************************************************/
+ 05E4           ; void canSetRxHandler(OgpHandler handler)
+ 05E4           ; {
+ 05E4                   .dbline 900
+ 05E4           ;    rxHandler = handler;
+ 05E4 10930B00          sts _rxHandler+1,R17
+ 05E8 00930A00          sts _rxHandler,R16
+ 05EC                   .dbline -2
+ 05EC           L108:
+ 05EC                   .dbline 0 ; func end
+ 05EC 0895              ret
+ 05EE                   .dbsym r handler 16 pfV
+ 05EE                   .dbend
+ 05EE                   .dbfunc s getRxHandler _getRxHandler fpfV
+                        .even
+ 05EE           _getRxHandler:
+ 05EE                   .dbline -1
+ 05EE                   .dbline 924
+ 05EE           ; }
+ 05EE           ; 
+ 05EE           ; /*****************************************************************************
+ 05EE           ;  * NAME:
+ 05EE           ;  *    getRxHandler
+ 05EE           ;  *
+ 05EE           ;  * SYNOPSYS:
+ 05EE           ;  *    OgpHandler getRxHandler(void)
+ 05EE           ;  *
+ 05EE           ;  * DESCRIPTION:
+ 05EE           ;  *    Gets the receive handler for incoming messages.
+ 05EE           ;  *
+ 05EE           ;  * PARAMETERS:
+ 05EE           ;  *    none
+ 05EE           ;  *
+ 05EE           ;  * OUTPUTS:
+ 05EE           ;  *    function pointer for the receive handler
+ 05EE           ;  *
+ 05EE           ;  * REVISION HISTORY:
+ 05EE           ;  *    Glenn Greig (07 May 2005)
+ 05EE           ;  *       Created.
+ 05EE           ;  ****************************************************************************/
+ 05EE           ; static OgpHandler getRxHandler(void)
+ 05EE           ; {
+ 05EE                   .dbline 925
+ 05EE           ;    return rxHandler;
+ 05EE 00910A00          lds R16,_rxHandler
+ 05F2 10910B00          lds R17,_rxHandler+1
+ 05F6                   .dbline -2
+ 05F6           L109:
+ 05F6                   .dbline 0 ; func end
+ 05F6 0895              ret
+ 05F8                   .dbend
+ 05F8                   .dbfunc s startTx _startTx fV
+ 05F8           ;       saveSREG -> R10
+ 05F8           ;            len -> R12
+ 05F8           ;          frame -> R20,R21
+ 05F8           ;             ix -> R10
+ 05F8           ;            mob -> R16
+                        .even
+ 05F8           _startTx:
+ 05F8 0E940000          xcall push_xgset303C
+ 05FC                   .dbline -1
+ 05FC                   .dbline 950
+ 05FC           ; }
+ 05FC           ; 
+ 05FC           ; /*****************************************************************************
+ 05FC           ;  * NAME:
+ 05FC           ;  *    startTx
+ 05FC           ;  *
+ 05FC           ;  * SYNOPSYS:
+ 05FC           ;  *    void startTx(unsigned char mob)
+ 05FC           ;  *
+ 05FC           ;  * DESCRIPTION:
+ 05FC           ;  *    Primes the CAN transmitter, by loading the first message into the
+ 05FC           ;  *    transmit mob and setting it to transmit.
+ 05FC           ;  *
+ 05FC           ;  * PARAMETERS:
+ 05FC           ;  *    mob - the mob to load
+ 05FC           ;  *
+ 05FC           ;  * OUTPUTS:
+ 05FC           ;  *    None.
+ 05FC           ;  *
+ 05FC           ;  * REVISION HISTORY:
+ 05FC           ;  *    Glenn Greig (22 Feb 2005)
+ 05FC           ;  *       Created.
+ 05FC           ;  ****************************************************************************/
+ 05FC           ; static void startTx(unsigned char mob)
+ 05FC           ; {
+ 05FC                   .dbline 952
+ 05FC           ;    // if there is something to send, put it in the tx mob
+ 05FC           ;    if (txwp != txrp)
+ 05FC 20900200          lds R2,_txrp
+ 0600 30900300          lds R3,_txwp
+ 0604 3214              cp R3,R2
+ 0606 09F4              brne X31
+ 0608 45C0              xjmp L111
+ 060A           X31:
+ 060A           X29:
+ 060A                   .dbline 953
+ 060A           ;    {
+ 060A                   .dbline 954
+ 060A           ;       CanFrame *frame = &txbuff[txrp & TXBMSK];
+ 060A 822D              mov R24,R2
+ 060C 8F73              andi R24,63
+ 060E 9DE0              ldi R25,13
+ 0610 989F              mul R25,R24
+ 0612 A001              movw R20,R0
+ 0614 80E0              ldi R24,<_txbuff
+ 0616 90E0              ldi R25,>_txbuff
+ 0618 480F              add R20,R24
+ 061A 591F              adc R21,R25
+ 061C                   .dbline 958
+ 061C           ;       unsigned char ix, len;
+ 061C           ;       unsigned char saveSREG;
+ 061C           ; 
+ 061C           ;       CAN_SET_CHANNEL(mob);
+ 061C 802F              mov R24,R16
+ 061E 8F70              andi R24,#0x0F
+ 0620 8295              swap R24
+ 0622 8093ED00          sts 237,R24
+ 0626                   .dbline 961
+ 0626           ; 
+ 0626           ;       // copy the identifier
+ 0626           ;       CANIDT1 = frame->id1;
+ 0626 FA01              movw R30,R20
+ 0628 2080              ldd R2,z+0
+ 062A 2092F300          sts 243,R2
+ 062E                   .dbline 962
+ 062E           ;       CANIDT2 = frame->id2;
+ 062E 2180              ldd R2,z+1
+ 0630 2092F200          sts 242,R2
+ 0634                   .dbline 963
+ 0634           ;       CANIDT3 = frame->id3;
+ 0634 2280              ldd R2,z+2
+ 0636 2092F100          sts 241,R2
+ 063A                   .dbline 964
+ 063A           ;       CANIDT4 = frame->id4;
+ 063A 2380              ldd R2,z+3
+ 063C 2092F000          sts 240,R2
+ 0640                   .dbline 967
+ 0640           ; 
+ 0640           ;       // copy the data
+ 0640           ;       len = frame->len;
+ 0640 C480              ldd R12,z+4
+ 0642                   .dbline 968
+ 0642           ;       for (ix = 0; ix < len; ix++)
+ 0642 AA24              clr R10
+ 0644 0AC0              xjmp L116
+ 0646           L113:
+ 0646                   .dbline 969
+ 0646           ;          CANMSG = frame->data[ix];
+ 0646 CA01              movw R24,R20
+ 0648 0596              adiw R24,5
+ 064A EA2D              mov R30,R10
+ 064C FF27              clr R31
+ 064E E80F              add R30,R24
+ 0650 F91F              adc R31,R25
+ 0652 2080              ldd R2,z+0
+ 0654 2092FA00          sts 250,R2
+ 0658           L114:
+ 0658                   .dbline 968
+ 0658 A394              inc R10
+ 065A           L116:
+ 065A                   .dbline 968
+ 065A AC14              cp R10,R12
+ 065C A0F3              brlo L113
+ 065E           X30:
+ 065E                   .dbline 972
+ 065E           ; 
+ 065E           ;       // set length plus use extended identifier
+ 065E           ;       CANCDMOB = BIT(IDE) | (frame->len & DLC_MSK);
+ 065E FA01              movw R30,R20
+ 0660 8481              ldd R24,z+4
+ 0662 8F70              andi R24,15
+ 0664 8061              ori R24,16
+ 0666 8093EF00          sts 239,R24
+ 066A                   .dbline 975
+ 066A           ; 
+ 066A           ;       // ** start critical section **
+ 066A           ;       saveSREG = SREG;
+ 066A AFB6              in R10,0x3f
+ 066C                   .dbline 976
+ 066C           ;       CLI();
+ 066C F894              cli
+ 066E                   .dbline 979
+ 066E           ; 
+ 066E           ;       // set it to transmit
+ 066E           ;       ENABLE_CHANNEL_TX;
+ 066E                   .dbline 979
+ 066E 8091EF00          lds R24,239
+ 0672 8F73              andi R24,63
+ 0674 8093EF00          sts 239,R24
+ 0678                   .dbline 979
+ 0678 8091EF00          lds R24,239
+ 067C 8064              ori R24,64
+ 067E 8093EF00          sts 239,R24
+ 0682                   .dbline 979
+ 0682                   .dbline 979
+ 0682                   .dbline 982
+ 0682           ; 
+ 0682           ;       // increment the read pointer
+ 0682           ;       txrp++;
+ 0682 80910200          lds R24,_txrp
+ 0686 8F5F              subi R24,255    ; addi 1
+ 0688 80930200          sts _txrp,R24
+ 068C                   .dbline 985
+ 068C           ; 
+ 068C           ;       // indicate that we are busy
+ 068C           ;       txState = CANTX_BUSY;
+ 068C 81E0              ldi R24,1
+ 068E 80930900          sts _txState,R24
+ 0692                   .dbline 988
+ 0692           ; 
+ 0692           ;       // ** end of critical section **
+ 0692           ;       SREG = saveSREG;
+ 0692 AFBE              out 0x3f,R10
+ 0694                   .dbline 989
+ 0694           ;    }
+ 0694           L111:
+ 0694                   .dbline -2
+ 0694           L110:
+ 0694                   .dbline 0 ; func end
+ 0694 0C940000          xjmp pop_xgset303C
+ 0698                   .dbsym r saveSREG 10 c
+ 0698                   .dbsym r len 12 c
+ 0698                   .dbsym r frame 20 pS[.4]
+ 0698                   .dbsym r ix 10 c
+ 0698                   .dbsym r mob 16 c
+ 0698                   .dbend
+ 0698                   .dbfunc e queueTx _queueTx fV
+ 0698           ;          frame -> R20,R21
+ 0698           ;             ix -> R10
+ 0698           ;           data -> y+14
+ 0698           ;            len -> R12
+ 0698           ;            id4 -> y+10
+ 0698           ;            id3 -> y+8
+ 0698           ;            id2 -> R10
+ 0698           ;            id1 -> R14
+                        .even
+ 0698           _queueTx::
+ 0698 0E940000          xcall push_xgset30FC
+ 069C A22E              mov R10,R18
+ 069E E02E              mov R14,R16
+ 06A0 CC84              ldd R12,y+12
+ 06A2                   .dbline -1
+ 06A2                   .dbline 1021
+ 06A2           ; }
+ 06A2           ; 
+ 06A2           ; /*****************************************************************************
+ 06A2           ;  * NAME:
+ 06A2           ;  *    queueTx
+ 06A2           ;  *
+ 06A2           ;  * SYNOPSYS:
+ 06A2           ;  *    void queueTx(unsigned char id1, unsigned char id2,
+ 06A2           ;  *                 unsigned char id3, unsigned char id4,
+ 06A2           ;  *                 unsigned char len, unsigned char *data)
+ 06A2           ;  *
+ 06A2           ;  * DESCRIPTION:
+ 06A2           ;  *    Queues a CAN frame for transmission.
+ 06A2           ;  *    This is just a helper function for canSend.
+ 06A2           ;  *    It should not be called directly.
+ 06A2           ;  *
+ 06A2           ;  * PARAMETERS:
+ 06A2           ;  *    id1..id4 - identifier bytes
+ 06A2           ;  *    len  - message length in bytes
+ 06A2           ;  *    data - the message body
+ 06A2           ;  *
+ 06A2           ;  * OUTPUTS:
+ 06A2           ;  *    None.
+ 06A2           ;  *
+ 06A2           ;  * REVISION HISTORY:
+ 06A2           ;  *    Glenn Greig (22 Feb 2005)
+ 06A2           ;  *       Created.
+ 06A2           ;  ****************************************************************************/
+ 06A2           ; void queueTx(unsigned char id1, unsigned char id2,
+ 06A2           ;              unsigned char id3, unsigned char id4,
+ 06A2           ;              unsigned char len, unsigned char *data)
+ 06A2           ; {
+ 06A2                   .dbline 1023
+ 06A2           ;    // do nothing if queue is full (should not be, caller did space check)
+ 06A2           ;    if (txwp - txrp < TXBLEN)
+ 06A2 20900200          lds R2,_txrp
+ 06A6 80910300          lds R24,_txwp
+ 06AA 8219              sub R24,R2
+ 06AC 8034              cpi R24,64
+ 06AE 08F0              brlo X35
+ 06B0 2AC0              xjmp L118
+ 06B2           X35:
+ 06B2           X32:
+ 06B2                   .dbline 1024
+ 06B2           ;    {
+ 06B2                   .dbline 1028
+ 06B2           ;       CanFrame* frame;    // frame we are writing to
+ 06B2           ;       unsigned char ix;   // loop index
+ 06B2           ; 
+ 06B2           ;       frame = &txbuff[txwp & TXBMSK];
+ 06B2 80910300          lds R24,_txwp
+ 06B6 8F73              andi R24,63
+ 06B8 9DE0              ldi R25,13
+ 06BA 989F              mul R25,R24
+ 06BC A001              movw R20,R0
+ 06BE 80E0              ldi R24,<_txbuff
+ 06C0 90E0              ldi R25,>_txbuff
+ 06C2 480F              add R20,R24
+ 06C4 591F              adc R21,R25
+ 06C6                   .dbline 1029
+ 06C6           ;       frame->id1 = id1;
+ 06C6 FA01              movw R30,R20
+ 06C8 E082              std z+0,R14
+ 06CA                   .dbline 1030
+ 06CA           ;       frame->id2 = id2;
+ 06CA A182              std z+1,R10
+ 06CC                   .dbline 1031
+ 06CC           ;       frame->id3 = id3;
+ 06CC 0884              ldd R0,y+8
+ 06CE 0282              std z+2,R0
+ 06D0                   .dbline 1032
+ 06D0           ;       frame->id4 = id4;
+ 06D0 0A84              ldd R0,y+10
+ 06D2 0382              std z+3,R0
+ 06D4                   .dbline 1033
+ 06D4           ;       frame->len = len;
+ 06D4 C482              std z+4,R12
+ 06D6                   .dbline 1035
+ 06D6           ; 
+ 06D6           ;       for (ix = 0; ix < len; ix++)
+ 06D6 AA24              clr R10
+ 06D8 0FC0              xjmp L123
+ 06DA           L120:
+ 06DA                   .dbline 1036
+ 06DA           ;          frame->data[ix] = data[ix];
+ 06DA EA2D              mov R30,R10
+ 06DC FF27              clr R31
+ 06DE 0E84              ldd R0,y+14
+ 06E0 1F84              ldd R1,y+15
+ 06E2 E00D              add R30,R0
+ 06E4 F11D              adc R31,R1
+ 06E6 2080              ldd R2,z+0
+ 06E8 CA01              movw R24,R20
+ 06EA 0596              adiw R24,5
+ 06EC EA2D              mov R30,R10
+ 06EE FF27              clr R31
+ 06F0 E80F              add R30,R24
+ 06F2 F91F              adc R31,R25
+ 06F4 2082              std z+0,R2
+ 06F6           L121:
+ 06F6                   .dbline 1035
+ 06F6 A394              inc R10
+ 06F8           L123:
+ 06F8                   .dbline 1035
+ 06F8 AC14              cp R10,R12
+ 06FA 78F3              brlo L120
+ 06FC           X33:
+ 06FC                   .dbline 1039
+ 06FC           ; 
+ 06FC           ;       // increment the write pointer
+ 06FC           ;       txwp++;
+ 06FC 80910300          lds R24,_txwp
+ 0700 8F5F              subi R24,255    ; addi 1
+ 0702 80930300          sts _txwp,R24
+ 0706                   .dbline 1040
+ 0706           ;    }
+ 0706           L118:
+ 0706                   .dbline 1043
+ 0706           ; 
+ 0706           ;    // prime the transmitter
+ 0706           ;    if (txState == CANTX_IDLE)
+ 0706 20900900          lds R2,_txState
+ 070A 2220              tst R2
+ 070C 19F4              brne L124
+ 070E           X34:
+ 070E                   .dbline 1044
+ 070E           ;       startTx(txmob);
+ 070E 00910800          lds R16,_txmob
+ 0712 72DF              xcall _startTx
+ 0714           L124:
+ 0714                   .dbline -2
+ 0714           L117:
+ 0714                   .dbline 0 ; func end
+ 0714 0C940000          xjmp pop_xgset30FC
+ 0718                   .dbsym r frame 20 pS[.4]
+ 0718                   .dbsym r ix 10 c
+ 0718                   .dbsym l data 14 pc
+ 0718                   .dbsym r len 12 c
+ 0718                   .dbsym l id4 10 c
+ 0718                   .dbsym l id3 8 c
+ 0718                   .dbsym r id2 10 c
+ 0718                   .dbsym r id1 14 c
+ 0718                   .dbend
+ 0718                   .dbfunc e canSend _canSend fV
+ 0718           ;           dlen -> R14,R15
+ 0718           ;            crc -> R10,R11
+ 0718           ;            id3 -> R12
+ 0718           ;            id2 -> R20
+ 0718           ;            id1 -> y+16
+ 0718           ;           buff -> y+8
+ 0718           ;            id4 -> R22
+ 0718           ;             ix -> R10
+ 0718           ;      bytesLeft -> R10,R11
+ 0718           ;           data -> y+31
+ 0718           ;            len -> y+29
+ 0718           ;            msg -> y+27
+ 0718           ;           dest -> R22
+ 0718           ;         source -> R20
+                        .even
+ 0718           _canSend::
+ 0718 0E940000          xcall push_xgsetF0FC
+ 071C 622F              mov R22,R18
+ 071E 402F              mov R20,R16
+ 0720 6197              sbiw R28,17
+ 0722                   .dbline -1
+ 0722                   .dbline 1080
+ 0722           ; }
+ 0722           ; 
+ 0722           ; /*****************************************************************************
+ 0722           ;  * NAME:
+ 0722           ;  *    canSend
+ 0722           ;  *
+ 0722           ;  * SYNOPSYS:
+ 0722           ;  *    void canSend(unsigned char source, unsigned char dest,
+ 0722           ;  *                 unsigned char msg, unsigned int len,
+ 0722           ;  *                 unsigned char *data)
+ 0722           ;  *
+ 0722           ;  * DESCRIPTION:
+ 0722           ;  *    Sends the specified message to the destination address.
+ 0722           ;  *    Really it just queues it up to be sent.
+ 0722           ;  *    If the message cannot be sent, it is discarded.
+ 0722           ;  *
+ 0722           ;  * PARAMETERS:
+ 0722           ;  *    source - destination address for the message
+ 0722           ;  *    dest   - destination address for the message
+ 0722           ;  *    msg    - message type
+ 0722           ;  *    len    - message length in bytes
+ 0722           ;  *    data   - the message body
+ 0722           ;  *
+ 0722           ;  * OUTPUTS:
+ 0722           ;  *    void
+ 0722           ;  *
+ 0722           ;  * REVISION HISTORY:
+ 0722           ;  *    Glenn Greig (22 Feb 2005)
+ 0722           ;  *       Created.
+ 0722           ;  *    Glenn Greig (25 Jan 2008)
+ 0722           ;  *       Added source address to permit packet forwarding.
+ 0722           ;  ****************************************************************************/
+ 0722           ; void canSend(unsigned char source, unsigned char dest,
+ 0722           ;              unsigned char msg, unsigned int len,
+ 0722           ;              unsigned char *data)
+ 0722           ; {
+ 0722                   .dbline 1091
+ 0722           ;    unsigned char id1;             // id bytes for this message
+ 0722           ;    unsigned char id2;
+ 0722           ;    unsigned char id3;
+ 0722           ;    unsigned char id4;
+ 0722           ;    unsigned char ix;              // loop index
+ 0722           ;    int crc;                       // message crc
+ 0722           ;    unsigned char buff[CANMAXLEN]; // buffer for first message
+ 0722           ;    int bytesLeft;                 // how many bytes left to send
+ 0722           ; 
+ 0722           ;    // discard if message too long or buffer is too full
+ 0722           ;    if (len > CANMAXMSG || len > canTxSpace())
+ 0722 84E0              ldi R24,260
+ 0724 91E0              ldi R25,1
+ 0726 0D8C              ldd R0,y+29
+ 0728 1E8C              ldd R1,y+30
+ 072A 8015              cp R24,R0
+ 072C 9105              cpc R25,R1
+ 072E 30F0              brlo L129
+ 0730           X36:
+ 0730 41DF              xcall _canTxSpace
+ 0732 0D8C              ldd R0,y+29
+ 0734 1E8C              ldd R1,y+30
+ 0736 0015              cp R16,R0
+ 0738 1105              cpc R17,R1
+ 073A 50F4              brsh L127
+ 073C           X37:
+ 073C           L129:
+ 073C                   .dbline 1092
+ 073C           ;    {
+ 073C                   .dbline 1093
+ 073C           ;       canErrors.txDiscards++;
+ 073C 80913A03          lds R24,_canErrors+16
+ 0740 90913B03          lds R25,_canErrors+16+1
+ 0744 0196              adiw R24,1
+ 0746 90933B03          sts _canErrors+16+1,R25
+ 074A 80933A03          sts _canErrors+16,R24
+ 074E                   .dbline 1094
+ 074E           ;       return;
+ 074E 8BC0              xjmp L126
+ 0750           L127:
+ 0750                   .dbline 1098
+ 0750           ;    }
+ 0750           ; 
+ 0750           ;    // initialize the id bytes
+ 0750           ;    id1 = (source & CANADDRMASK) >> 2;
+ 0750 842F              mov R24,R20
+ 0752 8F73              andi R24,63
+ 0754 8695              lsr R24
+ 0756 8695              lsr R24
+ 0758 888B              std y+16,R24
+ 075A                   .dbline 1099
+ 075A           ;    id2 = (source << 6) | (dest & CANADDRMASK);
+ 075A 862F              mov R24,R22
+ 075C 8F73              andi R24,63
+ 075E 242E              mov R2,R20
+ 0760 220C              lsl R2
+ 0762 220C              lsl R2
+ 0764 220C              lsl R2
+ 0766 220C              lsl R2
+ 0768 220C              lsl R2
+ 076A 220C              lsl R2
+ 076C 282A              or R2,R24
+ 076E 422D              mov R20,R2
+ 0770                   .dbline 1100
+ 0770           ;    id3 = msg;
+ 0770 CB8C              ldd R12,y+27
+ 0772                   .dbline 1101
+ 0772           ;    id4 = 0;
+ 0772 6627              clr R22
+ 0774                   .dbline 1104
+ 0774           ; 
+ 0774           ;    // if it is a short message, just send it
+ 0774           ;    if (len <= CANMAXLEN)
+ 0774 88E0              ldi R24,8
+ 0776 90E0              ldi R25,0
+ 0778 0D8C              ldd R0,y+29
+ 077A 1E8C              ldd R1,y+30
+ 077C 8015              cp R24,R0
+ 077E 9105              cpc R25,R1
+ 0780 70F0              brlo L131
+ 0782           X38:
+ 0782                   .dbline 1105
+ 0782           ;    {
+ 0782                   .dbline 1107
+ 0782           ;       // short message is both first and last frame
+ 0782           ;       id4 = CANMSG_FIRST | CANMSG_LAST;
+ 0782 68E1              ldi R22,24
+ 0784                   .dbline 1108
+ 0784           ;       queueTx(id1, id2, id3, id4, len, data);
+ 0784 0F8C              ldd R0,y+31
+ 0786 18A0              ldd R1,y+32
+ 0788 1F82              std y+7,R1
+ 078A 0E82              std y+6,R0
+ 078C 2D8C              ldd R2,y+29
+ 078E 3E8C              ldd R3,y+30
+ 0790 2C82              std y+4,R2
+ 0792 6A83              std y+2,R22
+ 0794 C882              std y+0,R12
+ 0796 242F              mov R18,R20
+ 0798 0889              ldd R16,y+16
+ 079A 7EDF              xcall _queueTx
+ 079C                   .dbline 1109
+ 079C           ;    }
+ 079C 64C0              xjmp L132
+ 079E           L131:
+ 079E                   .dbline 1112
+ 079E           ; 
+ 079E           ;    else
+ 079E           ;    {
+ 079E                   .dbline 1114
+ 079E           ;       // calculate length and crc for multiframe message
+ 079E           ;       crc = getMessageCrc(data, len, 0);
+ 079E 2224              clr R2
+ 07A0 3324              clr R3
+ 07A2 3982              std y+1,R3
+ 07A4 2882              std y+0,R2
+ 07A6 2D8D              ldd R18,y+29
+ 07A8 3E8D              ldd R19,y+30
+ 07AA 0F8D              ldd R16,y+31
+ 07AC 18A1              ldd R17,y+32
+ 07AE 0E940000          xcall _getMessageCrc
+ 07B2 5801              movw R10,R16
+ 07B4                   .dbline 1115
+ 07B4           ;       id4 = CANMSG_FIRST;
+ 07B4 60E1              ldi R22,16
+ 07B6                   .dbline 1118
+ 07B6           ; 
+ 07B6           ;       // fill the buffer and send the first message
+ 07B6           ;       buff[0] = len >> 8;
+ 07B6 2D8C              ldd R2,y+29
+ 07B8 3E8C              ldd R3,y+30
+ 07BA 232C              mov R2,R3
+ 07BC 3324              clr R3
+ 07BE 2886              std y+8,R2
+ 07C0                   .dbline 1119
+ 07C0           ;       buff[1] = len & 0xff;
+ 07C0 8D8D              ldd R24,y+29
+ 07C2 9E8D              ldd R25,y+30
+ 07C4 9070              andi R25,0
+ 07C6 8987              std y+9,R24
+ 07C8                   .dbline 1120
+ 07C8           ;       buff[2] = crc >> 8;
+ 07C8 1501              movw R2,R10
+ 07CA 232C              mov R2,R3
+ 07CC 3324              clr R3
+ 07CE 27FC              sbrc R2,7
+ 07D0 3094              com R3
+ 07D2 2A86              std y+10,R2
+ 07D4                   .dbline 1121
+ 07D4           ;       buff[3] = crc & 0xff;
+ 07D4 C501              movw R24,R10
+ 07D6 9070              andi R25,0
+ 07D8 8B87              std y+11,R24
+ 07DA                   .dbline 1122
+ 07DA           ;       for (ix = CANMSGHDR; ix < CANMAXLEN; ix++)
+ 07DA 84E0              ldi R24,4
+ 07DC A82E              mov R10,R24
+ 07DE 10C0              xjmp L139
+ 07E0           L136:
+ 07E0                   .dbline 1123
+ 07E0           ;          buff[ix] = data[ix - CANMSGHDR];
+ 07E0 EA2D              mov R30,R10
+ 07E2 FF27              clr R31
+ 07E4 3497              sbiw R30,4
+ 07E6 0F8C              ldd R0,y+31
+ 07E8 18A0              ldd R1,y+32
+ 07EA E00D              add R30,R0
+ 07EC F11D              adc R31,R1
+ 07EE 2080              ldd R2,z+0
+ 07F0 CE01              movw R24,R28
+ 07F2 0896              adiw R24,8
+ 07F4 EA2D              mov R30,R10
+ 07F6 FF27              clr R31
+ 07F8 E80F              add R30,R24
+ 07FA F91F              adc R31,R25
+ 07FC 2082              std z+0,R2
+ 07FE           L137:
+ 07FE                   .dbline 1122
+ 07FE A394              inc R10
+ 0800           L139:
+ 0800                   .dbline 1122
+ 0800 8A2D              mov R24,R10
+ 0802 8830              cpi R24,8
+ 0804 68F3              brlo L136
+ 0806           X39:
+ 0806                   .dbline 1125
+ 0806           ; 
+ 0806           ;       queueTx(id1, id2, id3, id4, CANMAXLEN, buff);
+ 0806 CE01              movw R24,R28
+ 0808 0896              adiw R24,8
+ 080A 9F83              std y+7,R25
+ 080C 8E83              std y+6,R24
+ 080E 88E0              ldi R24,8
+ 0810 8C83              std y+4,R24
+ 0812 6A83              std y+2,R22
+ 0814 C882              std y+0,R12
+ 0816 242F              mov R18,R20
+ 0818 0889              ldd R16,y+16
+ 081A 3EDF              xcall _queueTx
+ 081C                   .dbline 1127
+ 081C           ; 
+ 081C           ;       bytesLeft = len - (CANMAXLEN - CANMSGHDR);
+ 081C 8D8D              ldd R24,y+29
+ 081E 9E8D              ldd R25,y+30
+ 0820 0497              sbiw R24,4
+ 0822 5C01              movw R10,R24
+ 0824                   .dbline 1128
+ 0824           ;       id4 = 0;
+ 0824 6627              clr R22
+ 0826 1AC0              xjmp L141
+ 0828           L140:
+ 0828                   .dbline 1132
+ 0828           ; 
+ 0828           ;       // now just send the rest of the bytes
+ 0828           ;       while (bytesLeft > 0)
+ 0828           ;       {
+ 0828                   .dbline 1133
+ 0828           ;          unsigned int dlen = CANMAXLEN;
+ 0828 88E0              ldi R24,8
+ 082A 90E0              ldi R25,0
+ 082C 7C01              movw R14,R24
+ 082E                   .dbline 1134
+ 082E           ;          if (bytesLeft <= dlen)
+ 082E 8A15              cp R24,R10
+ 0830 9B05              cpc R25,R11
+ 0832 10F0              brlo L143
+ 0834           X40:
+ 0834                   .dbline 1135
+ 0834           ;          {
+ 0834                   .dbline 1136
+ 0834           ;             dlen = bytesLeft;
+ 0834 7501              movw R14,R10
+ 0836                   .dbline 1137
+ 0836           ;             id4 = CANMSG_LAST;
+ 0836 68E0              ldi R22,8
+ 0838                   .dbline 1138
+ 0838           ;          }
+ 0838           L143:
+ 0838                   .dbline 1140
+ 0838           ; 
+ 0838           ;          queueTx(id1, id2, id3, id4, dlen, &data[len - bytesLeft]);
+ 0838 2D8C              ldd R2,y+29
+ 083A 3E8C              ldd R3,y+30
+ 083C 2A18              sub R2,R10
+ 083E 3B08              sbc R3,R11
+ 0840 0F8C              ldd R0,y+31
+ 0842 18A0              ldd R1,y+32
+ 0844 200C              add R2,R0
+ 0846 311C              adc R3,R1
+ 0848 3F82              std y+7,R3
+ 084A 2E82              std y+6,R2
+ 084C EC82              std y+4,R14
+ 084E 6A83              std y+2,R22
+ 0850 C882              std y+0,R12
+ 0852 242F              mov R18,R20
+ 0854 0889              ldd R16,y+16
+ 0856 20DF              xcall _queueTx
+ 0858                   .dbline 1141
+ 0858           ;          bytesLeft -= dlen;
+ 0858 AE18              sub R10,R14
+ 085A BF08              sbc R11,R15
+ 085C                   .dbline 1142
+ 085C           ;       }
+ 085C           L141:
+ 085C                   .dbline 1131
+ 085C 2224              clr R2
+ 085E 3324              clr R3
+ 0860 2A14              cp R2,R10
+ 0862 3B04              cpc R3,R11
+ 0864 0CF3              brlt L140
+ 0866           X41:
+ 0866                   .dbline 1143
+ 0866           ;    }
+ 0866           L132:
+ 0866                   .dbline -2
+ 0866           L126:
+ 0866                   .dbline 0 ; func end
+ 0866 6196              adiw R28,17
+ 0868 0C940000          xjmp pop_xgsetF0FC
+ 086C                   .dbsym r dlen 14 i
+ 086C                   .dbsym r crc 10 I
+ 086C                   .dbsym r id3 12 c
+ 086C                   .dbsym r id2 20 c
+ 086C                   .dbsym l id1 16 c
+ 086C                   .dbsym l buff 8 A[8:8]c
+ 086C                   .dbsym r id4 22 c
+ 086C                   .dbsym r ix 10 c
+ 086C                   .dbsym r bytesLeft 10 I
+ 086C                   .dbsym l data 31 pc
+ 086C                   .dbsym l len 29 i
+ 086C                   .dbsym l msg 27 c
+ 086C                   .dbsym r dest 22 c
+ 086C                   .dbsym r source 20 c
+ 086C                   .dbend
+ 086C                   .dbfunc e clearRxMessage _clearRxMessage fV
+ 086C                   .dbstruct 0 270 .5
+ 086C                   .dbfield 0 source c
+ 086C                   .dbfield 1 dest c
+ 086C                   .dbfield 2 msg c
+ 086C                   .dbfield 3 rxstart c
+ 086C                   .dbfield 4 datalen i
+ 086C                   .dbfield 6 crc i
+ 086C                   .dbfield 8 rxcount i
+ 086C                   .dbfield 10 data A[260:260]c
+ 086C                   .dbend
+ 086C           ;          rxmsg -> R16,R17
+                        .even
+ 086C           _clearRxMessage::
+ 086C                   .dbline -1
+ 086C                   .dbline 1167
+ 086C           ; }
+ 086C           ; 
+ 086C           ; /*****************************************************************************
+ 086C           ;  * NAME:
+ 086C           ;  *    clearRxMessage
+ 086C           ;  *
+ 086C           ;  * SYNOPSYS:
+ 086C           ;  *    void clearRxMessage(CanRxMessage *rxmsg)
+ 086C           ;  *
+ 086C           ;  * DESCRIPTION:
+ 086C           ;  *    Marks the given message as unused, so it can be used for a new stream.
+ 086C           ;  *
+ 086C           ;  * PARAMETERS:
+ 086C           ;  *    rxmsg - the message buffer to be marked as unused
+ 086C           ;  *
+ 086C           ;  * OUTPUTS:
+ 086C           ;  *    None
+ 086C           ;  *
+ 086C           ;  * REVISION HISTORY:
+ 086C           ;  *    Glenn Greig (22 Feb 2005)
+ 086C           ;  *       Created.
+ 086C           ;  ****************************************************************************/
+ 086C           ; void clearRxMessage(CanRxMessage *rxmsg)
+ 086C           ; {
+ 086C                   .dbline 1168
+ 086C           ;    if (rxmsg)
+ 086C 0030              cpi R16,0
+ 086E 0107              cpc R16,R17
+ 0870 29F0              breq L146
+ 0872           X42:
+ 0872                   .dbline 1169
+ 0872           ;       rxmsg->datalen = RXUNUSED;
+ 0872 8FEF              ldi R24,65535
+ 0874 9FEF              ldi R25,255
+ 0876 F801              movw R30,R16
+ 0878 9583              std z+5,R25
+ 087A 8483              std z+4,R24
+ 087C           L146:
+ 087C                   .dbline -2
+ 087C           L145:
+ 087C                   .dbline 0 ; func end
+ 087C 0895              ret
+ 087E                   .dbsym r rxmsg 16 pS[.5]
+ 087E                   .dbend
+ 087E                   .dbfunc e getEmptyRxMessage _getEmptyRxMessage fpS[.5]
+ 087E           ;          rxmsg -> R22,R23
+ 087E           ;             ix -> R20
+                        .even
+ 087E           _getEmptyRxMessage::
+ 087E 0E940000          xcall push_xgsetF000
+ 0882                   .dbline -1
+ 0882                   .dbline 1193
+ 0882           ; }
+ 0882           ; 
+ 0882           ; /*****************************************************************************
+ 0882           ;  * NAME:
+ 0882           ;  *    getEmptyRxMessage
+ 0882           ;  *
+ 0882           ;  * SYNOPSYS:
+ 0882           ;  *    CanRxMessage *getEmptyRxMessage(void)
+ 0882           ;  *
+ 0882           ;  * DESCRIPTION:
+ 0882           ;  *    Finds the first unused message buffer for use by a new stream.
+ 0882           ;  *
+ 0882           ;  * PARAMETERS:
+ 0882           ;  *    None
+ 0882           ;  *
+ 0882           ;  * OUTPUTS:
+ 0882           ;  *    Returns a pointer to the buffer found, or NULL if none found.
+ 0882           ;  *
+ 0882           ;  * REVISION HISTORY:
+ 0882           ;  *    Glenn Greig (22 Feb 2005)
+ 0882           ;  *       Created.
+ 0882           ;  ****************************************************************************/
+ 0882           ; CanRxMessage *getEmptyRxMessage(void)
+ 0882           ; {
+ 0882                   .dbline 1195
+ 0882           ;    unsigned char ix;
+ 0882           ;    for (ix = 0; ix < RXMLEN; ix++)
+ 0882 4427              clr R20
+ 0884 15C0              xjmp L152
+ 0886           L149:
+ 0886                   .dbline 1196
+ 0886           ;    {
+ 0886                   .dbline 1197
+ 0886           ;       CanRxMessage *rxmsg = &rxMessage[ix];
+ 0886 242F              mov R18,R20
+ 0888 3327              clr R19
+ 088A 0EE0              ldi R16,270
+ 088C 11E0              ldi R17,1
+ 088E 0E940000          xcall empy16s
+ 0892 B801              movw R22,R16
+ 0894 80E0              ldi R24,<_rxMessage
+ 0896 90E0              ldi R25,>_rxMessage
+ 0898 680F              add R22,R24
+ 089A 791F              adc R23,R25
+ 089C                   .dbline 1198
+ 089C           ;       if (rxmsg->datalen == RXUNUSED)
+ 089C FB01              movw R30,R22
+ 089E 8481              ldd R24,z+4
+ 08A0 9581              ldd R25,z+5
+ 08A2 8F3F              cpi R24,255
+ 08A4 AFEF              ldi R26,255
+ 08A6 9A07              cpc R25,R26
+ 08A8 11F4              brne L153
+ 08AA           X43:
+ 08AA                   .dbline 1199
+ 08AA           ;          return rxmsg;
+ 08AA 8F01              movw R16,R30
+ 08AC 05C0              xjmp L148
+ 08AE           L153:
+ 08AE                   .dbline 1200
+ 08AE           ;    }
+ 08AE           L150:
+ 08AE                   .dbline 1195
+ 08AE 4395              inc R20
+ 08B0           L152:
+ 08B0                   .dbline 1195
+ 08B0 4330              cpi R20,3
+ 08B2 48F3              brlo L149
+ 08B4           X44:
+ 08B4                   .dbline 1201
+ 08B4           ;    return NULL;
+ 08B4 0027              clr R16
+ 08B6 1127              clr R17
+ 08B8                   .dbline -2
+ 08B8           L148:
+ 08B8                   .dbline 0 ; func end
+ 08B8 0C940000          xjmp pop_xgsetF000
+ 08BC                   .dbsym r rxmsg 22 pS[.5]
+ 08BC                   .dbsym r ix 20 c
+ 08BC                   .dbend
+ 08BC                   .dbfunc e getRxMessageOf _getRxMessageOf fpS[.5]
+ 08BC           ;          rxmsg -> R22,R23
+ 08BC           ;             ix -> R20
+ 08BC           ;            msg -> y+8
+ 08BC           ;           dest -> R10
+ 08BC           ;         source -> R12
+                        .even
+ 08BC           _getRxMessageOf::
+ 08BC 0E940000          xcall push_xgsetF03C
+ 08C0 A22E              mov R10,R18
+ 08C2 C02E              mov R12,R16
+ 08C4                   .dbline -1
+ 08C4                   .dbline 1229
+ 08C4           ; }
+ 08C4           ; 
+ 08C4           ; /*****************************************************************************
+ 08C4           ;  * NAME:
+ 08C4           ;  *    getRxMessageOf
+ 08C4           ;  *
+ 08C4           ;  * SYNOPSYS:
+ 08C4           ;  *    CanRxMessage *getRxMessageOf(unsigned char source, unsigned char dest,
+ 08C4           ;  *                                 unsigned char msg)
+ 08C4           ;  *
+ 08C4           ;  * DESCRIPTION:
+ 08C4           ;  *    Finds the message buffer for the specified stream.
+ 08C4           ;  *
+ 08C4           ;  * PARAMETERS:
+ 08C4           ;  *    source - source address for this stream
+ 08C4           ;  *    dest - destination address for this stream
+ 08C4           ;  *    msg - message type for this stream
+ 08C4           ;  *
+ 08C4           ;  * OUTPUTS:
+ 08C4           ;  *    Returns a pointer to the buffer found, or NULL if none found.
+ 08C4           ;  *
+ 08C4           ;  * REVISION HISTORY:
+ 08C4           ;  *    Glenn Greig (22 Feb 2005)
+ 08C4           ;  *       Created.
+ 08C4           ;  ****************************************************************************/
+ 08C4           ; CanRxMessage *getRxMessageOf(unsigned char source, unsigned char dest,
+ 08C4           ;                              unsigned char msg)
+ 08C4           ; {
+ 08C4                   .dbline 1231
+ 08C4           ;    unsigned char ix;
+ 08C4           ;    for (ix = 0; ix < RXMLEN; ix++)
+ 08C4 4427              clr R20
+ 08C6 19C0              xjmp L159
+ 08C8           L156:
+ 08C8                   .dbline 1232
+ 08C8           ;    {
+ 08C8                   .dbline 1233
+ 08C8           ;       CanRxMessage *rxmsg = &rxMessage[ix];
+ 08C8 242F              mov R18,R20
+ 08CA 3327              clr R19
+ 08CC 0EE0              ldi R16,270
+ 08CE 11E0              ldi R17,1
+ 08D0 0E940000          xcall empy16s
+ 08D4 B801              movw R22,R16
+ 08D6 80E0              ldi R24,<_rxMessage
+ 08D8 90E0              ldi R25,>_rxMessage
+ 08DA 680F              add R22,R24
+ 08DC 791F              adc R23,R25
+ 08DE                   .dbline 1234
+ 08DE           ;       if (source == rxmsg->source && dest == rxmsg->dest && msg == rxmsg->msg)
+ 08DE FB01              movw R30,R22
+ 08E0 2080              ldd R2,z+0
+ 08E2 C214              cp R12,R2
+ 08E4 49F4              brne L160
+ 08E6           X45:
+ 08E6 2180              ldd R2,z+1
+ 08E8 A214              cp R10,R2
+ 08EA 31F4              brne L160
+ 08EC           X46:
+ 08EC 2280              ldd R2,z+2
+ 08EE 0884              ldd R0,y+8
+ 08F0 0214              cp R0,R2
+ 08F2 11F4              brne L160
+ 08F4           X47:
+ 08F4                   .dbline 1235
+ 08F4           ;       {
+ 08F4                   .dbline 1236
+ 08F4           ;          return rxmsg;
+ 08F4 8F01              movw R16,R30
+ 08F6 05C0              xjmp L155
+ 08F8           L160:
+ 08F8                   .dbline 1238
+ 08F8           ;       }
+ 08F8           ;    }
+ 08F8           L157:
+ 08F8                   .dbline 1231
+ 08F8 4395              inc R20
+ 08FA           L159:
+ 08FA                   .dbline 1231
+ 08FA 4330              cpi R20,3
+ 08FC 28F3              brlo L156
+ 08FE           X48:
+ 08FE                   .dbline 1239
+ 08FE           ;    return NULL;
+ 08FE 0027              clr R16
+ 0900 1127              clr R17
+ 0902                   .dbline -2
+ 0902           L155:
+ 0902                   .dbline 0 ; func end
+ 0902 0C940000          xjmp pop_xgsetF03C
+ 0906                   .dbsym r rxmsg 22 pS[.5]
+ 0906                   .dbsym r ix 20 c
+ 0906                   .dbsym l msg 8 c
+ 0906                   .dbsym r dest 10 c
+ 0906                   .dbsym r source 12 c
+ 0906                   .dbend
+ 0906                   .dbfunc e getRxMessageForAddr _getRxMessageForAddr fpS[.5]
+ 0906           ;          rxmsg -> R22,R23
+ 0906           ;             ix -> R20
+ 0906           ;           addr -> R10
+                        .even
+ 0906           _getRxMessageForAddr::
+ 0906 0E940000          xcall push_xgsetF00C
+ 090A A02E              mov R10,R16
+ 090C                   .dbline -1
+ 090C                   .dbline 1265
+ 090C           ; }
+ 090C           ; 
+ 090C           ; /*****************************************************************************
+ 090C           ;  * NAME:
+ 090C           ;  *    getRxMessageForAddr
+ 090C           ;  *
+ 090C           ;  * SYNOPSYS:
+ 090C           ;  *    CanRxMessage *getRxMessageForAddr(unsigned char addr)
+ 090C           ;  *
+ 090C           ;  * DESCRIPTION:
+ 090C           ;  *    Finds the first message buffer having the specified destination address.
+ 090C           ;  *    This is typically used to find a buffer receiving a broadcast buffer,
+ 090C           ;  *    so it can be pre-empted by a stream directed to the local address.
+ 090C           ;  *
+ 090C           ;  * PARAMETERS:
+ 090C           ;  *    addr - destination address to be matched
+ 090C           ;  *
+ 090C           ;  * OUTPUTS:
+ 090C           ;  *    Returns a pointer to the buffer found, or NULL if none found.
+ 090C           ;  *
+ 090C           ;  * REVISION HISTORY:
+ 090C           ;  *    Glenn Greig (22 Feb 2005)
+ 090C           ;  *       Created.
+ 090C           ;  ****************************************************************************/
+ 090C           ; CanRxMessage *getRxMessageForAddr(unsigned char addr)
+ 090C           ; {
+ 090C                   .dbline 1267
+ 090C           ;    unsigned char ix;
+ 090C           ;    for (ix = 0; ix < RXMLEN; ix++)
+ 090C 4427              clr R20
+ 090E 12C0              xjmp L166
+ 0910           L163:
+ 0910                   .dbline 1268
+ 0910           ;    {
+ 0910                   .dbline 1269
+ 0910           ;       CanRxMessage *rxmsg = &rxMessage[ix];
+ 0910 242F              mov R18,R20
+ 0912 3327              clr R19
+ 0914 0EE0              ldi R16,270
+ 0916 11E0              ldi R17,1
+ 0918 0E940000          xcall empy16s
+ 091C B801              movw R22,R16
+ 091E 80E0              ldi R24,<_rxMessage
+ 0920 90E0              ldi R25,>_rxMessage
+ 0922 680F              add R22,R24
+ 0924 791F              adc R23,R25
+ 0926                   .dbline 1270
+ 0926           ;       if (rxmsg->dest == addr)
+ 0926 FB01              movw R30,R22
+ 0928 2180              ldd R2,z+1
+ 092A 2A14              cp R2,R10
+ 092C 11F4              brne L167
+ 092E           X49:
+ 092E                   .dbline 1271
+ 092E           ;          return rxmsg;
+ 092E 8F01              movw R16,R30
+ 0930 05C0              xjmp L162
+ 0932           L167:
+ 0932                   .dbline 1272
+ 0932           ;    }
+ 0932           L164:
+ 0932                   .dbline 1267
+ 0932 4395              inc R20
+ 0934           L166:
+ 0934                   .dbline 1267
+ 0934 4330              cpi R20,3
+ 0936 60F3              brlo L163
+ 0938           X50:
+ 0938                   .dbline 1273
+ 0938           ;    return NULL;
+ 0938 0027              clr R16
+ 093A 1127              clr R17
+ 093C                   .dbline -2
+ 093C           L162:
+ 093C                   .dbline 0 ; func end
+ 093C 0C940000          xjmp pop_xgsetF00C
+ 0940                   .dbsym r rxmsg 22 pS[.5]
+ 0940                   .dbsym r ix 20 c
+ 0940                   .dbsym r addr 10 c
+ 0940                   .dbend
+ 0940                   .dbfunc e clearOldRxMessages _clearOldRxMessages fV
+ 0940           ;          rxmsg -> R22,R23
+ 0940           ;             ix -> R20
+ 0940           ;            now -> R10
+                        .even
+ 0940           _clearOldRxMessages::
+ 0940 0E940000          xcall push_xgsetF00C
+ 0944 A02E              mov R10,R16
+ 0946                   .dbline -1
+ 0946                   .dbline 1297
+ 0946           ; }
+ 0946           ; 
+ 0946           ; /*****************************************************************************
+ 0946           ;  * NAME:
+ 0946           ;  *    clearOldRxMessages
+ 0946           ;  *
+ 0946           ;  * SYNOPSYS:
+ 0946           ;  *    void clearOldRxMessages(unsigned char now)
+ 0946           ;  *
+ 0946           ;  * DESCRIPTION:
+ 0946           ;  *    Finds all message buffers that have timed out and marks them as unused.
+ 0946           ;  *
+ 0946           ;  * PARAMETERS:
+ 0946           ;  *    now - the current value of the timer tick (in seconds?)
+ 0946           ;  *
+ 0946           ;  * OUTPUTS:
+ 0946           ;  *    None.
+ 0946           ;  *
+ 0946           ;  * REVISION HISTORY:
+ 0946           ;  *    Glenn Greig (22 Feb 2005)
+ 0946           ;  *       Created.
+ 0946           ;  ****************************************************************************/
+ 0946           ; void clearOldRxMessages(unsigned char now)
+ 0946           ; {
+ 0946                   .dbline 1299
+ 0946           ;    unsigned char ix;
+ 0946           ;    for (ix = 0; ix < RXMLEN; ix++)
+ 0946 4427              clr R20
+ 0948 15C0              xjmp L173
+ 094A           L170:
+ 094A                   .dbline 1300
+ 094A           ;    {
+ 094A                   .dbline 1301
+ 094A           ;       CanRxMessage *rxmsg = &rxMessage[ix];
+ 094A 242F              mov R18,R20
+ 094C 3327              clr R19
+ 094E 0EE0              ldi R16,270
+ 0950 11E0              ldi R17,1
+ 0952 0E940000          xcall empy16s
+ 0956 B801              movw R22,R16
+ 0958 80E0              ldi R24,<_rxMessage
+ 095A 90E0              ldi R25,>_rxMessage
+ 095C 680F              add R22,R24
+ 095E 791F              adc R23,R25
+ 0960                   .dbline 1302
+ 0960           ;       if (now - rxmsg->rxstart > RXTIMEOUT)
+ 0960 FB01              movw R30,R22
+ 0962 2380              ldd R2,z+3
+ 0964 3A2C              mov R3,R10
+ 0966 3218              sub R3,R2
+ 0968 80E8              ldi R24,128
+ 096A 8315              cp R24,R3
+ 096C 10F4              brsh L174
+ 096E           X51:
+ 096E                   .dbline 1303
+ 096E           ;          clearRxMessage(rxmsg);
+ 096E 8F01              movw R16,R30
+ 0970 7DDF              xcall _clearRxMessage
+ 0972           L174:
+ 0972                   .dbline 1304
+ 0972           ;    }
+ 0972           L171:
+ 0972                   .dbline 1299
+ 0972 4395              inc R20
+ 0974           L173:
+ 0974                   .dbline 1299
+ 0974 4330              cpi R20,3
+ 0976 48F3              brlo L170
+ 0978           X52:
+ 0978                   .dbline -2
+ 0978           L169:
+ 0978                   .dbline 0 ; func end
+ 0978 0C940000          xjmp pop_xgsetF00C
+ 097C                   .dbsym r rxmsg 22 pS[.5]
+ 097C                   .dbsym r ix 20 c
+ 097C                   .dbsym r now 10 c
+ 097C                   .dbend
+ 097C                   .dbfunc e receiveFrame _receiveFrame fc
+ 097C           ;        handler -> R10,R11
+ 097C           ;            crc -> R10,R11
+ 097C           ;          bcast -> R14
+ 097C           ;        handler -> R14,R15
+ 097C           ;            now -> R22
+ 097C           ;            msg -> y+9
+ 097C           ;         source -> y+8
+ 097C           ;           last -> R10
+ 097C           ;           dest -> y+7
+ 097C           ;          first -> y+6
+ 097C           ;            len -> R12
+ 097C           ;          rxmsg -> R20,R21
+ 097C           ;             ix -> R22
+ 097C           ;          frame -> y+20
+                        .even
+ 097C           _receiveFrame::
+ 097C 1A93              st -y,r17
+ 097E 0A93              st -y,r16
+ 0980 0E940000          xcall push_xgsetF0FC
+ 0984 2A97              sbiw R28,10
+ 0986                   .dbline -1
+ 0986                   .dbline 1345
+ 0986           ; }
+ 0986           ; 
+ 0986           ; /*****************************************************************************
+ 0986           ;  * NAME:
+ 0986           ;  *    receiveFrame
+ 0986           ;  *
+ 0986           ;  * SYNOPSYS:
+ 0986           ;  *    unsigned char receiveFrame(CanFrame* frame)
+ 0986           ;  *
+ 0986           ;  * DESCRIPTION:
+ 0986           ;  *    Processes one CAN frame from the receive buffer.
+ 0986           ;  *    This reassembles the frames into messages, then passes each message
+ 0986           ;  *    up to the appropriate handler based on the destination address.
+ 0986           ;  *
+ 0986           ;  *    The basic rule is that we can only receive one message at a time on
+ 0986           ;  *    any given stream.  A stream is identified by:
+ 0986           ;  *        1. the source address
+ 0986           ;  *        2. the destination address
+ 0986           ;  *        3. the message type
+ 0986           ;  *    The first and last frame on a stream are marked by flags in id4.
+ 0986           ;  *
+ 0986           ;  *    To ensure that we can listen to several messages at once, we use
+ 0986           ;  *    an array of message buffers.  For each frame, we find the appropriate
+ 0986           ;  *    message buffer and append the frame to the buffer.  When we receive
+ 0986           ;  *    the first frame of a message, we initialize a new message buffer for
+ 0986           ;  *    that stream.  When we receive the last frame of a message, we verify
+ 0986           ;  *    the message reassembly using the embedded CRC.  If the message can be
+ 0986           ;  *    verified, we pass it up to the message handler.  Otherwise, we toss it.
+ 0986           ;  *
+ 0986           ;  * PARAMETERS:
+ 0986           ;  *    frame - the frame to be processed
+ 0986           ;  *
+ 0986           ;  * OUTPUTS:
+ 0986           ;  *    Returns 1 if a message is processed, 0 otherwise.
+ 0986           ;  *
+ 0986           ;  * REVISION HISTORY:
+ 0986           ;  *    Glenn Greig (22 Feb 2005)
+ 0986           ;  *       Created.
+ 0986           ;  ****************************************************************************/
+ 0986           ; unsigned char receiveFrame(CanFrame* frame)
+ 0986           ; {
+ 0986                   .dbline 1349
+ 0986           ;    CanRxMessage* rxmsg;  // the message buffer to fill
+ 0986           ;    unsigned char ix;     // loop counter
+ 0986           ; 
+ 0986           ;    unsigned char source = ((frame->id1 << 2) | (frame->id2 >> 6))
+ 0986 EC89              ldd R30,y+20
+ 0988 FD89              ldd R31,y+21
+ 098A 2180              ldd R2,z+1
+ 098C 2694              lsr R2
+ 098E 2694              lsr R2
+ 0990 2694              lsr R2
+ 0992 2694              lsr R2
+ 0994 2694              lsr R2
+ 0996 2694              lsr R2
+ 0998 8081              ldd R24,z+0
+ 099A 880F              lsl R24
+ 099C 880F              lsl R24
+ 099E 8229              or R24,R2
+ 09A0 8F73              andi R24,63
+ 09A2 8887              std y+8,R24
+ 09A4                   .dbline 1351
+ 09A4           ;                         & CANADDRMASK;
+ 09A4           ;    unsigned char dest   = frame->id2 & CANADDRMASK;
+ 09A4 EC89              ldd R30,y+20
+ 09A6 FD89              ldd R31,y+21
+ 09A8 8181              ldd R24,z+1
+ 09AA 8F73              andi R24,63
+ 09AC 8F83              std y+7,R24
+ 09AE                   .dbline 1352
+ 09AE           ;    unsigned char msg    = frame->id3;
+ 09AE EC89              ldd R30,y+20
+ 09B0 FD89              ldd R31,y+21
+ 09B2 2280              ldd R2,z+2
+ 09B4 2986              std y+9,R2
+ 09B6                   .dbline 1353
+ 09B6           ;    unsigned char first  = frame->id4 & CANMSG_FIRST;
+ 09B6 EC89              ldd R30,y+20
+ 09B8 FD89              ldd R31,y+21
+ 09BA 8381              ldd R24,z+3
+ 09BC 8071              andi R24,16
+ 09BE 8E83              std y+6,R24
+ 09C0                   .dbline 1354
+ 09C0           ;    unsigned char last   = frame->id4 & CANMSG_LAST;
+ 09C0 EC89              ldd R30,y+20
+ 09C2 FD89              ldd R31,y+21
+ 09C4 8381              ldd R24,z+3
+ 09C6 8870              andi R24,8
+ 09C8 A82E              mov R10,R24
+ 09CA                   .dbline 1355
+ 09CA           ;    unsigned char len    = frame->len;
+ 09CA C480              ldd R12,z+4
+ 09CC                   .dbline 1356
+ 09CC           ;    unsigned char now    = getTickCount();
+ 09CC 0E940000          xcall _getTickCount
+ 09D0 602F              mov R22,R16
+ 09D2                   .dbline 1359
+ 09D2           ; 
+ 09D2           ;    // if this is a single-frame message, pass it on to handler
+ 09D2           ;    if (first && last)
+ 09D2 0E80              ldd R0,y+6
+ 09D4 0020              tst R0
+ 09D6 D9F0              breq L177
+ 09D8           X53:
+ 09D8 AA20              tst R10
+ 09DA C9F0              breq L177
+ 09DC           X54:
+ 09DC                   .dbline 1360
+ 09DC           ;    {
+ 09DC                   .dbline 1361
+ 09DC           ;       OgpHandler handler = getRxHandler();
+ 09DC 08DE              xcall _getRxHandler
+ 09DE 7801              movw R14,R16
+ 09E0                   .dbline 1362
+ 09E0           ;       if (handler != NULL)
+ 09E0 0030              cpi R16,0
+ 09E2 0107              cpc R16,R17
+ 09E4 91F0              breq L179
+ 09E6           X55:
+ 09E6                   .dbline 1363
+ 09E6           ;          handler(source, dest, msg, frame->len, frame->data);
+ 09E6 8C89              ldd R24,y+20
+ 09E8 9D89              ldd R25,y+21
+ 09EA 0596              adiw R24,5
+ 09EC 9D83              std y+5,R25
+ 09EE 8C83              std y+4,R24
+ 09F0 EC89              ldd R30,y+20
+ 09F2 FD89              ldd R31,y+21
+ 09F4 2480              ldd R2,z+4
+ 09F6 3324              clr R3
+ 09F8 3B82              std y+3,R3
+ 09FA 2A82              std y+2,R2
+ 09FC 0984              ldd R0,y+9
+ 09FE 0882              std y+0,R0
+ 0A00 2F81              ldd R18,y+7
+ 0A02 0885              ldd R16,y+8
+ 0A04 F701              movw R30,R14
+ 0A06 0E940000          xcall xicallx
+ 0A0A           L179:
+ 0A0A                   .dbline 1364
+ 0A0A           ;       return 1;
+ 0A0A 01E0              ldi R16,1
+ 0A0C E3C0              xjmp L176
+ 0A0E           L177:
+ 0A0E                   .dbline 1368
+ 0A0E           ;    }
+ 0A0E           ; 
+ 0A0E           ;    // find the receive buffer for this stream
+ 0A0E           ;    rxmsg = getRxMessageOf(source, dest, msg);
+ 0A0E 0984              ldd R0,y+9
+ 0A10 0882              std y+0,R0
+ 0A12 2F81              ldd R18,y+7
+ 0A14 0885              ldd R16,y+8
+ 0A16 52DF              xcall _getRxMessageOf
+ 0A18 7801              movw R14,R16
+ 0A1A A701              movw R20,R14
+ 0A1C                   .dbline 1371
+ 0A1C           ; 
+ 0A1C           ;    // for a new message, get an empty buffer
+ 0A1C           ;    if (first && rxmsg == NULL)
+ 0A1C 0E80              ldd R0,y+6
+ 0A1E 0020              tst R0
+ 0A20 B1F0              breq L181
+ 0A22           X56:
+ 0A22 0030              cpi R16,0
+ 0A24 0107              cpc R16,R17
+ 0A26 99F4              brne L181
+ 0A28           X57:
+ 0A28                   .dbline 1372
+ 0A28           ;    {
+ 0A28                   .dbline 1373
+ 0A28           ;       clearOldRxMessages(now);
+ 0A28 062F              mov R16,R22
+ 0A2A 8ADF              xcall _clearOldRxMessages
+ 0A2C                   .dbline 1374
+ 0A2C           ;       rxmsg = getEmptyRxMessage();
+ 0A2C 28DF              xcall _getEmptyRxMessage
+ 0A2E 7801              movw R14,R16
+ 0A30 A701              movw R20,R14
+ 0A32                   .dbline 1377
+ 0A32           ; 
+ 0A32           ;       // give targetted message priority over broadcast
+ 0A32           ;       if (rxmsg == NULL && dest == getOgpLocalAddr())
+ 0A32 0030              cpi R16,0
+ 0A34 0107              cpc R16,R17
+ 0A36 59F4              brne L183
+ 0A38           X58:
+ 0A38 0E940000          xcall _getOgpLocalAddr
+ 0A3C E02E              mov R14,R16
+ 0A3E 0F80              ldd R0,y+7
+ 0A40 0016              cp R0,R16
+ 0A42 29F4              brne L183
+ 0A44           X59:
+ 0A44                   .dbline 1378
+ 0A44           ;       {
+ 0A44                   .dbline 1379
+ 0A44           ;          unsigned char bcast = OGP_ADDR_BCAST;
+ 0A44 8FE3              ldi R24,63
+ 0A46                   .dbline 1380
+ 0A46           ;          rxmsg = getRxMessageForAddr(bcast);
+ 0A46 082F              mov R16,R24
+ 0A48 5EDF              xcall _getRxMessageForAddr
+ 0A4A 7801              movw R14,R16
+ 0A4C A701              movw R20,R14
+ 0A4E                   .dbline 1381
+ 0A4E           ;       }
+ 0A4E           L183:
+ 0A4E                   .dbline 1382
+ 0A4E           ;    }
+ 0A4E           L181:
+ 0A4E                   .dbline 1385
+ 0A4E           ; 
+ 0A4E           ;    // if we cannot find a receive buffer, we have to discard
+ 0A4E           ;    if (rxmsg == NULL)
+ 0A4E 4030              cpi R20,0
+ 0A50 4507              cpc R20,R21
+ 0A52 59F4              brne L185
+ 0A54           X60:
+ 0A54                   .dbline 1386
+ 0A54           ;    {
+ 0A54                   .dbline 1387
+ 0A54           ;       canErrors.rxDiscards++;
+ 0A54 80913803          lds R24,_canErrors+14
+ 0A58 90913903          lds R25,_canErrors+14+1
+ 0A5C 0196              adiw R24,1
+ 0A5E 90933903          sts _canErrors+14+1,R25
+ 0A62 80933803          sts _canErrors+14,R24
+ 0A66                   .dbline 1388
+ 0A66           ;       return 0;
+ 0A66 0027              clr R16
+ 0A68 B5C0              xjmp L176
+ 0A6A           L185:
+ 0A6A                   .dbline 1392
+ 0A6A           ;    }
+ 0A6A           ; 
+ 0A6A           ;    // for the first frame, fill in the message info
+ 0A6A           ;    if (first)
+ 0A6A 0E80              ldd R0,y+6
+ 0A6C 0020              tst R0
+ 0A6E 09F4              brne X71
+ 0A70 48C0              xjmp L188
+ 0A72           X71:
+ 0A72           X61:
+ 0A72                   .dbline 1393
+ 0A72           ;    {
+ 0A72                   .dbline 1394
+ 0A72           ;       rxmsg->source  = source;
+ 0A72 FA01              movw R30,R20
+ 0A74 0884              ldd R0,y+8
+ 0A76 0082              std z+0,R0
+ 0A78                   .dbline 1395
+ 0A78           ;       rxmsg->dest    = dest;
+ 0A78 0F80              ldd R0,y+7
+ 0A7A 0182              std z+1,R0
+ 0A7C                   .dbline 1396
+ 0A7C           ;       rxmsg->msg     = msg;
+ 0A7C 0984              ldd R0,y+9
+ 0A7E 0282              std z+2,R0
+ 0A80                   .dbline 1397
+ 0A80           ;       rxmsg->rxstart = now;
+ 0A80 6383              std z+3,R22
+ 0A82                   .dbline 1398
+ 0A82           ;       rxmsg->datalen = frame->data[0] << 8 | frame->data[1];
+ 0A82 EC89              ldd R30,y+20
+ 0A84 FD89              ldd R31,y+21
+ 0A86 2680              ldd R2,z+6
+ 0A88 3580              ldd R3,z+5
+ 0A8A FA01              movw R30,R20
+ 0A8C 3582              std z+5,R3
+ 0A8E 2482              std z+4,R2
+ 0A90                   .dbline 1399
+ 0A90           ;       rxmsg->crc     = frame->data[2] << 8 | frame->data[3];
+ 0A90 EC89              ldd R30,y+20
+ 0A92 FD89              ldd R31,y+21
+ 0A94 2084              ldd R2,z+8
+ 0A96 3780              ldd R3,z+7
+ 0A98 FA01              movw R30,R20
+ 0A9A 3782              std z+7,R3
+ 0A9C 2682              std z+6,R2
+ 0A9E                   .dbline 1402
+ 0A9E           ; 
+ 0A9E           ;       // if first frame is not full length or message is too long, discard
+ 0A9E           ;       if (len != CANMAXLEN || rxmsg->datalen > CANMAXMSG)
+ 0A9E 8C2D              mov R24,R12
+ 0AA0 8830              cpi R24,8
+ 0AA2 39F4              brne L192
+ 0AA4           X62:
+ 0AA4 84E0              ldi R24,260
+ 0AA6 91E0              ldi R25,1
+ 0AA8 2480              ldd R2,z+4
+ 0AAA 3580              ldd R3,z+5
+ 0AAC 8215              cp R24,R2
+ 0AAE 9305              cpc R25,R3
+ 0AB0 68F4              brsh L190
+ 0AB2           X63:
+ 0AB2           L192:
+ 0AB2                   .dbline 1403
+ 0AB2           ;       {
+ 0AB2                   .dbline 1404
+ 0AB2           ;          clearRxMessage(rxmsg);
+ 0AB2 8A01              movw R16,R20
+ 0AB4 DBDE              xcall _clearRxMessage
+ 0AB6                   .dbline 1405
+ 0AB6           ;          canErrors.rxDiscards++;
+ 0AB6 80913803          lds R24,_canErrors+14
+ 0ABA 90913903          lds R25,_canErrors+14+1
+ 0ABE 0196              adiw R24,1
+ 0AC0 90933903          sts _canErrors+14+1,R25
+ 0AC4 80933803          sts _canErrors+14,R24
+ 0AC8                   .dbline 1406
+ 0AC8           ;          return 0;
+ 0AC8 0027              clr R16
+ 0ACA 84C0              xjmp L176
+ 0ACC           L190:
+ 0ACC                   .dbline 1410
+ 0ACC           ;       }
+ 0ACC           ; 
+ 0ACC           ;       // copy the data
+ 0ACC           ;       for (ix = CANMSGHDR; ix < CANMAXLEN; ix++)
+ 0ACC 64E0              ldi R22,4
+ 0ACE 11C0              xjmp L197
+ 0AD0           L194:
+ 0AD0                   .dbline 1411
+ 0AD0           ;          rxmsg->data[ix - CANMSGHDR] = frame->data[ix];
+ 0AD0 8C89              ldd R24,y+20
+ 0AD2 9D89              ldd R25,y+21
+ 0AD4 0596              adiw R24,5
+ 0AD6 E62F              mov R30,R22
+ 0AD8 FF27              clr R31
+ 0ADA E80F              add R30,R24
+ 0ADC F91F              adc R31,R25
+ 0ADE 2080              ldd R2,z+0
+ 0AE0 CA01              movw R24,R20
+ 0AE2 0A96              adiw R24,10
+ 0AE4 E62F              mov R30,R22
+ 0AE6 FF27              clr R31
+ 0AE8 3497              sbiw R30,4
+ 0AEA E80F              add R30,R24
+ 0AEC F91F              adc R31,R25
+ 0AEE 2082              std z+0,R2
+ 0AF0           L195:
+ 0AF0                   .dbline 1410
+ 0AF0 6395              inc R22
+ 0AF2           L197:
+ 0AF2                   .dbline 1410
+ 0AF2 6830              cpi R22,8
+ 0AF4 68F3              brlo L194
+ 0AF6           X64:
+ 0AF6                   .dbline 1413
+ 0AF6           ; 
+ 0AF6           ;       rxmsg->rxcount = CANMAXLEN - CANMSGHDR;
+ 0AF6 84E0              ldi R24,4
+ 0AF8 90E0              ldi R25,0
+ 0AFA FA01              movw R30,R20
+ 0AFC 9187              std z+9,R25
+ 0AFE 8087              std z+8,R24
+ 0B00                   .dbline 1414
+ 0B00           ;    }
+ 0B00 32C0              xjmp L189
+ 0B02           L188:
+ 0B02                   .dbline 1418
+ 0B02           ; 
+ 0B02           ;    // otherwise just copy the data and increment rxcount
+ 0B02           ;    else
+ 0B02           ;    {
+ 0B02                   .dbline 1419
+ 0B02           ;       if (rxmsg->rxcount + len <= CANMAXMSG)
+ 0B02 2C2C              mov R2,R12
+ 0B04 3324              clr R3
+ 0B06 FA01              movw R30,R20
+ 0B08 4084              ldd R4,z+8
+ 0B0A 5184              ldd R5,z+9
+ 0B0C 420C              add R4,R2
+ 0B0E 531C              adc R5,R3
+ 0B10 84E0              ldi R24,260
+ 0B12 91E0              ldi R25,1
+ 0B14 8415              cp R24,R4
+ 0B16 9505              cpc R25,R5
+ 0B18 D0F0              brlo L198
+ 0B1A           X65:
+ 0B1A                   .dbline 1420
+ 0B1A           ;       {
+ 0B1A                   .dbline 1421
+ 0B1A           ;          for (ix = 0; ix < len; ix++)
+ 0B1A 6627              clr R22
+ 0B1C 16C0              xjmp L203
+ 0B1E           L200:
+ 0B1E                   .dbline 1422
+ 0B1E           ;             rxmsg->data[rxmsg->rxcount + ix] = frame->data[ix];
+ 0B1E 262E              mov R2,R22
+ 0B20 3324              clr R3
+ 0B22 FA01              movw R30,R20
+ 0B24 4084              ldd R4,z+8
+ 0B26 5184              ldd R5,z+9
+ 0B28 420C              add R4,R2
+ 0B2A 531C              adc R5,R3
+ 0B2C CF01              movw R24,R30
+ 0B2E 0A96              adiw R24,10
+ 0B30 F201              movw R30,R4
+ 0B32 E80F              add R30,R24
+ 0B34 F91F              adc R31,R25
+ 0B36 8C89              ldd R24,y+20
+ 0B38 9D89              ldd R25,y+21
+ 0B3A 0596              adiw R24,5
+ 0B3C A22D              mov R26,R2
+ 0B3E BB27              clr R27
+ 0B40 A80F              add R26,R24
+ 0B42 B91F              adc R27,R25
+ 0B44 2C90              ld R2,x
+ 0B46 2082              std z+0,R2
+ 0B48           L201:
+ 0B48                   .dbline 1421
+ 0B48 6395              inc R22
+ 0B4A           L203:
+ 0B4A                   .dbline 1421
+ 0B4A 6C15              cp R22,R12
+ 0B4C 40F3              brlo L200
+ 0B4E           X66:
+ 0B4E                   .dbline 1423
+ 0B4E           ;       }
+ 0B4E           L198:
+ 0B4E                   .dbline 1424
+ 0B4E           ;       rxmsg->rxcount += len;
+ 0B4E BA01              movw R22,R20
+ 0B50 685F              subi R22,248  ; offset = 8
+ 0B52 7F4F              sbci R23,255
+ 0B54 2C2C              mov R2,R12
+ 0B56 3324              clr R3
+ 0B58 FB01              movw R30,R22
+ 0B5A 4080              ldd R4,z+0
+ 0B5C 5180              ldd R5,z+1
+ 0B5E 420C              add R4,R2
+ 0B60 531C              adc R5,R3
+ 0B62 5182              std z+1,R5
+ 0B64 4082              std z+0,R4
+ 0B66                   .dbline 1425
+ 0B66           ;    }
+ 0B66           L189:
+ 0B66                   .dbline 1428
+ 0B66           ; 
+ 0B66           ;    // on the last frame, check the crc and process the message
+ 0B66           ;    if (last)
+ 0B66 AA20              tst R10
+ 0B68 09F4              brne X72
+ 0B6A 33C0              xjmp L204
+ 0B6C           X72:
+ 0B6C           X67:
+ 0B6C                   .dbline 1429
+ 0B6C           ;    {
+ 0B6C                   .dbline 1430
+ 0B6C           ;       unsigned int crc = getMessageCrc(rxmsg->data, rxmsg->datalen, 0);
+ 0B6C 2224              clr R2
+ 0B6E 3324              clr R3
+ 0B70 3982              std y+1,R3
+ 0B72 2882              std y+0,R2
+ 0B74 FA01              movw R30,R20
+ 0B76 2481              ldd R18,z+4
+ 0B78 3581              ldd R19,z+5
+ 0B7A 8F01              movw R16,R30
+ 0B7C 065F              subi R16,246  ; offset = 10
+ 0B7E 1F4F              sbci R17,255
+ 0B80 0E940000          xcall _getMessageCrc
+ 0B84 5801              movw R10,R16
+ 0B86                   .dbline 1431
+ 0B86           ;       if (rxmsg->rxcount == rxmsg->datalen && rxmsg->crc == crc)
+ 0B86 FA01              movw R30,R20
+ 0B88 2480              ldd R2,z+4
+ 0B8A 3580              ldd R3,z+5
+ 0B8C 4084              ldd R4,z+8
+ 0B8E 5184              ldd R5,z+9
+ 0B90 4214              cp R4,R2
+ 0B92 5304              cpc R5,R3
+ 0B94 F1F4              brne L206
+ 0B96           X68:
+ 0B96 2680              ldd R2,z+6
+ 0B98 3780              ldd R3,z+7
+ 0B9A 2016              cp R2,R16
+ 0B9C 3106              cpc R3,R17
+ 0B9E C9F4              brne L206
+ 0BA0           X69:
+ 0BA0                   .dbline 1432
+ 0BA0           ;       {
+ 0BA0                   .dbline 1433
+ 0BA0           ;          OgpHandler handler = getRxHandler();
+ 0BA0 26DD              xcall _getRxHandler
+ 0BA2 5801              movw R10,R16
+ 0BA4                   .dbline 1434
+ 0BA4           ;          if (handler != NULL)
+ 0BA4 0030              cpi R16,0
+ 0BA6 0107              cpc R16,R17
+ 0BA8 81F0              breq L208
+ 0BAA           X70:
+ 0BAA                   .dbline 1435
+ 0BAA           ;             handler(source, dest, msg, rxmsg->datalen, rxmsg->data);
+ 0BAA CA01              movw R24,R20
+ 0BAC 0A96              adiw R24,10
+ 0BAE 9D83              std y+5,R25
+ 0BB0 8C83              std y+4,R24
+ 0BB2 FA01              movw R30,R20
+ 0BB4 2480              ldd R2,z+4
+ 0BB6 3580              ldd R3,z+5
+ 0BB8 3B82              std y+3,R3
+ 0BBA 2A82              std y+2,R2
+ 0BBC 0984              ldd R0,y+9
+ 0BBE 0882              std y+0,R0
+ 0BC0 2F81              ldd R18,y+7
+ 0BC2 0885              ldd R16,y+8
+ 0BC4 F501              movw R30,R10
+ 0BC6 0E940000          xcall xicallx
+ 0BCA           L208:
+ 0BCA                   .dbline 1436
+ 0BCA           ;          clearRxMessage(rxmsg);
+ 0BCA 8A01              movw R16,R20
+ 0BCC 4FDE              xcall _clearRxMessage
+ 0BCE                   .dbline 1437
+ 0BCE           ;          return 1;
+ 0BCE 01E0              ldi R16,1
+ 0BD0 01C0              xjmp L176
+ 0BD2           L206:
+ 0BD2                   .dbline 1439
+ 0BD2           ;       }
+ 0BD2           ;    }
+ 0BD2           L204:
+ 0BD2                   .dbline 1441
+ 0BD2           ; 
+ 0BD2           ;    return 0;
+ 0BD2 0027              clr R16
+ 0BD4                   .dbline -2
+ 0BD4           L176:
+ 0BD4                   .dbline 0 ; func end
+ 0BD4 2A96              adiw R28,10
+ 0BD6 0E940000          xcall pop_xgsetF0FC
+ 0BDA 2296              adiw R28,2
+ 0BDC 0895              ret
+ 0BDE                   .dbsym r handler 10 pfV
+ 0BDE                   .dbsym r crc 10 i
+ 0BDE                   .dbsym r bcast 14 c
+ 0BDE                   .dbsym r handler 14 pfV
+ 0BDE                   .dbsym r now 22 c
+ 0BDE                   .dbsym l msg 9 c
+ 0BDE                   .dbsym l source 8 c
+ 0BDE                   .dbsym r last 10 c
+ 0BDE                   .dbsym l dest 7 c
+ 0BDE                   .dbsym l first 6 c
+ 0BDE                   .dbsym r len 12 c
+ 0BDE                   .dbsym r rxmsg 20 pS[.5]
+ 0BDE                   .dbsym r ix 22 c
+ 0BDE                   .dbsym l frame 20 pS[.4]
+ 0BDE                   .dbend
+ 0BDE                   .dbfunc e canReceive _canReceive fV
+ 0BDE           ;           done -> R10
+ 0BDE           ;             ix -> R20
+                        .even
+ 0BDE           _canReceive::
+ 0BDE 0E940000          xcall push_xgsetF00C
+ 0BE2                   .dbline -1
+ 0BE2                   .dbline 1470
+ 0BE2           ; }
+ 0BE2           ; 
+ 0BE2           ; /*****************************************************************************
+ 0BE2           ;  * NAME:
+ 0BE2           ;  *    canReceive
+ 0BE2           ;  *
+ 0BE2           ;  * SYNOPSYS:
+ 0BE2           ;  *    void canReceive(void)
+ 0BE2           ;  *
+ 0BE2           ;  * DESCRIPTION:
+ 0BE2           ;  *    Processes CAN frames queued in the receive buffer.
+ 0BE2           ;  *    This just processes until we run out of data, or until a full
+ 0BE2           ;  *    message is received and processed.
+ 0BE2           ;  *
+ 0BE2           ;  *    See receiveFrame() for an explanation of how frames are reassembled
+ 0BE2           ;  *    into messages.
+ 0BE2           ;  *
+ 0BE2           ;  * PARAMETERS:
+ 0BE2           ;  *    None
+ 0BE2           ;  *
+ 0BE2           ;  * OUTPUTS:
+ 0BE2           ;  *    None
+ 0BE2           ;  *
+ 0BE2           ;  * REVISION HISTORY:
+ 0BE2           ;  *    Glenn Greig (22 Feb 2005)
+ 0BE2           ;  *       Created.
+ 0BE2           ;  ****************************************************************************/
+ 0BE2           ; void canReceive(void)
+ 0BE2           ; {
+ 0BE2                   .dbline 1472
+ 0BE2           ;    unsigned char ix;        // loop counter
+ 0BE2           ;    unsigned char done = 0;  // counts how many full messages processed
+ 0BE2 AA24              clr R10
+ 0BE4                   .dbline 1474
+ 0BE4           ; 
+ 0BE4           ;    for (ix = 0; ix < RXBLEN && (rxwp != rxrp) && !done; ix++)
+ 0BE4 4427              clr R20
+ 0BE6 27C0              xjmp L214
+ 0BE8           L211:
+ 0BE8                   .dbline 1475
+ 0BE8           ;    {
+ 0BE8                   .dbline 1476
+ 0BE8           ;       done = receiveFrame(&rxbuff[rxIndex(rxrp)]);
+ 0BE8 80910000          lds R24,_rxrp
+ 0BEC 8432              cpi R24,36
+ 0BEE 18F4              brsh L215
+ 0BF0           X73:
+ 0BF0 682F              mov R22,R24
+ 0BF2 7727              clr R23
+ 0BF4 05C0              xjmp L216
+ 0BF6           L215:
+ 0BF6 60910000          lds R22,_rxrp
+ 0BFA 7727              clr R23
+ 0BFC 6452              subi R22,36
+ 0BFE 7040              sbci R23,0
+ 0C00           L216:
+ 0C00 0DE0              ldi R16,13
+ 0C02 10E0              ldi R17,0
+ 0C04 9B01              movw R18,R22
+ 0C06 0E940000          xcall empy16s
+ 0C0A 1801              movw R2,R16
+ 0C0C 80E0              ldi R24,<_rxbuff
+ 0C0E 90E0              ldi R25,>_rxbuff
+ 0C10 280E              add R2,R24
+ 0C12 391E              adc R3,R25
+ 0C14 8101              movw R16,R2
+ 0C16 B2DE              xcall _receiveFrame
+ 0C18 A02E              mov R10,R16
+ 0C1A                   .dbline 1477
+ 0C1A           ;       incRx(rxrp);
+ 0C1A 80910000          lds R24,_rxrp
+ 0C1E 8734              cpi R24,71
+ 0C20 28F4              brsh L217
+ 0C22           X74:
+ 0C22 682F              mov R22,R24
+ 0C24 7727              clr R23
+ 0C26 6F5F              subi R22,255  ; offset = 1
+ 0C28 7F4F              sbci R23,255
+ 0C2A 02C0              xjmp L218
+ 0C2C           L217:
+ 0C2C 6627              clr R22
+ 0C2E 7727              clr R23
+ 0C30           L218:
+ 0C30 60930000          sts _rxrp,R22
+ 0C34                   .dbline 1478
+ 0C34           ;    }
+ 0C34           L212:
+ 0C34                   .dbline 1474
+ 0C34 4395              inc R20
+ 0C36           L214:
+ 0C36                   .dbline 1474
+ 0C36 4432              cpi R20,36
+ 0C38 40F4              brsh L220
+ 0C3A           X75:
+ 0C3A 20900000          lds R2,_rxrp
+ 0C3E 30900100          lds R3,_rxwp
+ 0C42 3214              cp R3,R2
+ 0C44 11F0              breq L220
+ 0C46           X76:
+ 0C46 AA20              tst R10
+ 0C48 79F2              breq L211
+ 0C4A           X77:
+ 0C4A           L220:
+ 0C4A                   .dbline 1481
+ 0C4A           ; 
+ 0C4A           ;    // signal the OS if not empty
+ 0C4A           ;    if (rxwp != rxrp)
+ 0C4A 20900000          lds R2,_rxrp
+ 0C4E 30900100          lds R3,_rxwp
+ 0C52 3214              cp R3,R2
+ 0C54 21F0              breq L221
+ 0C56           X78:
+ 0C56                   .dbline 1482
+ 0C56           ;       osSignal(canTaskID);
+ 0C56 00910C00          lds R16,_canTaskID
+ 0C5A 0E940000          xcall _osSignal
+ 0C5E           L221:
+ 0C5E                   .dbline -2
+ 0C5E           L210:
+ 0C5E                   .dbline 0 ; func end
+ 0C5E 0C940000          xjmp pop_xgsetF00C
+ 0C62                   .dbsym r done 10 c
+ 0C62                   .dbsym r ix 20 c
+ 0C62                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\candrv.c
+ 0000           _rxMessage:
+ 0000                   .blkb 810
+ 032A                   .dbsym s rxMessage _rxMessage A[810:3]S[.5]
+ 032A           _canErrors:
+ 032A                   .blkb 18
+ 033C                   .dbstruct 0 18 .6
+ 033C                   .dbfield 0 ackErr i
+ 033C                   .dbfield 2 formErr i
+ 033C                   .dbfield 4 crcErr i
+ 033C                   .dbfield 6 stuffErr i
+ 033C                   .dbfield 8 bitErr i
+ 033C                   .dbfield 10 genErr i
+ 033C                   .dbfield 12 ovrErr i
+ 033C                   .dbfield 14 rxDiscards i
+ 033C                   .dbfield 16 txDiscards i
+ 033C                   .dbend
+ 033C                   .dbsym s canErrors _canErrors S[.6]
+ 033C           _txbuff:
+ 033C                   .blkb 832
+ 067C                   .dbsym s txbuff _txbuff A[832:64]S[.4]
+ 067C           _rxbuff:
+ 067C                   .blkb 468
+ 0850                   .dbsym s rxbuff _rxbuff A[468:36]S[.4]
+                        .area lit(rom, con, rel)
+ 0000           L52:
+ 0000 613A257520663A257520633A25752073  .byte 'a,58,37,'u,32,'f,58,37,'u,32,'c,58,37,'u,32,'s
+ 0010 3A257520623A257520673A257520723A  .byte 58,37,'u,32,'b,58,37,'u,32,'g,58,37,'u,32,'r,58
+ 0020 2575207278643A2575207478643A2575  .byte 37,'u,32,'r,'x,'d,58,37,'u,32,'t,'x,'d,58,37,'u
+ 0030 0A00              .byte 10,0
+ 0032           ; }
+ 0032           ; 

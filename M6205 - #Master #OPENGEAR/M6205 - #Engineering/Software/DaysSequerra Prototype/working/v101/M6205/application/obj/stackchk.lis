@@ -1,0 +1,259 @@
+                        .module stackchk.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\working\v101\M6205\zeuslib\common\stackchk.c
+ 0000                   .dbfunc e initStackCheck _initStackCheck fV
+ 0000           ;              p -> y+0
+                        .even
+ 0000           _initStackCheck::
+ 0000 2297              sbiw R28,2
+ 0002                   .dbline -1
+ 0002                   .dbline 58
+ 0002           ; // Filename: stackchk.c
+ 0002           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0002           ; //                                                                          
+ 0002           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0002           ; //                                                                          
+ 0002           ; // This file is distributed under the terms of the License Agreement made   
+ 0002           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0002           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0002           ; // If you do not intend to be bound by the License, then you must immediately
+ 0002           ; // cease to use this file and delete all copies of it from your system and/or
+ 0002           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0002           ; // License and the statements made herein, the provisions of the License shall
+ 0002           ; // govern.                                                                  
+ 0002           ; //                                                                          
+ 0002           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0002           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0002           ; // and creation of design files limited to openGear devices or technologies. 
+ 0002           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0002           ; // technologies is expressly prohibited and immediately terminates your     
+ 0002           ; // license. You are prohibited from reverse engineering this file and from  
+ 0002           ; // modifying it in any way without the express prior written consent of     
+ 0002           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0002           ; // you of this file must acknowledge in writing that it is the property of  
+ 0002           ; // Ross Video Ltd and used under license.                                   
+ 0002           ; //                                                                          
+ 0002           ; // This file is provided without any express or implied warranties, including,
+ 0002           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0002           ; // for a particular purpose. It is not intended for use in life support     
+ 0002           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0002           ; // prohibited.                                                              
+ 0002           ; //                                                                          
+ 0002           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0002           ; // of, or the results of the use of, the software and documentation in terms 
+ 0002           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0002           ; // rely on the software, documentation and results solely at your own risk. 
+ 0002           ; //                                                                          
+ 0002           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0002           ; //                                                                          
+ 0002           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:48 $                            
+ 0002           ; //                                                                          
+ 0002           ; // Description:
+ 0002           ; //      Stack check functions for AVR.
+ 0002           ; 
+ 0002           ;  
+ 0002           ; #include <stdio.h>
+ 0002           ; #include "common/stackchk.h"
+ 0002           ;  
+ 0002           ; #define RAM_FILL    0x5A              // what to fill it with
+ 0002           ; #define RAM_SIZE    ((char*) 0x1100)  // ram size including memory mapped IO
+ 0002           ; extern char _bss_end;
+ 0002           ; 
+ 0002           ; /**
+ 0002           ;  *  Initialize RAM so we can find the largest stack use.
+ 0002           ;  *  This just fills everything between _bss_end and current stack pointer
+ 0002           ;  *  with the RAM_FILL character.
+ 0002           ;  */
+ 0002           ; void initStackCheck(void)
+ 0002           ; {
+ 0002                   .dbline 60
+ 0002           ;    char *p;
+ 0002           ;    for (p = &_bss_end + 1; p < (char*) &p; p++)
+ 0002 80E0              ldi R24,<__bss_end+1
+ 0004 90E0              ldi R25,>__bss_end+1
+ 0006 9983              std y+1,R25
+ 0008 8883              std y+0,R24
+ 000A 09C0              xjmp L5
+ 000C           L2:
+ 000C                   .dbline 61
+ 000C           ;       *p = RAM_FILL;
+ 000C 8AE5              ldi R24,90
+ 000E E881              ldd R30,y+0
+ 0010 F981              ldd R31,y+1
+ 0012 8083              std z+0,R24
+ 0014           L3:
+ 0014                   .dbline 60
+ 0014 8881              ldd R24,y+0
+ 0016 9981              ldd R25,y+1
+ 0018 0196              adiw R24,1
+ 001A 9983              std y+1,R25
+ 001C 8883              std y+0,R24
+ 001E           L5:
+ 001E                   .dbline 60
+ 001E CE01              movw R24,R28
+ 0020 2880              ldd R2,y+0
+ 0022 3980              ldd R3,y+1
+ 0024 2816              cp R2,R24
+ 0026 3906              cpc R3,R25
+ 0028 88F3              brlo L2
+ 002A           X0:
+ 002A                   .dbline -2
+ 002A           L1:
+ 002A                   .dbline 0 ; func end
+ 002A 2296              adiw R28,2
+ 002C 0895              ret
+ 002E                   .dbsym l p 0 pc
+ 002E                   .dbend
+ 002E                   .dbfunc e runStackCheck _runStackCheck fV
+ 002E           ;              p -> R20,R21
+                        .even
+ 002E           _runStackCheck::
+ 002E 4A93              st -y,R20
+ 0030 5A93              st -y,R21
+ 0032 2497              sbiw R28,4
+ 0034                   .dbline -1
+ 0034                   .dbline 70
+ 0034           ; }
+ 0034           ; 
+ 0034           ; /**
+ 0034           ;  *  Scan RAM to determine the maximum stack use so far.
+ 0034           ;  *  This just finds the first character which is not RAM_FILL.
+ 0034           ;  *  It then reports the max stack size used, and the available margin.
+ 0034           ;  */
+ 0034           ; void runStackCheck(void)
+ 0034           ; {
+ 0034                   .dbline 72
+ 0034           ;    char *p;
+ 0034           ;    for (p = &_bss_end + 1; p < RAM_SIZE; p++)
+ 0034 40E0              ldi R20,<__bss_end+1
+ 0036 50E0              ldi R21,>__bss_end+1
+ 0038 07C0              xjmp L11
+ 003A           L8:
+ 003A                   .dbline 73
+ 003A           ;    {
+ 003A                   .dbline 74
+ 003A           ;       if (*p != RAM_FILL)
+ 003A FA01              movw R30,R20
+ 003C 8081              ldd R24,z+0
+ 003E 8A35              cpi R24,90
+ 0040 09F0              breq L13
+ 0042           X1:
+ 0042                   .dbline 75
+ 0042           ;          break;
+ 0042 06C0              xjmp L10
+ 0044           L13:
+ 0044                   .dbline 76
+ 0044           ;    }
+ 0044           L9:
+ 0044                   .dbline 72
+ 0044 4F5F              subi R20,255  ; offset = 1
+ 0046 5F4F              sbci R21,255
+ 0048           L11:
+ 0048                   .dbline 72
+ 0048 4030              cpi R20,0
+ 004A E1E1              ldi R30,17
+ 004C 5E07              cpc R21,R30
+ 004E A8F3              brlo L8
+ 0050           X2:
+ 0050           L10:
+ 0050                   .dbline 77
+ 0050           ;    cprintf("stack at %04x, used %d, margin %d\n", 
+ 0050 80E0              ldi R24,<__bss_end
+ 0052 90E0              ldi R25,>__bss_end
+ 0054 1A01              movw R2,R20
+ 0056 281A              sub R2,R24
+ 0058 390A              sbc R3,R25
+ 005A C101              movw R24,R2
+ 005C 0197              sbiw R24,1
+ 005E 9B83              std y+3,R25
+ 0060 8A83              std y+2,R24
+ 0062 80E0              ldi R24,4352
+ 0064 91E1              ldi R25,17
+ 0066 841B              sub R24,R20
+ 0068 950B              sbc R25,R21
+ 006A 9983              std y+1,R25
+ 006C 8883              std y+0,R24
+ 006E 9A01              movw R18,R20
+ 0070 00E0              ldi R16,<L15
+ 0072 10E0              ldi R17,>L15
+ 0074 0E940000          xcall _cprintf
+ 0078                   .dbline -2
+ 0078           L7:
+ 0078                   .dbline 0 ; func end
+ 0078 2496              adiw R28,4
+ 007A 5991              ld R21,y+
+ 007C 4991              ld R20,y+
+ 007E 0895              ret
+ 0080                   .dbsym r p 20 pc
+ 0080                   .dbend
+ 0080                   .dbfunc e getStackMargin _getStackMargin fI
+ 0080           ;              p -> R16,R17
+                        .even
+ 0080           _getStackMargin::
+ 0080                   .dbline -1
+ 0080                   .dbline 86
+ 0080           ;            p, RAM_SIZE - p, p - &_bss_end - 1);
+ 0080           ; }
+ 0080           ; 
+ 0080           ; /**
+ 0080           ;  *  Determine the number of bytes of free RAM between stack and bss.
+ 0080           ;  *  This works the same as runStackCheck, but returns the value.
+ 0080           ;  */
+ 0080           ; int getStackMargin(void)
+ 0080           ; {
+ 0080                   .dbline 88
+ 0080           ;    char *p;
+ 0080           ;    for (p = &_bss_end + 1; p < RAM_SIZE; p++)
+ 0080 00E0              ldi R16,<__bss_end+1
+ 0082 10E0              ldi R17,>__bss_end+1
+ 0084 07C0              xjmp L20
+ 0086           L17:
+ 0086                   .dbline 89
+ 0086           ;    {
+ 0086                   .dbline 90
+ 0086           ;       if (*p != RAM_FILL)
+ 0086 F801              movw R30,R16
+ 0088 8081              ldd R24,z+0
+ 008A 8A35              cpi R24,90
+ 008C 09F0              breq L22
+ 008E           X3:
+ 008E                   .dbline 91
+ 008E           ;          break;
+ 008E 06C0              xjmp L19
+ 0090           L22:
+ 0090                   .dbline 92
+ 0090           ;    }
+ 0090           L18:
+ 0090                   .dbline 88
+ 0090 0F5F              subi R16,255  ; offset = 1
+ 0092 1F4F              sbci R17,255
+ 0094           L20:
+ 0094                   .dbline 88
+ 0094 0030              cpi R16,0
+ 0096 E1E1              ldi R30,17
+ 0098 1E07              cpc R17,R30
+ 009A A8F3              brlo L17
+ 009C           X4:
+ 009C           L19:
+ 009C                   .dbline 93
+ 009C           ;    return (p - &_bss_end - 1);
+ 009C 80E0              ldi R24,<__bss_end
+ 009E 90E0              ldi R25,>__bss_end
+ 00A0 081B              sub R16,R24
+ 00A2 190B              sbc R17,R25
+ 00A4 0150              subi R16,1
+ 00A6 1040              sbci R17,0
+ 00A8                   .dbline -2
+ 00A8           L16:
+ 00A8                   .dbline 0 ; func end
+ 00A8 0895              ret
+ 00AA                   .dbsym r p 16 pc
+ 00AA                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L15:
+ 0000 737461636B20617420253034782C2075  .byte 's,'t,'a,'c,'k,32,'a,'t,32,37,48,52,'x,44,32,'u
+ 0010 7365642025642C206D617267696E2025  .byte 's,'e,'d,32,37,'d,44,32,'m,'a,'r,'g,'i,'n,32,37
+ 0020 640A00            .byte 'd,10,0
+ 0023           ; }
+ 0023           ; 
+ 0023           ; 

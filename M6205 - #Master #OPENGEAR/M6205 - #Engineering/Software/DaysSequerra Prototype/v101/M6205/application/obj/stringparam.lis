@@ -1,0 +1,711 @@
+                        .module stringparam.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\v101\M6205\zeuslib\params\stringparam.c
+ 0000                   .dbfunc s getStringParamValue _getStringParamValue fpc
+ 0000                   .dbstruct 0 5 sStringConstraintType
+ 0000                   .dbfield 0 type c
+ 0000                   .dbfield 1 isValid pfc
+ 0000                   .dbfield 3 encode pfc
+ 0000                   .dbend
+ 0000                   .dbstruct 0 6 sStringConstraint
+ 0000                   .dbfield 0 impl pkS[sStringConstraintType]
+ 0000                   .dbfield 2 length I
+ 0000                   .dbfield 4 cdata pkV
+ 0000                   .dbend
+ 0000                   .dbstruct 0 9 sStringParam
+ 0000                   .dbfield 0 dval pkc
+ 0000                   .dbfield 2 maxlen c
+ 0000                   .dbfield 3 get pfpc
+ 0000                   .dbfield 5 set pfV
+ 0000                   .dbfield 7 constraint pkS[sStringConstraint]
+ 0000                   .dbend
+ 0000           ;         buffer -> R10,R11
+ 0000           ;          param -> R20,R21
+                        .even
+ 0000           _getStringParamValue:
+ 0000 0E940000          xcall push_xgset300C
+ 0004 5901              movw R10,R18
+ 0006 A801              movw R20,R16
+ 0008 2297              sbiw R28,2
+ 000A                   .dbline -1
+ 000A                   .dbline 56
+ 000A           ; // Filename: stringparam.c
+ 000A           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 000A           ; //                                                                          
+ 000A           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 000A           ; //                                                                          
+ 000A           ; // This file is distributed under the terms of the License Agreement made   
+ 000A           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 000A           ; // this file by you constitutes your agreement to be bound by the License.  
+ 000A           ; // If you do not intend to be bound by the License, then you must immediately
+ 000A           ; // cease to use this file and delete all copies of it from your system and/or
+ 000A           ; // equipment. In the event of any conflict or inconsistency between the      
+ 000A           ; // License and the statements made herein, the provisions of the License shall
+ 000A           ; // govern.                                                                  
+ 000A           ; //                                                                          
+ 000A           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 000A           ; // and may be reproduced by you solely for design, simulation, implementation
+ 000A           ; // and creation of design files limited to openGear devices or technologies. 
+ 000A           ; // Any unauthorized use, including use with non-openGear devices or          
+ 000A           ; // technologies is expressly prohibited and immediately terminates your     
+ 000A           ; // license. You are prohibited from reverse engineering this file and from  
+ 000A           ; // modifying it in any way without the express prior written consent of     
+ 000A           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 000A           ; // you of this file must acknowledge in writing that it is the property of  
+ 000A           ; // Ross Video Ltd and used under license.                                   
+ 000A           ; //                                                                          
+ 000A           ; // This file is provided without any express or implied warranties, including,
+ 000A           ; // but not limited to, the implied warranties of merchantability and fitness
+ 000A           ; // for a particular purpose. It is not intended for use in life support     
+ 000A           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 000A           ; // prohibited.                                                              
+ 000A           ; //                                                                          
+ 000A           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 000A           ; // of, or the results of the use of, the software and documentation in terms 
+ 000A           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 000A           ; // rely on the software, documentation and results solely at your own risk. 
+ 000A           ; //                                                                          
+ 000A           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 000A           ; //                                                                          
+ 000A           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:57 $                            
+ 000A           ; //                                                                          
+ 000A           ; // Description:
+ 000A           ; //      Parameter database - string parameter
+ 000A           ; 
+ 000A           ; 
+ 000A           ; #include <stdio.h>
+ 000A           ; #include <string.h>
+ 000A           ; 
+ 000A           ; #include "params/stringparam.h" 
+ 000A           ; #include "params/paramdef.h"
+ 000A           ; #define MAX_STRING_LENGTH  32
+ 000A           ; 
+ 000A           ; /**
+ 000A           ;  *   get the parameter value
+ 000A           ;  */
+ 000A           ; static char* getStringParamValue(StringParam* param, char* buffer)
+ 000A           ; {
+ 000A                   .dbline 57
+ 000A           ;    buffer[0] = 0;
+ 000A 2224              clr R2
+ 000C F501              movw R30,R10
+ 000E 2082              std z+0,R2
+ 0010                   .dbline 59
+ 0010           ;    // call the accessor function if it exists
+ 0010           ;    if (param->get != NULL)
+ 0010 FA01              movw R30,R20
+ 0012 3396              adiw R30,3
+ 0014 2790              elpm R2,Z+
+ 0016 3690              elpm R3,Z
+ 0018 2220              tst R2
+ 001A 11F4              brne X0
+ 001C 3320              tst R3
+ 001E 49F0              breq L2
+ 0020           X0:
+ 0020                   .dbline 60
+ 0020           ;    {
+ 0020                   .dbline 61
+ 0020           ;       param->get(buffer);
+ 0020 8501              movw R16,R10
+ 0022 FA01              movw R30,R20
+ 0024 3396              adiw R30,3
+ 0026 0790              elpm R0,Z+
+ 0028 1690              elpm R1,Z
+ 002A F001              movw R30,R0
+ 002C 0E940000          xcall xicallx
+ 0030                   .dbline 62
+ 0030           ;    }
+ 0030 15C0              xjmp L3
+ 0032           L2:
+ 0032                   .dbline 65
+ 0032           ;    // otherwise just use the default value
+ 0032           ;    else
+ 0032           ;    {
+ 0032                   .dbline 66
+ 0032           ;       cstrncpy(buffer, param->dval, param->maxlen);
+ 0032 FA01              movw R30,R20
+ 0034 3296              adiw R30,2
+ 0036 2690              elpm R2,Z
+ 0038 3324              clr R3
+ 003A 3982              std y+1,R3
+ 003C 2882              std y+0,R2
+ 003E FA01              movw R30,R20
+ 0040 2791              elpm R18,Z+
+ 0042 3691              elpm R19,Z
+ 0044 8501              movw R16,R10
+ 0046 0E940000          xcall _cstrncpy
+ 004A                   .dbline 67
+ 004A           ;       buffer[param->maxlen - 1] = 0;
+ 004A FA01              movw R30,R20
+ 004C 3296              adiw R30,2
+ 004E E691              elpm R30,Z
+ 0050 FF27              clr R31
+ 0052 3197              sbiw R30,1
+ 0054 EA0D              add R30,R10
+ 0056 FB1D              adc R31,R11
+ 0058 2224              clr R2
+ 005A 2082              std z+0,R2
+ 005C                   .dbline 68
+ 005C           ;    }
+ 005C           L3:
+ 005C                   .dbline 69
+ 005C           ;    return buffer;
+ 005C 8501              movw R16,R10
+ 005E                   .dbline -2
+ 005E           L1:
+ 005E                   .dbline 0 ; func end
+ 005E 2296              adiw R28,2
+ 0060 0C940000          xjmp pop_xgset300C
+ 0064                   .dbsym r buffer 10 pc
+ 0064                   .dbsym r param 20 pkS[sStringParam]
+ 0064                   .dbend
+ 0064                   .dbfunc s getStringParamValueString _getStringParamValueString fpc
+ 0064           ;           buff -> R12,R13
+ 0064           ;          param -> R10,R11
+                        .even
+ 0064           _getStringParamValueString:
+ 0064 0E940000          xcall push_xgset003C
+ 0068 6901              movw R12,R18
+ 006A 5801              movw R10,R16
+ 006C                   .dbline -1
+ 006C                   .dbline 76
+ 006C           ; }
+ 006C           ; 
+ 006C           ; /**
+ 006C           ;  *   get the parameter value as a string
+ 006C           ;  */
+ 006C           ; static char* getStringParamValueString(StringParam* param, char* buff)
+ 006C           ; {
+ 006C                   .dbline 78
+ 006C           ;    // it is already a string
+ 006C           ;    return getStringParamValue(param, buff);
+ 006C 9601              movw R18,R12
+ 006E 8501              movw R16,R10
+ 0070 C7DF              xcall _getStringParamValue
+ 0072                   .dbline -2
+ 0072           L4:
+ 0072                   .dbline 0 ; func end
+ 0072 0C940000          xjmp pop_xgset003C
+ 0076                   .dbsym r buff 12 pc
+ 0076                   .dbsym r param 10 pkS[sStringParam]
+ 0076                   .dbend
+ 0076                   .dbfunc s setStringParam _setStringParam fV
+ 0076           ;            val -> R10,R11
+ 0076           ;          param -> R20,R21
+                        .even
+ 0076           _setStringParam:
+ 0076 0E940000          xcall push_xgset300C
+ 007A 5901              movw R10,R18
+ 007C A801              movw R20,R16
+ 007E                   .dbline -1
+ 007E                   .dbline 85
+ 007E           ; }
+ 007E           ; 
+ 007E           ; /**
+ 007E           ;  *   this is a private function to set the value once validated
+ 007E           ;  */
+ 007E           ; static void setStringParam(StringParam* param, char* val)
+ 007E           ; {
+ 007E                   .dbline 86
+ 007E           ;    if (param->set != NULL)
+ 007E FA01              movw R30,R20
+ 0080 3596              adiw R30,5
+ 0082 2790              elpm R2,Z+
+ 0084 3690              elpm R3,Z
+ 0086 2220              tst R2
+ 0088 11F4              brne X1
+ 008A 3320              tst R3
+ 008C 41F0              breq L6
+ 008E           X1:
+ 008E                   .dbline 87
+ 008E           ;       param->set(val);
+ 008E 8501              movw R16,R10
+ 0090 FA01              movw R30,R20
+ 0092 3596              adiw R30,5
+ 0094 0790              elpm R0,Z+
+ 0096 1690              elpm R1,Z
+ 0098 F001              movw R30,R0
+ 009A 0E940000          xcall xicallx
+ 009E           L6:
+ 009E                   .dbline -2
+ 009E           L5:
+ 009E                   .dbline 0 ; func end
+ 009E 0C940000          xjmp pop_xgset300C
+ 00A2                   .dbsym r val 10 pc
+ 00A2                   .dbsym r param 20 pkS[sStringParam]
+ 00A2                   .dbend
+ 00A2                   .dbfunc s setStringParamValue _setStringParamValue fc
+ 00A2           ;     constraint -> R12,R13
+ 00A2           ;            val -> R10,R11
+ 00A2           ;          param -> R20,R21
+                        .even
+ 00A2           _setStringParamValue:
+ 00A2 0E940000          xcall push_xgset303C
+ 00A6 5901              movw R10,R18
+ 00A8 A801              movw R20,R16
+ 00AA                   .dbline -1
+ 00AA                   .dbline 94
+ 00AA           ; }
+ 00AA           ; 
+ 00AA           ; /**
+ 00AA           ;  *   set the parameter value to the specified float
+ 00AA           ;  */
+ 00AA           ; static boolean setStringParamValue(StringParam* param, char* val)
+ 00AA           ; {
+ 00AA                   .dbline 95
+ 00AA           ;    StringConstraint *constraint = param->constraint;
+ 00AA FA01              movw R30,R20
+ 00AC 3796              adiw R30,7
+ 00AE C790              elpm R12,Z+
+ 00B0 D690              elpm R13,Z
+ 00B2                   .dbline 98
+ 00B2           ; 
+ 00B2           ;    // if the value does not meet the constraint, reject it
+ 00B2           ;    if (constraint != NULL && !constraint->impl->isValid(constraint, val))
+ 00B2 CC20              tst R12
+ 00B4 11F4              brne X2
+ 00B6 DD20              tst R13
+ 00B8 81F0              breq L9
+ 00BA           X2:
+ 00BA 9501              movw R18,R10
+ 00BC 8601              movw R16,R12
+ 00BE F601              movw R30,R12
+ 00C0 0790              elpm R0,Z+
+ 00C2 1690              elpm R1,Z
+ 00C4 F001              movw R30,R0
+ 00C6 3196              adiw R30,1
+ 00C8 0790              elpm R0,Z+
+ 00CA 1690              elpm R1,Z
+ 00CC F001              movw R30,R0
+ 00CE 0E940000          xcall xicallx
+ 00D2 0023              tst R16
+ 00D4 11F4              brne L9
+ 00D6           X3:
+ 00D6                   .dbline 99
+ 00D6           ;    {
+ 00D6                   .dbline 100
+ 00D6           ;       return FALSE;
+ 00D6 0027              clr R16
+ 00D8 04C0              xjmp L8
+ 00DA           L9:
+ 00DA                   .dbline 104
+ 00DA           ;    }
+ 00DA           ; 
+ 00DA           ;    else
+ 00DA           ;    {
+ 00DA                   .dbline 105
+ 00DA           ;       setStringParam(param, val);
+ 00DA 9501              movw R18,R10
+ 00DC 8A01              movw R16,R20
+ 00DE CBDF              xcall _setStringParam
+ 00E0                   .dbline 106
+ 00E0           ;       return TRUE;
+ 00E0 01E0              ldi R16,1
+ 00E2                   .dbline -2
+ 00E2           L8:
+ 00E2                   .dbline 0 ; func end
+ 00E2 0C940000          xjmp pop_xgset303C
+ 00E6                   .dbsym r constraint 12 pkS[sStringConstraint]
+ 00E6                   .dbsym r val 10 pc
+ 00E6                   .dbsym r param 20 pkS[sStringParam]
+ 00E6                   .dbend
+ 00E6                   .dbfunc s defaultStringParam _defaultStringParam fV
+ 00E6           ;         buffer -> y+2
+ 00E6           ;          param -> R10,R11
+                        .even
+ 00E6           _defaultStringParam:
+ 00E6 AA92              st -y,R10
+ 00E8 BA92              st -y,R11
+ 00EA 5801              movw R10,R16
+ 00EC A297              sbiw R28,34
+ 00EE                   .dbline -1
+ 00EE                   .dbline 114
+ 00EE           ;    }
+ 00EE           ; }
+ 00EE           ; 
+ 00EE           ; /**
+ 00EE           ;  *   set the parameter to its default value
+ 00EE           ;  */
+ 00EE           ; static void defaultStringParam(StringParam* param)
+ 00EE           ; {
+ 00EE                   .dbline 117
+ 00EE           ;    // we have to copy the const string into a RAM string
+ 00EE           ;    char buffer[MAX_STRING_LENGTH];
+ 00EE           ;    cstrncpy(buffer, param->dval, MAX_STRING_LENGTH);
+ 00EE 80E2              ldi R24,32
+ 00F0 90E0              ldi R25,0
+ 00F2 9983              std y+1,R25
+ 00F4 8883              std y+0,R24
+ 00F6 F501              movw R30,R10
+ 00F8 2791              elpm R18,Z+
+ 00FA 3691              elpm R19,Z
+ 00FC 8E01              movw R16,R28
+ 00FE 0E5F              subi R16,254  ; offset = 2
+ 0100 1F4F              sbci R17,255
+ 0102 0E940000          xcall _cstrncpy
+ 0106                   .dbline 118
+ 0106           ;    buffer[MAX_STRING_LENGTH - 1] = 0;
+ 0106 2224              clr R2
+ 0108 29A2              std y+33,R2
+ 010A                   .dbline 119
+ 010A           ;    setStringParamValue(param, buffer);
+ 010A 9E01              movw R18,R28
+ 010C 2E5F              subi R18,254  ; offset = 2
+ 010E 3F4F              sbci R19,255
+ 0110 8501              movw R16,R10
+ 0112 C7DF              xcall _setStringParamValue
+ 0114                   .dbline -2
+ 0114           L11:
+ 0114                   .dbline 0 ; func end
+ 0114 A296              adiw R28,34
+ 0116 B990              ld R11,y+
+ 0118 A990              ld R10,y+
+ 011A 0895              ret
+ 011C                   .dbsym l buffer 2 A[32:32]c
+ 011C                   .dbsym r param 10 pkS[sStringParam]
+ 011C                   .dbend
+ 011C                   .dbfunc s encodeStringParam _encodeStringParam fc
+ 011C                   .dbstruct 0 20 sParamType
+ 011C                   .dbfield 0 writeDesc pfc
+ 011C                   .dbfield 2 readValue pfc
+ 011C                   .dbfield 4 writeValue pfc
+ 011C                   .dbfield 6 readElement pfc
+ 011C                   .dbfield 8 writeElement pfc
+ 011C                   .dbfield 10 adjustValue pfV
+ 011C                   .dbfield 12 setDefault pfV
+ 011C                   .dbfield 14 toString pfpc
+ 011C                   .dbfield 16 getSize pfc
+ 011C                   .dbfield 18 type I
+ 011C                   .dbend
+ 011C                   .dbstruct 0 14 sParam
+ 011C                   .dbfield 0 name pkc
+ 011C                   .dbfield 2 oid i
+ 011C                   .dbfield 4 tag i
+ 011C                   .dbfield 6 access pfc
+ 011C                   .dbfield 8 precision c
+ 011C                   .dbfield 9 widget c
+ 011C                   .dbfield 10 impl pkS[sParamType]
+ 011C                   .dbfield 12 data pkV
+ 011C                   .dbend
+ 011C           ;           spar -> R22,R23
+ 011C           ;     constraint -> R10,R11
+ 011C           ;         buffer -> R20,R21
+ 011C           ;          param -> R22,R23
+                        .even
+ 011C           _encodeStringParam:
+ 011C 0E940000          xcall push_xgsetF00C
+ 0120 A901              movw R20,R18
+ 0122 B801              movw R22,R16
+ 0124                   .dbline -1
+ 0124                   .dbline 127
+ 0124           ; }
+ 0124           ; 
+ 0124           ; /**
+ 0124           ;  *  encode the descriptor info to the specified byte array
+ 0124           ;  *  implements ParamType.writeDesc().
+ 0124           ;  */
+ 0124           ; static uint8 encodeStringParam(Param *param, char* buffer)
+ 0124           ; {
+ 0124                   .dbline 128
+ 0124           ;    StringParam *spar = (StringParam*) param->data;
+ 0124 FB01              movw R30,R22
+ 0126 3C96              adiw R30,12
+ 0128 6791              elpm R22,Z+
+ 012A 7691              elpm R23,Z
+ 012C                   .dbline 129
+ 012C           ;    StringConstraint *constraint = spar->constraint;
+ 012C FB01              movw R30,R22
+ 012E 3796              adiw R30,7
+ 0130 A790              elpm R10,Z+
+ 0132 B690              elpm R11,Z
+ 0134                   .dbline 130
+ 0134           ;    if (constraint != NULL)
+ 0134 AA20              tst R10
+ 0136 11F4              brne X4
+ 0138 BB20              tst R11
+ 013A 69F0              breq L14
+ 013C           X4:
+ 013C                   .dbline 131
+ 013C           ;    {
+ 013C                   .dbline 132
+ 013C           ;       return constraint->impl->encode(constraint, buffer);
+ 013C 9A01              movw R18,R20
+ 013E 8501              movw R16,R10
+ 0140 F501              movw R30,R10
+ 0142 0790              elpm R0,Z+
+ 0144 1690              elpm R1,Z
+ 0146 F001              movw R30,R0
+ 0148 3396              adiw R30,3
+ 014A 0790              elpm R0,Z+
+ 014C 1690              elpm R1,Z
+ 014E F001              movw R30,R0
+ 0150 0E940000          xcall xicallx
+ 0154 05C0              xjmp L13
+ 0156           L14:
+ 0156                   .dbline 135
+ 0156           ;    }
+ 0156           ;    else
+ 0156           ;    {
+ 0156                   .dbline 136
+ 0156           ;       buffer[0] = NULL_CONSTRAINT;
+ 0156 2224              clr R2
+ 0158 FA01              movw R30,R20
+ 015A 2082              std z+0,R2
+ 015C                   .dbline 137
+ 015C           ;       buffer[1] = NULL_LENGTH;
+ 015C 2182              std z+1,R2
+ 015E                   .dbline 138
+ 015E           ;       return 2;
+ 015E 02E0              ldi R16,2
+ 0160                   .dbline -2
+ 0160           L13:
+ 0160                   .dbline 0 ; func end
+ 0160 0C940000          xjmp pop_xgsetF00C
+ 0164                   .dbsym r spar 22 pkS[sStringParam]
+ 0164                   .dbsym r constraint 10 pkS[sStringConstraint]
+ 0164                   .dbsym r buffer 20 pc
+ 0164                   .dbsym r param 22 pkS[sParam]
+ 0164                   .dbend
+ 0164                   .dbfunc s readStringParamValue _readStringParamValue fc
+ 0164           ;            len -> y+4
+ 0164           ;         buffer -> R10,R11
+ 0164           ;          param -> R20,R21
+                        .even
+ 0164           _readStringParamValue:
+ 0164 0E940000          xcall push_xgset300C
+ 0168 5901              movw R10,R18
+ 016A A801              movw R20,R16
+ 016C                   .dbline -1
+ 016C                   .dbline 147
+ 016C           ;    }
+ 016C           ; }
+ 016C           ; 
+ 016C           ; /**
+ 016C           ;  *  read the param value from the specified byte array
+ 016C           ;  *  implements ParamType.readValue().
+ 016C           ;  */
+ 016C           ; static boolean readStringParamValue(Param *param, char* buffer, uint8 len)
+ 016C           ; {
+ 016C                   .dbline 148
+ 016C           ;    len = 0;  // eliminate compiler warning
+ 016C 0024              clr R0
+ 016E 0C82              std y+4,R0
+ 0170                   .dbline 149
+ 0170           ;    return setStringParamValue((StringParam*) param->data, buffer);
+ 0170 9501              movw R18,R10
+ 0172 FA01              movw R30,R20
+ 0174 3C96              adiw R30,12
+ 0176 0791              elpm R16,Z+
+ 0178 1691              elpm R17,Z
+ 017A 93DF              xcall _setStringParamValue
+ 017C                   .dbline -2
+ 017C           L16:
+ 017C                   .dbline 0 ; func end
+ 017C 0C940000          xjmp pop_xgset300C
+ 0180                   .dbsym l len 4 c
+ 0180                   .dbsym r buffer 10 pc
+ 0180                   .dbsym r param 20 pkS[sParam]
+ 0180                   .dbend
+ 0180                   .dbfunc s writeStringParamValue _writeStringParamValue fc
+ 0180           ;         buffer -> R10,R11
+ 0180           ;          param -> R20,R21
+                        .even
+ 0180           _writeStringParamValue:
+ 0180 0E940000          xcall push_xgset300C
+ 0184 5901              movw R10,R18
+ 0186 A801              movw R20,R16
+ 0188                   .dbline -1
+ 0188                   .dbline 157
+ 0188           ; }
+ 0188           ; 
+ 0188           ; /**
+ 0188           ;  *  write the param value to the specified byte array
+ 0188           ;  *  implements ParamType.writeValue().
+ 0188           ;  */
+ 0188           ; static uint8 writeStringParamValue(Param *param, char* buffer)
+ 0188           ; {
+ 0188                   .dbline 158
+ 0188           ;    getStringParamValue((StringParam*) param->data, buffer);
+ 0188 9501              movw R18,R10
+ 018A FA01              movw R30,R20
+ 018C 3C96              adiw R30,12
+ 018E 0791              elpm R16,Z+
+ 0190 1691              elpm R17,Z
+ 0192 36DF              xcall _getStringParamValue
+ 0194                   .dbline 159
+ 0194           ;    return strlen(buffer) + 1;
+ 0194 8501              movw R16,R10
+ 0196 0E940000          xcall _strlen
+ 019A 0F5F              subi R16,255  ; offset = 1
+ 019C 1F4F              sbci R17,255
+ 019E                   .dbline -2
+ 019E           L17:
+ 019E                   .dbline 0 ; func end
+ 019E 0C940000          xjmp pop_xgset300C
+ 01A2                   .dbsym r buffer 10 pc
+ 01A2                   .dbsym r param 20 pkS[sParam]
+ 01A2                   .dbend
+ 01A2                   .dbfunc s setStringParamRelative _setStringParamRelative fV
+ 01A2           ;          delta -> R1,R2
+ 01A2           ;          param -> R0,R1
+                        .even
+ 01A2           _setStringParamRelative:
+ 01A2                   .dbline -1
+ 01A2                   .dbline 167
+ 01A2           ; }
+ 01A2           ; 
+ 01A2           ; /**
+ 01A2           ;  *  adjust the param value up or down the specified number of steps
+ 01A2           ;  *  implements ParamType.adjustValue().
+ 01A2           ;  */
+ 01A2           ; static void setStringParamRelative(Param *param, int delta)
+ 01A2           ; {
+ 01A2                   .dbline -2
+ 01A2           L18:
+ 01A2                   .dbline 0 ; func end
+ 01A2 0895              ret
+ 01A4                   .dbsym l delta 2 I
+ 01A4                   .dbsym l param 0 pkS[sParam]
+ 01A4                   .dbend
+ 01A4                   .dbfunc s setStringParamToDefault _setStringParamToDefault fV
+ 01A4           ;          param -> R20,R21
+                        .even
+ 01A4           _setStringParamToDefault:
+ 01A4 4A93              st -y,R20
+ 01A6 5A93              st -y,R21
+ 01A8 A801              movw R20,R16
+ 01AA                   .dbline -1
+ 01AA                   .dbline 176
+ 01AA           ;    // cannot perform relative set on a string
+ 01AA           ; }
+ 01AA           ; 
+ 01AA           ; /**
+ 01AA           ;  *  set the parameter to its default value
+ 01AA           ;  *  implements ParamType.setDefault().
+ 01AA           ;  */
+ 01AA           ; static void setStringParamToDefault(Param *param)
+ 01AA           ; {
+ 01AA                   .dbline 177
+ 01AA           ;    defaultStringParam((StringParam*) param->data);
+ 01AA FA01              movw R30,R20
+ 01AC 3C96              adiw R30,12
+ 01AE 0791              elpm R16,Z+
+ 01B0 1691              elpm R17,Z
+ 01B2 99DF              xcall _defaultStringParam
+ 01B4                   .dbline -2
+ 01B4           L19:
+ 01B4                   .dbline 0 ; func end
+ 01B4 5991              ld R21,y+
+ 01B6 4991              ld R20,y+
+ 01B8 0895              ret
+ 01BA                   .dbsym r param 20 pkS[sParam]
+ 01BA                   .dbend
+ 01BA                   .dbfunc s getStringParamToString _getStringParamToString fpc
+ 01BA           ;         buffer -> R10,R11
+ 01BA           ;          param -> R20,R21
+                        .even
+ 01BA           _getStringParamToString:
+ 01BA 0E940000          xcall push_xgset300C
+ 01BE 5901              movw R10,R18
+ 01C0 A801              movw R20,R16
+ 01C2                   .dbline -1
+ 01C2                   .dbline 185
+ 01C2           ; }
+ 01C2           ; 
+ 01C2           ; /**
+ 01C2           ;  *  write the value as a formatted string
+ 01C2           ;  *  implements ParamType.toString().
+ 01C2           ;  */
+ 01C2           ; static char* getStringParamToString(Param *param, char *buffer)
+ 01C2           ; {
+ 01C2                   .dbline 186
+ 01C2           ;    return getStringParamValueString((StringParam*) param->data, buffer);
+ 01C2 9501              movw R18,R10
+ 01C4 FA01              movw R30,R20
+ 01C6 3C96              adiw R30,12
+ 01C8 0791              elpm R16,Z+
+ 01CA 1691              elpm R17,Z
+ 01CC 4BDF              xcall _getStringParamValueString
+ 01CE                   .dbline -2
+ 01CE           L20:
+ 01CE                   .dbline 0 ; func end
+ 01CE 0C940000          xjmp pop_xgset300C
+ 01D2                   .dbsym r buffer 10 pc
+ 01D2                   .dbsym r param 20 pkS[sParam]
+ 01D2                   .dbend
+ 01D2                   .dbfunc s getStringParamSize _getStringParamSize fc
+ 01D2           ;           spar -> R20,R21
+ 01D2           ;          param -> R16,R17
+                        .even
+ 01D2           _getStringParamSize:
+ 01D2 4A93              st -y,R20
+ 01D4 5A93              st -y,R21
+ 01D6                   .dbline -1
+ 01D6                   .dbline 194
+ 01D6           ; }
+ 01D6           ; 
+ 01D6           ; /**
+ 01D6           ;  *  get the data size
+ 01D6           ;  *  implements ParamType.getSize().
+ 01D6           ;  */
+ 01D6           ; static uint8 getStringParamSize(Param *param)
+ 01D6           ; {
+ 01D6                   .dbline 195
+ 01D6           ;    StringParam *spar = (StringParam *) param->data;
+ 01D6 F801              movw R30,R16
+ 01D8 3C96              adiw R30,12
+ 01DA 4791              elpm R20,Z+
+ 01DC 5691              elpm R21,Z
+ 01DE                   .dbline 196
+ 01DE           ;    return spar->maxlen;
+ 01DE FA01              movw R30,R20
+ 01E0 3296              adiw R30,2
+ 01E2 0691              elpm R16,Z
+ 01E4                   .dbline -2
+ 01E4           L21:
+ 01E4                   .dbline 0 ; func end
+ 01E4 5991              ld R21,y+
+ 01E6 4991              ld R20,y+
+ 01E8 0895              ret
+ 01EA                   .dbsym r spar 20 pkS[sStringParam]
+ 01EA                   .dbsym r param 16 pkS[sParam]
+ 01EA                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           _stringParamType::
+ 0000 0C00              .word PL_encodeStringParam
+ 0002 0A00              .word PL_readStringParamValue
+ 0004 0800              .word PL_writeStringParamValue
+ 0006 0000              .word 0
+ 0008 0000              .word 0
+ 000A 0600              .word PL_setStringParamRelative
+ 000C 0400              .word PL_setStringParamToDefault
+ 000E 0200              .word PL_getStringParamToString
+ 0010 0000              .word PL_getStringParamSize
+ 0012 0700              .word 7
+ 0014                   .dbsym e stringParamType _stringParamType kS[sParamType]
+ 0014           ; }
+ 0014           ; 
+ 0014           ; /**
+ 0014           ;  *  Create a ParamType instance implementing StringParam
+ 0014           ;  */
+ 0014           ; ParamType stringParamType =
+ 0014           ; {
+ 0014           ;    encodeStringParam,
+ 0014           ;    readStringParamValue,
+ 0014           ;    writeStringParamValue,
+ 0014           ;    NULL,            // readElement:   array access is not supported
+ 0014           ;    NULL,            // writeElement:  array access is not supported
+ 0014           ;    setStringParamRelative,
+ 0014           ;    setStringParamToDefault,
+ 0014           ;    getStringParamToString,
+ 0014           ;    getStringParamSize,
+ 0014           ;    STRING_PARAM_TYPE,
+ 0014           ; };
+                        .area  func_lit
+ 0000 E900      PL_getStringParamSize:  .word `_getStringParamSize
+ 0002 DD00      PL_getStringParamToString:      .word `_getStringParamToString
+ 0004 D200      PL_setStringParamToDefault:     .word `_setStringParamToDefault
+ 0006 D100      PL_setStringParamRelative:      .word `_setStringParamRelative
+ 0008 C000      PL_writeStringParamValue:       .word `_writeStringParamValue
+ 000A B200      PL_readStringParamValue:        .word `_readStringParamValue
+ 000C 8E00      PL_encodeStringParam:   .word `_encodeStringParam

@@ -1,0 +1,386 @@
+                        .module rxmsgproc.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\rxmsgproc.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\rxmsgproc.c
+ 0000           _dispatchTable:
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\rxmsgproc.c
+ 0002                   .dbstruct 0 3 sRxMsgHandler
+ 0002                   .dbfield 0 msg c
+ 0002                   .dbfield 1 handler pfV
+ 0002                   .dbend
+ 0002                   .dbsym s dispatchTable _dispatchTable pkS[sRxMsgHandler]
+ 0002           _numHandlers:
+ 0002                   .blkb 1
+                        .area idata
+ 0002 00                .byte 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\rxmsgproc.c
+ 0003                   .dbsym s numHandlers _numHandlers c
+ 0003           _msgCount:
+ 0003                   .blkb 1
+                        .area idata
+ 0003 00                .byte 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\rxmsgproc.c
+ 0004                   .dbsym s msgCount _msgCount c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\rxmsgproc.c
+ 0000                   .dbfunc e debugMsgHandler _debugMsgHandler fV
+ 0000           ;           data -> R4,R5
+ 0000           ;            len -> R3,R4
+ 0000           ;            msg -> R2
+ 0000           ;           dest -> R1
+ 0000           ;         source -> R0
+                        .even
+ 0000           _debugMsgHandler::
+ 0000                   .dbline -1
+ 0000                   .dbline 63
+ 0000           ; // Filename: rxmsgproc.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:48 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Old version of rx message handler.
+ 0000           ; 
+ 0000           ; #include "common/rxmsgproc.h"
+ 0000           ; #include "common/command.h"
+ 0000           ; #include "common/ogp.h"
+ 0000           ; 
+ 0000           ; #define COMMAND_OK
+ 0000           ; // structure for holding the handlers
+ 0000           ; static const RxMsgHandler *dispatchTable = NULL;
+ 0000           ; 
+ 0000           ; // number of handlers in table
+ 0000           ; static char numHandlers = 0;
+ 0000           ; 
+ 0000           ; // number of handlers in table
+ 0000           ; static uint8 msgCount = 0;
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  handle incoming debug messages
+ 0000           ;  */
+ 0000           ; void debugMsgHandler(uint8 source, uint8 dest, uint8 msg, uint16 len, 
+ 0000           ;                      unsigned char *data)
+ 0000           ; {
+ 0000                   .dbline -2
+ 0000           L1:
+ 0000                   .dbline 0 ; func end
+ 0000 0895              ret
+ 0002                   .dbsym l data 8 pc
+ 0002                   .dbsym l len 6 i
+ 0002                   .dbsym l msg 4 c
+ 0002                   .dbsym l dest 2 c
+ 0002                   .dbsym l source 0 c
+ 0002                   .dbend
+ 0002                   .dbfunc e cmdMsgHandler _cmdMsgHandler fV
+ 0002           ;           data -> R10,R11
+ 0002           ;            len -> y+9
+ 0002           ;            msg -> y+7
+ 0002           ;           dest -> R20
+ 0002           ;         source -> R12
+                        .even
+ 0002           _cmdMsgHandler::
+ 0002 0E940000          xcall push_xgset303C
+ 0006 422F              mov R20,R18
+ 0008 C02E              mov R12,R16
+ 000A 2197              sbiw R28,1
+ 000C AB84              ldd R10,y+11
+ 000E BC84              ldd R11,y+12
+ 0010                   .dbline -1
+ 0010                   .dbline 71
+ 0010           ; }
+ 0010           ; 
+ 0010           ; /**
+ 0010           ;  *  handle incoming command-line messages
+ 0010           ;  */
+ 0010           ; void cmdMsgHandler(uint8 source, uint8 dest, uint8 msg, uint16 len,
+ 0010           ;                    unsigned char *data)
+ 0010           ; {
+ 0010                   .dbline 72
+ 0010           ;    dest &= OGP_ADDRESS_MASK;
+ 0010 4F73              andi R20,63
+ 0012                   .dbline 73
+ 0012           ;    ogpSendErrorMessage(source, msg | OGP_RESPONSE, OGP_OK);
+ 0012 2224              clr R2
+ 0014 2882              std y+0,R2
+ 0016 2F81              ldd R18,y+7
+ 0018 2068              ori R18,128
+ 001A 0C2D              mov R16,R12
+ 001C 0E940000          xcall _ogpSendErrorMessage
+ 0020                   .dbline 75
+ 0020           ;    // make sure line is null-terminated
+ 0020           ;    data[len] = 0; 
+ 0020 E985              ldd R30,y+9
+ 0022 FA85              ldd R31,y+10
+ 0024 EA0D              add R30,R10
+ 0026 FB1D              adc R31,R11
+ 0028 2224              clr R2
+ 002A 2082              std z+0,R2
+ 002C                   .dbline 77
+ 002C           ; #ifdef COMMAND_OK
+ 002C           ;    processLine(data);
+ 002C 8501              movw R16,R10
+ 002E 0E940000          xcall _processLine
+ 0032                   .dbline -2
+ 0032           L2:
+ 0032                   .dbline 0 ; func end
+ 0032 2196              adiw R28,1
+ 0034 0C940000          xjmp pop_xgset303C
+ 0038                   .dbsym r data 10 pc
+ 0038                   .dbsym l len 9 i
+ 0038                   .dbsym l msg 7 c
+ 0038                   .dbsym r dest 20 c
+ 0038                   .dbsym r source 12 c
+ 0038                   .dbend
+ 0038                   .dbfunc e initRxMsgProc _initRxMsgProc fV
+ 0038           ;      tableSize -> R18
+ 0038           ;          table -> R16,R17
+                        .even
+ 0038           _initRxMsgProc::
+ 0038                   .dbline -1
+ 0038                   .dbline 85
+ 0038           ; #endif   
+ 0038           ; }
+ 0038           ; 
+ 0038           ; /**
+ 0038           ;  * initialize the message dispatcher
+ 0038           ;  */
+ 0038           ; void initRxMsgProc(const RxMsgHandler *table, uint8 tableSize)
+ 0038           ; {
+ 0038                   .dbline 86
+ 0038           ;    if (table != NULL)
+ 0038 0030              cpi R16,0
+ 003A 0107              cpc R16,R17
+ 003C 39F0              breq L4
+ 003E           X0:
+ 003E                   .dbline 87
+ 003E           ;    {
+ 003E                   .dbline 88
+ 003E           ;       dispatchTable = table;
+ 003E 10930100          sts _dispatchTable+1,R17
+ 0042 00930000          sts _dispatchTable,R16
+ 0046                   .dbline 89
+ 0046           ;       numHandlers = tableSize;
+ 0046 20930200          sts _numHandlers,R18
+ 004A                   .dbline 90
+ 004A           ;    }
+ 004A 03C0              xjmp L5
+ 004C           L4:
+ 004C                   .dbline 92
+ 004C           ;    else
+ 004C           ;    {
+ 004C                   .dbline 93
+ 004C           ;       numHandlers = 0;
+ 004C 2224              clr R2
+ 004E 20920200          sts _numHandlers,R2
+ 0052                   .dbline 94
+ 0052           ;    }
+ 0052           L5:
+ 0052                   .dbline -2
+ 0052           L3:
+ 0052                   .dbline 0 ; func end
+ 0052 0895              ret
+ 0054                   .dbsym r tableSize 18 c
+ 0054                   .dbsym r table 16 pkS[sRxMsgHandler]
+ 0054                   .dbend
+ 0054                   .dbfunc e getRxMessageCount _getRxMessageCount fc
+                        .even
+ 0054           _getRxMessageCount::
+ 0054                   .dbline -1
+ 0054                   .dbline 101
+ 0054           ; }
+ 0054           ; 
+ 0054           ; /**
+ 0054           ;  *  return the number of messages received
+ 0054           ;  */
+ 0054           ; uint8 getRxMessageCount(void)
+ 0054           ; {
+ 0054                   .dbline 102
+ 0054           ;    return msgCount;
+ 0054 00910300          lds R16,_msgCount
+ 0058                   .dbline -2
+ 0058           L6:
+ 0058                   .dbline 0 ; func end
+ 0058 0895              ret
+ 005A                   .dbend
+ 005A                   .dbfunc e rxMsgProc _rxMsgProc fV
+ 005A           ;             ix -> R14
+ 005A           ;           data -> y+18
+ 005A           ;            len -> y+16
+ 005A           ;            msg -> R20
+ 005A           ;           dest -> R12
+ 005A           ;         source -> R10
+                        .even
+ 005A           _rxMsgProc::
+ 005A 0E940000          xcall push_xgset30FC
+ 005E C22E              mov R12,R18
+ 0060 A02E              mov R10,R16
+ 0062 2697              sbiw R28,6
+ 0064 4E85              ldd R20,y+14
+ 0066                   .dbline -1
+ 0066                   .dbline 108
+ 0066           ; }
+ 0066           ; 
+ 0066           ; /** deal with OGP messages */
+ 0066           ; void rxMsgProc(unsigned char source, unsigned char dest, unsigned char msg,
+ 0066           ;                unsigned int len, unsigned char *data)
+ 0066           ; {
+ 0066                   .dbline 110
+ 0066           ;    uint8 ix;  // loop counter
+ 0066           ;    msgCount++;
+ 0066 80910300          lds R24,_msgCount
+ 006A 8F5F              subi R24,255    ; addi 1
+ 006C 80930300          sts _msgCount,R24
+ 0070                   .dbline 112
+ 0070           ;    
+ 0070           ;    for (ix = 0; ix < numHandlers; ix++)
+ 0070 EE24              clr R14
+ 0072 0EC0              xjmp L11
+ 0074           L8:
+ 0074                   .dbline 113
+ 0074           ;    {
+ 0074                   .dbline 114
+ 0074           ;       if (msg == dispatchTable[ix].msg)
+ 0074 83E0              ldi R24,3
+ 0076 8E9D              mul R24,R14
+ 0078 F001              movw R30,R0
+ 007A 20900000          lds R2,_dispatchTable
+ 007E 30900100          lds R3,_dispatchTable+1
+ 0082 E20D              add R30,R2
+ 0084 F31D              adc R31,R3
+ 0086 2690              elpm R2,Z
+ 0088 4215              cp R20,R2
+ 008A 09F4              brne L12
+ 008C           X1:
+ 008C                   .dbline 115
+ 008C           ;       break;
+ 008C 05C0              xjmp L10
+ 008E           L12:
+ 008E                   .dbline 116
+ 008E           ;    }
+ 008E           L9:
+ 008E                   .dbline 112
+ 008E E394              inc R14
+ 0090           L11:
+ 0090                   .dbline 112
+ 0090 20900200          lds R2,_numHandlers
+ 0094 E214              cp R14,R2
+ 0096 70F3              brlo L8
+ 0098           X2:
+ 0098           L10:
+ 0098                   .dbline 119
+ 0098           ; 
+ 0098           ;    // send to the handler if there is one
+ 0098           ;    if (ix < numHandlers)
+ 0098 20900200          lds R2,_numHandlers
+ 009C E214              cp R14,R2
+ 009E D8F4              brsh L14
+ 00A0           X3:
+ 00A0                   .dbline 120
+ 00A0           ;       dispatchTable[ix].handler(source, dest, msg, len, data);
+ 00A0 0A88              ldd R0,y+18
+ 00A2 1B88              ldd R1,y+19
+ 00A4 1D82              std y+5,R1
+ 00A6 0C82              std y+4,R0
+ 00A8 0888              ldd R0,y+16
+ 00AA 1988              ldd R1,y+17
+ 00AC 1B82              std y+3,R1
+ 00AE 0A82              std y+2,R0
+ 00B0 4883              std y+0,R20
+ 00B2 2C2D              mov R18,R12
+ 00B4 0A2D              mov R16,R10
+ 00B6 83E0              ldi R24,3
+ 00B8 8E9D              mul R24,R14
+ 00BA F001              movw R30,R0
+ 00BC 20900000          lds R2,_dispatchTable
+ 00C0 30900100          lds R3,_dispatchTable+1
+ 00C4 E20D              add R30,R2
+ 00C6 F31D              adc R31,R3
+ 00C8 3196              adiw R30,1
+ 00CA 0790              elpm R0,Z+
+ 00CC 1690              elpm R1,Z
+ 00CE F001              movw R30,R0
+ 00D0 0E940000          xcall xicallx
+ 00D4 0EC0              xjmp L15
+ 00D6           L14:
+ 00D6                   .dbline 123
+ 00D6           ; 
+ 00D6           ;    // otherwise acknowledge the message but note it is unsupported
+ 00D6           ;    else if (isOgpLocalAddr(dest) && ((msg & OGP_RESPONSE) == 0))
+ 00D6 0C2D              mov R16,R12
+ 00D8 0E940000          xcall _isOgpLocalAddr
+ 00DC 0023              tst R16
+ 00DE 49F0              breq L16
+ 00E0           X4:
+ 00E0 47FD              sbrc R20,7
+ 00E2 07C0              rjmp L16
+ 00E4           X5:
+ 00E4                   .dbline 124
+ 00E4           ;    {
+ 00E4                   .dbline 125
+ 00E4           ;       ogpSendErrorMessage(source, msg | OGP_RESPONSE, OGP_UNSUPPORTED); 
+ 00E4 81E0              ldi R24,1
+ 00E6 8883              std y+0,R24
+ 00E8 242F              mov R18,R20
+ 00EA 2068              ori R18,128
+ 00EC 0A2D              mov R16,R10
+ 00EE 0E940000          xcall _ogpSendErrorMessage
+ 00F2                   .dbline 126
+ 00F2           ;    }
+ 00F2           L16:
+ 00F2           L15:
+ 00F2                   .dbline -2
+ 00F2           L7:
+ 00F2                   .dbline 0 ; func end
+ 00F2 2696              adiw R28,6
+ 00F4 0C940000          xjmp pop_xgset30FC
+ 00F8                   .dbsym r ix 14 c
+ 00F8                   .dbsym l data 18 pc
+ 00F8                   .dbsym l len 16 i
+ 00F8                   .dbsym r msg 20 c
+ 00F8                   .dbsym r dest 12 c
+ 00F8                   .dbsym r source 10 c
+ 00F8                   .dbend
+ 00F8           ; }
+ 00F8           ; 

@@ -1,0 +1,192 @@
+                        .module headroom.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\headroom.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\headroom.c
+ 0000           _headroom:
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\headroom.c
+ 0002                   .dbsym s headroom _headroom I
+ 0002           _count:
+ 0002                   .blkb 2
+                        .area idata
+ 0002 0000              .word 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\headroom.c
+ 0004                   .dbsym s count _count I
+ 0004           _prev:
+ 0004                   .blkb 1
+                        .area idata
+ 0004 00                .byte 0
+                        .area data(ram, con, rel)
+ 0005                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\headroom.c
+ 0005                   .dbsym s prev _prev c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\DSTEST\UM\M6205\zeuslib\common\headroom.c
+ 0000                   .dbfunc e headroomCounter _headroomCounter fV
+ 0000           ;            sec -> R10
+ 0000           ;          loops -> R20
+                        .even
+ 0000           _headroomCounter::
+ 0000 AA92              st -y,R10
+ 0002 4A93              st -y,R20
+ 0004                   .dbline -1
+ 0004                   .dbline 63
+ 0004           ; // Filename: headroom.c
+ 0004           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0004           ; //                                                                          
+ 0004           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0004           ; //                                                                          
+ 0004           ; // This file is distributed under the terms of the License Agreement made   
+ 0004           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0004           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0004           ; // If you do not intend to be bound by the License, then you must immediately
+ 0004           ; // cease to use this file and delete all copies of it from your system and/or
+ 0004           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0004           ; // License and the statements made herein, the provisions of the License shall
+ 0004           ; // govern.                                                                  
+ 0004           ; //                                                                          
+ 0004           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0004           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0004           ; // and creation of design files limited to openGear devices or technologies. 
+ 0004           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0004           ; // technologies is expressly prohibited and immediately terminates your     
+ 0004           ; // license. You are prohibited from reverse engineering this file and from  
+ 0004           ; // modifying it in any way without the express prior written consent of     
+ 0004           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0004           ; // you of this file must acknowledge in writing that it is the property of  
+ 0004           ; // Ross Video Ltd and used under license.                                   
+ 0004           ; //                                                                          
+ 0004           ; // This file is provided without any express or implied warranties, including,
+ 0004           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0004           ; // for a particular purpose. It is not intended for use in life support     
+ 0004           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0004           ; // prohibited.                                                              
+ 0004           ; //                                                                          
+ 0004           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0004           ; // of, or the results of the use of, the software and documentation in terms 
+ 0004           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0004           ; // rely on the software, documentation and results solely at your own risk. 
+ 0004           ; //                                                                          
+ 0004           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0004           ; //                                                                          
+ 0004           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:47 $                            
+ 0004           ; //                                                                          
+ 0004           ; // Description:
+ 0004           ; //      Utility to keep track of how busy the CPU is.
+ 0004           ; //      Install headroomCounter() as the idle task in the OS.
+ 0004           ; //      getHeadroom() tells how much idle time there was in the last second.
+ 0004           ; 
+ 0004           ; 
+ 0004           ; #include "common/types.h"
+ 0004           ; #include "common/clock.h"
+ 0004           ; #include "common/headroom.h"
+ 0004           ; 
+ 0004           ; // how many free milliseconds in the last second
+ 0004           ; static int headroom = 0;
+ 0004           ; // headroom counter for the current second
+ 0004           ; static int count = 0;
+ 0004           ; // timestamp of the previous second
+ 0004           ; static uint8 prev = 0;
+ 0004           ; 
+ 0004           ; /**
+ 0004           ;  *  This idle function spins for 1/16 millisecond then increments the counter.
+ 0004           ;  *  At the end of the second, it saves count/16 to headroom.
+ 0004           ;  */
+ 0004           ; void headroomCounter(void)
+ 0004           ; {
+ 0004                   .dbline 64
+ 0004           ;    uint8 sec = getSecond();
+ 0004 0E940000          xcall _getSecond
+ 0008 A02E              mov R10,R16
+ 000A                   .dbline 65
+ 000A           ;    uint8 loops = 125;  // this takes about 1/8 millisecond
+ 000A 4DE7              ldi R20,125
+ 000C                   .dbline 68
+ 000C           ; 
+ 000C           ;    // new second... save and reset the count
+ 000C           ;    if (sec != prev)
+ 000C 20900400          lds R2,_prev
+ 0010 0215              cp R16,R2
+ 0012 A1F0              breq L6
+ 0014           X0:
+ 0014                   .dbline 69
+ 0014           ;    {
+ 0014                   .dbline 70
+ 0014           ;       prev = sec;
+ 0014 A0920400          sts _prev,R10
+ 0018                   .dbline 71
+ 0018           ;       headroom = count / 8;
+ 0018 28E0              ldi R18,8
+ 001A 30E0              ldi R19,0
+ 001C 00910200          lds R16,_count
+ 0020 10910300          lds R17,_count+1
+ 0024 0E940000          xcall div16s
+ 0028 10930100          sts _headroom+1,R17
+ 002C 00930000          sts _headroom,R16
+ 0030                   .dbline 72
+ 0030           ;       count = 0;
+ 0030 2224              clr R2
+ 0032 3324              clr R3
+ 0034 30920300          sts _count+1,R3
+ 0038 20920200          sts _count,R2
+ 003C                   .dbline 73
+ 003C           ;    }
+ 003C           L5:
+ 003C                   .dbline 77
+ 003C           ; 
+ 003C           ;    // spin for a millisecond
+ 003C           ;    while (loops--)
+ 003C           ;    {
+ 003C                   .dbline 78
+ 003C           ;    }
+ 003C           L6:
+ 003C                   .dbline 76
+ 003C 242E              mov R2,R20
+ 003E 3324              clr R3
+ 0040 4150              subi R20,1
+ 0042 2220              tst R2
+ 0044 D9F7              brne L5
+ 0046           X1:
+ 0046                   .dbline 80
+ 0046           ; 
+ 0046           ;    count++;
+ 0046 80910200          lds R24,_count
+ 004A 90910300          lds R25,_count+1
+ 004E 0196              adiw R24,1
+ 0050 90930300          sts _count+1,R25
+ 0054 80930200          sts _count,R24
+ 0058                   .dbline -2
+ 0058           L2:
+ 0058                   .dbline 0 ; func end
+ 0058 4991              ld R20,y+
+ 005A A990              ld R10,y+
+ 005C 0895              ret
+ 005E                   .dbsym r sec 10 c
+ 005E                   .dbsym r loops 20 c
+ 005E                   .dbend
+ 005E                   .dbfunc e getHeadroom _getHeadroom fI
+                        .even
+ 005E           _getHeadroom::
+ 005E                   .dbline -1
+ 005E                   .dbline 87
+ 005E           ; }
+ 005E           ; 
+ 005E           ; /**
+ 005E           ;  *  This function returns the number of idle milliseconds in the last second.
+ 005E           ;  */
+ 005E           ; int getHeadroom(void)
+ 005E           ; {
+ 005E                   .dbline 88
+ 005E           ;    return headroom;
+ 005E 00910000          lds R16,_headroom
+ 0062 10910100          lds R17,_headroom+1
+ 0066                   .dbline -2
+ 0066           L8:
+ 0066                   .dbline 0 ; func end
+ 0066 0895              ret
+ 0068                   .dbend
+ 0068           ; }

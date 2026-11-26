@@ -1,0 +1,509 @@
+                        .module extobjcomm.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\framework\extobjcomm.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\framework\extobjcomm.c
+ 0000           _objects:
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\framework\extobjcomm.c
+ 0002                   .dbstruct 0 4 sExternalObjType
+ 0002                   .dbfield 0 type i
+ 0002                   .dbfield 2 writePart pfi
+ 0002                   .dbend
+ 0002                   .dbstruct 0 8 sExternalObj
+ 0002                   .dbfield 0 oid i
+ 0002                   .dbfield 2 impl pkS[sExternalObjType]
+ 0002                   .dbfield 4 len i
+ 0002                   .dbfield 6 data pkV
+ 0002                   .dbend
+ 0002                   .dbsym s objects _objects pkpkS[sExternalObj]
+ 0002           _numObjects:
+ 0002                   .blkb 2
+                        .area idata
+ 0002 0000              .word 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\framework\extobjcomm.c
+ 0004                   .dbsym s numObjects _numObjects i
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\framework\extobjcomm.c
+ 0000                   .dbfunc e initExtObjTable _initExtObjTable fV
+ 0000           ;       objCount -> R18,R19
+ 0000           ;       objArray -> R16,R17
+                        .even
+ 0000           _initExtObjTable::
+ 0000                   .dbline -1
+ 0000                   .dbline 75
+ 0000           ; // Filename: extobjcomm.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:53 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Handles OGP messages relating to extended objects.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; //#include <stdio.h>
+ 0000           ; //#include <string.h>
+ 0000           ; 
+ 0000           ; #include "framework/extobjcomm.h"
+ 0000           ; #include "common/binio.h"
+ 0000           ; #include "common/ogp.h"
+ 0000           ; 
+ 0000           ; // defines the structure of the extended object messages
+ 0000           ; #define XO_RC_OFFSET     0
+ 0000           ; #define XO_OID_OFFSET    1
+ 0000           ; #define XO_FRAG_OFFSET   3
+ 0000           ; #define XO_NEXT_OFFSET   5
+ 0000           ; #define XO_DLEN_OFFSET   7
+ 0000           ; #define XO_DATA_OFFSET   8
+ 0000           ; 
+ 0000           ; #define XO_REQ_LENGTH    5
+ 0000           ; #define XO_RESP_LENGTH   OGP_MTU
+ 0000           ; #define XO_DATA_LENGTH   (XO_RESP_LENGTH - XO_DATA_OFFSET)
+ 0000           ; 
+ 0000           ; // pointer to the table of external objects
+ 0000           ; static ExternalObj * const *objects = NULL;
+ 0000           ; 
+ 0000           ; // number of objects in the table
+ 0000           ; static uint16      numObjects = 0;
+ 0000           ; 
+ 0000           ; /**
+ 0000           ;  *  install the array of external objects
+ 0000           ;  *  so they are available for remote access
+ 0000           ;  */
+ 0000           ; void initExtObjTable(ExternalObj * const *objArray, uint16 objCount)
+ 0000           ; {
+ 0000                   .dbline 76
+ 0000           ;    objects    = objArray;
+ 0000 10930100          sts _objects+1,R17
+ 0004 00930000          sts _objects,R16
+ 0008                   .dbline 77
+ 0008           ;    numObjects = objCount;
+ 0008 30930300          sts _numObjects+1,R19
+ 000C 20930200          sts _numObjects,R18
+ 0010                   .dbline -2
+ 0010           L1:
+ 0010                   .dbline 0 ; func end
+ 0010 0895              ret
+ 0012                   .dbsym r objCount 18 i
+ 0012                   .dbsym r objArray 16 pkpkS[sExternalObj]
+ 0012                   .dbend
+ 0012                   .dbfunc s getObjectByOid _getObjectByOid fpkS[sExternalObj]
+ 0012           ;             ix -> R20,R21
+ 0012           ;            oid -> R16,R17
+                        .even
+ 0012           _getObjectByOid:
+ 0012 4A93              st -y,R20
+ 0014 5A93              st -y,R21
+ 0016                   .dbline -1
+ 0016                   .dbline 84
+ 0016           ; }
+ 0016           ; 
+ 0016           ; /**
+ 0016           ;  *  return a pointer to the object with the specified oid
+ 0016           ;  */
+ 0016           ; static ExternalObj* getObjectByOid(uint16 oid)
+ 0016           ; {
+ 0016                   .dbline 86
+ 0016           ;    int ix;
+ 0016           ;    for (ix = 0; ix < numObjects; ix++)
+ 0016 4427              clr R20
+ 0018 5527              clr R21
+ 001A 1FC0              xjmp L6
+ 001C           L3:
+ 001C                   .dbline 87
+ 001C           ;    {
+ 001C                   .dbline 88
+ 001C           ;       if (objects[ix]->oid == oid)
+ 001C 20900000          lds R2,_objects
+ 0020 30900100          lds R3,_objects+1
+ 0024 FA01              movw R30,R20
+ 0026 EE0F              lsl R30
+ 0028 FF1F              rol R31
+ 002A E20D              add R30,R2
+ 002C F31D              adc R31,R3
+ 002E 0790              elpm R0,Z+
+ 0030 1690              elpm R1,Z
+ 0032 F001              movw R30,R0
+ 0034 2790              elpm R2,Z+
+ 0036 3690              elpm R3,Z
+ 0038 2016              cp R2,R16
+ 003A 3106              cpc R3,R17
+ 003C 61F4              brne L7
+ 003E           X0:
+ 003E                   .dbline 89
+ 003E           ;          return objects[ix];
+ 003E 20900000          lds R2,_objects
+ 0042 30900100          lds R3,_objects+1
+ 0046 FA01              movw R30,R20
+ 0048 EE0F              lsl R30
+ 004A FF1F              rol R31
+ 004C E20D              add R30,R2
+ 004E F31D              adc R31,R3
+ 0050 0791              elpm R16,Z+
+ 0052 1691              elpm R17,Z
+ 0054 0BC0              xjmp L2
+ 0056           L7:
+ 0056                   .dbline 90
+ 0056           ;    }
+ 0056           L4:
+ 0056                   .dbline 86
+ 0056 4F5F              subi R20,255  ; offset = 1
+ 0058 5F4F              sbci R21,255
+ 005A           L6:
+ 005A                   .dbline 86
+ 005A 20900200          lds R2,_numObjects
+ 005E 30900300          lds R3,_numObjects+1
+ 0062 4215              cp R20,R2
+ 0064 5305              cpc R21,R3
+ 0066 D0F2              brlo L3
+ 0068           X1:
+ 0068                   .dbline 91
+ 0068           ;    return NULL;
+ 0068 0027              clr R16
+ 006A 1127              clr R17
+ 006C                   .dbline -2
+ 006C           L2:
+ 006C                   .dbline 0 ; func end
+ 006C 5991              ld R21,y+
+ 006E 4991              ld R20,y+
+ 0070 0895              ret
+ 0072                   .dbsym r ix 20 I
+ 0072                   .dbsym r oid 16 i
+ 0072                   .dbend
+ 0072                   .dbfunc s sendExternalObj _sendExternalObj fV
+ 0072           ;           dlen -> R10
+ 0072           ;         buffer -> y+4
+ 0072           ;            msg -> y+270
+ 0072           ;           dest -> y+268
+ 0072           ;           frag -> y+266
+ 0072           ;            obj -> R10,R11
+                        .even
+ 0072           _sendExternalObj:
+ 0072 3A93              st -y,r19
+ 0074 2A93              st -y,r18
+ 0076 AA92              st -y,R10
+ 0078 BA92              st -y,R11
+ 007A 5801              movw R10,R16
+ 007C EF97              sbiw R28,63
+ 007E EF97              sbiw R28,63
+ 0080 EF97              sbiw R28,63
+ 0082 EF97              sbiw R28,63
+ 0084 2C97              sbiw R28,12  ; offset = 264
+ 0086                   .dbline -1
+ 0086                   .dbline 115
+ 0086           ; }
+ 0086           ; 
+ 0086           ; /**
+ 0086           ;  *  handle the OGP_GET_NUM_EXTOBJ message
+ 0086           ;  *  sends a response containing the number of objects
+ 0086           ;  *  NOT IMPLEMENTED
+ 0086           ;  */
+ 0086           ; void rxGetNumExtObj(uint8 source, uint8 dest, uint8 msg,
+ 0086           ;                     uint16 len, unsigned char *data);
+ 0086           ; 
+ 0086           ; /**
+ 0086           ;  *  handle the OGP_GET_EXT_OIDS message
+ 0086           ;  *  sends a response containing object IDs for the requested objects
+ 0086           ;  *  NOT IMPLEMENTED
+ 0086           ;  */
+ 0086           ; void rxGetExtObjOids(uint8 source, uint8 dest, uint8 msg,
+ 0086           ;                      uint16 len, unsigned char *data);
+ 0086           ; 
+ 0086           ; /**
+ 0086           ;  *  send an external object response to the control system
+ 0086           ;  */
+ 0086           ; static void sendExternalObj(ExternalObj *obj, uint16 frag, 
+ 0086           ;                             uint8 dest, uint8 msg)
+ 0086           ; {
+ 0086                   .dbline 120
+ 0086           ;    char buffer[OGP_MTU];
+ 0086           ;    uint8 dlen;
+ 0086           ; 
+ 0086           ;    // fill in the message
+ 0086           ;    buffer[XO_RC_OFFSET] = OGP_OK;                    // return code
+ 0086 2224              clr R2
+ 0088 2C82              std y+4,R2
+ 008A                   .dbline 121
+ 008A           ;    writeUint(obj->oid, &buffer[XO_OID_OFFSET]);      // object ID
+ 008A 9E01              movw R18,R28
+ 008C 2B5F              subi R18,251  ; offset = 5
+ 008E 3F4F              sbci R19,255
+ 0090 F501              movw R30,R10
+ 0092 0791              elpm R16,Z+
+ 0094 1691              elpm R17,Z
+ 0096 0E940000          xcall _writeUint
+ 009A                   .dbline 122
+ 009A           ;    writeUint(frag,     &buffer[XO_FRAG_OFFSET]);     // fragment number
+ 009A 9E01              movw R18,R28
+ 009C 295F              subi R18,249  ; offset = 7
+ 009E 3F4F              sbci R19,255
+ 00A0 FE01              movw R30,R28
+ 00A2 E65F              subi R30,246  ; addi 266
+ 00A4 FE4F              sbci R31,254
+ 00A6 0081              ldd R16,z+0
+ 00A8 1181              ldd R17,z+1
+ 00AA 0E940000          xcall _writeUint
+ 00AE                   .dbline 125
+ 00AE           ;    
+ 00AE           ;    // get the object itself to fill in the data field and return length
+ 00AE           ;    dlen = writeExternalObj(obj, &frag, &buffer[XO_DATA_OFFSET], XO_DATA_LENGTH);
+ 00AE 8CEF              ldi R24,252
+ 00B0 90E0              ldi R25,0
+ 00B2 9B83              std y+3,R25
+ 00B4 8A83              std y+2,R24
+ 00B6 CE01              movw R24,R28
+ 00B8 0C96              adiw R24,12
+ 00BA 9983              std y+1,R25
+ 00BC 8883              std y+0,R24
+ 00BE 9E01              movw R18,R28
+ 00C0 265F              subi R18,246  ; offset = 266
+ 00C2 3E4F              sbci R19,254
+ 00C4 8501              movw R16,R10
+ 00C6 0E940000          xcall _writeExternalObj
+ 00CA A02E              mov R10,R16
+ 00CC                   .dbline 127
+ 00CC           ;    
+ 00CC           ;    writeUint(frag,     &buffer[XO_NEXT_OFFSET]);     // next fragment
+ 00CC 9E01              movw R18,R28
+ 00CE 275F              subi R18,247  ; offset = 9
+ 00D0 3F4F              sbci R19,255
+ 00D2 FE01              movw R30,R28
+ 00D4 E65F              subi R30,246  ; addi 266
+ 00D6 FE4F              sbci R31,254
+ 00D8 0081              ldd R16,z+0
+ 00DA 1181              ldd R17,z+1
+ 00DC 0E940000          xcall _writeUint
+ 00E0                   .dbline 128
+ 00E0           ;    buffer[XO_DLEN_OFFSET] = dlen;                    // fragment length
+ 00E0 AB86              std y+11,R10
+ 00E2                   .dbline 131
+ 00E2           ;    
+ 00E2           ;    // and fire off the message
+ 00E2           ;    ogpSendMessage(dest, msg, XO_DATA_OFFSET + dlen, buffer);
+ 00E2 CE01              movw R24,R28
+ 00E4 0496              adiw R24,4
+ 00E6 9B83              std y+3,R25
+ 00E8 8A83              std y+2,R24
+ 00EA 8A2D              mov R24,R10
+ 00EC 9927              clr R25
+ 00EE 0896              adiw R24,8
+ 00F0 9983              std y+1,R25
+ 00F2 8883              std y+0,R24
+ 00F4 FE01              movw R30,R28
+ 00F6 E25F              subi R30,242  ; addi 270
+ 00F8 FE4F              sbci R31,254
+ 00FA 2081              ldd R18,z+0
+ 00FC FE01              movw R30,R28
+ 00FE E45F              subi R30,244  ; addi 268
+ 0100 FE4F              sbci R31,254
+ 0102 0081              ldd R16,z+0
+ 0104 0E940000          xcall _ogpSendMessage
+ 0108                   .dbline -2
+ 0108           L9:
+ 0108                   .dbline 0 ; func end
+ 0108 EF96              adiw R28,63
+ 010A EF96              adiw R28,63
+ 010C EF96              adiw R28,63
+ 010E EF96              adiw R28,63
+ 0110 2C96              adiw R28,12  ; offset = 264
+ 0112 B990              ld R11,y+
+ 0114 A990              ld R10,y+
+ 0116 2296              adiw R28,2
+ 0118 0895              ret
+ 011A                   .dbsym r dlen 10 c
+ 011A                   .dbsym l buffer 4 A[260:260]c
+ 011A                   .dbsym l msg 270 c
+ 011A                   .dbsym l dest 268 c
+ 011A                   .dbsym l frag 266 i
+ 011A                   .dbsym r obj 10 pkS[sExternalObj]
+ 011A                   .dbend
+ 011A                   .dbfunc e rxGetExternalObj _rxGetExternalObj fV
+ 011A           ;           frag -> R12,R13
+ 011A           ;            oid -> R10,R11
+ 011A           ;            obj -> R10,R11
+ 011A           ;           data -> R22,R23
+ 011A           ;            len -> y+17
+ 011A           ;            msg -> R20
+ 011A           ;           dest -> R10
+ 011A           ;         source -> R14
+                        .even
+ 011A           _rxGetExternalObj::
+ 011A 0E940000          xcall push_xgsetF0FC
+ 011E A22E              mov R10,R18
+ 0120 E02E              mov R14,R16
+ 0122 2597              sbiw R28,5
+ 0124 4F85              ldd R20,y+15
+ 0126 6B89              ldd R22,y+19
+ 0128 7C89              ldd R23,y+20
+ 012A                   .dbline -1
+ 012A                   .dbline 140
+ 012A           ; }
+ 012A           ; 
+ 012A           ; /**
+ 012A           ;  *  handle the OGP_GET_EXTERNAL_OBJ message
+ 012A           ;  *  sends a response containing part or all of the external object
+ 012A           ;  */
+ 012A           ; void rxGetExternalObj(uint8 source, uint8 dest, uint8 msg,
+ 012A           ;                       uint16 len, unsigned char *data)
+ 012A           ; {
+ 012A                   .dbline 141
+ 012A           ;    dest &= OGP_ADDRESS_MASK;
+ 012A 8A2D              mov R24,R10
+ 012C 8F73              andi R24,63
+ 012E A82E              mov R10,R24
+ 0130                   .dbline 144
+ 0130           ; 
+ 0130           ;    // make sure the message is long enough
+ 0130           ;    if (len < XO_REQ_LENGTH)
+ 0130 8989              ldd R24,y+17
+ 0132 9A89              ldd R25,y+18
+ 0134 8530              cpi R24,5
+ 0136 E0E0              ldi R30,0
+ 0138 9E07              cpc R25,R30
+ 013A 68F4              brsh L16
+ 013C           X2:
+ 013C                   .dbline 145
+ 013C           ;    {
+ 013C                   .dbline 146
+ 013C           ;       ogpSendReply(source, msg, XO_REQ_LENGTH, data, OGP_INVALID_LENGTH);
+ 013C 82E0              ldi R24,2
+ 013E 8C83              std y+4,R24
+ 0140 7B83              std y+3,R23
+ 0142 6A83              std y+2,R22
+ 0144 85E0              ldi R24,5
+ 0146 90E0              ldi R25,0
+ 0148 9983              std y+1,R25
+ 014A 8883              std y+0,R24
+ 014C 242F              mov R18,R20
+ 014E 0E2D              mov R16,R14
+ 0150 0E940000          xcall _ogpSendReply
+ 0154                   .dbline 147
+ 0154           ;    }
+ 0154 26C0              xjmp L17
+ 0156           L16:
+ 0156                   .dbline 150
+ 0156           ; 
+ 0156           ;    else
+ 0156           ;    {
+ 0156                   .dbline 152
+ 0156           ;       // read the object ID and look up the param
+ 0156           ;       uint16 oid  = readUint(&data[XO_OID_OFFSET]);
+ 0156 8B01              movw R16,R22
+ 0158 0F5F              subi R16,255  ; offset = 1
+ 015A 1F4F              sbci R17,255
+ 015C 0E940000          xcall _readUint
+ 0160 5801              movw R10,R16
+ 0162                   .dbline 153
+ 0162           ;       uint16 frag = readUint(&data[XO_FRAG_OFFSET]);
+ 0162 8B01              movw R16,R22
+ 0164 0D5F              subi R16,253  ; offset = 3
+ 0166 1F4F              sbci R17,255
+ 0168 0E940000          xcall _readUint
+ 016C 6801              movw R12,R16
+ 016E                   .dbline 154
+ 016E           ;       ExternalObj *obj = getObjectByOid(oid);
+ 016E 8501              movw R16,R10
+ 0170 50DF              xcall _getObjectByOid
+ 0172 5801              movw R10,R16
+ 0174                   .dbline 157
+ 0174           ; 
+ 0174           ;       // return error if not found
+ 0174           ;       if (obj == NULL)
+ 0174 0030              cpi R16,0
+ 0176 0107              cpc R16,R17
+ 0178 69F4              brne L18
+ 017A           X3:
+ 017A                   .dbline 158
+ 017A           ;       {
+ 017A                   .dbline 159
+ 017A           ;          ogpSendReply(source, msg, XO_REQ_LENGTH, data, OGP_PARAM_NOTFOUND);
+ 017A 81E1              ldi R24,17
+ 017C 8C83              std y+4,R24
+ 017E 7B83              std y+3,R23
+ 0180 6A83              std y+2,R22
+ 0182 85E0              ldi R24,5
+ 0184 90E0              ldi R25,0
+ 0186 9983              std y+1,R25
+ 0188 8883              std y+0,R24
+ 018A 242F              mov R18,R20
+ 018C 0E2D              mov R16,R14
+ 018E 0E940000          xcall _ogpSendReply
+ 0192                   .dbline 160
+ 0192           ;       }
+ 0192 07C0              xjmp L19
+ 0194           L18:
+ 0194                   .dbline 164
+ 0194           ; 
+ 0194           ;       // otherwise fill in the struct and return OK
+ 0194           ;       else
+ 0194           ;       {
+ 0194                   .dbline 165
+ 0194           ;          sendExternalObj(obj, frag, source, msg | OGP_RESPONSE);
+ 0194 842F              mov R24,R20
+ 0196 8068              ori R24,128
+ 0198 8A83              std y+2,R24
+ 019A E882              std y+0,R14
+ 019C 9601              movw R18,R12
+ 019E 8501              movw R16,R10
+ 01A0 68DF              xcall _sendExternalObj
+ 01A2                   .dbline 166
+ 01A2           ;       }
+ 01A2           L19:
+ 01A2                   .dbline 167
+ 01A2           ;    }
+ 01A2           L17:
+ 01A2                   .dbline -2
+ 01A2           L15:
+ 01A2                   .dbline 0 ; func end
+ 01A2 2596              adiw R28,5
+ 01A4 0C940000          xjmp pop_xgsetF0FC
+ 01A8                   .dbsym r frag 12 i
+ 01A8                   .dbsym r oid 10 i
+ 01A8                   .dbsym r obj 10 pkS[sExternalObj]
+ 01A8                   .dbsym r data 22 pc
+ 01A8                   .dbsym l len 17 i
+ 01A8                   .dbsym r msg 20 c
+ 01A8                   .dbsym r dest 10 c
+ 01A8                   .dbsym r source 14 c
+ 01A8                   .dbend
+ 01A8           ; }
+ 01A8           ; 

@@ -1,0 +1,264 @@
+                        .module errlog.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\v101\M6205\zeuslib\common\errlog.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\v101\M6205\zeuslib\common\errlog.c
+ 0000           _verbosity:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 02                .byte 2
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\v101\M6205\zeuslib\common\errlog.c
+ 0001                   .dbsym s verbosity _verbosity c
+ 0001           _vlabel:
+ 0001                   .blkw 1
+                        .area idata
+ 0001 1800              .word L1
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\v101\M6205\zeuslib\common\errlog.c
+ 0003                   .blkw 1
+                        .area idata
+ 0003 1300              .word L2
+                        .area data(ram, con, rel)
+ 0005                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\v101\M6205\zeuslib\common\errlog.c
+ 0005                   .blkw 1
+                        .area idata
+ 0005 0B00              .word L3
+                        .area data(ram, con, rel)
+ 0007                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\v101\M6205\zeuslib\common\errlog.c
+ 0007                   .blkw 1
+                        .area idata
+ 0007 0500              .word L4
+                        .area data(ram, con, rel)
+ 0009                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\v101\M6205\zeuslib\common\errlog.c
+ 0009                   .dbsym s vlabel _vlabel A[8:4]pkc
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\v101\M6205\zeuslib\common\errlog.c
+ 0000                   .dbfunc e setLogVerbosity _setLogVerbosity fV
+ 0000           ;          level -> R16,R17
+                        .even
+ 0000           _setLogVerbosity::
+ 0000                   .dbline -1
+ 0000                   .dbline 67
+ 0000           ; // Filename: errlog.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:47 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Basic error logging function with verbosity control.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include <stdio.h>
+ 0000           ; #include <stdarg.h>
+ 0000           ; #include <stdlib.h>
+ 0000           ; 
+ 0000           ; #include "common/errlog.h"
+ 0000           ; 
+ 0000           ; extern int _cprint(void (*_put)(char), const char *fmt, va_list va);
+ 0000           ; 
+ 0000           ; // verbosity setting
+ 0000           ; static uint8 verbosity = LOG_DEFAULT;
+ 0000           ; 
+ 0000           ; static const char* vlabel[] =
+ 0000           ; {
+ 0000           ;    "Debug",
+ 0000           ;    "Info",
+ 0000           ;    "Warning",
+ 0000           ;    "Error"
+ 0000           ; };
+ 0000           ; #define MAX_SEVERITY ((sizeof(vlabel) / sizeof(const char*)) - 1)
+ 0000           ; 
+ 0000           ; /** set the log verbosity */
+ 0000           ; void setLogVerbosity(int level)
+ 0000           ; {
+ 0000                   .dbline 68
+ 0000           ;    if (level >= 0 && level <= MAX_SEVERITY)
+ 0000 0030              cpi R16,0
+ 0002 E0E0              ldi R30,0
+ 0004 1E07              cpc R17,R30
+ 0006 3CF0              brlt L6
+ 0008           X0:
+ 0008 83E0              ldi R24,3
+ 000A 90E0              ldi R25,0
+ 000C 8017              cp R24,R16
+ 000E 9107              cpc R25,R17
+ 0010 10F0              brlo L6
+ 0012           X1:
+ 0012                   .dbline 69
+ 0012           ;       verbosity = level;
+ 0012 00930000          sts _verbosity,R16
+ 0016           L6:
+ 0016                   .dbline -2
+ 0016           L5:
+ 0016                   .dbline 0 ; func end
+ 0016 0895              ret
+ 0018                   .dbsym r level 16 I
+ 0018                   .dbend
+ 0018                   .dbfunc e getLogVerbosity _getLogVerbosity fI
+                        .even
+ 0018           _getLogVerbosity::
+ 0018                   .dbline -1
+ 0018                   .dbline 74
+ 0018           ; }
+ 0018           ; 
+ 0018           ; /** return the current value of the verbosity */
+ 0018           ; int getLogVerbosity(void)
+ 0018           ; {
+ 0018                   .dbline 75
+ 0018           ;    return verbosity;
+ 0018 00910000          lds R16,_verbosity
+ 001C 1127              clr R17
+ 001E                   .dbline -2
+ 001E           L8:
+ 001E                   .dbline 0 ; func end
+ 001E 0895              ret
+ 0020                   .dbend
+ 0020                   .dbfunc e errlog _errlog fV
+ 0020           ;            val -> R10,R11
+ 0020           ;             va -> R10,R11
+ 0020           ;            fmt -> y+6
+ 0020           ;       severity -> y+4
+                        .even
+ 0020           _errlog::
+ 0020 0E940000          xcall push_arg4
+ 0024 AA92              st -y,R10
+ 0026 BA92              st -y,R11
+ 0028 2297              sbiw R28,2
+ 002A                   .dbline -1
+ 002A                   .dbline 80
+ 002A           ; }
+ 002A           ; 
+ 002A           ; /** write a log message with the specified severity level */
+ 002A           ; void errlog(uint8 severity, const char *fmt, ...)
+ 002A           ; {
+ 002A                   .dbline 81
+ 002A           ;    if (severity > MAX_SEVERITY)
+ 002A 83E0              ldi R24,3
+ 002C 2C80              ldd R2,y+4
+ 002E 8215              cp R24,R2
+ 0030 08F4              brsh L10
+ 0032           X2:
+ 0032                   .dbline 82
+ 0032           ;       severity = MAX_SEVERITY;
+ 0032 8C83              std y+4,R24
+ 0034           L10:
+ 0034                   .dbline 85
+ 0034           ; 
+ 0034           ;    // write the message only if its severity exceeds the verbosity setting
+ 0034           ;    if (severity >= verbosity)
+ 0034 20900000          lds R2,_verbosity
+ 0038 3C80              ldd R3,y+4
+ 003A 3214              cp R3,R2
+ 003C 00F1              brlo L12
+ 003E           X3:
+ 003E                   .dbline 86
+ 003E           ;    {
+ 003E                   .dbline 90
+ 003E           ;       va_list va;
+ 003E           ;       int val;
+ 003E           ; 
+ 003E           ;       cprintf("%S: ", vlabel[severity]);
+ 003E 80E0              ldi R24,<_vlabel
+ 0040 90E0              ldi R25,>_vlabel
+ 0042 E32D              mov R30,R3
+ 0044 FF27              clr R31
+ 0046 EE0F              lsl R30
+ 0048 FF1F              rol R31
+ 004A E80F              add R30,R24
+ 004C F91F              adc R31,R25
+ 004E 2081              ldd R18,z+0
+ 0050 3181              ldd R19,z+1
+ 0052 00E0              ldi R16,<L14
+ 0054 10E0              ldi R17,>L14
+ 0056 0E940000          xcall _cprintf
+ 005A                   .dbline 92
+ 005A           ; 
+ 005A           ;       va_start(va, fmt);
+ 005A CE01              movw R24,R28
+ 005C 0696              adiw R24,6
+ 005E EEEF              ldi R30,-2
+ 0060 FFEF              ldi R31,-1
+ 0062 E370              andi R30,3
+ 0064 F070              andi R31,0
+ 0066 5F01              movw R10,R30
+ 0068 A80E              add R10,R24
+ 006A B91E              adc R11,R25
+ 006C                   .dbline 93
+ 006C           ;       val = _cprint((void (*)(char))putchar, fmt, va);
+ 006C B982              std y+1,R11
+ 006E A882              std y+0,R10
+ 0070 2E81              ldd R18,y+6
+ 0072 3F81              ldd R19,y+7
+ 0074 00E0              ldi R16,<PL_putchar$device_specific$
+ 0076 10E0              ldi R17,>PL_putchar$device_specific$
+ 0078 0E940000          xcall __cprint
+ 007C 5801              movw R10,R16
+ 007E                   .dbline 94
+ 007E           ;       va_end(va);
+ 007E                   .dbline 95
+ 007E           ;    }
+ 007E           L12:
+ 007E                   .dbline -2
+ 007E           L9:
+ 007E                   .dbline 0 ; func end
+ 007E 2296              adiw R28,2
+ 0080 B990              ld R11,y+
+ 0082 A990              ld R10,y+
+ 0084 2496              adiw R28,4
+ 0086 0895              ret
+ 0088                   .dbsym r val 10 I
+ 0088                   .dbsym r va 10 pc
+ 0088                   .dbsym l fmt 6 pkc
+ 0088                   .dbsym l severity 4 c
+ 0088                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L14:
+ 0000 25533A2000        .byte 37,'S,58,32,0
+ 0005           L4:
+ 0005 4572726F7200      .byte 'E,'r,'r,'o,'r,0
+ 000B           L3:
+ 000B 5761726E696E6700  .byte 'W,'a,'r,'n,'i,'n,'g,0
+ 0013           L2:
+ 0013 496E666F00        .byte 'I,'n,'f,'o,0
+ 0018           L1:
+ 0018 446562756700      .byte 'D,'e,'b,'u,'g,0
+ 001E           ; }
+ 001E           ; 
+                        .area  func_lit
+ 0000 0000      PL_putchar$device_specific$:    .word `_putchar$device_specific$

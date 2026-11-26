@@ -1,0 +1,474 @@
+                        .module gspi.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\v101\M6205\application\gspi.c
+ 0000                   .dbfunc s gspiSelect _gspiSelect fV
+ 0000           ;         device -> R10
+                        .even
+ 0000           _gspiSelect:
+ 0000 AA92              st -y,R10
+ 0002 A02E              mov R10,R16
+ 0004                   .dbline -1
+ 0004                   .dbline 41
+ 0004           ; /*******************************************************************************
+ 0004           ;  * FILENAME:
+ 0004           ;  *    gspi.c
+ 0004           ;  *
+ 0004           ;  * PROJECT:
+ 0004           ;  *    M6205
+ 0004           ;  *
+ 0004           ;  * FILE DESCRIPTION:
+ 0004           ;  *    Gennum Serial Peripheral Interface.
+ 0004           ;  *    This is based on the description of the GSPI protocol for
+ 0004           ;  *       GS2970:  datasheet section 4.20 GSPI - HOST Interface
+ 0004           ;  *       GS2962:  datasheet section 4.11 GSPI Host Interface
+ 0004           ;  *
+ 0004           ;  * REVISION HISTORY:
+ 0004           ;  *    Glenn Greig (12 August 2010)
+ 0004           ;  *       Created.
+ 0004           ;  ******************************************************************************/
+ 0004           ; 
+ 0004           ; #include "gspi.h"
+ 0004           ; 
+ 0004           ; #include "altspi.h"
+ 0004           ; #include "bits.h"
+ 0004           ; 
+ 0004           ; #define GSPI_ADDR_MASK  0x0FFF         // 12 bit address
+ 0004           ; #define GSPI_READ_FLAG  0x8000         // set MSB high to read
+ 0004           ; #define GSPI_AUTO_FLAG  0x1000         // set to autoincrement addresses
+ 0004           ; 
+ 0004           ; // IO pins are same as ALTERA
+ 0004           ; #define GSPI_SCLK_HIGH     ALTERA_SCLK_HIGH
+ 0004           ; #define GSPI_SCLK_LOW      ALTERA_SCLK_LOW
+ 0004           ; 
+ 0004           ; #define GSPI_MOSI_HIGH     ALTERA_MOSI_HIGH
+ 0004           ; #define GSPI_MOSI_LOW      ALTERA_MOSI_LOW
+ 0004           ; 
+ 0004           ; #define GSPI_MISO_READ     ALTERA_MISO_READ
+ 0004           ; 
+ 0004           ; /**
+ 0004           ;  *  chip select is done by setting a register in the Altera FPGA
+ 0004           ;  */
+ 0004           ; static void gspiSelect(uint8 device)
+ 0004           ; {
+ 0004                   .dbline 42
+ 0004           ;    alteraWrite(ALTERA_REG_EXT_CS, device);
+ 0004 2A2D              mov R18,R10
+ 0006 01E1              ldi R16,17
+ 0008 0E940000          xcall _alteraWrite
+ 000C                   .dbline -2
+ 000C           L1:
+ 000C                   .dbline 0 ; func end
+ 000C A990              ld R10,y+
+ 000E 0895              ret
+ 0010                   .dbsym r device 10 c
+ 0010                   .dbend
+ 0010                   .dbfunc s gspiWriteByte _gspiWriteByte fc
+ 0010           ;             ix -> R22
+ 0010           ;        in_data -> R20
+ 0010           ;           data -> R16
+                        .even
+ 0010           _gspiWriteByte:
+ 0010 4A93              st -y,R20
+ 0012 6A93              st -y,R22
+ 0014                   .dbline -1
+ 0014                   .dbline 49
+ 0014           ; }
+ 0014           ; 
+ 0014           ; /**
+ 0014           ;  *  write a byte to the selected gspi device.
+ 0014           ;  */
+ 0014           ; static uint8 gspiWriteByte(uint8 data)
+ 0014           ; {
+ 0014                   .dbline 51
+ 0014           ;    uint8 ix;
+ 0014           ;    uint8 in_data = 0;
+ 0014 4427              clr R20
+ 0016                   .dbline 53
+ 0016           ;    // clock in data on rising edge, MSB first
+ 0016           ;    for (ix = 0; ix < 8; ix++)
+ 0016 6627              clr R22
+ 0018 0EC0              xjmp L6
+ 001A           L3:
+ 001A                   .dbline 54
+ 001A           ;    {
+ 001A                   .dbline 55
+ 001A           ;       if ((data & BIT7) != 0)
+ 001A 07FF              sbrs R16,7
+ 001C 02C0              rjmp L7
+ 001E           X0:
+ 001E                   .dbline 56
+ 001E           ;          GSPI_MOSI_HIGH;
+ 001E 769A              sbi 0xe,6
+ 0020 01C0              xjmp L8
+ 0022           L7:
+ 0022                   .dbline 58
+ 0022           ;       else
+ 0022           ;          GSPI_MOSI_LOW;
+ 0022 7698              cbi 0xe,6
+ 0024           L8:
+ 0024                   .dbline 60
+ 0024           ; 
+ 0024           ;       data <<= 1;
+ 0024 000F              lsl R16
+ 0026                   .dbline 62
+ 0026           ; 
+ 0026           ;       GSPI_SCLK_HIGH;
+ 0026 759A              sbi 0xe,5
+ 0028                   .dbline 66
+ 0028           ; //      _NOP();
+ 0028           ; //      _NOP();
+ 0028           ; //      _NOP();
+ 0028           ;       GSPI_SCLK_LOW;
+ 0028 7598              cbi 0xe,5
+ 002A                   .dbline 68
+ 002A           ; 
+ 002A           ;       in_data <<= 1;
+ 002A 440F              lsl R20
+ 002C                   .dbline 69
+ 002C           ;       if (GSPI_MISO_READ != 0)
+ 002C 489B              sbis 0x9,0
+ 002E 02C0              rjmp L9
+ 0030           X1:
+ 0030                   .dbline 70
+ 0030           ;          in_data |= 0x01;
+ 0030 4160              ori R20,1
+ 0032 00C0              xjmp L10
+ 0034           L9:
+ 0034                   .dbline 72
+ 0034           ;       else
+ 0034           ;          in_data |= 0x00;
+ 0034           L10:
+ 0034                   .dbline 73
+ 0034           ;    }
+ 0034           L4:
+ 0034                   .dbline 53
+ 0034 6395              inc R22
+ 0036           L6:
+ 0036                   .dbline 53
+ 0036 6830              cpi R22,8
+ 0038 80F3              brlo L3
+ 003A           X2:
+ 003A                   .dbline 75
+ 003A           ; 
+ 003A           ;    return in_data;
+ 003A 042F              mov R16,R20
+ 003C                   .dbline -2
+ 003C           L2:
+ 003C                   .dbline 0 ; func end
+ 003C 6991              ld R22,y+
+ 003E 4991              ld R20,y+
+ 0040 0895              ret
+ 0042                   .dbsym r ix 22 c
+ 0042                   .dbsym r in_data 20 c
+ 0042                   .dbsym r data 16 c
+ 0042                   .dbend
+ 0042                   .dbfunc s gspiWriteWord _gspiWriteWord fV
+ 0042           ;          lsbin -> R10
+ 0042           ;          msbin -> R12
+ 0042           ;            lsb -> R10
+ 0042           ;            msb -> R12
+ 0042           ;           data -> R10,R11
+                        .even
+ 0042           _gspiWriteWord:
+ 0042 0E940000          xcall push_xgset003C
+ 0046 5801              movw R10,R16
+ 0048                   .dbline -1
+ 0048                   .dbline 83
+ 0048           ; }
+ 0048           ; 
+ 0048           ; /**
+ 0048           ;  *  write a 16-bit word to the selected gspi device.
+ 0048           ;  */
+ 0048           ; #include <stdio.h>
+ 0048           ; static void gspiWriteWord(uint16 data)
+ 0048           ; {
+ 0048                   .dbline 84
+ 0048           ;    uint8 msb = (uint8) (data >> 8);
+ 0048 6501              movw R12,R10
+ 004A CD2C              mov R12,R13
+ 004C DD24              clr R13
+ 004E                   .dbline 85
+ 004E           ;    uint8 lsb = (uint8) data;
+ 004E                   .dbline 86
+ 004E           ;    uint8 msbin = gspiWriteByte(msb);
+ 004E 0C2D              mov R16,R12
+ 0050 DFDF              xcall _gspiWriteByte
+ 0052 C02E              mov R12,R16
+ 0054                   .dbline 87
+ 0054           ;    uint8 lsbin = gspiWriteByte(lsb);
+ 0054 0A2D              mov R16,R10
+ 0056 DCDF              xcall _gspiWriteByte
+ 0058 A02E              mov R10,R16
+ 005A                   .dbline -2
+ 005A           L11:
+ 005A                   .dbline 0 ; func end
+ 005A 0C940000          xjmp pop_xgset003C
+ 005E                   .dbsym r lsbin 10 c
+ 005E                   .dbsym r msbin 12 c
+ 005E                   .dbsym r lsb 10 c
+ 005E                   .dbsym r msb 12 c
+ 005E                   .dbsym r data 10 i
+ 005E                   .dbend
+ 005E                   .dbfunc s gspiReadByte _gspiReadByte fc
+ 005E           ;             ix -> R18
+ 005E           ;           data -> R16
+                        .even
+ 005E           _gspiReadByte:
+ 005E                   .dbline -1
+ 005E                   .dbline 95
+ 005E           ; //   cprintf("wmsb = %02x, wlsb = %02x\n", msb, lsb);
+ 005E           ; }
+ 005E           ; 
+ 005E           ; /**
+ 005E           ;  *  read a byte from the selected gspi device.
+ 005E           ;  */
+ 005E           ; static uint8 gspiReadByte(void)
+ 005E           ; {
+ 005E                   .dbline 97
+ 005E           ;    uint8 ix;
+ 005E           ;    uint8 data = 0;
+ 005E 0027              clr R16
+ 0060                   .dbline 101
+ 0060           ; 
+ 0060           ;    // MSB of output is ready following trailing edge of last write cycle
+ 0060           ;    // Therefore, we should read before cycling the clock
+ 0060           ;    for (ix = 0; ix < 8; ix++)
+ 0060 2227              clr R18
+ 0062 08C0              xjmp L16
+ 0064           L13:
+ 0064                   .dbline 102
+ 0064           ;    {
+ 0064                   .dbline 103
+ 0064           ;       data <<= 1;
+ 0064 000F              lsl R16
+ 0066                   .dbline 105
+ 0066           ; 
+ 0066           ;       if (GSPI_MISO_READ != 0)
+ 0066 489B              sbis 0x9,0
+ 0068 02C0              rjmp L17
+ 006A           X3:
+ 006A                   .dbline 106
+ 006A           ;          data |= 0x01;
+ 006A 0160              ori R16,1
+ 006C 00C0              xjmp L18
+ 006E           L17:
+ 006E                   .dbline 108
+ 006E           ;       else
+ 006E           ;          data |= 0x00;
+ 006E           L18:
+ 006E                   .dbline 110
+ 006E           ; 
+ 006E           ;       GSPI_SCLK_HIGH;
+ 006E 759A              sbi 0xe,5
+ 0070                   .dbline 114
+ 0070           ; //      _NOP();
+ 0070           ; //      _NOP();
+ 0070           ; //      _NOP();
+ 0070           ;       GSPI_SCLK_LOW;
+ 0070 7598              cbi 0xe,5
+ 0072                   .dbline 115
+ 0072           ;    }
+ 0072           L14:
+ 0072                   .dbline 101
+ 0072 2395              inc R18
+ 0074           L16:
+ 0074                   .dbline 101
+ 0074 2830              cpi R18,8
+ 0076 B0F3              brlo L13
+ 0078           X4:
+ 0078                   .dbline 116
+ 0078           ;    return data;
+ 0078                   .dbline -2
+ 0078           L12:
+ 0078                   .dbline 0 ; func end
+ 0078 0895              ret
+ 007A                   .dbsym r ix 18 c
+ 007A                   .dbsym r data 16 c
+ 007A                   .dbend
+ 007A                   .dbfunc s gspiReadWord _gspiReadWord fi
+ 007A           ;            lsb -> R10
+ 007A           ;            msb -> R12
+                        .even
+ 007A           _gspiReadWord:
+ 007A AA92              st -y,R10
+ 007C CA92              st -y,R12
+ 007E                   .dbline -1
+ 007E                   .dbline 123
+ 007E           ; }
+ 007E           ; 
+ 007E           ; /**
+ 007E           ;  *  write a 16-bit word to the selected gspi device.
+ 007E           ;  */
+ 007E           ; static uint16 gspiReadWord(void)
+ 007E           ; {
+ 007E                   .dbline 124
+ 007E           ;    uint8 msb = gspiReadByte();
+ 007E EFDF              xcall _gspiReadByte
+ 0080 C02E              mov R12,R16
+ 0082                   .dbline 125
+ 0082           ;    uint8 lsb = gspiReadByte();
+ 0082 EDDF              xcall _gspiReadByte
+ 0084 A02E              mov R10,R16
+ 0086                   .dbline 127
+ 0086           ; //   cprintf("msb = %02x, lsb = %02x\n", msb, lsb);
+ 0086           ;    return lsb | (((uint16) msb) << 8);
+ 0086 2C2C              mov R2,R12
+ 0088 3324              clr R3
+ 008A 322C              mov R3,R2
+ 008C 2224              clr R2
+ 008E 1127              clr R17
+ 0090 0229              or R16,R2
+ 0092 1329              or R17,R3
+ 0094                   .dbline -2
+ 0094           L19:
+ 0094                   .dbline 0 ; func end
+ 0094 C990              ld R12,y+
+ 0096 A990              ld R10,y+
+ 0098 0895              ret
+ 009A                   .dbsym r lsb 10 c
+ 009A                   .dbsym r msb 12 c
+ 009A                   .dbend
+ 009A                   .dbfunc e gspiWrite _gspiWrite fV
+ 009A           ;           data -> y+4
+ 009A           ;           addr -> R20,R21
+ 009A           ;         device -> R10
+                        .even
+ 009A           _gspiWrite::
+ 009A 0E940000          xcall push_xgset300C
+ 009E A901              movw R20,R18
+ 00A0 A02E              mov R10,R16
+ 00A2                   .dbline -1
+ 00A2                   .dbline 139
+ 00A2           ; }
+ 00A2           ; 
+ 00A2           ; /**
+ 00A2           ;  *  write a 16-bit word to the selected gspi device.
+ 00A2           ;  *
+ 00A2           ;  *  Params:
+ 00A2           ;  *     device - device to be selected
+ 00A2           ;  *     addr   - address on device
+ 00A2           ;  *     data   - value to be written
+ 00A2           ;  */
+ 00A2           ; void gspiWrite(uint8 device, uint16 addr, uint16 data)
+ 00A2           ; {
+ 00A2                   .dbline 141
+ 00A2           ;    // clear all control bits out of the command word
+ 00A2           ;    addr = addr & GSPI_ADDR_MASK;
+ 00A2 5F70              andi R21,15
+ 00A4                   .dbline 143
+ 00A4           ; 
+ 00A4           ;    gspiSelect(device);
+ 00A4 0A2D              mov R16,R10
+ 00A6 ACDF              xcall _gspiSelect
+ 00A8                   .dbline 146
+ 00A8           ; 
+ 00A8           ;    // clock idles low
+ 00A8           ;    GSPI_SCLK_LOW;
+ 00A8 7598              cbi 0xe,5
+ 00AA                   .dbline 148
+ 00AA           ; 
+ 00AA           ;    gspiWriteWord(addr);
+ 00AA 8A01              movw R16,R20
+ 00AC CADF              xcall _gspiWriteWord
+ 00AE                   .dbline 149
+ 00AE           ;    gspiWriteWord(data);
+ 00AE 0C81              ldd R16,y+4
+ 00B0 1D81              ldd R17,y+5
+ 00B2 C7DF              xcall _gspiWriteWord
+ 00B4                   .dbline 152
+ 00B4           ; 
+ 00B4           ;    // deselect the device
+ 00B4           ;    gspiSelect(ALTERA_CS_NONE);
+ 00B4 0027              clr R16
+ 00B6 A4DF              xcall _gspiSelect
+ 00B8                   .dbline -2
+ 00B8           L20:
+ 00B8                   .dbline 0 ; func end
+ 00B8 0C940000          xjmp pop_xgset300C
+ 00BC                   .dbsym l data 4 i
+ 00BC                   .dbsym r addr 20 i
+ 00BC                   .dbsym r device 10 c
+ 00BC                   .dbend
+ 00BC                   .dbfunc e gspiRead _gspiRead fi
+ 00BC           ;           data -> R10,R11
+ 00BC           ;           addr -> R20,R21
+ 00BC           ;         device -> R10
+                        .even
+ 00BC           _gspiRead::
+ 00BC 0E940000          xcall push_xgset300C
+ 00C0 A901              movw R20,R18
+ 00C2 A02E              mov R10,R16
+ 00C4                   .dbline -1
+ 00C4                   .dbline 171
+ 00C4           ; }
+ 00C4           ; 
+ 00C4           ; /**
+ 00C4           ;  *  read a 16-bit word from the selected gspi device.
+ 00C4           ;  *
+ 00C4           ;  *  Params:
+ 00C4           ;  *     device - device to be selected
+ 00C4           ;  *     addr   - address on device
+ 00C4           ;  *
+ 00C4           ;  *  Return:
+ 00C4           ;  *     value read from the specified device and address
+ 00C4           ;  *
+ 00C4           ;  *  Comment:
+ 00C4           ;  *     Gennum datasheet says we must read at least 2 words
+ 00C4           ;  *     using autoincrement in order to reliably read the LSB.
+ 00C4           ;  *     So, we read 2 words and discard the second.
+ 00C4           ;  */
+ 00C4           ; uint16 gspiRead(uint8 device, uint16 addr)
+ 00C4           ; {
+ 00C4                   .dbline 175
+ 00C4           ;    uint16 data;
+ 00C4           ; 
+ 00C4           ;    // clear all control bits out of the command word
+ 00C4           ;    addr = addr & GSPI_ADDR_MASK;
+ 00C4 5F70              andi R21,15
+ 00C6                   .dbline 177
+ 00C6           ; 
+ 00C6           ;    gspiSelect(device);
+ 00C6 0A2D              mov R16,R10
+ 00C8 9BDF              xcall _gspiSelect
+ 00CA                   .dbline 180
+ 00CA           ; 
+ 00CA           ;    // clock idles low
+ 00CA           ;    GSPI_SCLK_LOW;
+ 00CA 7598              cbi 0xe,5
+ 00CC                   .dbline 183
+ 00CC           ; 
+ 00CC           ; //   gspiWriteWord(addr | GSPI_READ_FLAG);
+ 00CC           ;    gspiWriteWord(addr | GSPI_READ_FLAG | GSPI_AUTO_FLAG);
+ 00CC 8A01              movw R16,R20
+ 00CE 1069              ori R17,144
+ 00D0 B8DF              xcall _gspiWriteWord
+ 00D2                   .dbline 184
+ 00D2           ;    data = gspiReadWord();
+ 00D2 D3DF              xcall _gspiReadWord
+ 00D4 5801              movw R10,R16
+ 00D6                   .dbline 187
+ 00D6           ; 
+ 00D6           ;    // read a second work to work around Gennum bug
+ 00D6           ;    gspiReadWord();
+ 00D6 D1DF              xcall _gspiReadWord
+ 00D8                   .dbline 190
+ 00D8           ; 
+ 00D8           ;    // deselect the device
+ 00D8           ;    gspiSelect(ALTERA_CS_NONE);
+ 00D8 0027              clr R16
+ 00DA 92DF              xcall _gspiSelect
+ 00DC                   .dbline 192
+ 00DC           ; 
+ 00DC           ;    return data;
+ 00DC 8501              movw R16,R10
+ 00DE                   .dbline -2
+ 00DE           L21:
+ 00DE                   .dbline 0 ; func end
+ 00DE 0C940000          xjmp pop_xgset300C
+ 00E2                   .dbsym r data 10 i
+ 00E2                   .dbsym r addr 20 i
+ 00E2                   .dbsym r device 10 c
+ 00E2                   .dbend
+ 00E2           ; }
+ 00E2           ; 
+ 00E2           ; 

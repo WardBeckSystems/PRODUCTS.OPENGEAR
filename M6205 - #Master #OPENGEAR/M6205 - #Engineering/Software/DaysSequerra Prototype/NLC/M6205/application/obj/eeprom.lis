@@ -1,0 +1,780 @@
+                        .module eeprom.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\eeprom.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\eeprom.c
+ 0000           _asyncSource:
+ 0000                   .blkb 2
+                        .area idata
+ 0000 0000              .word 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\eeprom.c
+ 0002                   .dbsym s asyncSource _asyncSource pc
+ 0002           _asyncDest:
+ 0002                   .blkb 2
+                        .area idata
+ 0002 0000              .word 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\eeprom.c
+ 0004                   .dbsym s asyncDest _asyncDest i
+ 0004           _asyncCount:
+ 0004                   .blkb 2
+                        .area idata
+ 0004 0000              .word 0
+                        .area data(ram, con, rel)
+ 0006                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\eeprom.c
+ 0006                   .dbsym s asyncCount _asyncCount i
+                        .area vector(rom, abs)
+                        .org 104
+ 0068 0C940000          jmp _eeprom_isr
+                        .area data(ram, con, rel)
+ 0006                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\eeprom.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\DAYSSE~1\NLC\M6205\zeuslib\common\eeprom.c
+ 0000                   .dbfunc e eeprom_isr _eeprom_isr fV
+ 0000           ;       saveSREG -> R16
+ 0000           ;           data -> R16
+                        .even
+ 0000           _eeprom_isr::
+ 0000 2A92              st -y,R2
+ 0002 3A92              st -y,R3
+ 0004 0A93              st -y,R16
+ 0006 8A93              st -y,R24
+ 0008 9A93              st -y,R25
+ 000A EA93              st -y,R30
+ 000C FA93              st -y,R31
+ 000E 2FB6              in R2,0x3f
+ 0010 2A92              st -y,R2
+ 0012                   .dbline -1
+ 0012                   .dbline 67
+ 0012           ; // Filename: eeprom.c
+ 0012           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0012           ; //                                                                          
+ 0012           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0012           ; //                                                                          
+ 0012           ; // This file is distributed under the terms of the License Agreement made   
+ 0012           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0012           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0012           ; // If you do not intend to be bound by the License, then you must immediately
+ 0012           ; // cease to use this file and delete all copies of it from your system and/or
+ 0012           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0012           ; // License and the statements made herein, the provisions of the License shall
+ 0012           ; // govern.                                                                  
+ 0012           ; //                                                                          
+ 0012           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0012           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0012           ; // and creation of design files limited to openGear devices or technologies. 
+ 0012           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0012           ; // technologies is expressly prohibited and immediately terminates your     
+ 0012           ; // license. You are prohibited from reverse engineering this file and from  
+ 0012           ; // modifying it in any way without the express prior written consent of     
+ 0012           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0012           ; // you of this file must acknowledge in writing that it is the property of  
+ 0012           ; // Ross Video Ltd and used under license.                                   
+ 0012           ; //                                                                          
+ 0012           ; // This file is provided without any express or implied warranties, including,
+ 0012           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0012           ; // for a particular purpose. It is not intended for use in life support     
+ 0012           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0012           ; // prohibited.                                                              
+ 0012           ; //                                                                          
+ 0012           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0012           ; // of, or the results of the use of, the software and documentation in terms 
+ 0012           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0012           ; // rely on the software, documentation and results solely at your own risk. 
+ 0012           ; //                                                                          
+ 0012           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0012           ; //                                                                          
+ 0012           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:47 $                            
+ 0012           ; //                                                                          
+ 0012           ; // Description:
+ 0012           ; //      Functions to read and write EEPROM on Atmel AVR.
+ 0012           ; 
+ 0012           ; 
+ 0012           ; #include <ioCAN128v.h>
+ 0012           ; #include <macros.h>
+ 0012           ; #include "common/eeprom.h"
+ 0012           ; 
+ 0012           ; // source for async write operation
+ 0012           ; static char* asyncSource = NULL;
+ 0012           ; 
+ 0012           ; // destination for async write operation
+ 0012           ; static unsigned int asyncDest = 0;
+ 0012           ; 
+ 0012           ; // number of async bytes left to write
+ 0012           ; static unsigned int asyncCount = 0;
+ 0012           ; 
+ 0012           ; // interrupt handler for EEPROM ready
+ 0012           ; #define EEPROM_READY  27  
+ 0012           ; #pragma interrupt_handler eeprom_isr:EEPROM_READY
+ 0012           ; 
+ 0012           ; /*
+ 0012           ;  * Interrupt handler for EEPROM_READY interrupt.
+ 0012           ;  * If async write is in progress, transfer next byte.
+ 0012           ;  */
+ 0012           ; void eeprom_isr(void)
+ 0012           ; {
+ 0012                   .dbline 72
+ 0012           ;    char saveSREG;
+ 0012           ;    char data;
+ 0012           ; 
+ 0012           ;    // if there is something to write, do it
+ 0012           ;    if (asyncCount > 0)
+ 0012 20900400          lds R2,_asyncCount
+ 0016 30900500          lds R3,_asyncCount+1
+ 001A 2220              tst R2
+ 001C 11F4              brne X0
+ 001E 3320              tst R3
+ 0020 89F1              breq L2
+ 0022           X0:
+ 0022                   .dbline 73
+ 0022           ;    {
+ 0022                   .dbline 75
+ 0022           ;       // set up the address and read the byte
+ 0022           ;       EEAR = asyncDest;
+ 0022 20900200          lds R2,_asyncDest
+ 0026 30900300          lds R3,_asyncDest+1
+ 002A 32BC              out 0x22,R3
+ 002C 21BC              out 0x21,R2
+ 002E                   .dbline 76
+ 002E           ;       EECR |= BIT(EERE);
+ 002E F89A              sbi 0x1f,0
+ 0030                   .dbline 79
+ 0030           ; 
+ 0030           ;       // write the new value only if it has changed
+ 0030           ;       data = *asyncSource;
+ 0030 E0910000          lds R30,_asyncSource
+ 0034 F0910100          lds R31,_asyncSource+1
+ 0038 0081              ldd R16,z+0
+ 003A                   .dbline 80
+ 003A           ;       if (data != EEDR)
+ 003A 20B4              in R2,0x20
+ 003C 0215              cp R16,R2
+ 003E 31F0              breq L4
+ 0040           X1:
+ 0040                   .dbline 81
+ 0040           ;       {
+ 0040                   .dbline 82
+ 0040           ;          EEDR = data;
+ 0040 00BD              out 0x20,R16
+ 0042                   .dbline 85
+ 0042           ; 
+ 0042           ;          // make sure the following operation is not interrupted
+ 0042           ;          saveSREG = SREG;
+ 0042 0FB7              in R16,0x3f
+ 0044                   .dbline 86
+ 0044           ;          CLI();
+ 0044 F894              cli
+ 0046                   .dbline 90
+ 0046           ; 
+ 0046           ;          // set the master write enable bit
+ 0046           ;          // then set the write enable bit within 4 clock cycles
+ 0046           ;          EECR |= BIT(EEMWE);
+ 0046 FA9A              sbi 0x1f,2
+ 0048                   .dbline 91
+ 0048           ;          EECR |= BIT(EEWE);
+ 0048 F99A              sbi 0x1f,1
+ 004A                   .dbline 94
+ 004A           ; 
+ 004A           ;          // restore the status register
+ 004A           ;          SREG = saveSREG;
+ 004A 0FBF              out 0x3f,R16
+ 004C                   .dbline 95
+ 004C           ;       }
+ 004C           L4:
+ 004C                   .dbline 98
+ 004C           ;       
+ 004C           ;       // adjust the count for next time
+ 004C           ;       asyncCount--;
+ 004C 80910400          lds R24,_asyncCount
+ 0050 90910500          lds R25,_asyncCount+1
+ 0054 0197              sbiw R24,1
+ 0056 90930500          sts _asyncCount+1,R25
+ 005A 80930400          sts _asyncCount,R24
+ 005E                   .dbline 99
+ 005E           ;       asyncSource++;
+ 005E 80910000          lds R24,_asyncSource
+ 0062 90910100          lds R25,_asyncSource+1
+ 0066 0196              adiw R24,1
+ 0068 90930100          sts _asyncSource+1,R25
+ 006C 80930000          sts _asyncSource,R24
+ 0070                   .dbline 100
+ 0070           ;       asyncDest++;
+ 0070 80910200          lds R24,_asyncDest
+ 0074 90910300          lds R25,_asyncDest+1
+ 0078 0196              adiw R24,1
+ 007A 90930300          sts _asyncDest+1,R25
+ 007E 80930200          sts _asyncDest,R24
+ 0082                   .dbline 101
+ 0082           ;    }
+ 0082 01C0              xjmp L3
+ 0084           L2:
+ 0084                   .dbline 105
+ 0084           ;    
+ 0084           ;    // otherwise, disable the interrupt   
+ 0084           ;    else
+ 0084           ;    {
+ 0084                   .dbline 106
+ 0084           ;       EECR &= ~BIT(EERIE);
+ 0084 FB98              cbi 0x1f,3
+ 0086                   .dbline 107
+ 0086           ;    }
+ 0086           L3:
+ 0086                   .dbline -2
+ 0086           L1:
+ 0086                   .dbline 0 ; func end
+ 0086 2990              ld R2,y+
+ 0088 2FBE              out 0x3f,R2
+ 008A F991              ld R31,y+
+ 008C E991              ld R30,y+
+ 008E 9991              ld R25,y+
+ 0090 8991              ld R24,y+
+ 0092 0991              ld R16,y+
+ 0094 3990              ld R3,y+
+ 0096 2990              ld R2,y+
+ 0098 1895              reti
+ 009A                   .dbsym r saveSREG 16 c
+ 009A                   .dbsym r data 16 c
+ 009A                   .dbend
+ 009A                   .dbfunc s _eepromLimit __eepromLimit fi
+ 009A           ;         length -> R18,R19
+ 009A           ;        address -> R16,R17
+                        .even
+ 009A           __eepromLimit:
+ 009A                   .dbline -1
+ 009A                   .dbline 114
+ 009A           ; }
+ 009A           ; 
+ 009A           ; /*
+ 009A           ;  * determine how many bytes we can read or write
+ 009A           ;  */
+ 009A           ; static unsigned int _eepromLimit(unsigned int address, unsigned int length)
+ 009A           ; {
+ 009A                   .dbline 115
+ 009A           ;    if (address >= EEPROM_SIZE)
+ 009A 0030              cpi R16,0
+ 009C E0E1              ldi R30,16
+ 009E 1E07              cpc R17,R30
+ 00A0 18F0              brlo L7
+ 00A2           X2:
+ 00A2                   .dbline 116
+ 00A2           ;       length = 0;
+ 00A2 2227              clr R18
+ 00A4 3327              clr R19
+ 00A6 0CC0              xjmp L8
+ 00A8           L7:
+ 00A8                   .dbline 117
+ 00A8           ;    else if (address + length > EEPROM_SIZE)
+ 00A8 1801              movw R2,R16
+ 00AA 220E              add R2,R18
+ 00AC 331E              adc R3,R19
+ 00AE 80E0              ldi R24,4096
+ 00B0 90E1              ldi R25,16
+ 00B2 8215              cp R24,R2
+ 00B4 9305              cpc R25,R3
+ 00B6 20F4              brsh L9
+ 00B8           X3:
+ 00B8                   .dbline 118
+ 00B8           ;       length = EEPROM_SIZE - address;
+ 00B8 20E0              ldi R18,4096
+ 00BA 30E1              ldi R19,16
+ 00BC 201B              sub R18,R16
+ 00BE 310B              sbc R19,R17
+ 00C0           L9:
+ 00C0           L8:
+ 00C0                   .dbline 119
+ 00C0           ;    return length;
+ 00C0 8901              movw R16,R18
+ 00C2                   .dbline -2
+ 00C2           L6:
+ 00C2                   .dbline 0 ; func end
+ 00C2 0895              ret
+ 00C4                   .dbsym r length 18 i
+ 00C4                   .dbsym r address 16 i
+ 00C4                   .dbend
+ 00C4                   .dbfunc e isEepromReady _isEepromReady fc
+                        .even
+ 00C4           _isEepromReady::
+ 00C4                   .dbline -1
+ 00C4                   .dbline 126
+ 00C4           ; }
+ 00C4           ;                     
+ 00C4           ; /*
+ 00C4           ;  *  return TRUE if eeprom is available for asynchronous write
+ 00C4           ;  */
+ 00C4           ; boolean isEepromReady(void)
+ 00C4           ; {
+ 00C4                   .dbline 127
+ 00C4           ;    return (asyncCount == 0);
+ 00C4 20900400          lds R2,_asyncCount
+ 00C8 30900500          lds R3,_asyncCount+1
+ 00CC 2220              tst R2
+ 00CE 29F4              brne L12
+ 00D0 3320              tst R3
+ 00D2 19F4              brne L12
+ 00D4           X4:
+ 00D4 01E0              ldi R16,1
+ 00D6 10E0              ldi R17,0
+ 00D8 02C0              xjmp L13
+ 00DA           L12:
+ 00DA 0027              clr R16
+ 00DC 1127              clr R17
+ 00DE           L13:
+ 00DE                   .dbline -2
+ 00DE           L11:
+ 00DE                   .dbline 0 ; func end
+ 00DE 0895              ret
+ 00E0                   .dbend
+ 00E0                   .dbfunc e startEepromWrite _startEepromWrite fc
+ 00E0           ;         length -> R10,R11
+ 00E0           ;           data -> R14,R15
+ 00E0           ;        address -> R12,R13
+                        .even
+ 00E0           _startEepromWrite::
+ 00E0 0E940000          xcall push_xgset00FC
+ 00E4 7901              movw R14,R18
+ 00E6 6801              movw R12,R16
+ 00E8 AE80              ldd R10,y+6
+ 00EA BF80              ldd R11,y+7
+ 00EC                   .dbline -1
+ 00EC                   .dbline 135
+ 00EC           ; }
+ 00EC           ; 
+ 00EC           ; /*
+ 00EC           ;  *  Start an asynchronous write to the specified address in Eeprom
+ 00EC           ;  */
+ 00EC           ; boolean startEepromWrite(unsigned int address, unsigned char *data, 
+ 00EC           ;                          unsigned int length)
+ 00EC           ; {
+ 00EC                   .dbline 136
+ 00EC           ;    length = _eepromLimit(address, length);
+ 00EC 9501              movw R18,R10
+ 00EE 8601              movw R16,R12
+ 00F0 D4DF              xcall __eepromLimit
+ 00F2 5801              movw R10,R16
+ 00F4                   .dbline 138
+ 00F4           ;    // invalid pointer
+ 00F4           ;    if (data == NULL)
+ 00F4 EE20              tst R14
+ 00F6 21F4              brne L15
+ 00F8 FF20              tst R15
+ 00FA 11F4              brne L15
+ 00FC           X5:
+ 00FC                   .dbline 139
+ 00FC           ;       return FALSE;
+ 00FC 0027              clr R16
+ 00FE 1EC0              xjmp L14
+ 0100           L15:
+ 0100                   .dbline 141
+ 0100           ;    // nothing to write
+ 0100           ;    if (length == 0)
+ 0100 AA20              tst R10
+ 0102 21F4              brne L17
+ 0104 BB20              tst R11
+ 0106 11F4              brne L17
+ 0108           X6:
+ 0108                   .dbline 142
+ 0108           ;       return FALSE;
+ 0108 0027              clr R16
+ 010A 18C0              xjmp L14
+ 010C           L17:
+ 010C                   .dbline 144
+ 010C           ;    // a write is already in progress
+ 010C           ;    if (asyncCount > 0)
+ 010C 20900400          lds R2,_asyncCount
+ 0110 30900500          lds R3,_asyncCount+1
+ 0114 2220              tst R2
+ 0116 11F4              brne X7
+ 0118 3320              tst R3
+ 011A 11F0              breq L19
+ 011C           X7:
+ 011C                   .dbline 145
+ 011C           ;       return FALSE;
+ 011C 0027              clr R16
+ 011E 0EC0              xjmp L14
+ 0120           L19:
+ 0120                   .dbline 148
+ 0120           ; 
+ 0120           ;    // cache the information and enable the eeprom-ready interrupt
+ 0120           ;    asyncSource = data;
+ 0120 F0920100          sts _asyncSource+1,R15
+ 0124 E0920000          sts _asyncSource,R14
+ 0128                   .dbline 149
+ 0128           ;    asyncDest = address;
+ 0128 D0920300          sts _asyncDest+1,R13
+ 012C C0920200          sts _asyncDest,R12
+ 0130                   .dbline 150
+ 0130           ;    asyncCount = length;
+ 0130 B0920500          sts _asyncCount+1,R11
+ 0134 A0920400          sts _asyncCount,R10
+ 0138                   .dbline 151
+ 0138           ;    EECR |= BIT(EERIE);
+ 0138 FB9A              sbi 0x1f,3
+ 013A                   .dbline 152
+ 013A           ;    return TRUE;
+ 013A 01E0              ldi R16,1
+ 013C                   .dbline -2
+ 013C           L14:
+ 013C                   .dbline 0 ; func end
+ 013C 0C940000          xjmp pop_xgset00FC
+ 0140                   .dbsym r length 10 i
+ 0140                   .dbsym r data 14 pc
+ 0140                   .dbsym r address 12 i
+ 0140                   .dbend
+ 0140                   .dbfunc e eepromReadByte _eepromReadByte fc
+ 0140           ;        address -> R16,R17
+                        .even
+ 0140           _eepromReadByte::
+ 0140                   .dbline -1
+ 0140                   .dbline 159
+ 0140           ; }   
+ 0140           ; 
+ 0140           ; /*
+ 0140           ;  * read one byte from the EEPROM at the specified address
+ 0140           ;  */
+ 0140           ; unsigned char eepromReadByte(unsigned int address)
+ 0140           ; {
+ 0140           L22:
+ 0140                   .dbline 162
+ 0140           ;    // wait for the previous write to finish
+ 0140           ;    while (EECR & BIT(EEWE))
+ 0140           ;       ;
+ 0140           L23:
+ 0140                   .dbline 161
+ 0140 F999              sbic 0x1f,1
+ 0142 FECF              rjmp L22
+ 0144           X8:
+ 0144                   .dbline 165
+ 0144           ;       
+ 0144           ;    // set up the address register
+ 0144           ;    EEAR = address;
+ 0144 12BD              out 0x22,R17
+ 0146 01BD              out 0x21,R16
+ 0148                   .dbline 168
+ 0148           ;    
+ 0148           ;    // set the read enable bit
+ 0148           ;    EECR |= BIT(EERE);
+ 0148 F89A              sbi 0x1f,0
+ 014A                   .dbline 171
+ 014A           ;    
+ 014A           ;    // return the data
+ 014A           ;    return EEDR;
+ 014A 00B5              in R16,0x20
+ 014C                   .dbline -2
+ 014C           L21:
+ 014C                   .dbline 0 ; func end
+ 014C 0895              ret
+ 014E                   .dbsym r address 16 i
+ 014E                   .dbend
+ 014E                   .dbfunc e _eepromWriteByte __eepromWriteByte fV
+ 014E           ;           data -> R18
+ 014E           ;        address -> R16,R17
+                        .even
+ 014E           __eepromWriteByte::
+ 014E                   .dbline -1
+ 014E                   .dbline 178
+ 014E           ; }
+ 014E           ; 
+ 014E           ; /*
+ 014E           ;  * write one byte to the EEPROM at the specified address
+ 014E           ;  */
+ 014E           ; void _eepromWriteByte(unsigned int address, unsigned char data)
+ 014E           ; {
+ 014E           L26:
+ 014E                   .dbline 181
+ 014E           ;    // wait for the previous write to finish
+ 014E           ;    while (EECR & BIT(EEWE))
+ 014E           ;       ;
+ 014E           L27:
+ 014E                   .dbline 180
+ 014E F999              sbic 0x1f,1
+ 0150 FECF              rjmp L26
+ 0152           X9:
+ 0152                   .dbline 184
+ 0152           ;       
+ 0152           ;    // set up the address and data registers
+ 0152           ;    EEAR = address;
+ 0152 12BD              out 0x22,R17
+ 0154 01BD              out 0x21,R16
+ 0156                   .dbline 185
+ 0156           ;    EEDR = data;
+ 0156 20BD              out 0x20,R18
+ 0158                   .dbline 188
+ 0158           ; 
+ 0158           ;    // set the master write enable bit
+ 0158           ;    EECR |= BIT(EEMWE);
+ 0158 FA9A              sbi 0x1f,2
+ 015A                   .dbline 191
+ 015A           ;    
+ 015A           ;    // set the write enable bit (within 4 clock cycles)
+ 015A           ;    EECR |= BIT(EEWE);
+ 015A F99A              sbi 0x1f,1
+ 015C                   .dbline -2
+ 015C           L25:
+ 015C                   .dbline 0 ; func end
+ 015C 0895              ret
+ 015E                   .dbsym r data 18 c
+ 015E                   .dbsym r address 16 i
+ 015E                   .dbend
+ 015E                   .dbfunc e eepromWriteByte _eepromWriteByte fV
+ 015E           ;           data -> R10
+ 015E           ;        address -> R12,R13
+                        .even
+ 015E           _eepromWriteByte::
+ 015E 0E940000          xcall push_xgset003C
+ 0162 A22E              mov R10,R18
+ 0164 6801              movw R12,R16
+ 0166                   .dbline -1
+ 0166                   .dbline 199
+ 0166           ; }
+ 0166           ; 
+ 0166           ; /*
+ 0166           ;  * write one byte to the EEPROM at the specified address.
+ 0166           ;  * Retry until it succeeds.
+ 0166           ;  */
+ 0166           ; void eepromWriteByte(unsigned int address, unsigned char data)
+ 0166           ; {
+ 0166 03C0              xjmp L31
+ 0168           L30:
+ 0168                   .dbline 201
+ 0168           ;    while (data != eepromReadByte(address))
+ 0168           ;       _eepromWriteByte(address, data);
+ 0168 2A2D              mov R18,R10
+ 016A 8601              movw R16,R12
+ 016C F0DF              xcall __eepromWriteByte
+ 016E           L31:
+ 016E                   .dbline 200
+ 016E 8601              movw R16,R12
+ 0170 E7DF              xcall _eepromReadByte
+ 0172 A016              cp R10,R16
+ 0174 C9F7              brne L30
+ 0176           X10:
+ 0176                   .dbline -2
+ 0176           L29:
+ 0176                   .dbline 0 ; func end
+ 0176 0C940000          xjmp pop_xgset003C
+ 017A                   .dbsym r data 10 c
+ 017A                   .dbsym r address 12 i
+ 017A                   .dbend
+ 017A                   .dbfunc e eepromRead _eepromRead fi
+ 017A           ;             ix -> R20,R21
+ 017A           ;         length -> R10,R11
+ 017A           ;           data -> R14,R15
+ 017A           ;        address -> R12,R13
+                        .even
+ 017A           _eepromRead::
+ 017A 0E940000          xcall push_xgset30FC
+ 017E 7901              movw R14,R18
+ 0180 6801              movw R12,R16
+ 0182 A884              ldd R10,y+8
+ 0184 B984              ldd R11,y+9
+ 0186                   .dbline -1
+ 0186                   .dbline 209
+ 0186           ; }
+ 0186           ; 
+ 0186           ; /*
+ 0186           ;  *  Read the data from the specified address in Eeprom
+ 0186           ;  */
+ 0186           ; unsigned int eepromRead(unsigned int address, unsigned char *data, 
+ 0186           ;                         unsigned int length)
+ 0186           ; {
+ 0186                   .dbline 211
+ 0186           ;    unsigned int ix;  // loop variable
+ 0186           ;    length = _eepromLimit(address, length);
+ 0186 9501              movw R18,R10
+ 0188 8601              movw R16,R12
+ 018A 87DF              xcall __eepromLimit
+ 018C 5801              movw R10,R16
+ 018E                   .dbline 212
+ 018E           ;    for (ix = 0; ix < length; ix++)
+ 018E 4427              clr R20
+ 0190 5527              clr R21
+ 0192 0AC0              xjmp L37
+ 0194           L34:
+ 0194                   .dbline 213
+ 0194           ;       data[ix] = eepromReadByte(address + ix);
+ 0194 8601              movw R16,R12
+ 0196 040F              add R16,R20
+ 0198 151F              adc R17,R21
+ 019A D2DF              xcall _eepromReadByte
+ 019C FA01              movw R30,R20
+ 019E EE0D              add R30,R14
+ 01A0 FF1D              adc R31,R15
+ 01A2 0083              std z+0,R16
+ 01A4           L35:
+ 01A4                   .dbline 212
+ 01A4 4F5F              subi R20,255  ; offset = 1
+ 01A6 5F4F              sbci R21,255
+ 01A8           L37:
+ 01A8                   .dbline 212
+ 01A8 4A15              cp R20,R10
+ 01AA 5B05              cpc R21,R11
+ 01AC 98F3              brlo L34
+ 01AE           X11:
+ 01AE                   .dbline 214
+ 01AE           ;    return length;
+ 01AE 8501              movw R16,R10
+ 01B0                   .dbline -2
+ 01B0           L33:
+ 01B0                   .dbline 0 ; func end
+ 01B0 0C940000          xjmp pop_xgset30FC
+ 01B4                   .dbsym r ix 20 i
+ 01B4                   .dbsym r length 10 i
+ 01B4                   .dbsym r data 14 pc
+ 01B4                   .dbsym r address 12 i
+ 01B4                   .dbend
+ 01B4                   .dbfunc e eepromWrite _eepromWrite fi
+ 01B4           ;             ix -> R20,R21
+ 01B4           ;         length -> R10,R11
+ 01B4           ;           data -> R14,R15
+ 01B4           ;        address -> R12,R13
+                        .even
+ 01B4           _eepromWrite::
+ 01B4 0E940000          xcall push_xgset30FC
+ 01B8 7901              movw R14,R18
+ 01BA 6801              movw R12,R16
+ 01BC A884              ldd R10,y+8
+ 01BE B984              ldd R11,y+9
+ 01C0                   .dbline -1
+ 01C0                   .dbline 222
+ 01C0           ; }
+ 01C0           ; 
+ 01C0           ; /*
+ 01C0           ;  *  Write the data to the specified address in Eeprom
+ 01C0           ;  */
+ 01C0           ; unsigned int eepromWrite(unsigned int address, unsigned char *data, 
+ 01C0           ;                          unsigned int length)
+ 01C0           ; {
+ 01C0                   .dbline 224
+ 01C0           ;    unsigned int ix;  // loop variable
+ 01C0           ;    length = _eepromLimit(address, length);
+ 01C0 9501              movw R18,R10
+ 01C2 8601              movw R16,R12
+ 01C4 6ADF              xcall __eepromLimit
+ 01C6 5801              movw R10,R16
+ 01C8                   .dbline 225
+ 01C8           ;    for (ix = 0; ix < length; ix++)
+ 01C8 4427              clr R20
+ 01CA 5527              clr R21
+ 01CC 0AC0              xjmp L42
+ 01CE           L39:
+ 01CE                   .dbline 226
+ 01CE           ;       eepromWriteByte(address + ix, data[ix]);
+ 01CE FA01              movw R30,R20
+ 01D0 EE0D              add R30,R14
+ 01D2 FF1D              adc R31,R15
+ 01D4 2081              ldd R18,z+0
+ 01D6 8601              movw R16,R12
+ 01D8 040F              add R16,R20
+ 01DA 151F              adc R17,R21
+ 01DC C0DF              xcall _eepromWriteByte
+ 01DE           L40:
+ 01DE                   .dbline 225
+ 01DE 4F5F              subi R20,255  ; offset = 1
+ 01E0 5F4F              sbci R21,255
+ 01E2           L42:
+ 01E2                   .dbline 225
+ 01E2 4A15              cp R20,R10
+ 01E4 5B05              cpc R21,R11
+ 01E6 98F3              brlo L39
+ 01E8           X12:
+ 01E8                   .dbline 227
+ 01E8           ;    return length;
+ 01E8 8501              movw R16,R10
+ 01EA                   .dbline -2
+ 01EA           L38:
+ 01EA                   .dbline 0 ; func end
+ 01EA 0C940000          xjmp pop_xgset30FC
+ 01EE                   .dbsym r ix 20 i
+ 01EE                   .dbsym r length 10 i
+ 01EE                   .dbsym r data 14 pc
+ 01EE                   .dbsym r address 12 i
+ 01EE                   .dbend
+ 01EE                   .dbfunc e eepromCompare _eepromCompare fI
+ 01EE           ;            val -> R12,R13
+ 01EE           ;             ix -> R20,R21
+ 01EE           ;         length -> y+8
+ 01EE           ;           data -> R10,R11
+ 01EE           ;        address -> R22,R23
+                        .even
+ 01EE           _eepromCompare::
+ 01EE 0E940000          xcall push_xgsetF03C
+ 01F2 5901              movw R10,R18
+ 01F4 B801              movw R22,R16
+ 01F6                   .dbline -1
+ 01F6                   .dbline 233
+ 01F6           ; }
+ 01F6           ; 
+ 01F6           ; /* compare data in eeprom to the supplied array (like memcmp) */
+ 01F6           ; int eepromCompare(unsigned int address, unsigned char *data, 
+ 01F6           ;                   unsigned int length)
+ 01F6           ; {
+ 01F6                   .dbline 235
+ 01F6           ;    unsigned int ix;  // loop variable
+ 01F6           ;    for (ix = 0; ix < length; ix++, address++)
+ 01F6 4427              clr R20
+ 01F8 5527              clr R21
+ 01FA 19C0              xjmp L47
+ 01FC           L44:
+ 01FC                   .dbline 236
+ 01FC           ;    {
+ 01FC                   .dbline 237
+ 01FC           ;       int val = eepromReadByte(address);
+ 01FC 8B01              movw R16,R22
+ 01FE A0DF              xcall _eepromReadByte
+ 0200 C02E              mov R12,R16
+ 0202 DD24              clr R13
+ 0204                   .dbline 238
+ 0204           ;       if (val != data[ix])
+ 0204 FA01              movw R30,R20
+ 0206 EA0D              add R30,R10
+ 0208 FB1D              adc R31,R11
+ 020A 2080              ldd R2,z+0
+ 020C 3324              clr R3
+ 020E C214              cp R12,R2
+ 0210 D304              cpc R13,R3
+ 0212 49F0              breq L48
+ 0214           X13:
+ 0214                   .dbline 239
+ 0214           ;          return val - data[ix];      
+ 0214 FA01              movw R30,R20
+ 0216 EA0D              add R30,R10
+ 0218 FB1D              adc R31,R11
+ 021A 2080              ldd R2,z+0
+ 021C 3324              clr R3
+ 021E 8601              movw R16,R12
+ 0220 0219              sub R16,R2
+ 0222 1309              sbc R17,R3
+ 0224 0BC0              xjmp L43
+ 0226           L48:
+ 0226                   .dbline 240
+ 0226           ;    }
+ 0226           L45:
+ 0226                   .dbline 235
+ 0226 4F5F              subi R20,255  ; offset = 1
+ 0228 5F4F              sbci R21,255
+ 022A 6F5F              subi R22,255  ; offset = 1
+ 022C 7F4F              sbci R23,255
+ 022E           L47:
+ 022E                   .dbline 235
+ 022E 0884              ldd R0,y+8
+ 0230 1984              ldd R1,y+9
+ 0232 4015              cp R20,R0
+ 0234 5105              cpc R21,R1
+ 0236 10F3              brlo L44
+ 0238           X14:
+ 0238                   .dbline 241
+ 0238           ;    return 0;
+ 0238 0027              clr R16
+ 023A 1127              clr R17
+ 023C                   .dbline -2
+ 023C           L43:
+ 023C                   .dbline 0 ; func end
+ 023C 0C940000          xjmp pop_xgsetF03C
+ 0240                   .dbsym r val 12 I
+ 0240                   .dbsym r ix 20 i
+ 0240                   .dbsym l length 8 i
+ 0240                   .dbsym r data 10 pc
+ 0240                   .dbsym r address 22 i
+ 0240                   .dbend
+ 0240           ; }
