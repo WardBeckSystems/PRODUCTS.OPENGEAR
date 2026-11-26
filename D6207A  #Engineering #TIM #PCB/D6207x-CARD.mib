@@ -1,0 +1,337 @@
+D6207x-CARD-MIB DEFINITIONS ::= BEGIN
+
+--
+-- Defines control and monitoring structures for the D6207x card.
+--
+
+IMPORTS
+  openGearFrameIndex
+    FROM WARD-BECK-OPEN-GEAR-FRAME-MIB
+
+  openGearCardIndex
+    FROM WARD-BECK-OPEN-GEAR-CARD-MIB
+
+  openGearObjects
+    FROM WARD-BECK-OPEN-GEAR-MIB
+
+  OBJECT-TYPE, NOTIFICATION-TYPE, MODULE-IDENTITY, Integer32
+    FROM SNMPv2-SMI
+
+  OBJECT-GROUP, NOTIFICATION-GROUP, MODULE-COMPLIANCE
+    FROM SNMPv2-CONF
+
+  DisplayString
+    FROM SNMPv2-TC;
+
+d6207xCardMib MODULE-IDENTITY
+  LAST-UPDATED "200902100000Z"
+  ORGANIZATION "www.ward-beck.com"
+  CONTACT-INFO
+    "postal:   Ward-Beck Systems
+               455 Milner Ave Unit 10
+               Toronto ON M1B 2K4
+
+      email:   support@ward-beck.com"
+
+  DESCRIPTION
+    "Defines control and monitoring structures for the D6207x card family."
+
+  REVISION     "200902100000Z"
+  DESCRIPTION
+    "First revision."
+  ::= { openGearObjects 11 }
+
+--
+--  Top level components in the D6207x MIB
+--
+d6207xCardNotifications
+  OBJECT IDENTIFIER ::= { d6207xCardMib 0 }
+
+d6207xCardObjects
+  OBJECT IDENTIFIER ::= { d6207xCardMib 1 }
+
+d6207xCardConformance
+  OBJECT IDENTIFIER ::= { d6207xCardMib 2 }
+
+--
+--  Notifications relating to the D6207x card
+--
+d6207xCardStatusEvent   NOTIFICATION-TYPE
+  OBJECTS { d6207xCardStatus }
+  STATUS current
+  DESCRIPTION
+    "An indication that the status of the D6207x has changed.
+     The current status is reported in d6207xInputStatus."
+  ::= { d6207xCardNotifications 1 }
+
+d6207xDolbyDecoderStatusEvent   NOTIFICATION-TYPE
+  OBJECTS { d6207xDolbyDecoderStatus }
+  STATUS current
+  DESCRIPTION
+    "An indication that the status of the Dolby Decoder has changed.
+     The current status is reported in d6207xDolbyDecoderStatus."
+  ::= { d6207xCardNotifications 2 }
+
+
+--
+--  D6207x Card information
+--
+--
+--  All the D6207x cards in the Open Gear frame
+--
+d6207xNumberOfCards    OBJECT-TYPE
+  SYNTAX      Integer32
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+    "The total number of D6207x cards in the open gear frame."
+  ::= { d6207xCardObjects 1 }
+
+--
+--  Table of Product parameters
+--
+d6207xProductTable     OBJECT-TYPE
+  SYNTAX      SEQUENCE OF D6207xProductEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+    "A table containing product info for all D6207x cards at this node.
+     This table is the expansion of the table 'openGearCardTable' in the
+     OPEN-GEAR-CARD-MIB. For each D6207x card in the 'openGearCardTable',
+     there is a corresponding entry in this table, having the same indices -
+     'openGearFrameIndex' and 'openGearCardIndex'."
+  ::= { d6207xCardObjects 2 }
+
+d6207xProductEntry     OBJECT-TYPE
+  SYNTAX      D6207xProductEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+    "A conceptual row within the 'D6207xProductTable'."
+  INDEX    { openGearFrameIndex, openGearCardIndex }
+  ::= { d6207xProductTable 1 }
+
+D6207xProductEntry ::= SEQUENCE {
+  d6207xCardIndex             Integer32,
+  d6207xSupplierWebsite       DisplayString
+}
+
+d6207xSupplierWebsite     OBJECT-TYPE
+    SYNTAX      DisplayString
+    MAX-ACCESS  read-only
+    STATUS      current
+    DESCRIPTION
+      "The website of the supplier for this card."
+    ::= { d6207xProductEntry 8 }
+
+--
+--  Table of Settings parameters
+--
+d6207xSettingsTable     OBJECT-TYPE
+  SYNTAX      SEQUENCE OF D6207xSettingsEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+    "A table containing configuration settings for all D6207x cards at this node.
+     This table is the expansion of the table 'openGearCardTable' in the
+     OPEN-GEAR-CARD-MIB. For each D6207x card in the 'openGearCardTable',
+     there is a corresponding entry in this table, having the same indices -
+     'openGearFrameIndex' and 'openGearCardIndex'."
+  ::= { d6207xCardObjects 3 }
+
+d6207xSettingsEntry     OBJECT-TYPE
+  SYNTAX      D6207xSettingsEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+    "A conceptual row within the 'D6207xSettingsTable'."
+  INDEX    { openGearFrameIndex, openGearCardIndex }
+  ::= { d6207xSettingsTable 1 }
+
+D6207xSettingsEntry ::= SEQUENCE {
+  d6207xProgramMode        INTEGER,
+  d6207xAESInput2Source    INTEGER,
+  d6207xDialnorm	   INTEGER,
+  d6207xDownmix		   INTEGER
+}
+
+d6207xProgramMode    OBJECT-TYPE
+  SYNTAX      INTEGER {
+	singleAESInput		(2),
+ 	singleAESInputwSRC  	(0),
+	dualAESInput		(3),
+	dualAESInputwAutoSwap	(1)
+  }
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+    "The current mode of operation setting for this card."
+  ::= { d6207xSettingsEntry 1 }
+
+d6207xAESInput2Source    OBJECT-TYPE
+  SYNTAX      INTEGER {
+	rearModuleInput2	(1),
+ 	frameRef1 		(2),
+	frameRef2		(3)
+  }
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+    "The reference/secondary input source selector for this card."
+  ::= { d6207xSettingsEntry 2 }
+
+d6207xDialnorm   OBJECT-TYPE
+  SYNTAX      INTEGER {
+	disabled	(0),
+ 	enabled		(1)
+  }
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+    "The dialnorm applied setting for this card."
+  ::= { d6207xSettingsEntry 3 }
+
+d6207xDownmix    OBJECT-TYPE
+  SYNTAX      INTEGER {
+	ltrt		(0),
+ 	loro 		(1)
+  }
+  MAX-ACCESS  read-write
+  STATUS      current
+  DESCRIPTION
+    "The downmix setting for this card."
+  ::= { d6207xSettingsEntry 4 }
+
+
+--
+--  Table of Signal Status parameters
+--
+d6207xSignalTable     OBJECT-TYPE
+  SYNTAX      SEQUENCE OF D6207xSignalEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+    "A table containing signal status for all D6207x cards at this node.
+     This table is the expansion of the table 'openGearCardTable' in the
+     OPEN-GEAR-CARD-MIB. For each D6207x card in the 'openGearCardTable',
+     there is a corresponding entry in this table, having the same indices -
+     'openGearFrameIndex' and 'openGearCardIndex'."
+  ::= { d6207xCardObjects 4 }
+
+d6207xSignalEntry     OBJECT-TYPE
+  SYNTAX      D6207xSignalEntry
+  MAX-ACCESS  not-accessible
+  STATUS      current
+  DESCRIPTION
+    "A conceptual row within the 'D6207xSignalTable'."
+  INDEX    { openGearFrameIndex, openGearCardIndex }
+  ::= { d6207xSignalTable 1 }
+
+D6207xSignalEntry ::= SEQUENCE {
+  d6207xCardStatus        	  INTEGER,
+  d6207xAES1Input        	  INTEGER,
+  d6207xAES2Input        	  INTEGER,
+  d6207xDolbyDecoderStatus        INTEGER
+
+}
+
+d6207xCardStatus    OBJECT-TYPE
+  SYNTAX      INTEGER  {
+    ok      		(1),
+    noAESAudioLock 	(2),
+    aes1unlocked      	(4),
+    aes2Unlocked 	(8),
+    aes2isDolby      	(16),
+    aesInputgreaterthan48kHz (128)
+  }
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+    "The current status of the D6207x card."
+  ::= { d6207xSignalEntry 1 }
+
+d6207xAES1Input    OBJECT-TYPE
+  SYNTAX      INTEGER  {
+    noSignal      (0),
+    pcm		  (1),
+    dolbyAC3	  (2), 
+    dolbyE	  (3)
+  }
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+    "The status of the primary AES input for this card."
+  ::= { d6207xSignalEntry 2 }
+
+d6207xAES2Input    OBJECT-TYPE
+  SYNTAX      INTEGER  {
+    noSignal      (0),
+    pcm		  (1),
+    dolbyAC3	  (2), 
+    dolbyE	  (3),
+    notUsed	  (4)
+  }
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+    "The status of the secondary AES input for this card."
+  ::= { d6207xSignalEntry 3 }
+
+d6207xDolbyDecoderStatus    OBJECT-TYPE
+  SYNTAX      INTEGER  {
+    Ok      	    (1),
+    error 	    (2),
+    aes1Active      (4),
+    aes2Active 	    (8)
+  }
+  MAX-ACCESS  read-only
+  STATUS      current
+  DESCRIPTION
+    "The status of the Dolby Decoder for this card."
+  ::= { d6207xSignalEntry 4 }
+
+--
+-- Conformance
+--
+d6207xCardMibCompliances
+  OBJECT IDENTIFIER ::= { d6207xCardConformance 1 }
+d6207xCardMibGroups
+  OBJECT IDENTIFIER ::= { d6207xCardConformance 2 }
+
+--
+-- Compliance Statement
+--
+d6207xCardCompliances MODULE-COMPLIANCE
+  STATUS      current
+  DESCRIPTION
+    "The compliance statement for D6207x entities."
+
+  MODULE -- this module
+    MANDATORY-GROUPS { d6207xCardInfoGroup,
+                       d6207xCardNotifyGroup
+                     }
+
+  ::= { d6207xCardMibCompliances 1 }
+
+d6207xCardInfoGroup OBJECT-GROUP
+    OBJECTS { d6207xNumberOfCards,
+              d6207xCardStatus,
+	      d6207xDolbyDecoderStatus
+              }
+
+    STATUS  current
+    DESCRIPTION
+            "A collection of objects providing basic instrumentation
+            and control of an D6207x card."
+    ::= { d6207xCardMibGroups 1 }
+
+d6207xCardNotifyGroup NOTIFICATION-GROUP
+  NOTIFICATIONS { d6207xCardStatusEvent,
+		  d6207xDolbyDecoderStatusEvent
+                  }
+  STATUS current
+  DESCRIPTION
+    "The notifications relating to the D6207x card"
+  ::= { d6207xCardMibGroups 2 }
+
+END

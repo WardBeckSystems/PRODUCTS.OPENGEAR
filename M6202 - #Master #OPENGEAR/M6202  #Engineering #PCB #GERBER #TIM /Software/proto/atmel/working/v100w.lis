@@ -1,0 +1,2137 @@
+                        .module v100w.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6202\Software\atmel\working\v100w.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6202\Software\atmel\working\v100w.c
+ 0000           _no_lock_counter::
+ 0000                   .blkb 2
+                        .area idata
+ 0000 5802              .word 600
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\OPENGE~1\M62XX\M6202\Software\atmel\working\v100w.c
+ 0002                   .dbsym e no_lock_counter _no_lock_counter i
+ 0002           _audio_leds_on::
+ 0002                   .blkb 1
+                        .area idata
+ 0002 01                .byte 1
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\OPENGE~1\M62XX\M6202\Software\atmel\working\v100w.c
+ 0003                   .dbsym e audio_leds_on _audio_leds_on c
+ 0003           _metadata_counter::
+ 0003                   .blkb 2
+                        .area idata
+ 0003 2C01              .word 300
+                        .area data(ram, con, rel)
+ 0005                   .dbfile H:\OPENGE~1\M62XX\M6202\Software\atmel\working\v100w.c
+ 0005                   .dbsym e metadata_counter _metadata_counter i
+ 0005           _format_alternate::
+ 0005                   .blkb 1
+                        .area idata
+ 0005 02                .byte 2
+                        .area data(ram, con, rel)
+ 0006                   .dbfile H:\OPENGE~1\M62XX\M6202\Software\atmel\working\v100w.c
+ 0006                   .dbsym e format_alternate _format_alternate c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\M62XX\M6202\Software\atmel\working\v100w.c
+ 0000                   .dbfunc e wait _wait fV
+ 0000           ;           time -> R16,R17
+                        .even
+ 0000           _wait::
+ 0000                   .dbline -1
+ 0000                   .dbline 151
+ 0000           ; //ICC-AVR V7 
+ 0000           ; // Target : AT90CAN128 VIA ATMEGA128 WIZARD
+ 0000           ; // Crystal: 8.0000Mhz
+ 0000           ; // PRODUCT: OPEN GEAR (M6202A)
+ 0000           ; // DATE: AUGUST 28, 2006
+ 0000           ; // VERSION: PROTOTYPE
+ 0000           ; 
+ 0000           ; //#include <iom128v.h>
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; #include "common.h"
+ 0000           ; #include "M62xx.h"
+ 0000           ; 
+ 0000           ; // DECLARATIONS
+ 0000           ; 
+ 0000           ; unsigned int no_lock_counter = NO_LOCK_CHIRP_CONSTANT_OFF;
+ 0000           ; unsigned char audio_leds_on = YES;
+ 0000           ; unsigned int metadata_counter = METADATA_CHIRP_CONSTANT;
+ 0000           ; unsigned char format_alternate = DOLBY_AC3;
+ 0000           ; 
+ 0000           ; // from M6202A.c
+ 0000           ; 
+ 0000           ; extern unsigned char CD, AUDIO1, AUDIO2, AUDIO3, AUDIO4;
+ 0000           ; extern unsigned char aes1_led, aes2_led, aes3_led, aes4_led;
+ 0000           ; extern unsigned char ALTERA1, ALTERA2, ALTERA3, ALTERA4, ALTERA5, ALTERA6;
+ 0000           ; extern unsigned char ALTERA7, ALTERA8, ALTERA9, ALTERA10, ALTERA11, ALTERA12;
+ 0000           ; extern unsigned char ALTERA13, ALTERA14, ALTERA15, ALTERA16, ALTERA17, ALTERA18;
+ 0000           ; extern unsigned char rc_byp, smpte, sd_hd, lock60;
+ 0000           ; extern unsigned char ERROR1, ERROR2, ERROR3, ERROR4, ERROR5, ERROR6;
+ 0000           ; extern unsigned char ERROR_CHECK3, ERROR_CHECK4, ERROR_CHECK5, ERROR_CHECK6;
+ 0000           ; extern unsigned char ERROR_CHECK2_3, ERROR_CHECK2_4, ERROR_CHECK2_5, ERROR_CHECK2_6;
+ 0000           ; extern unsigned char RESET_VECTOR, RESET_VECTOR1;
+ 0000           ; extern unsigned char ERROR2_1, ERROR2_2, ERROR2_3, ERROR2_4, ERROR2_5, ERROR2_6;
+ 0000           ; extern unsigned char DD_located;
+ 0000           ; extern unsigned char E_located;
+ 0000           ; 
+ 0000           ; 
+ 0000           ; // PROTOTYPES
+ 0000           ; 
+ 0000           ; void port_init(void);
+ 0000           ; void watchdog_init(void);
+ 0000           ; void initialization(void);
+ 0000           ; void wait(int time);
+ 0000           ; unsigned char INVERT_DATA(unsigned char data);
+ 0000           ; void REFRESH_LEDS(void);
+ 0000           ; void DATA_INITIALIZATION(void);
+ 0000           ; unsigned char MIRROR(unsigned char data);
+ 0000           ; void NO_LOCK_CHIRP(void);
+ 0000           ; void METADATA_CHIRP(void);
+ 0000           ; 
+ 0000           ; 
+ 0000           ; // from D6201A.c
+ 0000           ; 
+ 0000           ; extern void ALTERA_RESET(unsigned int delay);//proto power up reset
+ 0000           ; extern void ALTERA_write(void);//shift bits into altera
+ 0000           ; extern void ALTERA_read(void);//shift 120 bits out store in altera1-18
+ 0000           ; extern unsigned char read_data(void);//read byte from altera , used by altera read
+ 0000           ; extern unsigned char read_data1(void);//read byte from altera , used by altera read
+ 0000           ; extern unsigned char read_data2(void);//read byte from altera , used by altera read
+ 0000           ; extern void write_data(unsigned char data_out);
+ 0000           ; 
+ 0000           ; // these are the subroutines pertaining to SDI processing
+ 0000           ; 
+ 0000           ; extern unsigned char SDI_Carrier_Detect(unsigned char data);
+ 0000           ; extern void TRANSLATE_INPUT(unsigned char data);
+ 0000           ; extern void DEBOUNCE_INPUT(void);
+ 0000           ; extern void TRANSLATE_ERROR2(unsigned char data);
+ 0000           ; extern void DEBOUNCE_ERROR2(void);
+ 0000           ; extern void TRANSLATE_ERROR3(unsigned char data);
+ 0000           ; extern void DEBOUNCE_ERROR3(void);
+ 0000           ; extern void TRANSLATE_ERROR4(unsigned char data);
+ 0000           ; extern void DEBOUNCE_ERROR4(void);
+ 0000           ; extern void PROCESS_CARRIER_DETECT(void);
+ 0000           ; extern unsigned char Audio1_Detect(unsigned char data1, unsigned char data2, unsigned char format);
+ 0000           ; extern unsigned char Audio2_Detect(unsigned char data3, unsigned char data4, unsigned char format);
+ 0000           ; extern void PROCESS_AUDIO1_DETECT(void);
+ 0000           ; extern void PROCESS_AUDIO2_DETECT(void);
+ 0000           ; extern void PROCESS_AUDIO_INFORMATION(void);
+ 0000           ; 
+ 0000           ; // these are the subroutines pertaining to data manipulation
+ 0000           ; 
+ 0000           ; extern unsigned char READ_SWITCHES(unsigned char data);
+ 0000           ; extern unsigned char OUTPUT_LEDS(unsigned char data, unsigned char mask);
+ 0000           ; extern unsigned char COMPARE_AUDIO1_AUDIO2(void);
+ 0000           ; extern unsigned char COMPARE_AUDIO3_AUDIO4(void);
+ 0000           ; extern unsigned char SAMPLE_COUNT(unsigned char data1, unsigned char data2);
+ 0000           ; extern unsigned char SAMPLE_COMPARE(unsigned char condition, unsigned char data1, unsigned char data2);
+ 0000           ; extern unsigned char ISOLATE_VECTOR(unsigned char mask, unsigned char data);
+ 0000           ; extern unsigned char ISOLATE_DATA(unsigned char input, unsigned char mask, unsigned char yes_or_no);
+ 0000           ; 
+ 0000           ; extern unsigned char TRANSLATE_RESET_VECTOR(unsigned char error1, unsigned char error2, unsigned char error3, unsigned char error4, unsigned char error5, unsigned char error6);
+ 0000           ; extern unsigned char TRANSLATE_RESET_VECTOR1(unsigned char error1, unsigned char error2, unsigned char error3, unsigned char error4, unsigned char error5, unsigned char error6);
+ 0000           ; 
+ 0000           ; extern void DOLBY_INITIALIZATION(void);
+ 0000           ; extern void PROCESS_HD_SD_CONTROL(void);
+ 0000           ; extern void READ_GS1560_STATUS(void);
+ 0000           ; extern void PROCESS_SDI_LOCK_STATUS(void);
+ 0000           ; 
+ 0000           ; extern void PROCESS_DIP_SWITCHES(void);
+ 0000           ; extern void PROCESS_AUDIO_FORMAT(void);
+ 0000           ; 
+ 0000           ; extern unsigned char ALIGNMENT_CHECK(unsigned char data);
+ 0000           ; extern void PROCESS_ALIGNMENT_CHECK(void);
+ 0000           ; extern void PROCESS_SAMPLE12_COMPARE(void);
+ 0000           ; extern void PROCESS_SAMPLE34_COMPARE(void);
+ 0000           ; extern void PROCESS_SAMPLE56_COMPARE(void);
+ 0000           ; extern void PROCESS_SAMPLE78_COMPARE(void);
+ 0000           ; 
+ 0000           ; extern unsigned char Audio1_Detect(unsigned char data1, unsigned char data2, unsigned char format);
+ 0000           ; extern unsigned char Audio2_Detect(unsigned char data1, unsigned char data2, unsigned char format);
+ 0000           ; extern unsigned char Audio3_Detect(unsigned char data1, unsigned char data2, unsigned char format);
+ 0000           ; extern unsigned char Audio4_Detect(unsigned char data1, unsigned char data2, unsigned char format);
+ 0000           ; 
+ 0000           ; extern void PROCESS_AUDIO1_DETECT(void);
+ 0000           ; extern void PROCESS_AUDIO2_DETECT(void);
+ 0000           ; extern void PROCESS_AUDIO3_DETECT(void);
+ 0000           ; extern void PROCESS_AUDIO4_DETECT(void);
+ 0000           ; 
+ 0000           ; extern unsigned char COMPARE_AUDIO1_AUDIO2(void);
+ 0000           ; extern unsigned char COMPARE_AUDIO3_AUDIO4(void);
+ 0000           ; extern unsigned char COMPARE_AUDIO5_AUDIO6(void);
+ 0000           ; extern unsigned char COMPARE_AUDIO7_AUDIO8(void);
+ 0000           ; 
+ 0000           ; extern void TRANSLATE_ERROR2_3(unsigned char data);
+ 0000           ; extern void TRANSLATE_ERROR2_4(unsigned char data);
+ 0000           ; 
+ 0000           ; extern void TRANSLATE_ERROR2(unsigned char data);
+ 0000           ; extern void DEBOUNCE_ERROR2(void);
+ 0000           ; extern void TRANSLATE_ERROR3(unsigned char data);
+ 0000           ; extern void DEBOUNCE_ERROR3(void);
+ 0000           ; extern void TRANSLATE_ERROR4(unsigned char data);
+ 0000           ; extern void DEBOUNCE_ERROR4(void);
+ 0000           ; 
+ 0000           ; extern void DEBOUNCE_ERROR2_2(void);
+ 0000           ; extern void DEBOUNCE_ERROR2_3(void);
+ 0000           ; extern void DEBOUNCE_ERROR2_4(void);
+ 0000           ; 
+ 0000           ; extern void PROCESS_GROUP_COMPARE1(void);
+ 0000           ; extern void PROCESS_GROUP_COMPARE2(void);
+ 0000           ; 
+ 0000           ; extern void PROCESS_HD_SD_COMPARE(void);
+ 0000           ; 
+ 0000           ; 
+ 0000           ; /**************************************************/
+ 0000           ; //  SUBROUTINES
+ 0000           ; /**************************************************/
+ 0000           ; /****************************************************************/
+ 0000           ; /*    This section for initialization and useful subroutines          */
+ 0000           ; /****************************************************************/
+ 0000           ; void wait(int time)
+ 0000           ; {
+ 0000 03C0              xjmp L3
+ 0002           L2:
+ 0002                   .dbline 152
+ 0002           ;       while(time){
+ 0002                   .dbline 153
+ 0002           ;               WDR();
+ 0002 A895              wdr
+ 0004                   .dbline 154
+ 0004           ;               time--;
+ 0004 0150              subi R16,1
+ 0006 1040              sbci R17,0
+ 0008                   .dbline 155
+ 0008           ;               }
+ 0008           L3:
+ 0008                   .dbline 152
+ 0008 0030              cpi R16,0
+ 000A 0107              cpc R16,R17
+ 000C D1F7              brne L2
+ 000E           X0:
+ 000E                   .dbline -2
+ 000E           L1:
+ 000E                   .dbline 0 ; func end
+ 000E 0895              ret
+ 0010                   .dbsym r time 16 I
+ 0010                   .dbend
+ 0010                   .dbfunc e port_init _port_init fV
+                        .even
+ 0010           _port_init::
+ 0010                   .dbline -1
+ 0010                   .dbline 162
+ 0010           ;                         
+ 0010           ; }      
+ 0010           ; /**************************************************************/
+ 0010           ; 
+ 0010           ; /*********************************************************************/
+ 0010           ; void port_init(void)
+ 0010           ; {
+ 0010                   .dbline 163
+ 0010           ;  PORTA = 0xBF;                //Altera 0 through 7
+ 0010 8FEB              ldi R24,191
+ 0012 82B9              out 0x2,R24
+ 0014                   .dbline 164
+ 0014           ;  DDRA  = 0xBF;
+ 0014 81B9              out 0x1,R24
+ 0016                   .dbline 166
+ 0016           ; 
+ 0016           ;  PORTB = 0xFF;                
+ 0016 8FEF              ldi R24,255
+ 0018 85B9              out 0x5,R24
+ 001A                   .dbline 167
+ 001A           ;  DDRB  = 0xFF;
+ 001A 84B9              out 0x4,R24
+ 001C                   .dbline 169
+ 001C           ;  
+ 001C           ;  PORTC = 0x01;                //Altera 8 through 15
+ 001C 81E0              ldi R24,1
+ 001E 88B9              out 0x8,R24
+ 0020                   .dbline 170
+ 0020           ;  DDRC = 0x01;
+ 0020 87B9              out 0x7,R24
+ 0022                   .dbline 172
+ 0022           ;  
+ 0022           ;  PORTD = 0x01;
+ 0022 8BB9              out 0xb,R24
+ 0024                   .dbline 173
+ 0024           ;  DDRD  = 0x01;
+ 0024 8AB9              out 0xa,R24
+ 0026                   .dbline 175
+ 0026           ; 
+ 0026           ;  PORTE = 0x02;
+ 0026 82E0              ldi R24,2
+ 0028 8EB9              out 0xe,R24
+ 002A                   .dbline 176
+ 002A           ;  DDRE  = 0x66;                //bit 1 tx output
+ 002A 86E6              ldi R24,102
+ 002C 8DB9              out 0xd,R24
+ 002E                   .dbline 178
+ 002E           ; 
+ 002E           ;  PORTF = 0x08;
+ 002E 88E0              ldi R24,8
+ 0030 81BB              out 0x11,R24
+ 0032                   .dbline 179
+ 0032           ;  DDRF  = 0x0C;
+ 0032 8CE0              ldi R24,12
+ 0034 80BB              out 0x10,R24
+ 0036                   .dbline 181
+ 0036           ; 
+ 0036           ;  PORTG = 0x10;
+ 0036 80E1              ldi R24,16
+ 0038 84BB              out 0x14,R24
+ 003A                   .dbline 182
+ 003A           ;  DDRG  = 0x17;
+ 003A 87E1              ldi R24,23
+ 003C 83BB              out 0x13,R24
+ 003E                   .dbline -2
+ 003E           L5:
+ 003E                   .dbline 0 ; func end
+ 003E 0895              ret
+ 0040                   .dbend
+ 0040                   .dbfunc e watchdog_init _watchdog_init fV
+                        .even
+ 0040           _watchdog_init::
+ 0040                   .dbline -1
+ 0040                   .dbline 188
+ 0040           ; }
+ 0040           ; /***********************************************************/
+ 0040           ; //Watchdog initialize
+ 0040           ; // prescale: 16K 
+ 0040           ; void watchdog_init(void)
+ 0040           ; {
+ 0040                   .dbline 189
+ 0040           ;  WDR(); //this prevents a timout on enabling
+ 0040 A895              wdr
+ 0042                   .dbline 190
+ 0042           ;  WDTCR = 0x08; //WATCHDOG ENABLED - dont forget to issue WDRs
+ 0042 88E0              ldi R24,8
+ 0044 80936000          sts 96,R24
+ 0048                   .dbline -2
+ 0048           L6:
+ 0048                   .dbline 0 ; func end
+ 0048 0895              ret
+ 004A                   .dbend
+ 004A                   .dbfunc e initialization _initialization fV
+                        .even
+ 004A           _initialization::
+ 004A                   .dbline -1
+ 004A                   .dbline 195
+ 004A           ; }
+ 004A           ; /************************************************************/
+ 004A           ; //call this routine to initialize all peripherals
+ 004A           ; void initialization(void)
+ 004A           ; {
+ 004A                   .dbline 197
+ 004A           ;  //stop errant interrupts until set up
+ 004A           ;  CLI(); //disable all interrupts
+ 004A F894              cli
+ 004C                   .dbline 199
+ 004C           ;  //XDIV  = 0x00; //xtal divider
+ 004C           ;  XMCRA = 0x00; //external memory
+ 004C 2224              clr R2
+ 004E 20927400          sts 116,R2
+ 0052                   .dbline 200
+ 0052           ;  port_init();
+ 0052 DEDF              xcall _port_init
+ 0054                   .dbline 201
+ 0054           ;  watchdog_init();
+ 0054 F5DF              xcall _watchdog_init
+ 0056                   .dbline 203
+ 0056           ; 
+ 0056           ;  MCUCR = 0x00;
+ 0056 2224              clr R2
+ 0058 25BE              out 0x35,R2
+ 005A                   .dbline 204
+ 005A           ;  EICRA = 0x00; //extended ext ints
+ 005A 20926900          sts 105,R2
+ 005E                   .dbline 205
+ 005E           ;  EICRB = 0x00; //extended ext ints
+ 005E 20926A00          sts 106,R2
+ 0062                   .dbline 206
+ 0062           ;  EIMSK = 0x00;
+ 0062 2DBA              out 0x1d,R2
+ 0064                   .dbline 207
+ 0064           ;  TIMSK1 = 0x00; //timer interrupt sources
+ 0064 20926F00          sts 111,R2
+ 0068                   .dbline 208
+ 0068           ;  TIMSK2 = 0x00; //timer interrupt sources
+ 0068 20927000          sts 112,R2
+ 006C                   .dbline 209
+ 006C           ;  TIMSK3 = 0x00; //timer interrupt sources
+ 006C 20927100          sts 113,R2
+ 0070                   .dbline 211
+ 0070           ; // ETIMSK = 0x00; //extended timer interrupt sources
+ 0070           ;  SEI(); //re-enable interrupts
+ 0070 7894              sei
+ 0072                   .dbline -2
+ 0072           L7:
+ 0072                   .dbline 0 ; func end
+ 0072 0895              ret
+ 0074                   .dbend
+ 0074                   .dbfunc e DATA_INITIALIZATION _DATA_INITIALIZATION fV
+                        .even
+ 0074           _DATA_INITIALIZATION::
+ 0074                   .dbline -1
+ 0074                   .dbline 221
+ 0074           ;  //all peripherals are now initialized
+ 0074           ; }
+ 0074           ; /****************************************************/
+ 0074           ; //  CS8416 SUBROUTINES
+ 0074           ; /****************************************************/
+ 0074           ; /*****************************************************/
+ 0074           ; // COMMON SUBROUTINES
+ 0074           ; /*****************************************************/
+ 0074           ; void DATA_INITIALIZATION(void)
+ 0074           ; {
+ 0074                   .dbline 222
+ 0074           ;  DOLBY1_LED_OFF;
+ 0074 2C98              cbi 0x5,4
+ 0076                   .dbline 223
+ 0076           ;  DOLBY2_LED_OFF;
+ 0076 2D98              cbi 0x5,5
+ 0078                   .dbline 224
+ 0078           ;  DOLBY3_LED_OFF;
+ 0078 2E98              cbi 0x5,6
+ 007A                   .dbline 225
+ 007A           ;  DOLBY4_LED_OFF;
+ 007A A198              cbi 0x14,1
+ 007C                   .dbline 226
+ 007C           ;  AES1_LED_OFF;
+ 007C 2898              cbi 0x5,0
+ 007E                   .dbline 227
+ 007E           ;  AES2_LED_OFF;
+ 007E 2998              cbi 0x5,1
+ 0080                   .dbline 228
+ 0080           ;  AES3_LED_OFF;
+ 0080 2A98              cbi 0x5,2
+ 0082                   .dbline 229
+ 0082           ;  AES4_LED_OFF;
+ 0082 2B98              cbi 0x5,3
+ 0084                   .dbline 230
+ 0084           ;  SD_LED_OFF;
+ 0084 7298              cbi 0xe,2
+ 0086                   .dbline 231
+ 0086           ;  HD_LED_OFF;
+ 0086 7598              cbi 0xe,5
+ 0088                   .dbline 232
+ 0088           ;  COM_ACTIVITY_LED_OFF;
+ 0088 A098              cbi 0x14,0
+ 008A                   .dbline 233
+ 008A           ;  ERROR_LED_OFF;
+ 008A 7698              cbi 0xe,6
+ 008C                   .dbline 234
+ 008C           ;  COM_ERROR_LED_OFF;
+ 008C 2F98              cbi 0x5,7
+ 008E                   .dbline -2
+ 008E           L8:
+ 008E                   .dbline 0 ; func end
+ 008E 0895              ret
+ 0090                   .dbend
+ 0090                   .dbfunc e INVERT_DATA _INVERT_DATA fc
+ 0090           ;              i -> R10
+ 0090           ;           data -> R16
+                        .even
+ 0090           _INVERT_DATA::
+ 0090 AA92              st -y,R10
+ 0092 BA92              st -y,R11
+ 0094                   .dbline -1
+ 0094                   .dbline 340
+ 0094           ; }
+ 0094           ; /********************************************************
+ 0094           ; void MODE_SELECTOR(void)
+ 0094           ; {
+ 0094           ;  if ((REF1_SWITCH) == 0)
+ 0094           ;       mode = MODE4;
+ 0094           ;       
+ 0094           ;  else if ((REF2_SWITCH) == 0)
+ 0094           ;       mode = MODE5;
+ 0094           ;       
+ 0094           ;  else{
+ 0094           ;       if (((OUT1_SWITCH) == 0) && ((OUT2_SWITCH) == 0))
+ 0094           ;          mode = MODE2;
+ 0094           ;       else if (((OUT1_SWITCH) != 0) && ((OUT2_SWITCH) == 0))
+ 0094           ;          mode = MODE3;
+ 0094           ;       else if (((OUT1_SWITCH) != 0) && ((OUT2_SWITCH) != 0))
+ 0094           ;          mode = MODE1;
+ 0094           ;       else
+ 0094           ;          mode = MODE6;
+ 0094           ;       }
+ 0094           ; }
+ 0094           ; /********************************************************
+ 0094           ; void REFRESH_LEDS(void)
+ 0094           ; {
+ 0094           ;       if (mode == MODE4){
+ 0094           ;          REF1_LED_ON;
+ 0094           ;          REF2_LED_OFF;
+ 0094           ;          ERROR_LED_OFF;
+ 0094           ;          }
+ 0094           ;       else if (mode == MODE5){
+ 0094           ;          REF2_LED_ON;
+ 0094           ;          REF1_LED_OFF;
+ 0094           ;          ERROR_LED_OFF;
+ 0094           ;          }
+ 0094           ;       else if (mode == MODE6){
+ 0094           ;          ERROR_LED_ON;
+ 0094           ;          }
+ 0094           ;       else{
+ 0094           ;          REF1_LED_OFF;
+ 0094           ;          REF2_LED_OFF;
+ 0094           ;          ERROR_LED_OFF;
+ 0094           ;          }
+ 0094           ;       
+ 0094           ;          
+ 0094           ;       if ((mode == MODE1) || (mode == MODE3) || (mode == MODE4)){
+ 0094           ;          if ((Astatus & BIT0) == NO_LOCK){
+ 0094           ;                 LOCK1_LED_OFF;
+ 0094           ;                 NO_LOCK1_LED_ON;
+ 0094           ;                 }
+ 0094           ;          else{
+ 0094           ;                 LOCK1_LED_ON;
+ 0094           ;                 NO_LOCK1_LED_OFF;
+ 0094           ;                 }
+ 0094           ;          
+ 0094           ;          if ((mode == MODE1) || (mode == MODE3)){
+ 0094           ;                 if (eq1_active == YES)
+ 0094           ;                        EQ1_LED_ON;
+ 0094           ;                 else
+ 0094           ;                        EQ1_LED_OFF;
+ 0094           ;                 }
+ 0094           ;          else{
+ 0094           ;                  eq1_active = NO;
+ 0094           ;                  EQ1_LED_OFF;
+ 0094           ;                  }
+ 0094           ;          }
+ 0094           ;       else{
+ 0094           ;          LOCK1_LED_OFF;
+ 0094           ;          NO_LOCK1_LED_OFF;
+ 0094           ;          EQ1_LED_OFF;
+ 0094           ;          eq1_active = NO;
+ 0094           ;          }
+ 0094           ;          
+ 0094           ;       if ((mode == MODE2) || (mode == MODE3) || (mode == MODE5)){
+ 0094           ;          if ((Astatus & BIT1) == NO_LOCK){
+ 0094           ;                 LOCK2_LED_OFF;
+ 0094           ;                 NO_LOCK2_LED_ON;
+ 0094           ;                 }
+ 0094           ;          else{
+ 0094           ;                 LOCK2_LED_ON;
+ 0094           ;                 NO_LOCK2_LED_OFF;
+ 0094           ;                 }
+ 0094           ; 
+ 0094           ;          if ((mode == MODE2) || (mode == MODE3)){
+ 0094           ;                 if (eq2_active == YES)
+ 0094           ;                        EQ2_LED_ON;
+ 0094           ;                 else
+ 0094           ;                        EQ2_LED_OFF;
+ 0094           ;                 }
+ 0094           ;          else{
+ 0094           ;                  eq2_active = NO;
+ 0094           ;                  EQ2_LED_OFF;
+ 0094           ;                  }
+ 0094           ;          }
+ 0094           ;       else{
+ 0094           ;          LOCK2_LED_OFF;
+ 0094           ;          NO_LOCK2_LED_OFF;
+ 0094           ;          EQ2_LED_OFF;
+ 0094           ;          eq2_active = NO;
+ 0094           ;          }
+ 0094           ;       
+ 0094           ; }
+ 0094           ; /*****************************************************/
+ 0094           ; // USEFUL SUBROUTINES
+ 0094           ; /*****************************************************/
+ 0094           ; unsigned char INVERT_DATA(unsigned char data)
+ 0094           ; {
+ 0094                   .dbline 343
+ 0094           ;  unsigned char i;
+ 0094           ;  
+ 0094           ;  i = data ^ 0xFF;                                //invert data
+ 0094 8FEF              ldi R24,255
+ 0096 90E0              ldi R25,0
+ 0098 A02E              mov R10,R16
+ 009A BB24              clr R11
+ 009C A826              eor R10,R24
+ 009E B926              eor R11,R25
+ 00A0                   .dbline 345
+ 00A0           ; 
+ 00A0           ;  return i;
+ 00A0 0A2D              mov R16,R10
+ 00A2                   .dbline -2
+ 00A2           L9:
+ 00A2                   .dbline 0 ; func end
+ 00A2 B990              ld R11,y+
+ 00A4 A990              ld R10,y+
+ 00A6 0895              ret
+ 00A8                   .dbsym r i 10 c
+ 00A8                   .dbsym r data 16 c
+ 00A8                   .dbend
+ 00A8                   .dbfunc e MIRROR _MIRROR fc
+ 00A8           ;          data1 -> R20
+ 00A8           ;           data -> R16
+                        .even
+ 00A8           _MIRROR::
+ 00A8 4A93              st -y,R20
+ 00AA 5A93              st -y,R21
+ 00AC                   .dbline -1
+ 00AC                   .dbline 349
+ 00AC           ; }  
+ 00AC           ; /*****************************************************************/
+ 00AC           ; unsigned char MIRROR(unsigned char data)
+ 00AC           ; {
+ 00AC                   .dbline 352
+ 00AC           ;  unsigned char data1;
+ 00AC           ;  
+ 00AC           ;  if ((data & BIT0) == 0)        // moving bit 0
+ 00AC 00FD              sbrc R16,0
+ 00AE 02C0              rjmp L11
+ 00B0           X1:
+ 00B0                   .dbline 353
+ 00B0           ;       data1 &= ~BIT7;
+ 00B0 4F77              andi R20,127
+ 00B2 01C0              xjmp L12
+ 00B4           L11:
+ 00B4                   .dbline 355
+ 00B4           ;  else
+ 00B4           ;       data1 |= BIT7;
+ 00B4 4068              ori R20,128
+ 00B6           L12:
+ 00B6                   .dbline 357
+ 00B6           ; 
+ 00B6           ;  if ((data & BIT1) == 0)        // moving bit 1
+ 00B6 01FD              sbrc R16,1
+ 00B8 02C0              rjmp L13
+ 00BA           X2:
+ 00BA                   .dbline 358
+ 00BA           ;       data1 &= ~BIT6;
+ 00BA 4F7B              andi R20,191
+ 00BC 01C0              xjmp L14
+ 00BE           L13:
+ 00BE                   .dbline 360
+ 00BE           ;  else
+ 00BE           ;       data1 |= BIT6;
+ 00BE 4064              ori R20,64
+ 00C0           L14:
+ 00C0                   .dbline 362
+ 00C0           ;       
+ 00C0           ;  if ((data & BIT2) == 0)        // moving bit 2
+ 00C0 02FD              sbrc R16,2
+ 00C2 02C0              rjmp L15
+ 00C4           X3:
+ 00C4                   .dbline 363
+ 00C4           ;       data1 &= ~BIT5;
+ 00C4 4F7D              andi R20,223
+ 00C6 01C0              xjmp L16
+ 00C8           L15:
+ 00C8                   .dbline 365
+ 00C8           ;  else
+ 00C8           ;       data1 |= BIT5;
+ 00C8 4062              ori R20,32
+ 00CA           L16:
+ 00CA                   .dbline 367
+ 00CA           ;       
+ 00CA           ;  if ((data & BIT3) == 0)        // moving bit 3
+ 00CA 03FD              sbrc R16,3
+ 00CC 02C0              rjmp L17
+ 00CE           X4:
+ 00CE                   .dbline 368
+ 00CE           ;       data1 &= ~BIT4;
+ 00CE 4F7E              andi R20,239
+ 00D0 01C0              xjmp L18
+ 00D2           L17:
+ 00D2                   .dbline 370
+ 00D2           ;  else
+ 00D2           ;       data1 |= BIT4;
+ 00D2 4061              ori R20,16
+ 00D4           L18:
+ 00D4                   .dbline 372
+ 00D4           ; 
+ 00D4           ;  if ((data & BIT4) == 0)        // moving bit 4
+ 00D4 04FD              sbrc R16,4
+ 00D6 02C0              rjmp L19
+ 00D8           X5:
+ 00D8                   .dbline 373
+ 00D8           ;       data1 &= ~BIT3;
+ 00D8 477F              andi R20,247
+ 00DA 01C0              xjmp L20
+ 00DC           L19:
+ 00DC                   .dbline 375
+ 00DC           ;  else
+ 00DC           ;       data1 |= BIT3;
+ 00DC 4860              ori R20,8
+ 00DE           L20:
+ 00DE                   .dbline 377
+ 00DE           ;       
+ 00DE           ;  if ((data & BIT5) == 0)        // moving bit 5
+ 00DE 05FD              sbrc R16,5
+ 00E0 02C0              rjmp L21
+ 00E2           X6:
+ 00E2                   .dbline 378
+ 00E2           ;       data1 &= ~BIT2;
+ 00E2 4B7F              andi R20,251
+ 00E4 01C0              xjmp L22
+ 00E6           L21:
+ 00E6                   .dbline 380
+ 00E6           ;  else
+ 00E6           ;       data1 |= BIT2;
+ 00E6 4460              ori R20,4
+ 00E8           L22:
+ 00E8                   .dbline 382
+ 00E8           ; 
+ 00E8           ; if ((data & BIT6) == 0)                 // moving bit 6
+ 00E8 06FD              sbrc R16,6
+ 00EA 02C0              rjmp L23
+ 00EC           X7:
+ 00EC                   .dbline 383
+ 00EC           ;       data1 &= ~BIT1;
+ 00EC 4D7F              andi R20,253
+ 00EE 01C0              xjmp L24
+ 00F0           L23:
+ 00F0                   .dbline 385
+ 00F0           ;  else
+ 00F0           ;       data1 |= BIT1;
+ 00F0 4260              ori R20,2
+ 00F2           L24:
+ 00F2                   .dbline 387
+ 00F2           ; 
+ 00F2           ;  if ((data & BIT7) == 0)        // moving bit 7
+ 00F2 07FD              sbrc R16,7
+ 00F4 02C0              rjmp L25
+ 00F6           X8:
+ 00F6                   .dbline 388
+ 00F6           ;       data1 &= ~BIT0;
+ 00F6 4E7F              andi R20,254
+ 00F8 01C0              xjmp L26
+ 00FA           L25:
+ 00FA                   .dbline 390
+ 00FA           ;  else
+ 00FA           ;       data1 |= BIT0;
+ 00FA 4160              ori R20,1
+ 00FC           L26:
+ 00FC                   .dbline 392
+ 00FC           ;       
+ 00FC           ;  return data1;
+ 00FC 042F              mov R16,R20
+ 00FE                   .dbline -2
+ 00FE           L10:
+ 00FE                   .dbline 0 ; func end
+ 00FE 5991              ld R21,y+
+ 0100 4991              ld R20,y+
+ 0102 0895              ret
+ 0104                   .dbsym r data1 20 c
+ 0104                   .dbsym r data 16 c
+ 0104                   .dbend
+ 0104                   .dbfunc e NO_LOCK_CHIRP _NO_LOCK_CHIRP fV
+                        .even
+ 0104           _NO_LOCK_CHIRP::
+ 0104                   .dbline -1
+ 0104                   .dbline 397
+ 0104           ; }
+ 0104           ; /**************************************************************/
+ 0104           ; /*************************************************************************/
+ 0104           ; void NO_LOCK_CHIRP(void)
+ 0104           ; {
+ 0104                   .dbline 398
+ 0104           ;  if (!no_lock_counter){
+ 0104 20900000          lds R2,_no_lock_counter
+ 0108 30900100          lds R3,_no_lock_counter+1
+ 010C 2220              tst R2
+ 010E D1F4              brne L28
+ 0110 3320              tst R3
+ 0112 C1F4              brne L28
+ 0114           X9:
+ 0114                   .dbline 398
+ 0114                   .dbline 399
+ 0114           ;       if (audio_leds_on){
+ 0114 20900200          lds R2,_audio_leds_on
+ 0118 2220              tst R2
+ 011A 51F0              breq L30
+ 011C           X10:
+ 011C                   .dbline 399
+ 011C                   .dbline 400
+ 011C           ;          audio_leds_on = NO;
+ 011C 2224              clr R2
+ 011E 20920200          sts _audio_leds_on,R2
+ 0122                   .dbline 401
+ 0122           ;          no_lock_counter = NO_LOCK_CHIRP_CONSTANT_OFF;
+ 0122 88E5              ldi R24,600
+ 0124 92E0              ldi R25,2
+ 0126 90930100          sts _no_lock_counter+1,R25
+ 012A 80930000          sts _no_lock_counter,R24
+ 012E                   .dbline 402
+ 012E           ;          }
+ 012E 13C0              xjmp L29
+ 0130           L30:
+ 0130                   .dbline 403
+ 0130           ;       else{
+ 0130                   .dbline 404
+ 0130           ;          audio_leds_on = YES;
+ 0130 81E0              ldi R24,1
+ 0132 80930200          sts _audio_leds_on,R24
+ 0136                   .dbline 405
+ 0136           ;          no_lock_counter = NO_LOCK_CHIRP_CONSTANT_ON;
+ 0136 84E6              ldi R24,100
+ 0138 90E0              ldi R25,0
+ 013A 90930100          sts _no_lock_counter+1,R25
+ 013E 80930000          sts _no_lock_counter,R24
+ 0142                   .dbline 406
+ 0142           ;          }
+ 0142                   .dbline 407
+ 0142           ;       }
+ 0142 09C0              xjmp L29
+ 0144           L28:
+ 0144                   .dbline 409
+ 0144           ;  else
+ 0144           ;       no_lock_counter--;
+ 0144 80910000          lds R24,_no_lock_counter
+ 0148 90910100          lds R25,_no_lock_counter+1
+ 014C 0197              sbiw R24,1
+ 014E 90930100          sts _no_lock_counter+1,R25
+ 0152 80930000          sts _no_lock_counter,R24
+ 0156           L29:
+ 0156                   .dbline -2
+ 0156           L27:
+ 0156                   .dbline 0 ; func end
+ 0156 0895              ret
+ 0158                   .dbend
+ 0158                   .dbfunc e METADATA_CHIRP _METADATA_CHIRP fV
+                        .even
+ 0158           _METADATA_CHIRP::
+ 0158                   .dbline -1
+ 0158                   .dbline 413
+ 0158           ; }
+ 0158           ; /*************************************************************************/
+ 0158           ; void METADATA_CHIRP(void)
+ 0158           ; {
+ 0158                   .dbline 414
+ 0158           ;  if (!metadata_counter){
+ 0158 20900300          lds R2,_metadata_counter
+ 015C 30900400          lds R3,_metadata_counter+1
+ 0160 2220              tst R2
+ 0162 A1F4              brne L33
+ 0164 3320              tst R3
+ 0166 91F4              brne L33
+ 0168           X11:
+ 0168                   .dbline 414
+ 0168                   .dbline 415
+ 0168           ;       metadata_counter = METADATA_CHIRP_CONSTANT;
+ 0168 8CE2              ldi R24,300
+ 016A 91E0              ldi R25,1
+ 016C 90930400          sts _metadata_counter+1,R25
+ 0170 80930300          sts _metadata_counter,R24
+ 0174                   .dbline 416
+ 0174           ;       if (format_alternate == DOLBY_AC3){
+ 0174 80910500          lds R24,_format_alternate
+ 0178 8230              cpi R24,2
+ 017A 21F4              brne L35
+ 017C           X12:
+ 017C                   .dbline 416
+ 017C                   .dbline 417
+ 017C           ;          format_alternate = DOLBY_E;
+ 017C 83E0              ldi R24,3
+ 017E 80930500          sts _format_alternate,R24
+ 0182                   .dbline 418
+ 0182           ;          }
+ 0182 0DC0              xjmp L34
+ 0184           L35:
+ 0184                   .dbline 419
+ 0184           ;       else{
+ 0184                   .dbline 420
+ 0184           ;          format_alternate = DOLBY_AC3;
+ 0184 82E0              ldi R24,2
+ 0186 80930500          sts _format_alternate,R24
+ 018A                   .dbline 421
+ 018A           ;          }
+ 018A                   .dbline 422
+ 018A           ;       }
+ 018A 09C0              xjmp L34
+ 018C           L33:
+ 018C                   .dbline 424
+ 018C           ;  else
+ 018C           ;       metadata_counter--;
+ 018C 80910300          lds R24,_metadata_counter
+ 0190 90910400          lds R25,_metadata_counter+1
+ 0194 0197              sbiw R24,1
+ 0196 90930400          sts _metadata_counter+1,R25
+ 019A 80930300          sts _metadata_counter,R24
+ 019E           L34:
+ 019E                   .dbline -2
+ 019E           L32:
+ 019E                   .dbline 0 ; func end
+ 019E 0895              ret
+ 01A0                   .dbend
+ 01A0                   .dbfunc e REFRESH_LEDS _REFRESH_LEDS fV
+ 01A0           ;        no1_set -> R16
+                        .even
+ 01A0           _REFRESH_LEDS::
+ 01A0                   .dbline -1
+ 01A0                   .dbline 428
+ 01A0           ; }
+ 01A0           ; /*************************************************************************/
+ 01A0           ; void REFRESH_LEDS(void)
+ 01A0           ; {
+ 01A0                   .dbline 429
+ 01A0           ;  unsigned char no1_set = NO;
+ 01A0 0027              clr R16
+ 01A2                   .dbline 431
+ 01A2           ;  
+ 01A2           ;  DD_located = NO;
+ 01A2 2224              clr R2
+ 01A4 20920000          sts _DD_located,R2
+ 01A8                   .dbline 432
+ 01A8           ;  E_located = NO;
+ 01A8 20920000          sts _E_located,R2
+ 01AC                   .dbline 564
+ 01AC           ;  /*
+ 01AC           ;  if (CD){
+ 01AC           ;       // check the first group audio status
+ 01AC           ;       GR1_LED_OFF;
+ 01AC           ;       GR2_LED_OFF;
+ 01AC           ;       GR3_LED_OFF;
+ 01AC           ;       GR4_LED_OFF;
+ 01AC           ;               
+ 01AC           ;       switch(group_sel1){
+ 01AC           ;                       
+ 01AC           ;               case GROUP1:
+ 01AC           ;                       if ((AUDIO1 != NO) || (AUDIO2 != NO))
+ 01AC           ;                          GR1_LED_ON;
+ 01AC           ;               else{
+ 01AC           ;                          if (audio_leds_on)
+ 01AC           ;                                 GR1_LED_ON;
+ 01AC           ;                  else
+ 01AC           ;                                 GR1_LED_OFF;
+ 01AC           ;                }
+ 01AC           ;                       break;
+ 01AC           ;        
+ 01AC           ;               case GROUP2:
+ 01AC           ;                       if ((AUDIO1 != NO) || (AUDIO2 != NO))
+ 01AC           ;                          GR2_LED_ON;
+ 01AC           ;               else{
+ 01AC           ;                          if (audio_leds_on)
+ 01AC           ;                                 GR2_LED_ON;
+ 01AC           ;                  else
+ 01AC           ;                                 GR2_LED_OFF;
+ 01AC           ;                }
+ 01AC           ;               
+ 01AC           ;                       break;
+ 01AC           ;        
+ 01AC           ;           case GROUP3:
+ 01AC           ;                       if ((AUDIO1 != NO) || (AUDIO2 != NO))
+ 01AC           ;                          GR3_LED_ON;
+ 01AC           ;               else{
+ 01AC           ;                          if (audio_leds_on)
+ 01AC           ;                                 GR3_LED_ON;
+ 01AC           ;                  else
+ 01AC           ;                                 GR3_LED_OFF;
+ 01AC           ;                }
+ 01AC           ;               
+ 01AC           ;                       break;
+ 01AC           ;        
+ 01AC           ;               case GROUP4:
+ 01AC           ;                       if ((AUDIO1 != NO) || (AUDIO2 != NO))
+ 01AC           ;                          GR4_LED_ON;
+ 01AC           ;               else{
+ 01AC           ;                          if (audio_leds_on)
+ 01AC           ;                                 GR4_LED_ON;
+ 01AC           ;                  else
+ 01AC           ;                                 GR4_LED_OFF;
+ 01AC           ;                }
+ 01AC           ;               
+ 01AC           ;                       break;
+ 01AC           ;        
+ 01AC           ;               default:
+ 01AC           ;                       GR1_LED_OFF;
+ 01AC           ;                       GR2_LED_OFF;
+ 01AC           ;                       GR3_LED_OFF;
+ 01AC           ;                       GR4_LED_OFF;
+ 01AC           ;                       }
+ 01AC           ;               
+ 01AC           ;       switch(group_sel2){
+ 01AC           ;               case GROUP1:
+ 01AC           ;                       if ((AUDIO3 != NO) || (AUDIO4 != NO))
+ 01AC           ;                          GR1_LED_ON;
+ 01AC           ;               else{
+ 01AC           ;                          if (audio_leds_on)
+ 01AC           ;                                 GR1_LED_ON;
+ 01AC           ;                  else
+ 01AC           ;                                 GR1_LED_OFF;
+ 01AC           ;                }
+ 01AC           ;               
+ 01AC           ;                       break;
+ 01AC           ;        
+ 01AC           ;               case GROUP2:
+ 01AC           ;                       if ((AUDIO3 != NO) || (AUDIO4 != NO))
+ 01AC           ;                          GR2_LED_ON;
+ 01AC           ;               else{
+ 01AC           ;                          if (audio_leds_on)
+ 01AC           ;                                 GR2_LED_ON;
+ 01AC           ;                  else
+ 01AC           ;                                 GR2_LED_OFF;
+ 01AC           ;                }
+ 01AC           ;               
+ 01AC           ;                       break;
+ 01AC           ;        
+ 01AC           ;           case GROUP3:
+ 01AC           ;                       if ((AUDIO3 != NO) || (AUDIO4 != NO))
+ 01AC           ;                          GR3_LED_ON;
+ 01AC           ;               else{
+ 01AC           ;                          if (audio_leds_on)
+ 01AC           ;                                 GR3_LED_ON;
+ 01AC           ;                  else
+ 01AC           ;                                 GR3_LED_OFF;
+ 01AC           ;                }
+ 01AC           ;               
+ 01AC           ;                       break;
+ 01AC           ;        
+ 01AC           ;               case GROUP4:
+ 01AC           ;                       if ((AUDIO3 != NO) || (AUDIO4 != NO))
+ 01AC           ;                          GR4_LED_ON;
+ 01AC           ;               else{
+ 01AC           ;                          if (audio_leds_on)
+ 01AC           ;                                 GR4_LED_ON;
+ 01AC           ;                  else
+ 01AC           ;                                 GR4_LED_OFF;
+ 01AC           ;                }
+ 01AC           ;               
+ 01AC           ;                       break;
+ 01AC           ;        
+ 01AC           ;               default:
+ 01AC           ;                       GR1_LED_OFF;
+ 01AC           ;                       GR2_LED_OFF;
+ 01AC           ;                       GR3_LED_OFF;
+ 01AC           ;                       GR4_LED_OFF;
+ 01AC           ;                       }
+ 01AC           ;               }
+ 01AC           ;        
+ 01AC           ;  else{
+ 01AC           ;       GR1_LED_OFF;
+ 01AC           ;     GR2_LED_OFF;
+ 01AC           ;     GR3_LED_OFF;
+ 01AC           ;     GR4_LED_OFF;
+ 01AC           ;     }
+ 01AC           ;  
+ 01AC           ;  */
+ 01AC           ;  // if both Dolby AC3 and Dolby E are present than alternate leds to reflect where
+ 01AC           ;  // the compressed audio is located.
+ 01AC           ;  if ((aes1_led == DOLBY_AC3) || (aes2_led == DOLBY_AC3) || (aes3_led == DOLBY_AC3) || (aes4_led == DOLBY_AC3))
+ 01AC 80910000          lds R24,_aes1_led
+ 01B0 8230              cpi R24,2
+ 01B2 61F0              breq L42
+ 01B4           X13:
+ 01B4 80910000          lds R24,_aes2_led
+ 01B8 8230              cpi R24,2
+ 01BA 41F0              breq L42
+ 01BC           X14:
+ 01BC 80910000          lds R24,_aes3_led
+ 01C0 8230              cpi R24,2
+ 01C2 21F0              breq L42
+ 01C4           X15:
+ 01C4 80910000          lds R24,_aes4_led
+ 01C8 8230              cpi R24,2
+ 01CA 21F4              brne L38
+ 01CC           X16:
+ 01CC           L42:
+ 01CC                   .dbline 566
+ 01CC           ;       //DD_LED_ON;
+ 01CC           ;       DD_located = YES;
+ 01CC 81E0              ldi R24,1
+ 01CE 80930000          sts _DD_located,R24
+ 01D2 01C0              xjmp L39
+ 01D4           L38:
+ 01D4                   .dbline 569
+ 01D4           ;  else
+ 01D4           ; //    DD_LED_OFF;
+ 01D4           ;       NOP();
+ 01D4 0000              nop
+ 01D6           L39:
+ 01D6                   .dbline 572
+ 01D6           ;       
+ 01D6           ; 
+ 01D6           ;  if ((aes1_led == DOLBY_E) || (aes2_led == DOLBY_E) || (aes3_led == DOLBY_E) || (aes4_led == DOLBY_E))
+ 01D6 80910000          lds R24,_aes1_led
+ 01DA 8330              cpi R24,3
+ 01DC 61F0              breq L47
+ 01DE           X17:
+ 01DE 80910000          lds R24,_aes2_led
+ 01E2 8330              cpi R24,3
+ 01E4 41F0              breq L47
+ 01E6           X18:
+ 01E6 80910000          lds R24,_aes3_led
+ 01EA 8330              cpi R24,3
+ 01EC 21F0              breq L47
+ 01EE           X19:
+ 01EE 80910000          lds R24,_aes4_led
+ 01F2 8330              cpi R24,3
+ 01F4 21F4              brne L43
+ 01F6           X20:
+ 01F6           L47:
+ 01F6                   .dbline 574
+ 01F6           ;       //E_LED_ON;
+ 01F6           ;       E_located = YES;
+ 01F6 81E0              ldi R24,1
+ 01F8 80930000          sts _E_located,R24
+ 01FC 01C0              xjmp L44
+ 01FE           L43:
+ 01FE                   .dbline 577
+ 01FE           ;  else
+ 01FE           ; //    E_LED_OFF;
+ 01FE           ;       NOP();
+ 01FE 0000              nop
+ 0200           L44:
+ 0200                   .dbline 581
+ 0200           ;       
+ 0200           ; 
+ 0200           ;  // PROCESS AES 1 LED
+ 0200           ;  if (AUDIO1 != NO){
+ 0200 20900000          lds R2,_AUDIO1
+ 0204 2220              tst R2
+ 0206 A1F1              breq L48
+ 0208           X21:
+ 0208                   .dbline 581
+ 0208                   .dbline 582
+ 0208           ;   if (aes1_led != PCM){
+ 0208 20900000          lds R2,_aes1_led
+ 020C 2220              tst R2
+ 020E 69F1              breq L50
+ 0210           X22:
+ 0210                   .dbline 582
+ 0210                   .dbline 583
+ 0210           ;       if ((E_located == NO) && (DD_located == NO)){
+ 0210 20900000          lds R2,_E_located
+ 0214 2220              tst R2
+ 0216 39F4              brne L52
+ 0218           X23:
+ 0218 20900000          lds R2,_DD_located
+ 021C 2220              tst R2
+ 021E 19F4              brne L52
+ 0220           X24:
+ 0220                   .dbline 583
+ 0220                   .dbline 584
+ 0220           ;          AES1_LED_ON;
+ 0220 289A              sbi 0x5,0
+ 0222                   .dbline 585
+ 0222           ;          DOLBY1_LED_OFF;
+ 0222 2C98              cbi 0x5,4
+ 0224                   .dbline 586
+ 0224           ;          }
+ 0224 27C0              xjmp L49
+ 0226           L52:
+ 0226                   .dbline 587
+ 0226           ;       else if (aes1_led == DOLBY_AC3){
+ 0226 80910000          lds R24,_aes1_led
+ 022A 8230              cpi R24,2
+ 022C 69F4              brne L54
+ 022E           X25:
+ 022E                   .dbline 587
+ 022E                   .dbline 588
+ 022E           ;                 AES1_LED_ON;
+ 022E 289A              sbi 0x5,0
+ 0230                   .dbline 589
+ 0230           ;                 if (format_alternate == DOLBY_AC3){
+ 0230 80910500          lds R24,_format_alternate
+ 0234 8230              cpi R24,2
+ 0236 11F4              brne L56
+ 0238           X26:
+ 0238                   .dbline 589
+ 0238                   .dbline 591
+ 0238           ;                        //AES1_LED_ON;
+ 0238           ;                        DOLBY1_LED_ON;
+ 0238 2C9A              sbi 0x5,4
+ 023A                   .dbline 593
+ 023A           ;                        //DD_LED_ON;
+ 023A           ;                        }
+ 023A 1CC0              xjmp L49
+ 023C           L56:
+ 023C                   .dbline 594
+ 023C           ;                 else if (format_alternate == DOLBY_E){
+ 023C 80910500          lds R24,_format_alternate
+ 0240 8330              cpi R24,3
+ 0242 C1F4              brne L49
+ 0244           X27:
+ 0244                   .dbline 594
+ 0244                   .dbline 596
+ 0244           ;                        //AES1_LED_OFF;
+ 0244           ;                        DOLBY1_LED_ON;
+ 0244 2C9A              sbi 0x5,4
+ 0246                   .dbline 598
+ 0246           ;                        //DD_LED_OFF;
+ 0246           ;                        }
+ 0246                   .dbline 599
+ 0246           ;                 }
+ 0246 16C0              xjmp L49
+ 0248           L54:
+ 0248                   .dbline 600
+ 0248           ;       else if (aes1_led == DOLBY_E){
+ 0248 80910000          lds R24,_aes1_led
+ 024C 8330              cpi R24,3
+ 024E 91F4              brne L49
+ 0250           X28:
+ 0250                   .dbline 600
+ 0250                   .dbline 601
+ 0250           ;                 AES1_LED_ON;
+ 0250 289A              sbi 0x5,0
+ 0252                   .dbline 603
+ 0252           ;                 //no1_set = YES;
+ 0252           ;                 if (format_alternate == DOLBY_E){
+ 0252 80910500          lds R24,_format_alternate
+ 0256 8330              cpi R24,3
+ 0258 11F4              brne L62
+ 025A           X29:
+ 025A                   .dbline 603
+ 025A                   .dbline 605
+ 025A           ;                        //AES1_LED_ON;
+ 025A           ;                        DOLBY1_LED_ON;
+ 025A 2C9A              sbi 0x5,4
+ 025C                   .dbline 607
+ 025C           ;                        //E_LED_ON;
+ 025C           ;                        }
+ 025C 0BC0              xjmp L49
+ 025E           L62:
+ 025E                   .dbline 608
+ 025E           ;                 else if (format_alternate == DOLBY_AC3){
+ 025E 80910500          lds R24,_format_alternate
+ 0262 8230              cpi R24,2
+ 0264 39F4              brne L49
+ 0266           X30:
+ 0266                   .dbline 608
+ 0266                   .dbline 610
+ 0266           ;                        //AES1_LED_OFF;
+ 0266           ;                        DOLBY1_LED_ON;
+ 0266 2C9A              sbi 0x5,4
+ 0268                   .dbline 612
+ 0268           ;                        //E_LED_OFF;
+ 0268           ;                        }
+ 0268                   .dbline 613
+ 0268           ;                 }
+ 0268                   .dbline 614
+ 0268           ;        }
+ 0268 05C0              xjmp L49
+ 026A           L50:
+ 026A                   .dbline 615
+ 026A           ;   else{
+ 026A                   .dbline 617
+ 026A           ;       //AES1_LED_OFF;
+ 026A           ;       AES1_LED_ON;
+ 026A 289A              sbi 0x5,0
+ 026C                   .dbline 618
+ 026C           ;       DOLBY1_LED_OFF;
+ 026C 2C98              cbi 0x5,4
+ 026E                   .dbline 619
+ 026E           ;     }
+ 026E                   .dbline 620
+ 026E           ;    }
+ 026E 02C0              xjmp L49
+ 0270           L48:
+ 0270                   .dbline 621
+ 0270           ;  else{
+ 0270                   .dbline 622
+ 0270           ;   AES1_LED_OFF;
+ 0270 2898              cbi 0x5,0
+ 0272                   .dbline 623
+ 0272           ;   DOLBY1_LED_OFF;
+ 0272 2C98              cbi 0x5,4
+ 0274                   .dbline 624
+ 0274           ;   }
+ 0274           L49:
+ 0274                   .dbline 628
+ 0274           ;     
+ 0274           ;       
+ 0274           ;  // PROCESS AES 2 LED
+ 0274           ;  if (AUDIO2 != NO){
+ 0274 20900000          lds R2,_AUDIO2
+ 0278 2220              tst R2
+ 027A A1F1              breq L66
+ 027C           X31:
+ 027C                   .dbline 628
+ 027C                   .dbline 629
+ 027C           ;   if (aes2_led != PCM){
+ 027C 20900000          lds R2,_aes2_led
+ 0280 2220              tst R2
+ 0282 69F1              breq L68
+ 0284           X32:
+ 0284                   .dbline 629
+ 0284                   .dbline 630
+ 0284           ;       if ((E_located == NO) && (DD_located == NO)){
+ 0284 20900000          lds R2,_E_located
+ 0288 2220              tst R2
+ 028A 39F4              brne L70
+ 028C           X33:
+ 028C 20900000          lds R2,_DD_located
+ 0290 2220              tst R2
+ 0292 19F4              brne L70
+ 0294           X34:
+ 0294                   .dbline 630
+ 0294                   .dbline 631
+ 0294           ;          AES2_LED_ON;
+ 0294 299A              sbi 0x5,1
+ 0296                   .dbline 632
+ 0296           ;          DOLBY2_LED_OFF;
+ 0296 2D98              cbi 0x5,5
+ 0298                   .dbline 633
+ 0298           ;          }
+ 0298 27C0              xjmp L67
+ 029A           L70:
+ 029A                   .dbline 634
+ 029A           ;       else if (aes2_led == DOLBY_AC3){
+ 029A 80910000          lds R24,_aes2_led
+ 029E 8230              cpi R24,2
+ 02A0 69F4              brne L72
+ 02A2           X35:
+ 02A2                   .dbline 634
+ 02A2                   .dbline 635
+ 02A2           ;                 AES2_LED_ON;
+ 02A2 299A              sbi 0x5,1
+ 02A4                   .dbline 637
+ 02A4           ;                 //if (no1_set == YES)
+ 02A4           ;                        if (format_alternate == DOLBY_AC3){
+ 02A4 80910500          lds R24,_format_alternate
+ 02A8 8230              cpi R24,2
+ 02AA 11F4              brne L74
+ 02AC           X36:
+ 02AC                   .dbline 637
+ 02AC                   .dbline 639
+ 02AC           ;                               //AES2_LED_ON;
+ 02AC           ;                               DOLBY2_LED_ON;
+ 02AC 2D9A              sbi 0x5,5
+ 02AE                   .dbline 641
+ 02AE           ;                               //DD_LED_ON;
+ 02AE           ;                               }
+ 02AE 1CC0              xjmp L67
+ 02B0           L74:
+ 02B0                   .dbline 642
+ 02B0           ;                    else if (format_alternate == DOLBY_E){
+ 02B0 80910500          lds R24,_format_alternate
+ 02B4 8330              cpi R24,3
+ 02B6 C1F4              brne L67
+ 02B8           X37:
+ 02B8                   .dbline 642
+ 02B8                   .dbline 644
+ 02B8           ;                               //AES2_LED_OFF;
+ 02B8           ;                               DOLBY2_LED_ON;
+ 02B8 2D9A              sbi 0x5,5
+ 02BA                   .dbline 646
+ 02BA           ;                               //DD_LED_OFF;
+ 02BA           ;                               }
+ 02BA                   .dbline 647
+ 02BA           ;                       }
+ 02BA 16C0              xjmp L67
+ 02BC           L72:
+ 02BC                   .dbline 648
+ 02BC           ;       else if (aes2_led == DOLBY_E){
+ 02BC 80910000          lds R24,_aes2_led
+ 02C0 8330              cpi R24,3
+ 02C2 91F4              brne L67
+ 02C4           X38:
+ 02C4                   .dbline 648
+ 02C4                   .dbline 649
+ 02C4           ;                 AES2_LED_ON;
+ 02C4 299A              sbi 0x5,1
+ 02C6                   .dbline 651
+ 02C6           ;                 //if (no1_set == YES)
+ 02C6           ;                        if (format_alternate == DOLBY_E){
+ 02C6 80910500          lds R24,_format_alternate
+ 02CA 8330              cpi R24,3
+ 02CC 11F4              brne L80
+ 02CE           X39:
+ 02CE                   .dbline 651
+ 02CE                   .dbline 653
+ 02CE           ;                               //AES2_LED_ON;
+ 02CE           ;                               DOLBY2_LED_ON;
+ 02CE 2D9A              sbi 0x5,5
+ 02D0                   .dbline 655
+ 02D0           ;                               //E_LED_ON;
+ 02D0           ;                               }
+ 02D0 0BC0              xjmp L67
+ 02D2           L80:
+ 02D2                   .dbline 656
+ 02D2           ;                    else if (format_alternate == DOLBY_AC3){
+ 02D2 80910500          lds R24,_format_alternate
+ 02D6 8230              cpi R24,2
+ 02D8 39F4              brne L67
+ 02DA           X40:
+ 02DA                   .dbline 656
+ 02DA                   .dbline 658
+ 02DA           ;                               //AES2_LED_OFF;
+ 02DA           ;                               DOLBY2_LED_ON;
+ 02DA 2D9A              sbi 0x5,5
+ 02DC                   .dbline 660
+ 02DC           ;                               //E_LED_OFF;
+ 02DC           ;                               }
+ 02DC                   .dbline 661
+ 02DC           ;                       }
+ 02DC                   .dbline 662
+ 02DC           ;       }
+ 02DC 05C0              xjmp L67
+ 02DE           L68:
+ 02DE                   .dbline 663
+ 02DE           ;   else{
+ 02DE                   .dbline 665
+ 02DE           ;       //AES2_LED_OFF;
+ 02DE           ;       AES2_LED_ON;
+ 02DE 299A              sbi 0x5,1
+ 02E0                   .dbline 666
+ 02E0           ;       DOLBY2_LED_OFF;
+ 02E0 2D98              cbi 0x5,5
+ 02E2                   .dbline 667
+ 02E2           ;     }
+ 02E2                   .dbline 668
+ 02E2           ;    }
+ 02E2 02C0              xjmp L67
+ 02E4           L66:
+ 02E4                   .dbline 669
+ 02E4           ;  else{
+ 02E4                   .dbline 670
+ 02E4           ;   AES2_LED_OFF;
+ 02E4 2998              cbi 0x5,1
+ 02E6                   .dbline 671
+ 02E6           ;   DOLBY2_LED_OFF;
+ 02E6 2D98              cbi 0x5,5
+ 02E8                   .dbline 672
+ 02E8           ;   }  
+ 02E8           L67:
+ 02E8                   .dbline 675
+ 02E8           ;       
+ 02E8           ;   // PROCESS AES 3 LED
+ 02E8           ;  if (AUDIO3 != NO){
+ 02E8 20900000          lds R2,_AUDIO3
+ 02EC 2220              tst R2
+ 02EE A1F1              breq L84
+ 02F0           X41:
+ 02F0                   .dbline 675
+ 02F0                   .dbline 676
+ 02F0           ;   if (aes3_led != PCM){
+ 02F0 20900000          lds R2,_aes3_led
+ 02F4 2220              tst R2
+ 02F6 69F1              breq L86
+ 02F8           X42:
+ 02F8                   .dbline 676
+ 02F8                   .dbline 677
+ 02F8           ;       if ((E_located == NO) && (DD_located == NO)){
+ 02F8 20900000          lds R2,_E_located
+ 02FC 2220              tst R2
+ 02FE 39F4              brne L88
+ 0300           X43:
+ 0300 20900000          lds R2,_DD_located
+ 0304 2220              tst R2
+ 0306 19F4              brne L88
+ 0308           X44:
+ 0308                   .dbline 677
+ 0308                   .dbline 678
+ 0308           ;          AES3_LED_ON;
+ 0308 2A9A              sbi 0x5,2
+ 030A                   .dbline 679
+ 030A           ;          DOLBY3_LED_OFF;
+ 030A 2E98              cbi 0x5,6
+ 030C                   .dbline 680
+ 030C           ;          }
+ 030C 27C0              xjmp L85
+ 030E           L88:
+ 030E                   .dbline 681
+ 030E           ;       else if (aes3_led == DOLBY_AC3){
+ 030E 80910000          lds R24,_aes3_led
+ 0312 8230              cpi R24,2
+ 0314 69F4              brne L90
+ 0316           X45:
+ 0316                   .dbline 681
+ 0316                   .dbline 682
+ 0316           ;                 AES3_LED_ON;
+ 0316 2A9A              sbi 0x5,2
+ 0318                   .dbline 684
+ 0318           ;                 //if (no1_set == YES)
+ 0318           ;                        if (format_alternate == DOLBY_AC3){
+ 0318 80910500          lds R24,_format_alternate
+ 031C 8230              cpi R24,2
+ 031E 11F4              brne L92
+ 0320           X46:
+ 0320                   .dbline 684
+ 0320                   .dbline 686
+ 0320           ;                               //AES3_LED_ON;
+ 0320           ;                               DOLBY3_LED_ON;
+ 0320 2E9A              sbi 0x5,6
+ 0322                   .dbline 688
+ 0322           ;                               //DD_LED_ON;
+ 0322           ;                               }
+ 0322 1CC0              xjmp L85
+ 0324           L92:
+ 0324                   .dbline 689
+ 0324           ;                    else if (format_alternate == DOLBY_E){
+ 0324 80910500          lds R24,_format_alternate
+ 0328 8330              cpi R24,3
+ 032A C1F4              brne L85
+ 032C           X47:
+ 032C                   .dbline 689
+ 032C                   .dbline 691
+ 032C           ;                               //AES3_LED_OFF;
+ 032C           ;                               DOLBY3_LED_ON;
+ 032C 2E9A              sbi 0x5,6
+ 032E                   .dbline 693
+ 032E           ;                               //DD_LED_OFF;
+ 032E           ;                               }
+ 032E                   .dbline 694
+ 032E           ;                       }
+ 032E 16C0              xjmp L85
+ 0330           L90:
+ 0330                   .dbline 695
+ 0330           ;       else if (aes3_led == DOLBY_E){
+ 0330 80910000          lds R24,_aes3_led
+ 0334 8330              cpi R24,3
+ 0336 91F4              brne L85
+ 0338           X48:
+ 0338                   .dbline 695
+ 0338                   .dbline 696
+ 0338           ;                 AES3_LED_ON;
+ 0338 2A9A              sbi 0x5,2
+ 033A                   .dbline 698
+ 033A           ;                 //if (no1_set == YES)
+ 033A           ;                        if (format_alternate == DOLBY_E){
+ 033A 80910500          lds R24,_format_alternate
+ 033E 8330              cpi R24,3
+ 0340 11F4              brne L98
+ 0342           X49:
+ 0342                   .dbline 698
+ 0342                   .dbline 700
+ 0342           ;                               //AES3_LED_ON;
+ 0342           ;                               DOLBY3_LED_ON;
+ 0342 2E9A              sbi 0x5,6
+ 0344                   .dbline 702
+ 0344           ;                               //E_LED_ON;
+ 0344           ;                               }
+ 0344 0BC0              xjmp L85
+ 0346           L98:
+ 0346                   .dbline 703
+ 0346           ;                    else if (format_alternate == DOLBY_AC3){
+ 0346 80910500          lds R24,_format_alternate
+ 034A 8230              cpi R24,2
+ 034C 39F4              brne L85
+ 034E           X50:
+ 034E                   .dbline 703
+ 034E                   .dbline 705
+ 034E           ;                               //AES3_LED_OFF;
+ 034E           ;                               DOLBY3_LED_ON;
+ 034E 2E9A              sbi 0x5,6
+ 0350                   .dbline 707
+ 0350           ;                               //E_LED_OFF;
+ 0350           ;                               }
+ 0350                   .dbline 708
+ 0350           ;                       }
+ 0350                   .dbline 709
+ 0350           ;       }
+ 0350 05C0              xjmp L85
+ 0352           L86:
+ 0352                   .dbline 710
+ 0352           ;   else{
+ 0352                   .dbline 712
+ 0352           ;       //AES3_LED_OFF;
+ 0352           ;       AES3_LED_ON;
+ 0352 2A9A              sbi 0x5,2
+ 0354                   .dbline 713
+ 0354           ;       DOLBY3_LED_OFF;
+ 0354 2E98              cbi 0x5,6
+ 0356                   .dbline 714
+ 0356           ;     }
+ 0356                   .dbline 715
+ 0356           ;    }
+ 0356 02C0              xjmp L85
+ 0358           L84:
+ 0358                   .dbline 716
+ 0358           ;  else{
+ 0358                   .dbline 717
+ 0358           ;   AES3_LED_OFF;
+ 0358 2A98              cbi 0x5,2
+ 035A                   .dbline 718
+ 035A           ;   DOLBY3_LED_OFF;
+ 035A 2E98              cbi 0x5,6
+ 035C                   .dbline 719
+ 035C           ;   }  
+ 035C           L85:
+ 035C                   .dbline 722
+ 035C           ;       
+ 035C           ;  // PROCESS AES 4 LED
+ 035C           ;  if (AUDIO4 != NO){
+ 035C 20900000          lds R2,_AUDIO4
+ 0360 2220              tst R2
+ 0362 A1F1              breq L102
+ 0364           X51:
+ 0364                   .dbline 722
+ 0364                   .dbline 723
+ 0364           ;   if (aes4_led != PCM){
+ 0364 20900000          lds R2,_aes4_led
+ 0368 2220              tst R2
+ 036A 69F1              breq L104
+ 036C           X52:
+ 036C                   .dbline 723
+ 036C                   .dbline 724
+ 036C           ;       if ((E_located == NO) && (DD_located == NO)){
+ 036C 20900000          lds R2,_E_located
+ 0370 2220              tst R2
+ 0372 39F4              brne L106
+ 0374           X53:
+ 0374 20900000          lds R2,_DD_located
+ 0378 2220              tst R2
+ 037A 19F4              brne L106
+ 037C           X54:
+ 037C                   .dbline 724
+ 037C                   .dbline 725
+ 037C           ;          AES4_LED_ON;
+ 037C 2B9A              sbi 0x5,3
+ 037E                   .dbline 726
+ 037E           ;          DOLBY4_LED_OFF;
+ 037E A198              cbi 0x14,1
+ 0380                   .dbline 727
+ 0380           ;          }
+ 0380 27C0              xjmp L103
+ 0382           L106:
+ 0382                   .dbline 728
+ 0382           ;       else if (aes4_led == DOLBY_AC3){
+ 0382 80910000          lds R24,_aes4_led
+ 0386 8230              cpi R24,2
+ 0388 69F4              brne L108
+ 038A           X55:
+ 038A                   .dbline 728
+ 038A                   .dbline 729
+ 038A           ;                 AES4_LED_ON;
+ 038A 2B9A              sbi 0x5,3
+ 038C                   .dbline 731
+ 038C           ;                 //if (no1_set == YES)
+ 038C           ;                        if (format_alternate == DOLBY_AC3){
+ 038C 80910500          lds R24,_format_alternate
+ 0390 8230              cpi R24,2
+ 0392 11F4              brne L110
+ 0394           X56:
+ 0394                   .dbline 731
+ 0394                   .dbline 733
+ 0394           ;                               //AES4_LED_ON;
+ 0394           ;                               DOLBY4_LED_ON;
+ 0394 A19A              sbi 0x14,1
+ 0396                   .dbline 735
+ 0396           ;                               //DD_LED_ON;
+ 0396           ;                               }
+ 0396 1CC0              xjmp L103
+ 0398           L110:
+ 0398                   .dbline 736
+ 0398           ;                    else if (format_alternate == DOLBY_E){
+ 0398 80910500          lds R24,_format_alternate
+ 039C 8330              cpi R24,3
+ 039E C1F4              brne L103
+ 03A0           X57:
+ 03A0                   .dbline 736
+ 03A0                   .dbline 738
+ 03A0           ;                               //AES4_LED_OFF;
+ 03A0           ;                               DOLBY4_LED_ON;
+ 03A0 A19A              sbi 0x14,1
+ 03A2                   .dbline 740
+ 03A2           ;                               //DD_LED_OFF;
+ 03A2           ;                               }
+ 03A2                   .dbline 741
+ 03A2           ;                       }
+ 03A2 16C0              xjmp L103
+ 03A4           L108:
+ 03A4                   .dbline 742
+ 03A4           ;       else if (aes4_led == DOLBY_E){
+ 03A4 80910000          lds R24,_aes4_led
+ 03A8 8330              cpi R24,3
+ 03AA 91F4              brne L103
+ 03AC           X58:
+ 03AC                   .dbline 742
+ 03AC                   .dbline 743
+ 03AC           ;                 AES4_LED_ON;
+ 03AC 2B9A              sbi 0x5,3
+ 03AE                   .dbline 745
+ 03AE           ;                 //if (no1_set == YES)
+ 03AE           ;                        if (format_alternate == DOLBY_E){
+ 03AE 80910500          lds R24,_format_alternate
+ 03B2 8330              cpi R24,3
+ 03B4 11F4              brne L116
+ 03B6           X59:
+ 03B6                   .dbline 745
+ 03B6                   .dbline 747
+ 03B6           ;                               //AES4_LED_ON;
+ 03B6           ;                               DOLBY4_LED_ON;
+ 03B6 A19A              sbi 0x14,1
+ 03B8                   .dbline 749
+ 03B8           ;                               //E_LED_ON;
+ 03B8           ;                               }
+ 03B8 0BC0              xjmp L103
+ 03BA           L116:
+ 03BA                   .dbline 750
+ 03BA           ;                    else if (format_alternate == DOLBY_AC3){
+ 03BA 80910500          lds R24,_format_alternate
+ 03BE 8230              cpi R24,2
+ 03C0 39F4              brne L103
+ 03C2           X60:
+ 03C2                   .dbline 750
+ 03C2                   .dbline 752
+ 03C2           ;                               //AES4_LED_OFF;
+ 03C2           ;                               DOLBY4_LED_ON;
+ 03C2 A19A              sbi 0x14,1
+ 03C4                   .dbline 754
+ 03C4           ;                               //E_LED_OFF;
+ 03C4           ;                               }
+ 03C4                   .dbline 755
+ 03C4           ;                       }
+ 03C4                   .dbline 756
+ 03C4           ;       }
+ 03C4 05C0              xjmp L103
+ 03C6           L104:
+ 03C6                   .dbline 757
+ 03C6           ;   else{
+ 03C6                   .dbline 759
+ 03C6           ;       //AES4_LED_OFF;
+ 03C6           ;       AES4_LED_ON;
+ 03C6 2B9A              sbi 0x5,3
+ 03C8                   .dbline 760
+ 03C8           ;       DOLBY4_LED_OFF;
+ 03C8 A198              cbi 0x14,1
+ 03CA                   .dbline 761
+ 03CA           ;     }
+ 03CA                   .dbline 762
+ 03CA           ;    }
+ 03CA 02C0              xjmp L103
+ 03CC           L102:
+ 03CC                   .dbline 763
+ 03CC           ;  else{
+ 03CC                   .dbline 764
+ 03CC           ;   AES4_LED_OFF;
+ 03CC 2B98              cbi 0x5,3
+ 03CE                   .dbline 765
+ 03CE           ;   DOLBY4_LED_OFF;
+ 03CE A198              cbi 0x14,1
+ 03D0                   .dbline 766
+ 03D0           ;   }
+ 03D0           L103:
+ 03D0                   .dbline 771
+ 03D0           ;       
+ 03D0           ;  
+ 03D0           ;  // if both Dolby AC3 and Dolby E are present than alternate leds to reflect where
+ 03D0           ;  // the compressed audio is located.
+ 03D0           ;  if (!(E_located && DD_located)){
+ 03D0 20900000          lds R2,_E_located
+ 03D4 2220              tst R2
+ 03D6 21F0              breq L122
+ 03D8           X61:
+ 03D8 20900000          lds R2,_DD_located
+ 03DC 2220              tst R2
+ 03DE 31F5              brne L120
+ 03E0           X62:
+ 03E0           L122:
+ 03E0                   .dbline 771
+ 03E0                   .dbline 772
+ 03E0           ;       if ((aes1_led == DOLBY_AC3) || (aes2_led == DOLBY_AC3) || (aes3_led == DOLBY_AC3) || (aes4_led == DOLBY_AC3))
+ 03E0 80910000          lds R24,_aes1_led
+ 03E4 8230              cpi R24,2
+ 03E6 61F0              breq L127
+ 03E8           X63:
+ 03E8 80910000          lds R24,_aes2_led
+ 03EC 8230              cpi R24,2
+ 03EE 41F0              breq L127
+ 03F0           X64:
+ 03F0 80910000          lds R24,_aes3_led
+ 03F4 8230              cpi R24,2
+ 03F6 21F0              breq L127
+ 03F8           X65:
+ 03F8 80910000          lds R24,_aes4_led
+ 03FC 8230              cpi R24,2
+ 03FE 11F4              brne L123
+ 0400           X66:
+ 0400           L127:
+ 0400                   .dbline 774
+ 0400           ;          //DD_LED_ON;
+ 0400           ;          NOP();
+ 0400 0000              nop
+ 0402 01C0              xjmp L124
+ 0404           L123:
+ 0404                   .dbline 777
+ 0404           ;     else
+ 0404           ;          //DD_LED_OFF;
+ 0404           ;          NOP();
+ 0404 0000              nop
+ 0406           L124:
+ 0406                   .dbline 779
+ 0406           ;          
+ 0406           ;       if ((aes1_led == DOLBY_E) || (aes2_led == DOLBY_E) || (aes3_led == DOLBY_E) || (aes4_led == DOLBY_E))
+ 0406 80910000          lds R24,_aes1_led
+ 040A 8330              cpi R24,3
+ 040C 61F0              breq L132
+ 040E           X67:
+ 040E 80910000          lds R24,_aes2_led
+ 0412 8330              cpi R24,3
+ 0414 41F0              breq L132
+ 0416           X68:
+ 0416 80910000          lds R24,_aes3_led
+ 041A 8330              cpi R24,3
+ 041C 21F0              breq L132
+ 041E           X69:
+ 041E 80910000          lds R24,_aes4_led
+ 0422 8330              cpi R24,3
+ 0424 11F4              brne L128
+ 0426           X70:
+ 0426           L132:
+ 0426                   .dbline 781
+ 0426           ;          //E_LED_ON;
+ 0426           ;          NOP();
+ 0426 0000              nop
+ 0428 01C0              xjmp L129
+ 042A           L128:
+ 042A                   .dbline 784
+ 042A           ;       else
+ 042A           ;          //E_LED_OFF;
+ 042A           ;          NOP();
+ 042A 0000              nop
+ 042C           L129:
+ 042C                   .dbline 785
+ 042C           ;       }
+ 042C           L120:
+ 042C                   .dbline -2
+ 042C           L37:
+ 042C                   .dbline 0 ; func end
+ 042C 0895              ret
+ 042E                   .dbsym r no1_set 16 c
+ 042E                   .dbend
+ 042E                   .dbfunc e main _main fV
+                        .even
+ 042E           _main::
+ 042E 2797              sbiw R28,7
+ 0430                   .dbline -1
+ 0430                   .dbline 792
+ 0430           ; }
+ 0430           ; 
+ 0430           ; /****************************************************/
+ 0430           ; // MAIN
+ 0430           ; /****************************************************/
+ 0430           ; void main()
+ 0430           ; {
+ 0430                   .dbline 793
+ 0430           ;  initialization();
+ 0430 0CDE              xcall _initialization
+ 0432                   .dbline 794
+ 0432           ;  DATA_INITIALIZATION();
+ 0432 20DE              xcall _DATA_INITIALIZATION
+ 0434                   .dbline 796
+ 0434           ;  
+ 0434           ;  wait(3000);
+ 0434 08EB              ldi R16,3000
+ 0436 1BE0              ldi R17,11
+ 0438 E3DD              xcall _wait
+ 043A                   .dbline 798
+ 043A           ;  
+ 043A           ;  ALTERA_RESET(1000);
+ 043A 08EE              ldi R16,1000
+ 043C 13E0              ldi R17,3
+ 043E 0E940000          xcall _ALTERA_RESET
+ 0442                   .dbline 799
+ 0442           ;  DOLBY_INITIALIZATION();
+ 0442 0E940000          xcall _DOLBY_INITIALIZATION
+ 0446 BBC0              xjmp L135
+ 0448           L134:
+ 0448                   .dbline 801
+ 0448           ;       
+ 0448           ;  while(1){
+ 0448                   .dbline 803
+ 0448           ;      
+ 0448           ;       WDR();
+ 0448 A895              wdr
+ 044A                   .dbline 806
+ 044A           ;       
+ 044A           ;       //read GS1560 status bits  
+ 044A           ;       READ_GS1560_STATUS();
+ 044A 0E940000          xcall _READ_GS1560_STATUS
+ 044E                   .dbline 808
+ 044E           ;       //LOCK STATUS 
+ 044E           ;       PROCESS_SDI_LOCK_STATUS();
+ 044E 0E940000          xcall _PROCESS_SDI_LOCK_STATUS
+ 0452                   .dbline 810
+ 0452           ;       //Is it SD(1) or HD(0) from GS1560    
+ 0452           ;       PROCESS_HD_SD_CONTROL();
+ 0452 0E940000          xcall _PROCESS_HD_SD_CONTROL
+ 0456                   .dbline 813
+ 0456           ;       
+ 0456           ;       // add CD debounce here
+ 0456           ;       TRANSLATE_INPUT(CD);                                       // read CD
+ 0456 00910000          lds R16,_CD
+ 045A 0E940000          xcall _TRANSLATE_INPUT
+ 045E                   .dbline 814
+ 045E           ;       DEBOUNCE_INPUT();                                                  // if the CD is locked for 255 good SDI
+ 045E 0E940000          xcall _DEBOUNCE_INPUT
+ 0462                   .dbline 817
+ 0462           ;                
+ 0462           ;       // Read group from PortA and relay information to ALTERA
+ 0462           ;       PROCESS_AUDIO_INFORMATION();                            // translate the audio information for the REST_VECTOR
+ 0462 0E940000          xcall _PROCESS_AUDIO_INFORMATION
+ 0466                   .dbline 820
+ 0466           ;                        
+ 0466           ;       // Write data to ALTERA
+ 0466           ;       ALTERA_write();  // write data to altera
+ 0466 0E940000          xcall _ALTERA_write
+ 046A                   .dbline 822
+ 046A           ;       // Read data from ALTERA
+ 046A           ;       ALTERA_read();                                                           // read data from altera (6 bytes)
+ 046A 0E940000          xcall _ALTERA_read
+ 046E                   .dbline 824
+ 046E           ;       // Process Dip Switches from ALTERA
+ 046E           ;       PROCESS_DIP_SWITCHES();                                     // read the rear panel dip switches
+ 046E 0E940000          xcall _PROCESS_DIP_SWITCHES
+ 0472                   .dbline 826
+ 0472           ;       // Process Audio format form ALTERA
+ 0472           ;       PROCESS_AUDIO_FORMAT();                                         // read the SMPTE337M data
+ 0472 0E940000          xcall _PROCESS_AUDIO_FORMAT
+ 0476                   .dbline 828
+ 0476           ;                       
+ 0476           ;       WDR();
+ 0476 A895              wdr
+ 0478                   .dbline 833
+ 0478           ;                        
+ 0478           ;       /**********************************************************/
+ 0478           ;       //FOR PROCESSING THE FIRST GROUP OF AUDIO
+ 0478           ;       //OR altera1,7 and altera2,7 for audio1 led
+ 0478           ;       AUDIO1 = Audio1_Detect(ALTERA1, ALTERA2, sd_hd);   // READ ALTERA1,7 OR ALTERA2,7 pin
+ 0478 20900000          lds R2,_sd_hd
+ 047C 2882              std y+0,R2
+ 047E 20910000          lds R18,_ALTERA2
+ 0482 00910000          lds R16,_ALTERA1
+ 0486 0E940000          xcall _Audio1_Detect
+ 048A 00930000          sts _AUDIO1,R16
+ 048E                   .dbline 834
+ 048E           ;       PROCESS_AUDIO1_DETECT();                                         // process the audio1 information
+ 048E 0E940000          xcall _PROCESS_AUDIO1_DETECT
+ 0492                   .dbline 837
+ 0492           ;        
+ 0492           ;       //OR altera3,7 and altera4,7 for audio2 led
+ 0492           ;       AUDIO2 = Audio2_Detect(ALTERA3, ALTERA4, sd_hd);         // READ ALTERA3,7 OR ALTERA4,7 pin
+ 0492 20900000          lds R2,_sd_hd
+ 0496 2882              std y+0,R2
+ 0498 20910000          lds R18,_ALTERA4
+ 049C 00910000          lds R16,_ALTERA3
+ 04A0 0E940000          xcall _Audio2_Detect
+ 04A4 00930000          sts _AUDIO2,R16
+ 04A8                   .dbline 838
+ 04A8           ;       PROCESS_AUDIO2_DETECT();                                         // process the audio2 information
+ 04A8 0E940000          xcall _PROCESS_AUDIO2_DETECT
+ 04AC                   .dbline 840
+ 04AC           ;       
+ 04AC           ;       WDR();
+ 04AC A895              wdr
+ 04AE                   .dbline 843
+ 04AE           ;                       
+ 04AE           ;       // ALTERA Error Checking
+ 04AE           ;       ERROR2 = ALIGNMENT_CHECK(ALTERA6);                         // check if data from altera is aligned
+ 04AE 00910000          lds R16,_ALTERA6
+ 04B2 0E940000          xcall _ALIGNMENT_CHECK
+ 04B6 A02E              mov R10,R16
+ 04B8 A0920000          sts _ERROR2,R10
+ 04BC                   .dbline 844
+ 04BC           ;       TRANSLATE_ERROR2(ERROR2);                                          // read ERROR2
+ 04BC 0E940000          xcall _TRANSLATE_ERROR2
+ 04C0                   .dbline 845
+ 04C0           ;       DEBOUNCE_ERROR2();                                                         // if the ERROR2 is ALIGNED for 255 good DATA
+ 04C0 0E940000          xcall _DEBOUNCE_ERROR2
+ 04C4                   .dbline 846
+ 04C4           ;       PROCESS_ALIGNMENT_CHECK();                                         // if ERROR2 occurs than re-configure
+ 04C4 0E940000          xcall _PROCESS_ALIGNMENT_CHECK
+ 04C8                   .dbline 848
+ 04C8           ;        
+ 04C8           ;       ERROR_CHECK3 = COMPARE_AUDIO1_AUDIO2();    // check if audio1 and audio2 count are similar
+ 04C8 0E940000          xcall _COMPARE_AUDIO1_AUDIO2
+ 04CC A02E              mov R10,R16
+ 04CE A0920000          sts _ERROR_CHECK3,R10
+ 04D2                   .dbline 849
+ 04D2           ;       TRANSLATE_ERROR3(ERROR_CHECK3);                    // read ERROR3
+ 04D2 0E940000          xcall _TRANSLATE_ERROR3
+ 04D6                   .dbline 850
+ 04D6           ;       DEBOUNCE_ERROR3();                                                         // if the ERROR3 is DIFFERENCE IS GOOD for 255 good DATA
+ 04D6 0E940000          xcall _DEBOUNCE_ERROR3
+ 04DA                   .dbline 851
+ 04DA           ;       PROCESS_SAMPLE12_COMPARE();                                // if ERROR3 occurs than adjust RESET_VECTOR
+ 04DA 0E940000          xcall _PROCESS_SAMPLE12_COMPARE
+ 04DE                   .dbline 853
+ 04DE           ;                
+ 04DE           ;       ERROR_CHECK4 = COMPARE_AUDIO3_AUDIO4();    // check if audio3 and audio4 count are similar
+ 04DE 0E940000          xcall _COMPARE_AUDIO3_AUDIO4
+ 04E2 A02E              mov R10,R16
+ 04E4 A0920000          sts _ERROR_CHECK4,R10
+ 04E8                   .dbline 854
+ 04E8           ;       TRANSLATE_ERROR4(ERROR_CHECK4);                    // read ERROR4
+ 04E8 0E940000          xcall _TRANSLATE_ERROR4
+ 04EC                   .dbline 855
+ 04EC           ;       DEBOUNCE_ERROR4();                                                         // if the ERROR4 is DIFFERENCE IS GOOD for 255 good DATA
+ 04EC 0E940000          xcall _DEBOUNCE_ERROR4
+ 04F0                   .dbline 856
+ 04F0           ;       PROCESS_SAMPLE34_COMPARE();                                // if ERROR4 occurs than adjust RESET_VECTOR
+ 04F0 0E940000          xcall _PROCESS_SAMPLE34_COMPARE
+ 04F4                   .dbline 858
+ 04F4           ;       
+ 04F4           ;       WDR();
+ 04F4 A895              wdr
+ 04F6                   .dbline 863
+ 04F6           ;       
+ 04F6           ;       /**********************************************************/
+ 04F6           ;       //FOR PROCESSING THE SECOND GROUP OF AUDIO
+ 04F6           ;       //OR altera1,7 and altera2,7 for audio3 led
+ 04F6           ;       AUDIO3 = Audio3_Detect(ALTERA7, ALTERA8, sd_hd);   // READ ALTERA1,7 OR ALTERA2,7 pin
+ 04F6 20900000          lds R2,_sd_hd
+ 04FA 2882              std y+0,R2
+ 04FC 20910000          lds R18,_ALTERA8
+ 0500 00910000          lds R16,_ALTERA7
+ 0504 0E940000          xcall _Audio3_Detect
+ 0508 A02E              mov R10,R16
+ 050A A0920000          sts _AUDIO3,R10
+ 050E                   .dbline 864
+ 050E           ;       PROCESS_AUDIO3_DETECT();                                           // process the audio1 information
+ 050E 0E940000          xcall _PROCESS_AUDIO3_DETECT
+ 0512                   .dbline 867
+ 0512           ;        
+ 0512           ;       //OR altera3,7 and altera4,7 for audio4 led
+ 0512           ;       AUDIO4 = Audio4_Detect(ALTERA9, ALTERA10, sd_hd);        // READ ALTERA3,7 OR ALTERA4,7 pin
+ 0512 20900000          lds R2,_sd_hd
+ 0516 2882              std y+0,R2
+ 0518 20910000          lds R18,_ALTERA10
+ 051C 00910000          lds R16,_ALTERA9
+ 0520 0E940000          xcall _Audio4_Detect
+ 0524 A02E              mov R10,R16
+ 0526 A0920000          sts _AUDIO4,R10
+ 052A                   .dbline 868
+ 052A           ;       PROCESS_AUDIO4_DETECT();                                           // process the audio2 information
+ 052A 0E940000          xcall _PROCESS_AUDIO4_DETECT
+ 052E                   .dbline 870
+ 052E           ;       
+ 052E           ;       WDR();
+ 052E A895              wdr
+ 0530                   .dbline 872
+ 0530           ;       
+ 0530           ;       ERROR_CHECK2_3 = COMPARE_AUDIO5_AUDIO6();          // check if audio1 and audio2 count are similar
+ 0530 0E940000          xcall _COMPARE_AUDIO5_AUDIO6
+ 0534 A02E              mov R10,R16
+ 0536 A0920000          sts _ERROR_CHECK2_3,R10
+ 053A                   .dbline 873
+ 053A           ;       TRANSLATE_ERROR2_3(ERROR_CHECK2_3);                        // read ERROR3
+ 053A 0E940000          xcall _TRANSLATE_ERROR2_3
+ 053E                   .dbline 874
+ 053E           ;       DEBOUNCE_ERROR2_3();                                                       // if the ERROR3 is DIFFERENCE IS GOOD for 255 good DATA
+ 053E 0E940000          xcall _DEBOUNCE_ERROR2_3
+ 0542                   .dbline 875
+ 0542           ;       PROCESS_SAMPLE56_COMPARE();                                // if ERROR3 occurs than adjust RESET_VECTOR
+ 0542 0E940000          xcall _PROCESS_SAMPLE56_COMPARE
+ 0546                   .dbline 877
+ 0546           ;                
+ 0546           ;       ERROR_CHECK2_4 = COMPARE_AUDIO7_AUDIO8();          // check if audio3 and audio4 count are similar
+ 0546 0E940000          xcall _COMPARE_AUDIO7_AUDIO8
+ 054A A02E              mov R10,R16
+ 054C A0920000          sts _ERROR_CHECK2_4,R10
+ 0550                   .dbline 878
+ 0550           ;       TRANSLATE_ERROR2_4(ERROR_CHECK2_4);                        // read ERROR4
+ 0550 0E940000          xcall _TRANSLATE_ERROR2_4
+ 0554                   .dbline 879
+ 0554           ;       DEBOUNCE_ERROR2_4();                                                       // if the ERROR4 is DIFFERENCE IS GOOD for 255 good DATA
+ 0554 0E940000          xcall _DEBOUNCE_ERROR2_4
+ 0558                   .dbline 880
+ 0558           ;       PROCESS_SAMPLE78_COMPARE();                                // if ERROR4 occurs than adjust RESET_VECTOR
+ 0558 0E940000          xcall _PROCESS_SAMPLE78_COMPARE
+ 055C                   .dbline 882
+ 055C           ;       
+ 055C           ;       PROCESS_GROUP_COMPARE1();                                          // check if group select has changed
+ 055C 0E940000          xcall _PROCESS_GROUP_COMPARE1
+ 0560                   .dbline 884
+ 0560           ;       
+ 0560           ;       PROCESS_HD_SD_COMPARE();                                           // check if HD or SD has changed
+ 0560 0E940000          xcall _PROCESS_HD_SD_COMPARE
+ 0564                   .dbline 886
+ 0564           ;       
+ 0564           ;       RESET_VECTOR = TRANSLATE_RESET_VECTOR(ERROR3, ERROR4, ERROR2_3, ERROR2_4, ERROR5, ERROR6); // bring error information to the RESET_VECTOR
+ 0564 20900000          lds R2,_ERROR6
+ 0568 2E82              std y+6,R2
+ 056A 20900000          lds R2,_ERROR5
+ 056E 2C82              std y+4,R2
+ 0570 20900000          lds R2,_ERROR2_4
+ 0574 2A82              std y+2,R2
+ 0576 20900000          lds R2,_ERROR2_3
+ 057A 2882              std y+0,R2
+ 057C 20910000          lds R18,_ERROR4
+ 0580 00910000          lds R16,_ERROR3
+ 0584 0E940000          xcall _TRANSLATE_RESET_VECTOR
+ 0588 A02E              mov R10,R16
+ 058A A0920000          sts _RESET_VECTOR,R10
+ 058E                   .dbline 920
+ 058E           ;       //RESET_VECTOR = TRANSLATE_RESET_VECTOR(ERROR3, ERROR4, ERROR5, ERROR6); // bring error information to the RESET_VECTOR
+ 058E           ;       //PORTC = PROCESS_RESET_VECTOR(PORTC, RESET_MASK); // send AES RESET VECTOR INFORMATION
+ 058E           ;       
+ 058E           ;       /**********************************************************
+ 058E           ;       //FOR PROCESSING THE SECOND GROUP OF AUDIO
+ 058E           ;       //OR altera1,7 and altera2,7 for audio3 led
+ 058E           ;       AUDIO3 = Audio3_Detect(ALTERA7, ALTERA8, sd_hd);   // READ ALTERA1,7 OR ALTERA2,7 pin
+ 058E           ;       PROCESS_AUDIO3_DETECT();                                           // process the audio1 information
+ 058E           ;        
+ 058E           ;       //OR altera3,7 and altera4,7 for audio4 led
+ 058E           ;       AUDIO4 = Audio4_Detect(ALTERA9, ALTERA10, sd_hd);        // READ ALTERA3,7 OR ALTERA4,7 pin
+ 058E           ;       PROCESS_AUDIO4_DETECT();                                           // process the audio2 information
+ 058E           ;       
+ 058E           ;       WDR();
+ 058E           ;                       
+ 058E           ;       // ALTERA Error Checking
+ 058E           ;       ERROR2_1 = ALIGNMENT_CHECK(ALTERA12);                      // check if data from altera is aligned
+ 058E           ;       TRANSLATE_ERROR2_2(ERROR2_1);                                      // read ERROR2
+ 058E           ;       DEBOUNCE_ERROR2_2();                                                       // if the ERROR2 is ALIGNED for 255 good DATA
+ 058E           ;       PROCESS_ALIGNMENT_CHECK2();                                        // if ERROR2 occurs than re-configure
+ 058E           ;        
+ 058E           ;       
+ 058E           ;       ERROR_CHECK2_3 = COMPARE_AUDIO5_AUDIO6();          // check if audio1 and audio2 count are similar
+ 058E           ;       TRANSLATE_ERROR2_3(ERROR_CHECK2_3);                        // read ERROR3
+ 058E           ;       DEBOUNCE_ERROR2_3();                                                       // if the ERROR3 is DIFFERENCE IS GOOD for 255 good DATA
+ 058E           ;       PROCESS_SAMPLE56_COMPARE();                                // if ERROR3 occurs than adjust RESET_VECTOR
+ 058E           ;                
+ 058E           ;       ERROR_CHECK2_4 = COMPARE_AUDIO7_AUDIO8();          // check if audio3 and audio4 count are similar
+ 058E           ;       TRANSLATE_ERROR2_4(ERROR_CHECK2_4);                        // read ERROR4
+ 058E           ;       DEBOUNCE_ERROR2_4();                                                       // if the ERROR4 is DIFFERENCE IS GOOD for 255 good DATA
+ 058E           ;       PROCESS_SAMPLE78_COMPARE();                                // if ERROR4 occurs than adjust RESET_VECTOR
+ 058E           ;       */
+ 058E           ;       
+ 058E           ;       PROCESS_GROUP_COMPARE2();                                          // check if group select has changed
+ 058E 0E940000          xcall _PROCESS_GROUP_COMPARE2
+ 0592                   .dbline 922
+ 0592           ;       
+ 0592           ;       PROCESS_HD_SD_COMPARE();                                           // check if HD or SD has changed
+ 0592 0E940000          xcall _PROCESS_HD_SD_COMPARE
+ 0596                   .dbline 924
+ 0596           ; 
+ 0596           ;       RESET_VECTOR1 = TRANSLATE_RESET_VECTOR1(ERROR2_3, ERROR2_3, ERROR2_3, ERROR2_3, ERROR2_5, ERROR2_6); // bring error information to the RESET_VECTOR
+ 0596 20900000          lds R2,_ERROR2_6
+ 059A 2E82              std y+6,R2
+ 059C 20900000          lds R2,_ERROR2_5
+ 05A0 2C82              std y+4,R2
+ 05A2 A0900000          lds R10,_ERROR2_3
+ 05A6 AA82              std y+2,R10
+ 05A8 A882              std y+0,R10
+ 05AA 2A2D              mov R18,R10
+ 05AC 0A2D              mov R16,R10
+ 05AE 0E940000          xcall _TRANSLATE_RESET_VECTOR1
+ 05B2 A02E              mov R10,R16
+ 05B4 A0920000          sts _RESET_VECTOR1,R10
+ 05B8                   .dbline 929
+ 05B8           ;       
+ 05B8           ;       /*************************************************************/
+ 05B8           ;       
+ 05B8           ;       // UPDATE THE LEDS ON THE FRONT DISPLAY
+ 05B8           ;       NO_LOCK_CHIRP();                                                       // for chirping audio leds for no lock
+ 05B8 A5DD              xcall _NO_LOCK_CHIRP
+ 05BA                   .dbline 930
+ 05BA           ;       METADATA_CHIRP();                                                          // for chirping metadata leds for E and DD
+ 05BA CEDD              xcall _METADATA_CHIRP
+ 05BC                   .dbline 931
+ 05BC           ;       REFRESH_LEDS();                                                        // refresh the front panel leds
+ 05BC F1DD              xcall _REFRESH_LEDS
+ 05BE                   .dbline 936
+ 05BE           ;       
+ 05BE           ;       //SPI_translation();                                                       //this routine translates the data for the SPI
+ 05BE           ;       //Metadata_translation();                                                  //this routine translates the metadata
+ 05BE           ;               
+ 05BE           ;       }
+ 05BE           L135:
+ 05BE                   .dbline 801
+ 05BE 44CF              xjmp L134
+ 05C0           X71:
+ 05C0                   .dbline -2
+ 05C0           L133:
+ 05C0                   .dbline 0 ; func end
+ 05C0 2796              adiw R28,7
+ 05C2 0895              ret
+ 05C4                   .dbend
+ 05C4           ; }
+ 05C4           ; 
