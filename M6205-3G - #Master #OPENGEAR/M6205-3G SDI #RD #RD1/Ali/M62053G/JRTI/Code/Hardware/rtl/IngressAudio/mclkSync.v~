@@ -1,0 +1,53 @@
+//
+//
+//    MCLK Sync 
+//      
+//     Written by: Thane Brown
+//     Date      : Oct 26 2010
+//
+
+module mclkSync
+  (
+   input wire reset_n,
+   input wire pclk,
+   input wire ICS662_HDCLK,
+
+   input wire sel0,
+   input wire sel1,     
+   
+   output reg PLL1705_XT1,   //27MHZ synchronized to pclk
+   output reg ICS662_REF_IN  //74.25MHz
+   
+   );     
+
+   wire   pclk_2; // pclk / 2
+   
+   
+   always @(posedge pclk or negedge reset_n) begin   //
+      if (reset_n == 0) begin             
+	 PLL1705_XT1 <= 1'b0;	 
+      end else begin
+	 pclk_2 <= ~pclk_2;
+	 case (sel0)
+	   1'b0: begin // HD
+	      PLL1705_XT1 <= ICS662_HDCLK;
+	   end
+	   1'b1: begin  //SD
+	      PLL1705_XT1 <= pclk;
+	   end
+	 endcase // case(sel0)
+
+	 case (sel1)
+	   1'b0: begin // 3G
+	      ICS662_REF_IN <= pclk_2;
+	   end
+	   1'b1: begin  //HD
+	      ICS662_REF_IN <= pclk;
+	   end
+	 endcase //case (sel1) 
+	 
+      end // else: !if(reset_n == 0)
+   end // always @ (posedge mclk or negedge reset_n)
+endmodule // i2s_clk_gen
+
+

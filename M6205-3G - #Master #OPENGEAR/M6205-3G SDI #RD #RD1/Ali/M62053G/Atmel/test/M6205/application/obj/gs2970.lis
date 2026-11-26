@@ -1,0 +1,703 @@
+                        .module gs2970.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\test\M6205\application\gs2970.c
+ 0000                   .dbfunc e gs2970Write _gs2970Write fV
+ 0000           ;           data -> R12,R13
+ 0000           ;           addr -> R10,R11
+                        .even
+ 0000           _gs2970Write::
+ 0000 0E940000          xcall push_xgset003C
+ 0004 6901              movw R12,R18
+ 0006 5801              movw R10,R16
+ 0008 2297              sbiw R28,2
+ 000A                   .dbline -1
+ 000A                   .dbline 57
+ 000A           ; /*******************************************************************************
+ 000A           ;  * FILENAME:
+ 000A           ;  *    gs2970.c
+ 000A           ;  *
+ 000A           ;  * PROJECT:
+ 000A           ;  *    M6205
+ 000A           ;  *
+ 000A           ;  * FILE DESCRIPTION:
+ 000A           ;  *    Gennum Serial Peripheral Interface to GS2970 Deserializer.
+ 000A           ;  *
+ 000A           ;  * REVISION HISTORY:
+ 000A           ;  *    Glenn Greig (19 August 2010)
+ 000A           ;  *       Created.
+ 000A           ;  ******************************************************************************/
+ 000A           ; 
+ 000A           ; #include "gs2970.h"
+ 000A           ; #include "gspi.h"
+ 000A           ; #include "bits.h"
+ 000A           ; 
+ 000A           ; // this is the device ID for gspi functions
+ 000A           ; #define GS2970_SELECT  0x01
+ 000A           ; 
+ 000A           ; // important GS2970 registers - GSR = GS receiver
+ 000A           ; #define GSR_IOPROC_1        0x00  // I/O processing control
+ 000A           ; #define GSR_IOPROC_2        0x01
+ 000A           ; #define GSR_DATA_FORMAT_DS1 0x06  // Video format for stream 1
+ 000A           ; #define GSR_DATA_FORMAT_DS2 0x07  // Video format for stream 2
+ 000A           ; #define GSR_IOCONFIG_1      0x08  // configures STAT[2:0]
+ 000A           ; #define GSR_IOCONFIG_2      0x09  // configures STAT[5:3]
+ 000A           ; 
+ 000A           ; #define GSR_352M_DS1_21     0x19  // SMPTE 352M packet from stream 1
+ 000A           ; #define GSR_352M_DS1_43     0x1A
+ 000A           ; #define GSR_352M_DS2_21     0x1B  // SMPTE 352M packet from stream 2
+ 000A           ; #define GSR_352M_DS3_43     0x1C
+ 000A           ; #define GSR_352M_INS_21     0x1D  // SMPTE 352M packet to be inserted after B/A
+ 000A           ; #define GSR_352M_INS_43     0x1E
+ 000A           ; 
+ 000A           ; #define GSR_ACTIVE_WORDS    0x1F  // Active words per line
+ 000A           ; #define GSR_TOTAL_WORDS     0x20  // Total words per line
+ 000A           ; #define GSR_TOTAL_LINES     0x21  // Total lines per frame
+ 000A           ; #define GSR_RASTER_TIMING   0x22  // Timing plus active lines per field
+ 000A           ; 
+ 000A           ; // STAT configuration register and values
+ 000A           ; #define IO_CONFIG2   0x0009
+ 000A           ; #define RATE_DET_0   0x000B
+ 000A           ; #define RATE_DET_1   0x000C
+ 000A           ; #define PLL_LOCKED   0x0003
+ 000A           ; 
+ 000A           ; /**
+ 000A           ;  *  write a 16-bit word to the gs2970.
+ 000A           ;  *
+ 000A           ;  *  Params:
+ 000A           ;  *     addr   - address on device
+ 000A           ;  *     data   - value to be written
+ 000A           ;  */
+ 000A           ; void gs2970Write(uint16 addr, uint16 data)
+ 000A           ; {
+ 000A                   .dbline 58
+ 000A           ;    gspiWrite(GS2970_SELECT, addr, data);
+ 000A D982              std y+1,R13
+ 000C C882              std y+0,R12
+ 000E 9501              movw R18,R10
+ 0010 01E0              ldi R16,1
+ 0012 0E940000          xcall _gspiWrite
+ 0016                   .dbline -2
+ 0016           L1:
+ 0016                   .dbline 0 ; func end
+ 0016 2296              adiw R28,2
+ 0018 0C940000          xjmp pop_xgset003C
+ 001C                   .dbsym r data 12 i
+ 001C                   .dbsym r addr 10 i
+ 001C                   .dbend
+ 001C                   .dbfunc e gs2970Read _gs2970Read fi
+ 001C           ;           addr -> R10,R11
+                        .even
+ 001C           _gs2970Read::
+ 001C AA92              st -y,R10
+ 001E BA92              st -y,R11
+ 0020 5801              movw R10,R16
+ 0022                   .dbline -1
+ 0022                   .dbline 71
+ 0022           ; }
+ 0022           ; 
+ 0022           ; /**
+ 0022           ;  *  read a 16-bit word from the gs2970.
+ 0022           ;  *
+ 0022           ;  *  Params:
+ 0022           ;  *     addr   - address on device
+ 0022           ;  *
+ 0022           ;  *  Return:
+ 0022           ;  *     value read from the specified address
+ 0022           ;  */
+ 0022           ; uint16 gs2970Read(uint16 addr)
+ 0022           ; {
+ 0022                   .dbline 72
+ 0022           ;    return gspiRead(GS2970_SELECT, addr);
+ 0022 9501              movw R18,R10
+ 0024 01E0              ldi R16,1
+ 0026 0E940000          xcall _gspiRead
+ 002A                   .dbline -2
+ 002A           L2:
+ 002A                   .dbline 0 ; func end
+ 002A B990              ld R11,y+
+ 002C A990              ld R10,y+
+ 002E 0895              ret
+ 0030                   .dbsym r addr 10 i
+ 0030                   .dbend
+ 0030                   .dbfunc e gs2970Init _gs2970Init fV
+                        .even
+ 0030           _gs2970Init::
+ 0030                   .dbline -1
+ 0030                   .dbline 79
+ 0030           ; }
+ 0030           ; 
+ 0030           ; /**
+ 0030           ;  *  Initialize the GS2970 registers on startup
+ 0030           ;  */
+ 0030           ; void gs2970Init(void)
+ 0030           ; {
+ 0030                   .dbline 82
+ 0030           ;    // clear ioproc_2 bit 8 to enable conversion of level B to level A
+ 0030           ;    // set ioproc_2 bit 10 to inhibit insertion of SMPTE 352M packets
+ 0030           ;    gs2970Write(GSR_IOPROC_2, 0x0400);
+ 0030 20E0              ldi R18,1024
+ 0032 34E0              ldi R19,4
+ 0034 01E0              ldi R16,1
+ 0036 10E0              ldi R17,0
+ 0038 E3DF              xcall _gs2970Write
+ 003A                   .dbline 85
+ 003A           ;    
+ 003A           ;    // output RATE_DET[1:0] on STAT[5:4] and LOCKED on STAT[3] 
+ 003A           ;    gs2970Write(GSR_IOCONFIG_2, 
+ 003A 23E6              ldi R18,12643
+ 003C 31E3              ldi R19,49
+ 003E 09E0              ldi R16,9
+ 0040 10E0              ldi R17,0
+ 0042 DEDF              xcall _gs2970Write
+ 0044                   .dbline -2
+ 0044           L3:
+ 0044                   .dbline 0 ; func end
+ 0044 0895              ret
+ 0046                   .dbend
+ 0046                   .dbfunc s isSdiFormat _isSdiFormat fc
+ 0046           ;         regval -> R16,R17
+                        .even
+ 0046           _isSdiFormat:
+ 0046 4A93              st -y,R20
+ 0048 5A93              st -y,R21
+ 004A                   .dbline -1
+ 004A                   .dbline 93
+ 004A           ;               (RATE_DET_1 << 10) | (RATE_DET_0 << 5) | PLL_LOCKED);
+ 004A           ; }
+ 004A           ; 
+ 004A           ; /**
+ 004A           ;  *  check video standard register to see if video is SDI
+ 004A           ;  */
+ 004A           ; static boolean isSdiFormat(uint16 regval)
+ 004A           ; {
+ 004A                   .dbline 94
+ 004A           ;    return (regval & 0xFF) == 0x66; 
+ 004A C801              movw R24,R16
+ 004C 9070              andi R25,0
+ 004E 8636              cpi R24,102
+ 0050 E0E0              ldi R30,0
+ 0052 9E07              cpc R25,R30
+ 0054 19F4              brne L5
+ 0056           X0:
+ 0056 41E0              ldi R20,1
+ 0058 50E0              ldi R21,0
+ 005A 02C0              xjmp L6
+ 005C           L5:
+ 005C 4427              clr R20
+ 005E 5527              clr R21
+ 0060           L6:
+ 0060 042F              mov R16,R20
+ 0062                   .dbline -2
+ 0062           L4:
+ 0062                   .dbline 0 ; func end
+ 0062 5991              ld R21,y+
+ 0064 4991              ld R20,y+
+ 0066 0895              ret
+ 0068                   .dbsym r regval 16 i
+ 0068                   .dbend
+ 0068                   .dbfunc e gs2970ReadVidInfo _gs2970ReadVidInfo fV
+ 0068                   .dbstruct 0 12 _VidInfo
+ 0068                   .dbfield 0 standard c
+ 0068                   .dbfield 1 format c
+ 0068                   .dbfield 2 mValue c
+ 0068                   .dbfield 3 interlaced c
+ 0068                   .dbfield 4 activeWords i
+ 0068                   .dbfield 6 totalWords i
+ 0068                   .dbfield 8 activeLines i
+ 0068                   .dbfield 10 totalLines i
+ 0068                   .dbend
+ 0068           ;       standard -> <dead>
+ 0068           ;          reg07 -> R12,R13
+ 0068           ;        rateSel -> R14
+ 0068           ;         locked -> R10
+ 0068           ;          reg06 -> R10,R11
+ 0068           ;          reg22 -> R22,R23
+ 0068           ;           info -> R20,R21
+                        .even
+ 0068           _gs2970ReadVidInfo::
+ 0068 0E940000          xcall push_xgsetF0FC
+ 006C A801              movw R20,R16
+ 006E                   .dbline -1
+ 006E                   .dbline 104
+ 006E           ; }
+ 006E           ; 
+ 006E           ; /**
+ 006E           ;  *  read the video info into the structure provided.
+ 006E           ;  *
+ 006E           ;  *  Params:
+ 006E           ;  *     info  - structure to store the data
+ 006E           ;  */
+ 006E           ; void gs2970ReadVidInfo(VidInfo *info)
+ 006E           ; {
+ 006E                   .dbline 112
+ 006E           ;    uint16 reg06;  // register 06h: DATA_FORMAT_DS1 - format for stream 1
+ 006E           ;    uint16 reg07;  // register 07h: DATA_FORMAT_DS2 - format for stream 2
+ 006E           ;    uint16 reg22;  // register 22h: RASTER_STRUC_4 - data rate, etc.
+ 006E           ;    uint8  standard;
+ 006E           ;    uint8  rateSel;
+ 006E           ;    uint8  locked;
+ 006E           ; 
+ 006E           ;    if (info == NULL)
+ 006E 4030              cpi R20,0
+ 0070 4507              cpc R20,R21
+ 0072 09F4              brne L8
+ 0074           X1:
+ 0074                   .dbline 113
+ 0074           ;       return;
+ 0074 A6C0              xjmp L7
+ 0076           L8:
+ 0076                   .dbline 115
+ 0076           ;    
+ 0076           ;    reg22  =  gs2970Read(0x22);
+ 0076 02E2              ldi R16,34
+ 0078 10E0              ldi R17,0
+ 007A D0DF              xcall _gs2970Read
+ 007C B801              movw R22,R16
+ 007E                   .dbline 116
+ 007E           ;    locked = (reg22 & BIT12 ? 1 : 0);
+ 007E 14FF              sbrs R17,4
+ 0080 04C0              rjmp L10
+ 0082           X2:
+ 0082 81E0              ldi R24,1
+ 0084 90E0              ldi R25,0
+ 0086 5C01              movw R10,R24
+ 0088 02C0              xjmp L11
+ 008A           L10:
+ 008A AA24              clr R10
+ 008C BB24              clr R11
+ 008E           L11:
+ 008E                   .dbline 118
+ 008E           ; 
+ 008E           ;    if (locked)
+ 008E AA20              tst R10
+ 0090 09F4              brne X14
+ 0092 88C0              xjmp L12
+ 0094           X14:
+ 0094           X3:
+ 0094                   .dbline 119
+ 0094           ;    {
+ 0094                   .dbline 120
+ 0094           ;       reg06 = gs2970Read(GSR_DATA_FORMAT_DS1);
+ 0094 06E0              ldi R16,6
+ 0096 10E0              ldi R17,0
+ 0098 C1DF              xcall _gs2970Read
+ 009A 5801              movw R10,R16
+ 009C                   .dbline 121
+ 009C           ;       reg07 = gs2970Read(GSR_DATA_FORMAT_DS2);
+ 009C 07E0              ldi R16,7
+ 009E 10E0              ldi R17,0
+ 00A0 BDDF              xcall _gs2970Read
+ 00A2 6801              movw R12,R16
+ 00A4                   .dbline 123
+ 00A4           ;       
+ 00A4           ;       rateSel = (reg22 >> 14) & 0x03;
+ 00A4 2EE0              ldi R18,14
+ 00A6 30E0              ldi R19,0
+ 00A8 8B01              movw R16,R22
+ 00AA 0E940000          xcall lsr16
+ 00AE C801              movw R24,R16
+ 00B0 8370              andi R24,3
+ 00B2 9070              andi R25,0
+ 00B4 E82E              mov R14,R24
+ 00B6                   .dbline 125
+ 00B6           ;       
+ 00B6           ;       if (rateSel == 0)
+ 00B6 8823              tst R24
+ 00B8 21F4              brne L14
+ 00BA           X4:
+ 00BA                   .dbline 126
+ 00BA           ;          info->standard = LOCK_HD;  
+ 00BA 82E0              ldi R24,2
+ 00BC FA01              movw R30,R20
+ 00BE 8083              std z+0,R24
+ 00C0 0AC0              xjmp L15
+ 00C2           L14:
+ 00C2                   .dbline 127
+ 00C2           ;       else if (rateSel == 2)
+ 00C2 8E2D              mov R24,R14
+ 00C4 8230              cpi R24,2
+ 00C6 21F4              brne L16
+ 00C8           X5:
+ 00C8                   .dbline 128
+ 00C8           ;          info->standard = LOCK_3GA;  
+ 00C8 83E0              ldi R24,3
+ 00CA FA01              movw R30,R20
+ 00CC 8083              std z+0,R24
+ 00CE 03C0              xjmp L17
+ 00D0           L16:
+ 00D0                   .dbline 130
+ 00D0           ;       else 
+ 00D0           ;          info->standard = LOCK_SD;  
+ 00D0 81E0              ldi R24,1
+ 00D2 FA01              movw R30,R20
+ 00D4 8083              std z+0,R24
+ 00D6           L17:
+ 00D6           L15:
+ 00D6                   .dbline 132
+ 00D6           ; 
+ 00D6           ;       info->mValue     = (reg22 & BIT13 ? M_1001 : M_1000);
+ 00D6 75FF              sbrs R23,5
+ 00D8 04C0              rjmp L18
+ 00DA           X6:
+ 00DA 81E0              ldi R24,1
+ 00DC 90E0              ldi R25,0
+ 00DE 7C01              movw R14,R24
+ 00E0 02C0              xjmp L19
+ 00E2           L18:
+ 00E2 EE24              clr R14
+ 00E4 FF24              clr R15
+ 00E6           L19:
+ 00E6 FA01              movw R30,R20
+ 00E8 E282              std z+2,R14
+ 00EA                   .dbline 133
+ 00EA           ;       info->interlaced = (reg22 & BIT11 ? INTERLACED : PROGRESSIVE);
+ 00EA 73FF              sbrs R23,3
+ 00EC 04C0              rjmp L20
+ 00EE           X7:
+ 00EE 81E0              ldi R24,1
+ 00F0 90E0              ldi R25,0
+ 00F2 7C01              movw R14,R24
+ 00F4 02C0              xjmp L21
+ 00F6           L20:
+ 00F6 EE24              clr R14
+ 00F8 FF24              clr R15
+ 00FA           L21:
+ 00FA FA01              movw R30,R20
+ 00FC E382              std z+3,R14
+ 00FE                   .dbline 135
+ 00FE           ; 
+ 00FE           ;       info->format = (reg06 >> 8) & 0x3F;
+ 00FE C501              movw R24,R10
+ 0100 892F              mov R24,R25
+ 0102 9927              clr R25
+ 0104 8F73              andi R24,63
+ 0106 9070              andi R25,0
+ 0108 8183              std z+1,R24
+ 010A                   .dbline 136
+ 010A           ;       info->activeWords = gs2970Read(GSR_ACTIVE_WORDS) & 0x3FFF;
+ 010A 0FE1              ldi R16,31
+ 010C 10E0              ldi R17,0
+ 010E 86DF              xcall _gs2970Read
+ 0110 7801              movw R14,R16
+ 0112 C701              movw R24,R14
+ 0114 9F73              andi R25,63
+ 0116 FA01              movw R30,R20
+ 0118 9583              std z+5,R25
+ 011A 8483              std z+4,R24
+ 011C                   .dbline 137
+ 011C           ;       info->totalWords  = gs2970Read(GSR_TOTAL_WORDS) & 0x3FFF;
+ 011C 00E2              ldi R16,32
+ 011E 10E0              ldi R17,0
+ 0120 7DDF              xcall _gs2970Read
+ 0122 7801              movw R14,R16
+ 0124 C701              movw R24,R14
+ 0126 9F73              andi R25,63
+ 0128 FA01              movw R30,R20
+ 012A 9783              std z+7,R25
+ 012C 8683              std z+6,R24
+ 012E                   .dbline 138
+ 012E           ;       info->activeLines = reg22 & 0x07FF;
+ 012E CB01              movw R24,R22
+ 0130 9770              andi R25,7
+ 0132 9187              std z+9,R25
+ 0134 8087              std z+8,R24
+ 0136                   .dbline 139
+ 0136           ;       info->totalLines  = gs2970Read(GSR_TOTAL_LINES) & 0x07FF;
+ 0136 01E2              ldi R16,33
+ 0138 10E0              ldi R17,0
+ 013A 70DF              xcall _gs2970Read
+ 013C B801              movw R22,R16
+ 013E CB01              movw R24,R22
+ 0140 9770              andi R25,7
+ 0142 FA01              movw R30,R20
+ 0144 9387              std z+11,R25
+ 0146 8287              std z+10,R24
+ 0148                   .dbline 142
+ 0148           ;       
+ 0148           ;       // check for 3G level B
+ 0148           ;       if ((info->standard == LOCK_3GA) && (reg06 == reg07) &&
+ 0148 8081              ldd R24,z+0
+ 014A 8330              cpi R24,3
+ 014C 09F0              breq X15
+ 014E 39C0              xjmp L13
+ 0150           X15:
+ 0150           X8:
+ 0150 AC14              cp R10,R12
+ 0152 BD04              cpc R11,R13
+ 0154 09F0              breq X16
+ 0156 35C0              xjmp L13
+ 0158           X16:
+ 0158           X9:
+ 0158 8501              movw R16,R10
+ 015A 75DF              xcall _isSdiFormat
+ 015C A02E              mov R10,R16
+ 015E 0023              tst R16
+ 0160 09F4              brne X17
+ 0162 2FC0              xjmp L13
+ 0164           X17:
+ 0164           X10:
+ 0164                   .dbline 144
+ 0164           ;            isSdiFormat(reg06))
+ 0164           ;       {
+ 0164                   .dbline 145
+ 0164           ;          info->standard = LOCK_3GB;
+ 0164 84E0              ldi R24,4
+ 0166 FA01              movw R30,R20
+ 0168 8083              std z+0,R24
+ 016A                   .dbline 147
+ 016A           ;          // if it is reported as interlaced, mark as progressive
+ 016A           ;          if (info->interlaced == INTERLACED)
+ 016A 8381              ldd R24,z+3
+ 016C 8130              cpi R24,1
+ 016E 61F4              brne L24
+ 0170           X11:
+ 0170                   .dbline 148
+ 0170           ;          {
+ 0170                   .dbline 149
+ 0170           ;             info->interlaced = PROGRESSIVE;
+ 0170 2224              clr R2
+ 0172 2382              std z+3,R2
+ 0174                   .dbline 150
+ 0174           ;             info->activeLines *= 2;
+ 0174 BF01              movw R22,R30
+ 0176 685F              subi R22,248  ; offset = 8
+ 0178 7F4F              sbci R23,255
+ 017A FB01              movw R30,R22
+ 017C 2080              ldd R2,z+0
+ 017E 3180              ldd R3,z+1
+ 0180 220C              lsl R2
+ 0182 331C              rol R3
+ 0184 3182              std z+1,R3
+ 0186 2082              std z+0,R2
+ 0188                   .dbline 151
+ 0188           ;          }
+ 0188           L24:
+ 0188                   .dbline 152
+ 0188           ;          if (info->format == GEN_1080I60)
+ 0188 FA01              movw R30,R20
+ 018A 8181              ldd R24,z+1
+ 018C 8A30              cpi R24,10
+ 018E 19F4              brne L26
+ 0190           X12:
+ 0190                   .dbline 153
+ 0190           ;             info->format = GEN_1080P60;
+ 0190 8BE2              ldi R24,43
+ 0192 8183              std z+1,R24
+ 0194 16C0              xjmp L13
+ 0196           L26:
+ 0196                   .dbline 154
+ 0196           ;          else if (info->format == GEN_1080I50)
+ 0196 FA01              movw R30,R20
+ 0198 8181              ldd R24,z+1
+ 019A 8C30              cpi R24,12
+ 019C 91F4              brne L13
+ 019E           X13:
+ 019E                   .dbline 155
+ 019E           ;             info->format = GEN_1080P50;
+ 019E 8DE2              ldi R24,45
+ 01A0 8183              std z+1,R24
+ 01A2                   .dbline 156
+ 01A2           ;       }
+ 01A2                   .dbline 157
+ 01A2           ;    }
+ 01A2 0FC0              xjmp L13
+ 01A4           L12:
+ 01A4                   .dbline 159
+ 01A4           ;    else
+ 01A4           ;    {
+ 01A4                   .dbline 160
+ 01A4           ;       info->standard = LOCK_NONE; 
+ 01A4 2224              clr R2
+ 01A6 FA01              movw R30,R20
+ 01A8 2082              std z+0,R2
+ 01AA                   .dbline 161
+ 01AA           ;       info->format = 0;
+ 01AA 2182              std z+1,R2
+ 01AC                   .dbline 162
+ 01AC           ;       info->mValue = 0;
+ 01AC 2282              std z+2,R2
+ 01AE                   .dbline 163
+ 01AE           ;       info->interlaced = 0;    
+ 01AE 2382              std z+3,R2
+ 01B0                   .dbline 164
+ 01B0           ;       info->activeWords = 0;
+ 01B0 3324              clr R3
+ 01B2 3582              std z+5,R3
+ 01B4 2482              std z+4,R2
+ 01B6                   .dbline 165
+ 01B6           ;       info->totalWords = 0;
+ 01B6 3782              std z+7,R3
+ 01B8 2682              std z+6,R2
+ 01BA                   .dbline 166
+ 01BA           ;       info->activeLines = 0;
+ 01BA 3186              std z+9,R3
+ 01BC 2086              std z+8,R2
+ 01BE                   .dbline 167
+ 01BE           ;       info->totalLines = 0;
+ 01BE 3386              std z+11,R3
+ 01C0 2286              std z+10,R2
+ 01C2                   .dbline 168
+ 01C2           ;    }
+ 01C2           L13:
+ 01C2                   .dbline -2
+ 01C2           L7:
+ 01C2                   .dbline 0 ; func end
+ 01C2 0C940000          xjmp pop_xgsetF0FC
+ 01C6                   .dbsym l standard 1 c
+ 01C6                   .dbsym r reg07 12 i
+ 01C6                   .dbsym r rateSel 14 c
+ 01C6                   .dbsym r locked 10 c
+ 01C6                   .dbsym r reg06 10 i
+ 01C6                   .dbsym r reg22 22 i
+ 01C6                   .dbsym r info 20 pS[_VidInfo]
+ 01C6                   .dbend
+ 01C6                   .dbfunc e gs2970SetPayloadID _gs2970SetPayloadID fV
+ 01C6           ;        outputA -> R10
+ 01C6           ;           info -> R12,R13
+                        .even
+ 01C6           _gs2970SetPayloadID::
+ 01C6 0E940000          xcall push_xgset003C
+ 01CA A22E              mov R10,R18
+ 01CC 6801              movw R12,R16
+ 01CE                   .dbline -1
+ 01CE                   .dbline 181
+ 01CE           ; }
+ 01CE           ; 
+ 01CE           ; /**
+ 01CE           ;  * Set the 352m payload identifier to be written on conversion from B to A
+ 01CE           ;  *
+ 01CE           ;  * Parameters:  outputA - if true, always convert B to A
+ 01CE           ;  *
+ 01CE           ;  * TODO:  this function is now poorly named
+ 01CE           ;  * TODO:  if we always want level A, can we just config the register to 0x0400 on boot?
+ 01CE           ;  * TODO:  deprecated... remove
+ 01CE           ;  */
+ 01CE           ; void gs2970SetPayloadID(VidInfo *info, boolean outputA)
+ 01CE           ; {
+ 01CE                   .dbline 182
+ 01CE           ;    if (info->standard == LOCK_3GB)
+ 01CE F601              movw R30,R12
+ 01D0 8081              ldd R24,z+0
+ 01D2 8430              cpi R24,4
+ 01D4 71F4              brne L31
+ 01D6           X18:
+ 01D6                   .dbline 183
+ 01D6           ;    {
+ 01D6                   .dbline 184
+ 01D6           ;       if (outputA)
+ 01D6 AA20              tst R10
+ 01D8 31F0              breq L33
+ 01DA           X19:
+ 01DA                   .dbline 185
+ 01DA           ;       {
+ 01DA                   .dbline 187
+ 01DA           ;          // convert to level A, but inhibit 352 insert
+ 01DA           ;          gs2970Write(GSR_IOPROC_2, 0x0400);
+ 01DA 20E0              ldi R18,1024
+ 01DC 34E0              ldi R19,4
+ 01DE 01E0              ldi R16,1
+ 01E0 10E0              ldi R17,0
+ 01E2 0EDF              xcall _gs2970Write
+ 01E4                   .dbline 188
+ 01E4           ;       }
+ 01E4 0BC0              xjmp L32
+ 01E6           L33:
+ 01E6                   .dbline 190
+ 01E6           ;       else
+ 01E6           ;       {
+ 01E6                   .dbline 192
+ 01E6           ;          // leave as level B
+ 01E6           ;          gs2970Write(GSR_IOPROC_2, 0x0100);
+ 01E6 20E0              ldi R18,256
+ 01E8 31E0              ldi R19,1
+ 01EA 01E0              ldi R16,1
+ 01EC 10E0              ldi R17,0
+ 01EE 08DF              xcall _gs2970Write
+ 01F0                   .dbline 193
+ 01F0           ;       }
+ 01F0                   .dbline 194
+ 01F0           ;    }
+ 01F0 05C0              xjmp L32
+ 01F2           L31:
+ 01F2                   .dbline 196
+ 01F2           ;    else
+ 01F2           ;    {
+ 01F2                   .dbline 198
+ 01F2           ;       // Gennum default value for this register
+ 01F2           ;       gs2970Write(GSR_IOPROC_2, 0x0100);
+ 01F2 20E0              ldi R18,256
+ 01F4 31E0              ldi R19,1
+ 01F6 01E0              ldi R16,1
+ 01F8 10E0              ldi R17,0
+ 01FA 02DF              xcall _gs2970Write
+ 01FC                   .dbline 199
+ 01FC           ;    }
+ 01FC           L32:
+ 01FC                   .dbline -2
+ 01FC           L30:
+ 01FC                   .dbline 0 ; func end
+ 01FC 0C940000          xjmp pop_xgset003C
+ 0200                   .dbsym r outputA 10 c
+ 0200                   .dbsym r info 12 pS[_VidInfo]
+ 0200                   .dbend
+ 0200                   .dbfunc e gs2970ReadHDAudioDetect _gs2970ReadHDAudioDetect fc
+                        .even
+ 0200           _gs2970ReadHDAudioDetect::
+ 0200                   .dbline -1
+ 0200                   .dbline 206
+ 0200           ; }
+ 0200           ; 
+ 0200           ; /**
+ 0200           ;  * read the HD audio detect register 
+ 0200           ;  */
+ 0200           ; uint8 gs2970ReadHDAudioDetect(void)
+ 0200           ; {
+ 0200                   .dbline 207
+ 0200           ;    return ((gs2970Read(0x202) >> 1) & 0x0F);
+ 0200 02E0              ldi R16,514
+ 0202 12E0              ldi R17,2
+ 0204 0BDF              xcall _gs2970Read
+ 0206 1695              lsr R17
+ 0208 0795              ror R16
+ 020A 0F70              andi R16,15
+ 020C 1070              andi R17,0
+ 020E                   .dbline -2
+ 020E           L35:
+ 020E                   .dbline 0 ; func end
+ 020E 0895              ret
+ 0210                   .dbend
+ 0210                   .dbfunc e gs2970ReadSDAudioDetect _gs2970ReadSDAudioDetect fc
+                        .even
+ 0210           _gs2970ReadSDAudioDetect::
+ 0210                   .dbline -1
+ 0210                   .dbline 214
+ 0210           ; }
+ 0210           ; 
+ 0210           ; /**
+ 0210           ;  * read the SD audio detect register 
+ 0210           ;  */
+ 0210           ; uint8 gs2970ReadSDAudioDetect(void)
+ 0210           ; {
+ 0210                   .dbline 215
+ 0210           ;    return ((gs2970Read(0x403) >> 4) & 0x0F);
+ 0210 03E0              ldi R16,1027
+ 0212 14E0              ldi R17,4
+ 0214 03DF              xcall _gs2970Read
+ 0216 1695              lsr R17
+ 0218 0795              ror R16
+ 021A 1695              lsr R17
+ 021C 0795              ror R16
+ 021E 1695              lsr R17
+ 0220 0795              ror R16
+ 0222 1695              lsr R17
+ 0224 0795              ror R16
+ 0226 0F70              andi R16,15
+ 0228 1070              andi R17,0
+ 022A                   .dbline -2
+ 022A           L36:
+ 022A                   .dbline 0 ; func end
+ 022A 0895              ret
+ 022C                   .dbend
+ 022C           ; }
+ 022C           ; 
+ 022C           ; 

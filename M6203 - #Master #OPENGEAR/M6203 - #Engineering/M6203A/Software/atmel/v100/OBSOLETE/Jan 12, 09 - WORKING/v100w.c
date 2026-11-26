@@ -1,0 +1,441 @@
+//ICC-AVR V7 
+// Target : AT90CAN128 VIA ATMEGA128 WIZARD
+// Crystal: 8.0000Mhz
+// PRODUCT: OPEN GEAR (M6203A)
+// DATE: AUGUST 21, 2007
+// VERSION: PROTOTYPE
+
+#include "common.h"
+
+// CONSTANTS
+
+#define BIT_COUNTER  	8
+//#define LOCK_COUNTER 	200
+#define LOCK_COUNTER 	25
+
+// DECLARATIONS
+
+unsigned int no_lock_counter = NO_LOCK_CHIRP_CONSTANT_OFF;
+unsigned char audio_leds_on = YES;
+unsigned int metadata_counter = METADATA_CHIRP_CONSTANT;
+
+unsigned char mod_address = 0;
+
+unsigned char slot_address = 0, pslot_address = 0;
+unsigned char sdi_format, aes1_lock, aes2_lock, aes3_lock, aes4_lock;
+unsigned char output1  = 0, output2 = 0;
+
+extern unsigned char board_revision;
+ 
+// from M6202A.c
+
+extern unsigned char CD, AUDIO1, AUDIO2, AUDIO3, AUDIO4;
+extern unsigned char aes1_led, aes2_led, aes3_led, aes4_led;
+extern unsigned char ALTERA1, ALTERA2, ALTERA3, ALTERA4, ALTERA5, ALTERA6;
+extern unsigned char ALTERA7, ALTERA8, ALTERA9, ALTERA10, ALTERA11, ALTERA12;
+extern unsigned char ALTERA13, ALTERA14, ALTERA15, ALTERA16, ALTERA17, ALTERA18;
+extern unsigned char rc_byp, smpte, sd_hd, lock60;
+extern unsigned char ERROR1, ERROR2, ERROR3, ERROR4, ERROR5, ERROR6;
+extern unsigned char ERROR_CHECK3, ERROR_CHECK4, ERROR_CHECK5, ERROR_CHECK6;
+extern unsigned char ERROR_CHECK2_3, ERROR_CHECK2_4, ERROR_CHECK2_5, ERROR_CHECK2_6;
+extern unsigned char RESET_VECTOR, RESET_VECTOR1;
+extern unsigned char ERROR2_1, ERROR2_2, ERROR2_3, ERROR2_4, ERROR2_5, ERROR2_6;
+extern unsigned char DD_located;
+extern unsigned char E_located;
+
+extern unsigned char poutput1, poutput2;
+extern unsigned char pALTERA13;
+extern unsigned char Dolby_card_installed, pDolby_card_installed;
+
+
+// PROTOTYPES
+
+void port_init(void);
+void watchdog_init(void);
+void initialization(void);
+void wait(int time);
+unsigned char INVERT_DATA(unsigned char data);
+void REFRESH_LEDS(void);
+void DATA_INITIALIZATION(void);
+unsigned char MIRROR(unsigned char data);
+void NO_LOCK_CHIRP(void);
+void METADATA_CHIRP(void);
+
+// from M6202A.c
+
+extern void ALTERA_RESET(unsigned int delay);//proto power up reset
+extern void ALTERA_write(void);//shift bits into altera
+extern void ALTERA_read(void);//shift 120 bits out store in altera1-18
+extern unsigned char read_data(void);//read byte from altera , used by altera read
+extern unsigned char read_data1(void);//read byte from altera , used by altera read
+extern unsigned char read_data2(void);//read byte from altera , used by altera read
+extern void write_data(unsigned char data_out);
+
+extern void PARAMETER_UPDATE(void);
+
+// these are the subroutines pertaining to SDI processing
+
+extern unsigned char SDI_Carrier_Detect(unsigned char data);
+extern void TRANSLATE_INPUT(unsigned char data);
+extern void DEBOUNCE_INPUT(void);
+extern void TRANSLATE_ERROR2(unsigned char data);
+extern void DEBOUNCE_ERROR2(void);
+extern void TRANSLATE_ERROR3(unsigned char data);
+extern void DEBOUNCE_ERROR3(void);
+extern void TRANSLATE_ERROR4(unsigned char data);
+extern void DEBOUNCE_ERROR4(void);
+extern void PROCESS_CARRIER_DETECT(void);
+extern unsigned char Audio1_Detect(unsigned char data1, unsigned char data2, unsigned char format);
+extern unsigned char Audio2_Detect(unsigned char data3, unsigned char data4, unsigned char format);
+extern void PROCESS_AUDIO1_DETECT(void);
+extern void PROCESS_AUDIO2_DETECT(void);
+extern void PROCESS_AUDIO_INFORMATION(void);
+
+// these are the subroutines pertaining to data manipulation
+
+extern unsigned char READ_SWITCHES(unsigned char data);
+extern unsigned char OUTPUT_LEDS(unsigned char data, unsigned char mask);
+extern unsigned char COMPARE_AUDIO1_AUDIO2(void);
+extern unsigned char COMPARE_AUDIO3_AUDIO4(void);
+extern unsigned char SAMPLE_COUNT(unsigned char data1, unsigned char data2);
+extern unsigned char SAMPLE_COMPARE(unsigned char condition, unsigned char data1, unsigned char data2);
+extern unsigned char ISOLATE_VECTOR(unsigned char mask, unsigned char data);
+extern unsigned char ISOLATE_DATA(unsigned char input, unsigned char mask, unsigned char yes_or_no);
+
+extern unsigned char TRANSLATE_RESET_VECTOR(unsigned char error1, unsigned char error2, unsigned char error3, unsigned char error4, unsigned char error5, unsigned char error6);
+extern unsigned char TRANSLATE_RESET_VECTOR1(unsigned char error1, unsigned char error2, unsigned char error3, unsigned char error4, unsigned char error5, unsigned char error6);
+
+extern void DOLBY_INITIALIZATION(void);
+extern void PROCESS_HD_SD_CONTROL(void);
+extern void READ_GS2975_STATUS(void);
+extern void PROCESS_SDI_LOCK_STATUS(void);
+
+extern void PROCESS_DIP_SWITCHES(void);
+extern void PROCESS_AUDIO_FORMAT(void);
+
+extern unsigned char ALIGNMENT_CHECK(unsigned char data);
+extern void PROCESS_ALIGNMENT_CHECK(void);
+extern void PROCESS_SAMPLE12_COMPARE(void);
+extern void PROCESS_SAMPLE34_COMPARE(void);
+extern void PROCESS_SAMPLE56_COMPARE(void);
+extern void PROCESS_SAMPLE78_COMPARE(void);
+
+extern unsigned char Audio1_Detect(unsigned char data1, unsigned char data2, unsigned char format);
+extern unsigned char Audio2_Detect(unsigned char data1, unsigned char data2, unsigned char format);
+extern unsigned char Audio3_Detect(unsigned char data1, unsigned char data2, unsigned char format);
+extern unsigned char Audio4_Detect(unsigned char data1, unsigned char data2, unsigned char format);
+
+extern void PROCESS_AUDIO1_DETECT(void);
+extern void PROCESS_AUDIO2_DETECT(void);
+extern void PROCESS_AUDIO3_DETECT(void);
+extern void PROCESS_AUDIO4_DETECT(void);
+
+extern unsigned char COMPARE_AUDIO1_AUDIO2(void);
+extern unsigned char COMPARE_AUDIO3_AUDIO4(void);
+extern unsigned char COMPARE_AUDIO5_AUDIO6(void);
+extern unsigned char COMPARE_AUDIO7_AUDIO8(void);
+
+extern void TRANSLATE_ERROR2_3(unsigned char data);
+extern void TRANSLATE_ERROR2_4(unsigned char data);
+
+extern void TRANSLATE_ERROR2(unsigned char data);
+extern void DEBOUNCE_ERROR2(void);
+extern void TRANSLATE_ERROR3(unsigned char data);
+extern void DEBOUNCE_ERROR3(void);
+extern void TRANSLATE_ERROR4(unsigned char data);
+extern void DEBOUNCE_ERROR4(void);
+
+extern void DEBOUNCE_ERROR2_2(void);
+extern void DEBOUNCE_ERROR2_3(void);
+extern void DEBOUNCE_ERROR2_4(void);
+
+extern void PROCESS_GROUP_COMPARE1(void);
+extern void PROCESS_GROUP_COMPARE2(void);
+
+extern void PROCESS_HD_SD_COMPARE(void);
+
+
+/**************************************************/
+//  SUBROUTINES
+/**************************************************/
+/****************************************************************/
+/*	This section for initialization and useful subroutines  	*/
+/****************************************************************/
+void wait(int time)
+{
+	while(time){
+		WDR();
+		time--;
+		}
+			  
+}	 
+/**************************************************************/
+
+/*********************************************************************/
+void port_init(void)
+{
+ PORTA = 0xFF;		//Altera 0 through 7
+ DDRA  = 0xC1;
+
+ PORTB = 0xFF; 		
+ DDRB  = 0xFF;
+ 
+ PORTC = 0x01;		//Altera 8 through 15
+ DDRC = 0x01;
+ 
+ PORTD = 0x01;
+ DDRD  = 0x11;
+
+ PORTE = 0x02;
+ DDRE  = 0x66;		//bit 1 tx output
+
+ PORTF = 0x08;
+ DDRF  = 0x0C;
+
+ PORTG = 0x10;
+ DDRG  = 0x17;
+}
+/***********************************************************/
+//Watchdog initialize
+// prescale: 16K 
+void watchdog_init(void)
+{
+ WDR(); //this prevents a timout on enabling
+ WDTCR = 0x08; //WATCHDOG ENABLED - dont forget to issue WDRs
+}
+/************************************************************/
+//call this routine to initialize all peripherals
+void initialization(void)
+{
+ //stop errant interrupts until set up
+ CLI(); //disable all interrupts
+ //XDIV  = 0x00; //xtal divider
+ XMCRA = 0x00; //external memory
+ port_init();
+ watchdog_init();
+ adc_init();
+ 
+ MCUCR = 0x00;
+ EICRA = 0x00; //extended ext ints
+ EICRB = 0x00; //extended ext ints
+ EIMSK = 0x00;
+ TIMSK0 = 0x00; //timer interrupt sources
+ TIMSK1 = 0x00; //timer interrupt sources
+ TIMSK2 = 0x00; //timer interrupt sources
+ TIMSK3 = 0x00; //timer interrupt sources
+// ETIMSK = 0x00; //extended timer interrupt sources
+ SEI(); //re-enable interrupts
+ //all peripherals are now initialized
+ 
+ EEPROM_initialization();
+
+}
+/****************************************************/
+//  EEPROM SUBROUTINES
+/****************************************************
+void RECALL_BOARD_VERSION_FROM_EEPROM(void)
+{
+ board_issue = EEPROMread(BOARD_ISSUE_ADDRESS);		// check if valid data has been stored in EEPROM
+}
+void SAVE_BOARD_VERSION_IN_EEPROM(void)
+{
+ SAVE_DATA(BOARD_ISSUE_ADDRESS, board_issue);
+}
+/*****************************************************/
+// COMMON SUBROUTINES
+/*****************************************************/
+void DATA_INITIALIZATION(void)
+{
+ LOCK_LED_OFF;
+ NO_LOCK_LED_OFF;
+ COM_ACTIVITY_LED_OFF;
+ ERROR_LED_OFF;
+ COM_ERROR_LED_OFF;
+ BYPASS_MODE_OFF;
+ DDO_MUTE_DISABLED;
+ DATA_NOT_CLOCK_ENABLED;
+ 
+ SR_270_LED_OFF;
+ SR_1G5_LED_OFF;
+ SR_3G0_LED_OFF;
+ 
+}
+/********************************************************
+void MODE_SELECTOR(void)
+{
+ if ((REF1_SWITCH) == 0)
+ 	mode = MODE4;
+	
+ else if ((REF2_SWITCH) == 0)
+ 	mode = MODE5;
+	
+ else{
+ 	if (((OUT1_SWITCH) == 0) && ((OUT2_SWITCH) == 0))
+ 	   mode = MODE2;
+	else if (((OUT1_SWITCH) != 0) && ((OUT2_SWITCH) == 0))
+ 	   mode = MODE3;
+	else if (((OUT1_SWITCH) != 0) && ((OUT2_SWITCH) != 0))
+ 	   mode = MODE1;
+	else
+	   mode = MODE6;
+ 	}
+}
+/********************************************************
+void REFRESH_LEDS(void)
+{
+ if (sd_hd == SD)
+ 	if (ss == SR_270){
+	   SR_270_LED_ON;
+	   SR_1G5_LED_OFF;
+	   SR_3G0_LED_OFF;
+	   
+	   }
+	else{
+		NO_LOCK_LED_ON;
+		LOCK_LED_OFF;
+		
+			
+}
+/*****************************************************/
+// USEFUL SUBROUTINES
+/*****************************************************/
+unsigned char INVERT_DATA(unsigned char data)
+{
+ unsigned char i;
+ 
+ i = data ^ 0xFF;				   //invert data
+
+ return i;
+}  
+/*****************************************************************/
+unsigned char MIRROR(unsigned char data)
+{
+ unsigned char data1;
+ 
+ if ((data & BIT0) == 0)	  // moving bit 0
+ 	data1 &= ~BIT7;
+ else
+ 	data1 |= BIT7;
+
+ if ((data & BIT1) == 0)	  // moving bit 1
+ 	data1 &= ~BIT6;
+ else
+ 	data1 |= BIT6;
+	
+ if ((data & BIT2) == 0)	  // moving bit 2
+ 	data1 &= ~BIT5;
+ else
+ 	data1 |= BIT5;
+	
+ if ((data & BIT3) == 0)	  // moving bit 3
+ 	data1 &= ~BIT4;
+ else
+ 	data1 |= BIT4;
+
+ if ((data & BIT4) == 0)	  // moving bit 4
+ 	data1 &= ~BIT3;
+ else
+ 	data1 |= BIT3;
+	
+ if ((data & BIT5) == 0)	  // moving bit 5
+ 	data1 &= ~BIT2;
+ else
+ 	data1 |= BIT2;
+
+if ((data & BIT6) == 0)	  	  // moving bit 6
+ 	data1 &= ~BIT1;
+ else
+ 	data1 |= BIT1;
+
+ if ((data & BIT7) == 0)	  // moving bit 7
+ 	data1 &= ~BIT0;
+ else
+ 	data1 |= BIT0;
+	
+ return data1;
+}
+/**************************************************************/
+/*************************************************************************/
+void NO_LOCK_CHIRP(void)
+{
+ if (!no_lock_counter){
+  	if (audio_leds_on){
+	   audio_leds_on = NO;
+	   no_lock_counter = NO_LOCK_CHIRP_CONSTANT_OFF;
+	   }
+	else{
+	   audio_leds_on = YES;
+	   no_lock_counter = NO_LOCK_CHIRP_CONSTANT_ON;
+	   }
+	}
+ else
+ 	no_lock_counter--;
+}
+
+/****************************************************/
+// MAIN
+/****************************************************/
+void main()
+{
+ long ad_result_sum = 0;
+ int samples=0, ad_result_high = 0, ad_result_low = 1023;
+ 
+ 
+ initialization();
+ DATA_INITIALIZATION();
+ RESTORE_INFORMATION_EEPROM();
+ 
+ CAN_RX;
+  
+ wait(3000);
+ wait(3000);
+ wait(3000);
+ wait(3000);
+ wait(3000);
+ 
+ while (samples <= (COUNTER_CONSTANT-1)){
+  	   WDR();
+	   AD_CONVERTER_SETUP();
+	   if (ad_flag == WAIT){
+	   	  ad_result_sum = ad_result_sum + ad_result;
+	   	  samples++;
+	   	  if (ad_result > ad_result_high)
+	   	  	 ad_result_high = ad_result;
+	   	  if (ad_result < ad_result_low)
+	   	  	 ad_result_low = ad_result;
+		  }
+	   }
+ 
+   ad_result = ad_result_sum / samples;
+   slot_address = ADDRESS_TABLE(ad_result);
+
+  
+   mod_address = moduleAddress(slot_address);
+   DATA_SETUP();
+   CANinit();
+      
+   //if ((DOLBY_INSTALLED) != NO)
+   //	  Dolby_card_installed = YES;
+   CAN_TX;
+   
+ while(1){
+
+	WDR();
+	
+	//read GS2975 status bits  
+ 	READ_GS2975_STATUS();
+	
+	//LOCK STATUS 
+ 	PROCESS_SDI_LOCK_STATUS();
+	
+	wait(1000);
+	
+	CAN_FUNCTIONS();
+	
+	if (save_settings){
+	   save_settings = NO;
+	   SAVE_INFORMATION_EEPROM();
+	   }
+	}
+}
+

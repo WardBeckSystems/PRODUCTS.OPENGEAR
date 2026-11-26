@@ -1,0 +1,497 @@
+                        .module D6201A.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\D6201A\atmel\working\D6201A.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\D6201A\atmel\working\D6201A.c
+ 0000           _input1::
+ 0000                   .blkb 1
+                        .area idata
+ 0000 01                .byte 1
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\D6201A\atmel\working\D6201A.c
+ 0001                   .dbsym e input1 _input1 c
+ 0001           _dip_switch_enabled::
+ 0001                   .blkb 1
+                        .area idata
+ 0001 00                .byte 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\D6201A\atmel\working\D6201A.c
+ 0002                   .dbsym e dip_switch_enabled _dip_switch_enabled c
+ 0002           _parameter_change::
+ 0002                   .blkb 1
+                        .area idata
+ 0002 00                .byte 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\D6201A\atmel\working\D6201A.c
+ 0003                   .dbsym e parameter_change _parameter_change c
+ 0003           _parameter_refresh::
+ 0003                   .blkb 1
+                        .area idata
+ 0003 00                .byte 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\D6201A\atmel\working\D6201A.c
+ 0004                   .dbsym e parameter_refresh _parameter_refresh c
+ 0004           _parameter_tx_complete::
+ 0004                   .blkb 1
+                        .area idata
+ 0004 00                .byte 0
+                        .area data(ram, con, rel)
+ 0005                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\D6201A\atmel\working\D6201A.c
+ 0005                   .dbsym e parameter_tx_complete _parameter_tx_complete c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6201A\Software\D6201A\atmel\working\D6201A.c
+ 0000                   .dbfunc e PROCESS_MODES _PROCESS_MODES fV
+                        .even
+ 0000           _PROCESS_MODES::
+ 0000                   .dbline -1
+ 0000                   .dbline 82
+ 0000           ; // D6201A.C
+ 0000           ; 
+ 0000           ; #include "common.h"
+ 0000           ; #include "paramdef.h"
+ 0000           ; #include "OpenGear.h"
+ 0000           ; #include "CANmsg.h"
+ 0000           ; #include "CAN.h"
+ 0000           ; #include "Dashboard.h"
+ 0000           ; 
+ 0000           ; // CONSTANTS
+ 0000           ; 
+ 0000           ; //#define BIT_COUNTER         8
+ 0000           ; //#define LOCK_COUNTER        200
+ 0000           ; #define LOCK_COUNTER  25
+ 0000           ; 
+ 0000           ; #define MODE1                          1  // OUT1 = IN1, OUT2 = IN1
+ 0000           ; #define MODE2                          2      // OUT1 = IN2, OUT2 = IN2
+ 0000           ; #define MODE3                          3      // OUT1 = IN1, OUT2 = IN2
+ 0000           ; #define MODE4                          4      // OUT1 = REF1, OUT2 = REF1
+ 0000           ; #define MODE5                          5      // OUT1 = REF2, OUT2 = REF2
+ 0000           ; #define MODE6                          6      // INVALID ERROR
+ 0000           ; 
+ 0000           ; 
+ 0000           ; unsigned char input1 = ACTIVE;
+ 0000           ; unsigned char dip_switch_enabled = NO;
+ 0000           ; 
+ 0000           ; void PROCESS_MODES(void);
+ 0000           ; void PARAMETER_UPDATE(void);
+ 0000           ; 
+ 0000           ; // PUSHBUTTON SUBROUTINES
+ 0000           ; 
+ 0000           ; void PROCESS_EQ_PUSHBUTTONS(void);
+ 0000           ; void TRANSLATE_EQ_PUSHBUTTONS(void);
+ 0000           ; unsigned char READ_SWITCHES(void);
+ 0000           ; void TRANSLATE_SWITCHES(unsigned char data);
+ 0000           ; void DEBOUNCE_PUSHBUTTONS(void);
+ 0000           ; 
+ 0000           ; 
+ 0000           ; //extern unsigned char mode;
+ 0000           ; extern unsigned char pb_release, pb_counter;
+ 0000           ; extern unsigned char pushbuttons, pb, eq_refresh;
+ 0000           ; extern unsigned char eq1_active, eq2_active;
+ 0000           ; extern unsigned char eq_pushbuttons;
+ 0000           ; extern unsigned char select1, select2;
+ 0000           ; 
+ 0000           ; extern void CS8416_write1(unsigned char address, unsigned char data);  //this routine writes data to the audio receiver
+ 0000           ; extern void CS8416_write2(unsigned char address, unsigned char data);  //this routine writes data to the audio receiver
+ 0000           ; 
+ 0000           ; 
+ 0000           ; void ALTERA_RESET(unsigned int delay);//proto power up reset
+ 0000           ; void ALTERA_write(void);//shift bits into altera
+ 0000           ; void ALTERA_read(void);//shift 120 bits out store in altera1-18
+ 0000           ; 
+ 0000           ; // from altera.c
+ 0000           ; 
+ 0000           ; extern unsigned char read_data(void);//read byte from altera , used by altera read
+ 0000           ; extern unsigned char read_data1(void);//read byte from altera , used by altera read
+ 0000           ; extern unsigned char read_data2(void);//read byte from altera , used by altera read
+ 0000           ; extern void write_data(unsigned char data_out);
+ 0000           ; 
+ 0000           ; 
+ 0000           ; // from CAN.c
+ 0000           ; 
+ 0000           ; extern unsigned char mod_address, aes1_lock, aes2_lock, eq1_active, eq2_active, select1, select2;
+ 0000           ; extern unsigned char paes1_lock, paes2_lock, peq1_active, peq2_active, pselect1, pselect2;
+ 0000           ; extern unsigned char reboot_device;
+ 0000           ; extern unsigned char receptions, destination_address, message_type, message_type_response, length;
+ 0000           ; extern unsigned char flags, frame_count, mob_temp;
+ 0000           ; extern unsigned char allow_tx, command_response, initial_start;
+ 0000           ; extern unsigned long time_elasped, timer_constant;
+ 0000           ; extern unsigned char parameter_change = NO, parameter_refresh = PARAMETER_MIN;
+ 0000           ; extern unsigned char parameter_tx_complete = NO;
+ 0000           ; extern CanBuffer MOb_buffer[NO_MOb_buffers];
+ 0000           ; 
+ 0000           ; extern void CANTX(unsigned char MOB_identifier);
+ 0000           ; 
+ 0000           ; void SAVE_INFORMATION_EEPROM(void);
+ 0000           ; void RESTORE_INFORMATION_EEPROM(void);
+ 0000           ; 
+ 0000           ; /********************************************************/
+ 0000           ; void PROCESS_MODES(void)
+ 0000           ; {
+ 0000                   .dbline 83
+ 0000           ;   if (eq1_active == NO)
+ 0000 20900000          lds R2,_eq1_active
+ 0004 2220              tst R2
+ 0006 29F4              brne L4
+ 0008           X0:
+ 0008                   .dbline 84
+ 0008           ;        CS8416_write1(0x04,0x80); // GPO = IN1, OUT1 = IN1
+ 0008 20E8              ldi R18,128
+ 000A 04E0              ldi R16,4
+ 000C 0E940000          xcall _CS8416_write1
+ 0010 08C0              xjmp L5
+ 0012           L4:
+ 0012                   .dbline 85
+ 0012           ;   else if (eq1_active == YES)
+ 0012 80910000          lds R24,_eq1_active
+ 0016 8130              cpi R24,1
+ 0018 21F4              brne L6
+ 001A           X1:
+ 001A                   .dbline 86
+ 001A           ;        CS8416_write1(0x04,0x89); // GPO = IN1_EQ, OUT1 = IN1_EQ
+ 001A 29E8              ldi R18,137
+ 001C 04E0              ldi R16,4
+ 001E 0E940000          xcall _CS8416_write1
+ 0022           L6:
+ 0022           L5:
+ 0022                   .dbline -2
+ 0022           L3:
+ 0022                   .dbline 0 ; func end
+ 0022 0895              ret
+ 0024                   .dbend
+ 0024                   .dbfunc e PROCESS_EQ_PUSHBUTTONS _PROCESS_EQ_PUSHBUTTONS fV
+                        .even
+ 0024           _PROCESS_EQ_PUSHBUTTONS::
+ 0024                   .dbline -1
+ 0024                   .dbline 90
+ 0024           ; }
+ 0024           ; /*************************************************************/
+ 0024           ; void PROCESS_EQ_PUSHBUTTONS(void)
+ 0024           ; {
+ 0024                   .dbline 91
+ 0024           ;  eq_pushbuttons = READ_SWITCHES();
+ 0024 06D0              xcall _READ_SWITCHES
+ 0026 00930000          sts _eq_pushbuttons,R16
+ 002A                   .dbline 92
+ 002A           ;  TRANSLATE_SWITCHES(eq_pushbuttons);
+ 002A 0AD0              xcall _TRANSLATE_SWITCHES
+ 002C                   .dbline 93
+ 002C           ;  DEBOUNCE_PUSHBUTTONS();
+ 002C 22D0              xcall _DEBOUNCE_PUSHBUTTONS
+ 002E                   .dbline 94
+ 002E           ;  TRANSLATE_EQ_PUSHBUTTONS();
+ 002E 35D0              xcall _TRANSLATE_EQ_PUSHBUTTONS
+ 0030                   .dbline -2
+ 0030           L8:
+ 0030                   .dbline 0 ; func end
+ 0030 0895              ret
+ 0032                   .dbend
+ 0032                   .dbfunc e READ_SWITCHES _READ_SWITCHES fc
+ 0032           ;       data_out -> R16
+                        .even
+ 0032           _READ_SWITCHES::
+ 0032                   .dbline -1
+ 0032                   .dbline 98
+ 0032           ; }
+ 0032           ; /**************************************************************/
+ 0032           ; unsigned char READ_SWITCHES(void)
+ 0032           ; {
+ 0032                   .dbline 99
+ 0032           ;  unsigned char data_out = 0;
+ 0032 0027              clr R16
+ 0034                   .dbline 101
+ 0034           ;  
+ 0034           ;  if ((EQ1_SWITCH) == 0)
+ 0034 6299              sbic 0xc,2
+ 0036 02C0              rjmp L10
+ 0038           X2:
+ 0038                   .dbline 102
+ 0038           ;       data_out |= BIT0;
+ 0038 0160              ori R16,1
+ 003A 01C0              xjmp L11
+ 003C           L10:
+ 003C                   .dbline 104
+ 003C           ;  else 
+ 003C           ;       data_out &= ~BIT0;
+ 003C 0E7F              andi R16,254
+ 003E           L11:
+ 003E                   .dbline 106
+ 003E           ;       
+ 003E           ;  return data_out;
+ 003E                   .dbline -2
+ 003E           L9:
+ 003E                   .dbline 0 ; func end
+ 003E 0895              ret
+ 0040                   .dbsym r data_out 16 c
+ 0040                   .dbend
+ 0040                   .dbfunc e TRANSLATE_SWITCHES _TRANSLATE_SWITCHES fV
+ 0040           ;           data -> R16
+                        .even
+ 0040           _TRANSLATE_SWITCHES::
+ 0040                   .dbline -1
+ 0040                   .dbline 110
+ 0040           ; }
+ 0040           ; /**************************************************************/
+ 0040           ; void TRANSLATE_SWITCHES(unsigned char data)
+ 0040           ; {
+ 0040                   .dbline 112
+ 0040           ;       //if (pb_release == NO && pb == NO){       // if pb has been released and pb acknowledged than allow for new push
+ 0040           ;   if ((data & EQ_PUSHBUTTON_MASK) != 0){
+ 0040 802F              mov R24,R16
+ 0042 8370              andi R24,3
+ 0044 71F0              breq L13
+ 0046           X3:
+ 0046                   .dbline 112
+ 0046                   .dbline 113
+ 0046           ;       if ((pb_release == NO) && (pb == NO)){
+ 0046 20900000          lds R2,_pb_release
+ 004A 2220              tst R2
+ 004C 89F4              brne L14
+ 004E           X4:
+ 004E 20900000          lds R2,_pb
+ 0052 2220              tst R2
+ 0054 69F4              brne L14
+ 0056           X5:
+ 0056                   .dbline 113
+ 0056                   .dbline 114
+ 0056           ;                  pb = YES;              // pb is pressed
+ 0056 81E0              ldi R24,1
+ 0058 80930000          sts _pb,R24
+ 005C                   .dbline 115
+ 005C           ;                  eq_refresh = YES;
+ 005C 80930000          sts _eq_refresh,R24
+ 0060                   .dbline 116
+ 0060           ;                  }
+ 0060                   .dbline 117
+ 0060           ;       }
+ 0060 07C0              xjmp L14
+ 0062           L13:
+ 0062                   .dbline 119
+ 0062           ;               
+ 0062           ;       else{
+ 0062                   .dbline 120
+ 0062           ;               if (pb == YES){
+ 0062 80910000          lds R24,_pb
+ 0066 8130              cpi R24,1
+ 0068 19F4              brne L17
+ 006A           X6:
+ 006A                   .dbline 120
+ 006A                   .dbline 121
+ 006A           ;                  pb_release = YES;
+ 006A 81E0              ldi R24,1
+ 006C 80930000          sts _pb_release,R24
+ 0070                   .dbline 122
+ 0070           ;                  }
+ 0070           L17:
+ 0070                   .dbline 123
+ 0070           ;       }
+ 0070           L14:
+ 0070                   .dbline -2
+ 0070           L12:
+ 0070                   .dbline 0 ; func end
+ 0070 0895              ret
+ 0072                   .dbsym r data 16 c
+ 0072                   .dbend
+ 0072                   .dbfunc e DEBOUNCE_PUSHBUTTONS _DEBOUNCE_PUSHBUTTONS fV
+                        .even
+ 0072           _DEBOUNCE_PUSHBUTTONS::
+ 0072                   .dbline -1
+ 0072                   .dbline 127
+ 0072           ; }     
+ 0072           ; /**************************************************************/
+ 0072           ; void DEBOUNCE_PUSHBUTTONS(void)
+ 0072           ; {
+ 0072                   .dbline 128
+ 0072           ;  if (pb_release == YES){
+ 0072 80910000          lds R24,_pb_release
+ 0076 8130              cpi R24,1
+ 0078 79F4              brne L20
+ 007A           X7:
+ 007A                   .dbline 128
+ 007A                   .dbline 129
+ 007A           ;       if (pb_counter < EQ_PUSHBUTTON_DEBOUNCE)
+ 007A 80910000          lds R24,_pb_counter
+ 007E 8F3F              cpi R24,255
+ 0080 20F4              brsh L22
+ 0082           X8:
+ 0082                   .dbline 130
+ 0082           ;          pb_counter++;
+ 0082 8F5F              subi R24,255    ; addi 1
+ 0084 80930000          sts _pb_counter,R24
+ 0088 07C0              xjmp L23
+ 008A           L22:
+ 008A                   .dbline 131
+ 008A           ;       else{
+ 008A                   .dbline 132
+ 008A           ;               pb_counter = 0;
+ 008A 2224              clr R2
+ 008C 20920000          sts _pb_counter,R2
+ 0090                   .dbline 133
+ 0090           ;               pb_release = NO;
+ 0090 20920000          sts _pb_release,R2
+ 0094                   .dbline 134
+ 0094           ;               pb = NO;
+ 0094 20920000          sts _pb,R2
+ 0098                   .dbline 135
+ 0098           ;               }
+ 0098           L23:
+ 0098                   .dbline 136
+ 0098           ;       }
+ 0098           L20:
+ 0098                   .dbline -2
+ 0098           L19:
+ 0098                   .dbline 0 ; func end
+ 0098 0895              ret
+ 009A                   .dbend
+ 009A                   .dbfunc e TRANSLATE_EQ_PUSHBUTTONS _TRANSLATE_EQ_PUSHBUTTONS fV
+                        .even
+ 009A           _TRANSLATE_EQ_PUSHBUTTONS::
+ 009A                   .dbline -1
+ 009A                   .dbline 140
+ 009A           ; }
+ 009A           ; /***************************************************************/
+ 009A           ; void TRANSLATE_EQ_PUSHBUTTONS(void)
+ 009A           ; {
+ 009A                   .dbline 141
+ 009A           ;  if (eq_refresh == YES){
+ 009A 80910000          lds R24,_eq_refresh
+ 009E 8130              cpi R24,1
+ 00A0 69F4              brne L25
+ 00A2           X9:
+ 00A2                   .dbline 141
+ 00A2                   .dbline 142
+ 00A2           ;       eq_refresh = NO;
+ 00A2 2224              clr R2
+ 00A4 20920000          sts _eq_refresh,R2
+ 00A8                   .dbline 144
+ 00A8           ;       
+ 00A8           ;       if ((eq_pushbuttons & BIT0) != NO)
+ 00A8 20900000          lds R2,_eq_pushbuttons
+ 00AC 20FE              sbrs R2,0
+ 00AE 06C0              rjmp L27
+ 00B0           X10:
+ 00B0                   .dbline 145
+ 00B0           ;          eq1_active = eq1_active ^ BIT0;
+ 00B0 81E0              ldi R24,1
+ 00B2 20900000          lds R2,_eq1_active
+ 00B6 2826              eor R2,R24
+ 00B8 20920000          sts _eq1_active,R2
+ 00BC           L27:
+ 00BC                   .dbline 146
+ 00BC           ;       }
+ 00BC           L25:
+ 00BC                   .dbline -2
+ 00BC           L24:
+ 00BC                   .dbline 0 ; func end
+ 00BC 0895              ret
+ 00BE                   .dbend
+ 00BE                   .dbfunc e ALTERA_write _ALTERA_write fV
+ 00BE           ;     data_lower -> R20
+ 00BE           ;     data_upper -> R22
+                        .even
+ 00BE           _ALTERA_write::
+ 00BE 0E940000          xcall push_xgsetF000
+ 00C2                   .dbline -1
+ 00C2                   .dbline 151
+ 00C2           ; }     
+ 00C2           ; /*****************************************************************/
+ 00C2           ; // call this routine to write to the audio reciever
+ 00C2           ; void ALTERA_write(void)
+ 00C2           ; {
+ 00C2                   .dbline 152
+ 00C2           ;  unsigned char data_upper = 0xFF, data_lower = 0xFF;
+ 00C2 6FEF              ldi R22,255
+ 00C4                   .dbline 152
+ 00C4 4FEF              ldi R20,255
+ 00C6                   .dbline 154
+ 00C6           ;  
+ 00C6           ;  if ((dip_switch_enabled) == YES){ // ARE DIP SWITCHES ENABLED                           
+ 00C6 80910100          lds R24,_dip_switch_enabled
+ 00CA 8130              cpi R24,1
+ 00CC 61F4              brne L30
+ 00CE           X11:
+ 00CE                   .dbline 154
+ 00CE                   .dbline 155
+ 00CE           ;    data_lower = dip_switches;
+ 00CE 40910000          lds R20,_dip_switches
+ 00D2                   .dbline 156
+ 00D2           ;    if ((dip_switches & BIT2) != 0)
+ 00D2 42FF              sbrs R20,2
+ 00D4 04C0              rjmp L32
+ 00D6           X12:
+ 00D6                   .dbline 157
+ 00D6           ;         tone_generation = YES;
+ 00D6 81E0              ldi R24,1
+ 00D8 80930000          sts _tone_generation,R24
+ 00DC 0BC0              xjmp L31
+ 00DE           L32:
+ 00DE                   .dbline 159
+ 00DE           ;    else
+ 00DE           ;          tone_generation = NO;
+ 00DE 2224              clr R2
+ 00E0 20920000          sts _tone_generation,R2
+ 00E4                   .dbline 160
+ 00E4           ;    }
+ 00E4 07C0              xjmp L31
+ 00E6           L30:
+ 00E6                   .dbline 161
+ 00E6           ;  else{
+ 00E6                   .dbline 162
+ 00E6           ;       if (tone_generation == YES)
+ 00E6 80910000          lds R24,_tone_generation
+ 00EA 8130              cpi R24,1
+ 00EC 11F4              brne L34
+ 00EE           X13:
+ 00EE                   .dbline 163
+ 00EE           ;          data_lower &= ~BIT2;
+ 00EE 4B7F              andi R20,251
+ 00F0 01C0              xjmp L35
+ 00F2           L34:
+ 00F2                   .dbline 165
+ 00F2           ;       else
+ 00F2           ;          data_lower |= BIT2;
+ 00F2 4460              ori R20,4
+ 00F4           L35:
+ 00F4                   .dbline 166
+ 00F4           ;       }
+ 00F4           L31:
+ 00F4                   .dbline 168
+ 00F4           ;  
+ 00F4           ;  data_upper = (INVERT_DATA(aes1_lock) << 7);
+ 00F4 00910000          lds R16,_aes1_lock
+ 00F8 0E940000          xcall _INVERT_DATA
+ 00FC 602F              mov R22,R16
+ 00FE 660F              lsl R22
+ 0100 660F              lsl R22
+ 0102 660F              lsl R22
+ 0104 660F              lsl R22
+ 0106 660F              lsl R22
+ 0108 660F              lsl R22
+ 010A 660F              lsl R22
+ 010C                   .dbline 170
+ 010C           ;   
+ 010C           ;  write_data(data_upper);
+ 010C 062F              mov R16,R22
+ 010E 0E940000          xcall _write_data
+ 0112                   .dbline 171
+ 0112           ;  write_data(data_lower);
+ 0112 042F              mov R16,R20
+ 0114 0E940000          xcall _write_data
+ 0118                   .dbline 173
+ 0118           ;  
+ 0118           ;  STROBE_WRITE_LOW;
+ 0118 2E98              cbi 0x5,6
+ 011A                   .dbline 174
+ 011A           ;  STROBE_WRITE_HIGH;
+ 011A 2E9A              sbi 0x5,6
+ 011C                   .dbline 175
+ 011C           ;  STROBE_WRITE_LOW;
+ 011C 2E98              cbi 0x5,6
+ 011E                   .dbline -2
+ 011E           L29:
+ 011E                   .dbline 0 ; func end
+ 011E 0C940000          xjmp pop_xgsetF000
+ 0122                   .dbsym r data_lower 20 c
+ 0122                   .dbsym r data_upper 22 c
+ 0122                   .dbend
+ 0122           ; }
+ 0122           ; /******** THIS IS THE END OF THE ALTERA SUBROUTINES ***************/

@@ -1,0 +1,404 @@
+//
+//
+//     Egress video Data path
+//      
+//     Written by: Thane Brown
+//     Date      : Oct 5 2010
+//
+
+module EgressVideo_AudioPowerMeter
+  (
+   input wire         pclk,
+   input wire         reset_n,
+   
+   input wire [9:0]   y_data_in ,
+   input wire [9:0]   c_data_in ,
+   
+   //input wire         i2s_sdi_mclk ,
+   input wire         i2s_sdi_sclk ,
+   input wire         i2s_sdi_lrclk_1_2  ,
+   input wire         i2s_sdi_lrclk_3_4  ,
+   input wire         i2s_sdi_lrclk_5_6  ,
+   input wire         i2s_sdi_lrclk_7_8  ,
+   input wire         i2s_sdi_lrclk_9_10 ,
+   input wire         i2s_sdi_lrclk_11_12,
+   input wire         i2s_sdi_lrclk_13_14,
+   input wire         i2s_sdi_lrclk_15_16,
+   
+   input wire         i2s_sdi_1_2  ,
+   input wire         i2s_sdi_3_4  ,
+   input wire         i2s_sdi_5_6  ,
+   input wire         i2s_sdi_7_8  ,
+   input wire         i2s_sdi_9_10 ,
+   input wire         i2s_sdi_11_12,
+   input wire         i2s_sdi_13_14,
+   input wire         i2s_sdi_15_16,
+   
+ 
+   //input wire [10:0]  videoLineNum,
+   input wire         h_blank,
+	       
+   output reg [9:0]   y_data_out  ,
+   output reg [9:0]   c_data_out
+   
+   );
+
+   wire [11:0]  sample;
+   //wire [9:0]   hsample;
+   wire [10:0]  lineNumber;
+   
+   wire [7:0] 	maxAudio1  ;
+   wire [7:0] 	maxAudio2  ;
+   wire [7:0] 	maxAudio3  ;
+   wire [7:0] 	maxAudio4  ;
+   wire [7:0] 	maxAudio5  ;
+   wire [7:0] 	maxAudio6  ;
+   wire [7:0] 	maxAudio7  ;
+   wire [7:0] 	maxAudio8  ;    
+   wire [7:0] 	maxAudio9  ;
+   wire [7:0] 	maxAudio10 ;
+   wire [7:0] 	maxAudio11 ;
+   wire [7:0] 	maxAudio12 ;
+   wire [7:0] 	maxAudio13 ;
+   wire [7:0] 	maxAudio14 ;
+   wire [7:0] 	maxAudio15 ;
+   wire [7:0] 	maxAudio16 ;
+
+   reg [7:0] 	inAudio1  ;
+   reg [7:0] 	inAudio2  ;
+   reg [7:0] 	inAudio3  ;
+   reg [7:0] 	inAudio4  ;
+   reg [7:0] 	inAudio5  ;
+   reg [7:0] 	inAudio6  ;
+   reg [7:0] 	inAudio7  ;
+   reg [7:0] 	inAudio8  ;    
+   reg [7:0] 	inAudio9  ;
+   reg [7:0] 	inAudio10 ;
+   reg [7:0] 	inAudio11 ;
+   reg [7:0] 	inAudio12 ;
+   reg [7:0] 	inAudio13 ;
+   reg [7:0] 	inAudio14 ;
+   reg [7:0] 	inAudio15 ;
+   reg [7:0] 	inAudio16 ;
+/*  
+   assign 	inAudio1  = 8'h01;
+   assign 	inAudio2  = 8'h0f;
+   assign 	inAudio3  = 8'hf1;
+   assign 	inAudio4  = 8'hfe;
+   assign 	inAudio5  = 8'h21;
+   assign 	inAudio6  = 8'h2f;
+   assign 	inAudio7  = 8'hd1;
+   assign 	inAudio8  = 8'hdf;    
+   assign 	inAudio9  = 8'h41;
+   assign 	inAudio10 = 8'h4f;
+   assign 	inAudio11 = 8'hb1;
+   assign 	inAudio12 = 8'hbf;
+   assign 	inAudio13 = 8'h61;
+   assign 	inAudio14 = 8'h6f;
+   assign 	inAudio15 = 8'h91;
+   assign 	inAudio16 = 8'h9f; 
+*/
+   assign 	maxAudio1[7:0]  = ~inAudio1[23:16]  ;
+   assign 	maxAudio2[7:0]  = ~inAudio2[23:16]  ;
+   assign 	maxAudio3[7:0]  = ~inAudio3[23:16]  ;
+   assign 	maxAudio4[7:0]  = ~inAudio4[23:16]  ;
+   assign 	maxAudio5[7:0]  = ~inAudio5[23:16]  ;
+   assign 	maxAudio6[7:0]  = ~inAudio6[23:16]  ;
+   assign 	maxAudio7[7:0]  = ~inAudio7[23:16]  ;
+   assign 	maxAudio8[7:0]  = ~inAudio8[23:16]  ;    
+   assign 	maxAudio9[7:0]  = ~inAudio9[23:16]  ;
+   assign 	maxAudio10[7:0] = ~inAudio10[23:16] ;
+   assign 	maxAudio11[7:0] = ~inAudio11[23:16] ;
+   assign 	maxAudio12[7:0] = ~inAudio12[23:16] ;
+   assign 	maxAudio13[7:0] = ~inAudio13[23:16] ;
+   assign 	maxAudio14[7:0] = ~inAudio14[23:16] ;
+   assign 	maxAudio15[7:0] = ~inAudio15[23:16] ;
+   assign 	maxAudio16[7:0] = ~inAudio16[23:16] ; 
+
+   i2s_par i2s_par_inst_1_2
+     (
+      .reset_n        (reset_n          ),
+      .i2s_sclk       (i2s_sdi_sclk     ),
+      .i2s_lrclk      (i2s_sdi_lrclk_1_2),
+      .i2s_data       (i2s_sdi_1_2      ),
+      .parallelAudioR (inAudio1[23:0]   ),
+      .parallelAudioL (inAudio2[23:0]   )
+      );
+ 
+   i2s_par i2s_par_inst_3_4
+     (
+      .reset_n        (reset_n          ),
+      .i2s_sclk       (i2s_sdi_sclk     ),
+      .i2s_lrclk      (i2s_sdi_lrclk_3_4),
+      .i2s_data       (i2s_sdi_3_4      ),
+      .parallelAudioR (inAudio3[23:0]   ),
+      .parallelAudioL (inAudio4[23:0]   )
+      );  
+    
+   i2s_par i2s_par_inst_5_6
+     (
+      .reset_n        (reset_n          ),
+      .i2s_sclk       (i2s_sdi_sclk     ),
+      .i2s_lrclk      (i2s_sdi_lrclk_5_6),
+      .i2s_data       (i2s_sdi_5_6      ),
+      .parallelAudioR (inAudio5[23:0]   ),
+      .parallelAudioL (inAudio6[23:0]   )
+      );
+ 
+   i2s_par i2s_par_inst_7_8
+     (
+      .reset_n        (reset_n          ),
+      .i2s_sclk       (i2s_sdi_sclk     ),
+      .i2s_lrclk      (i2s_sdi_lrclk_7_8),
+      .i2s_data       (i2s_sdi_7_8      ),
+      .parallelAudioR (inAudio7[23:0]   ),
+      .parallelAudioL (inAudio8[23:0]   )
+      );  
+
+   i2s_par i2s_par_inst_9_10
+     (
+      .reset_n        (reset_n           ),
+      .i2s_sclk       (i2s_sdi_sclk      ),
+      .i2s_lrclk      (i2s_sdi_lrclk_9_10),
+      .i2s_data       (i2s_sdi_9_10      ),
+      .parallelAudioR (inAudio9[23:0]    ),
+      .parallelAudioL (inAudio10[23:0]   )
+      );
+ 
+   i2s_par i2s_par_inst_11_12
+     (
+      .reset_n        (reset_n            ),
+      .i2s_sclk       (i2s_sdi_sclk       ),
+      .i2s_lrclk      (i2s_sdi_lrclk_11_12),
+      .i2s_data       (i2s_sdi_11_12      ),
+      .parallelAudioR (inAudio11[23:0]    ),
+      .parallelAudioL (inAudio12[23:0]    )
+      );  
+    
+   i2s_par i2s_par_inst_13_14
+     (
+      .reset_n        (reset_n            ),
+      .i2s_sclk       (i2s_sdi_sclk       ),
+      .i2s_lrclk      (i2s_sdi_lrclk_13_14),
+      .i2s_data       (i2s_sdi_13_14      ),
+      .parallelAudioR (inAudio13[23:0]    ),
+      .parallelAudioL (inAudio14[23:0]    )
+      );
+ 
+   i2s_par i2s_par_inst_15_16
+     (
+      .reset_n        (reset_n            ),
+      .i2s_sclk       (i2s_sdi_sclk       ),
+      .i2s_lrclk      (i2s_sdi_lrclk_15_16),
+      .i2s_data       (i2s_sdi_15_16      ),
+      .parallelAudioR (inAudio15[23:0]    ),
+      .parallelAudioL (inAudio16[23:0]    )
+      );  
+ 
+     always @(posedge pclk or negedge reset_n) begin  // all logic scynchronized to clk
+      if (reset_n == 0) begin                      // except or reset_n
+	 //reset state
+	 y_data_out[9:0] <= 10'h040;
+	 c_data_out[9:0] <= 10'h200;   //black?
+	 
+      end else begin
+	 // out of reset ( mission mode)
+	
+	 if (h_blank == 1'b1 ) begin
+	    sample[11:0]    <= 12'h000;
+	   // hsample[9:0]  <= hsample[9:0] + 1'b1;
+	    
+	    y_data_out[9:0] <= y_data_in[9:0];
+	    c_data_out[9:0] <= c_data_in[9:0];
+	 end else begin
+	    sample <= sample + 1 ;
+	   // hsample[9:0]  <= 8'h0;
+	    
+	    case (sample[11:3])    
+ 	      9'h000: begin
+		 y_data_out[9:0] <= y_data_in[9:0];
+		 c_data_out[9:0] <= c_data_in[9:0];
+	      end
+	      9'h001: begin
+		 y_data_out[9:0] <= {lineNumber[10],y_data_in[8:0]};
+		 c_data_out[9:0] <= lineNumber[9:0];
+	      end
+	      
+	      9'h015: begin
+		 if ((lineNumber[9:2] >maxAudio1[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end
+	      9'h018: begin
+		 if ((lineNumber[9:2] >maxAudio2[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end   
+	      9'h01d: begin
+		 if ((lineNumber[9:2] >maxAudio3[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end
+	      9'h01f: begin
+		 if ((lineNumber[9:2] >maxAudio4[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end   		 
+ 	      9'h025: begin
+		 if ((lineNumber[9:2] >maxAudio5[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end
+	      9'h028: begin
+		 if ((lineNumber[9:2] >maxAudio6[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end   
+	      9'h02d: begin
+		 if ((lineNumber[9:2] >maxAudio7[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end
+	      9'h02f: begin
+		 if ((lineNumber[9:2] >maxAudio8[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end  
+	      9'h035: begin
+		 if ((lineNumber[9:2] >maxAudio9[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end   		 
+ 	      9'h038: begin
+		 if ((lineNumber[9:2] >maxAudio10[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end
+	      9'h03d: begin
+		 if ((lineNumber[9:2] >maxAudio11[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end   
+	      9'h03f: begin
+		 if ((lineNumber[9:2] >maxAudio12[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end
+	      9'h045: begin
+		 if ((lineNumber[9:2] >maxAudio13[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end   
+  	      9'h047: begin
+		 if ((lineNumber[9:2] >maxAudio14[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end   		 
+ 	      9'h04d: begin
+		 if ((lineNumber[9:2] >maxAudio15[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end
+ 	      9'h04f: begin
+		 if ((lineNumber[9:2] >maxAudio15[7:0]) && (lineNumber[10] == 1'b0 )) begin
+		    y_data_out[9:0] <= 10'h200; 
+		    c_data_out[9:0] <= 10'h200; // White ?
+		 end else begin
+		    y_data_out[9:0] <= 10'h0fb;
+		    c_data_out[9:0] <= 10'h321; //black?
+		 end
+	      end
+	      
+ 	      9'h0ef: begin
+		 y_data_out[9:0] <= y_data_in[9:0];
+		 c_data_out[9:0] <= c_data_in[9:0];
+	      end
+	      9'h0f0: begin
+		 y_data_out[9:0] <= y_data_in[9:0];
+		 c_data_out[9:0] <= c_data_in[9:0];
+		 if (sample[2:0] == 3'h3) begin
+		    lineNumber[6:0] <= c_data_in[8:2];
+		 end
+		 if (sample[2:0] == 3'h4) begin
+		    lineNumber[10:7] <= c_data_in[5:2];
+		 end	 
+	      end
+
+	      9'h0f1: begin
+		 y_data_out[9:0] <= y_data_in[9:0];
+		 c_data_out[9:0] <= c_data_in[9:0];
+	      end
+
+	      
+	      default: begin
+		 y_data_out[9:0] <= 10'h0fb;
+		 c_data_out[9:0] <= 10'h321; //black?
+	      end
+	    endcase // case(sample[11:3])
+	 end // else: !if(h_blank == 1'b1)
+
+   
+      end // else: !if(reset_fpga_pclk_n == 0)
+     end // always @ (posedge sclk or negedge reset_fpga_pclk_n)
+   
+endmodule // m6205c

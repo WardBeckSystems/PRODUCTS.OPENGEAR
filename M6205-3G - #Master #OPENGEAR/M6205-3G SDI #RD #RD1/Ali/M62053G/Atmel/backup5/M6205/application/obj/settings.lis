@@ -1,0 +1,1626 @@
+                        .module settings.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0000           _dashboardEnabled:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0001                   .dbsym s dashboardEnabled _dashboardEnabled c
+ 0001           _dipsEnabled:
+ 0001                   .blkb 1
+                        .area idata
+ 0001 00                .byte 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0002                   .dbsym s dipsEnabled _dipsEnabled c
+ 0002           _settingsInit:
+ 0002                   .blkb 1
+                        .area idata
+ 0002 00                .byte 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0003                   .dbsym s settingsInit _settingsInit c
+ 0003           _dipSwitch:
+ 0003                   .blkb 1
+                        .area idata
+ 0003 00                .byte 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0004                   .dbsym s dipSwitch _dipSwitch c
+ 0004           _audioGroups:
+ 0004                   .blkb 1
+                        .area idata
+ 0004 00                .byte 0
+                        .area data(ram, con, rel)
+ 0005                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0005                   .dbsym s audioGroups _audioGroups c
+ 0005           _dolbySelector:
+ 0005                   .blkb 1
+                        .area idata
+ 0005 00                .byte 0
+                        .area data(ram, con, rel)
+ 0006                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0006                   .dbsym s dolbySelector _dolbySelector c
+ 0006           _dialnormSetting:
+ 0006                   .blkb 1
+                        .area idata
+ 0006 00                .byte 0
+                        .area data(ram, con, rel)
+ 0007                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0007                   .dbsym s dialnormSetting _dialnormSetting c
+ 0007           _pcmDelaySetting:
+ 0007                   .blkb 1
+                        .area idata
+ 0007 00                .byte 0
+                        .area data(ram, con, rel)
+ 0008                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0008                   .dbsym s pcmDelaySetting _pcmDelaySetting c
+ 0008           _sdoLevelSetting:
+ 0008                   .blkb 1
+                        .area idata
+ 0008 00                .byte 0
+                        .area data(ram, con, rel)
+ 0009                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0009                   .dbsym s sdoLevelSetting _sdoLevelSetting c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0000                   .dbfunc s readSW1 _readSW1 fc
+ 0000           ;            pin -> R16
+                        .even
+ 0000           _readSW1:
+ 0000                   .dbline -1
+ 0000                   .dbline 58
+ 0000           ; /*******************************************************************************
+ 0000           ;  * FILENAME:
+ 0000           ;  *    settings.c
+ 0000           ;  *
+ 0000           ;  * PROJECT:
+ 0000           ;  *    M6205
+ 0000           ;  *
+ 0000           ;  * FILE DESCRIPTION:
+ 0000           ;  *    Provides access to user-configurable settings.
+ 0000           ;  *
+ 0000           ;  * REVISION HISTORY:
+ 0000           ;  *    Glenn Greig (26 August 2010)
+ 0000           ;  *       Created.
+ 0000           ;  ******************************************************************************/
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; 
+ 0000           ; // system includes
+ 0000           ; #include <stdlib.h>
+ 0000           ; #include <stdio.h>
+ 0000           ; #include <string.h>
+ 0000           ; 
+ 0000           ; #include "settings.h"
+ 0000           ; #include "dboids.h"
+ 0000           ; #include "bits.h"
+ 0000           ; #include "wbseeadd.h"
+ 0000           ; 
+ 0000           ; #include "common/eeprom.h"
+ 0000           ; #include "framework/parman.h"
+ 0000           ; 
+ 0000           ; // definition of DIP switch ports
+ 0000           ; #define DIP_PORT_SW1  PINA
+ 0000           ; #define DIP_PORT_SW2  PINC
+ 0000           ; 
+ 0000           ; // settings read from dip switch SW1
+ 0000           ; static boolean dashboardEnabled = FALSE;
+ 0000           ; static boolean dipsEnabled = FALSE;
+ 0000           ; static boolean settingsInit = FALSE;
+ 0000           ; 
+ 0000           ; static uint8 dipSwitch = 0;
+ 0000           ; static uint8 audioGroups = 0;
+ 0000           ; static uint8 dolbySelector = 0;
+ 0000           ; static uint8 dialnormSetting = 0;
+ 0000           ; static uint8 pcmDelaySetting = 0;
+ 0000           ; static uint8 sdoAudioSource[4];
+ 0000           ; static uint8 aesAudioSource[2];
+ 0000           ; static uint8 sdoLevelSetting = SDO_3G_A;
+ 0000           ; 
+ 0000           ; /*******************************************************************************
+ 0000           ;  * Functions to read settings from dip switches
+ 0000           ;  ******************************************************************************/
+ 0000           ; /**
+ 0000           ;  *  read the dip switch settings on SW1
+ 0000           ;  *  invert the pins so "ON" is high
+ 0000           ;  */
+ 0000           ; static uint8 readSW1()
+ 0000           ; {
+ 0000                   .dbline 59
+ 0000           ;    uint8 pin = DIP_PORT_SW1;
+ 0000 00B1              in R16,0x0
+ 0002                   .dbline 60
+ 0002           ;    return ~pin;
+ 0002 0095              com R16
+ 0004                   .dbline -2
+ 0004           L1:
+ 0004                   .dbline 0 ; func end
+ 0004 0895              ret
+ 0006                   .dbsym r pin 16 c
+ 0006                   .dbend
+ 0006                   .dbfunc s readSW2 _readSW2 fc
+ 0006           ;            pin -> R16
+                        .even
+ 0006           _readSW2:
+ 0006                   .dbline -1
+ 0006                   .dbline 70
+ 0006           ; }
+ 0006           ; 
+ 0006           ; /**
+ 0006           ;  *  read the dip switch settings on SW2
+ 0006           ;  *  invert the pins so "ON" is high
+ 0006           ;  *  mask off bits[3:0] (not SW2)
+ 0006           ;  *  Note:  as of 2010-08-27, SW2 is unused.
+ 0006           ;  */
+ 0006           ; static uint8 readSW2()
+ 0006           ; {
+ 0006                   .dbline 71
+ 0006           ;    uint8 pin = DIP_PORT_SW2;
+ 0006 06B1              in R16,0x6
+ 0008                   .dbline 72
+ 0008           ;    return (~pin) & 0xF0;
+ 0008 0095              com R16
+ 000A 007F              andi R16,240
+ 000C                   .dbline -2
+ 000C           L2:
+ 000C                   .dbline 0 ; func end
+ 000C 0895              ret
+ 000E                   .dbsym r pin 16 c
+ 000E                   .dbend
+ 000E                   .dbfunc s readAudioGroups _readAudioGroups fc
+ 000E           ;         groups -> R20
+ 000E           ;           dips -> R16
+                        .even
+ 000E           _readAudioGroups:
+ 000E 4A93              st -y,R20
+ 0010 5A93              st -y,R21
+ 0012                   .dbline -1
+ 0012                   .dbline 79
+ 0012           ; }
+ 0012           ; 
+ 0012           ; /**
+ 0012           ;  *  read the audio group selection from the input on bits[1:0]
+ 0012           ;  */
+ 0012           ; static uint8 readAudioGroups(uint8 dips)
+ 0012           ; {
+ 0012                   .dbline 80
+ 0012           ;    uint8 groups = 0;
+ 0012 4427              clr R20
+ 0014                   .dbline 81
+ 0014           ;    if ((dips & BIT1) != 0)
+ 0014 01FF              sbrs R16,1
+ 0016 01C0              rjmp L4
+ 0018           X0:
+ 0018                   .dbline 82
+ 0018           ;       groups += 1;
+ 0018 4395              inc R20
+ 001A           L4:
+ 001A                   .dbline 83
+ 001A           ;    if ((dips & BIT0) != 0)
+ 001A 00FF              sbrs R16,0
+ 001C 01C0              rjmp L6
+ 001E           X1:
+ 001E                   .dbline 84
+ 001E           ;       groups += 2;
+ 001E 4E5F              subi R20,254    ; addi 2
+ 0020           L6:
+ 0020                   .dbline 85
+ 0020           ;    return groups;
+ 0020 042F              mov R16,R20
+ 0022                   .dbline -2
+ 0022           L3:
+ 0022                   .dbline 0 ; func end
+ 0022 5991              ld R21,y+
+ 0024 4991              ld R20,y+
+ 0026 0895              ret
+ 0028                   .dbsym r groups 20 c
+ 0028                   .dbsym r dips 16 c
+ 0028                   .dbend
+ 0028                   .dbfunc s readDolbySelector _readDolbySelector fc
+ 0028           ;       selector -> R20
+ 0028           ;           dips -> R16
+                        .even
+ 0028           _readDolbySelector:
+ 0028 4A93              st -y,R20
+ 002A 5A93              st -y,R21
+ 002C                   .dbline -1
+ 002C                   .dbline 92
+ 002C           ; }
+ 002C           ; 
+ 002C           ; /**
+ 002C           ;  *  read the dolby selection from the input on bits[3:2]
+ 002C           ;  */
+ 002C           ; static uint8 readDolbySelector(uint8 dips)
+ 002C           ; {
+ 002C                   .dbline 93
+ 002C           ;    uint8 selector = 0;
+ 002C 4427              clr R20
+ 002E                   .dbline 94
+ 002E           ;    if ((dips & BIT3) != 0)
+ 002E 03FF              sbrs R16,3
+ 0030 01C0              rjmp L9
+ 0032           X2:
+ 0032                   .dbline 95
+ 0032           ;       selector += 1;
+ 0032 4395              inc R20
+ 0034           L9:
+ 0034                   .dbline 96
+ 0034           ;    if ((dips & BIT2) != 0)
+ 0034 02FF              sbrs R16,2
+ 0036 01C0              rjmp L11
+ 0038           X3:
+ 0038                   .dbline 97
+ 0038           ;       selector += 2;
+ 0038 4E5F              subi R20,254    ; addi 2
+ 003A           L11:
+ 003A                   .dbline 98
+ 003A           ;    return selector;
+ 003A 042F              mov R16,R20
+ 003C                   .dbline -2
+ 003C           L8:
+ 003C                   .dbline 0 ; func end
+ 003C 5991              ld R21,y+
+ 003E 4991              ld R20,y+
+ 0040 0895              ret
+ 0042                   .dbsym r selector 20 c
+ 0042                   .dbsym r dips 16 c
+ 0042                   .dbend
+ 0042                   .dbfunc s readDialnorm _readDialnorm fc
+ 0042           ;           dips -> R16
+                        .even
+ 0042           _readDialnorm:
+ 0042 4A93              st -y,R20
+ 0044 5A93              st -y,R21
+ 0046                   .dbline -1
+ 0046                   .dbline 105
+ 0046           ; }
+ 0046           ; 
+ 0046           ; /**
+ 0046           ;  *  read the dialnorm setting from the input on bit 5
+ 0046           ;  */
+ 0046           ; static uint8 readDialnorm(uint8 dips)
+ 0046           ; {
+ 0046                   .dbline 106
+ 0046           ;    return ((dips & BIT5) != 0 ? TRUE : FALSE);
+ 0046 05FF              sbrs R16,5
+ 0048 03C0              rjmp L14
+ 004A           X4:
+ 004A 41E0              ldi R20,1
+ 004C 50E0              ldi R21,0
+ 004E 02C0              xjmp L15
+ 0050           L14:
+ 0050 4427              clr R20
+ 0052 5527              clr R21
+ 0054           L15:
+ 0054 042F              mov R16,R20
+ 0056                   .dbline -2
+ 0056           L13:
+ 0056                   .dbline 0 ; func end
+ 0056 5991              ld R21,y+
+ 0058 4991              ld R20,y+
+ 005A 0895              ret
+ 005C                   .dbsym r dips 16 c
+ 005C                   .dbend
+ 005C                   .dbfunc s readPcmDelay _readPcmDelay fc
+ 005C           ;           dips -> R16
+                        .even
+ 005C           _readPcmDelay:
+ 005C 4A93              st -y,R20
+ 005E 5A93              st -y,R21
+ 0060                   .dbline -1
+ 0060                   .dbline 113
+ 0060           ; }
+ 0060           ; 
+ 0060           ; /**
+ 0060           ;  *  read the pcm delay setting from the input on bit 4
+ 0060           ;  */
+ 0060           ; static uint8 readPcmDelay(uint8 dips)
+ 0060           ; {
+ 0060                   .dbline 114
+ 0060           ;    return ((dips & BIT4) != 0 ? TRUE : FALSE);
+ 0060 04FF              sbrs R16,4
+ 0062 03C0              rjmp L17
+ 0064           X5:
+ 0064 41E0              ldi R20,1
+ 0066 50E0              ldi R21,0
+ 0068 02C0              xjmp L18
+ 006A           L17:
+ 006A 4427              clr R20
+ 006C 5527              clr R21
+ 006E           L18:
+ 006E 042F              mov R16,R20
+ 0070                   .dbline -2
+ 0070           L16:
+ 0070                   .dbline 0 ; func end
+ 0070 5991              ld R21,y+
+ 0072 4991              ld R20,y+
+ 0074 0895              ret
+ 0076                   .dbsym r dips 16 c
+ 0076                   .dbend
+ 0076                   .dbfunc s loadSettingsFromEE _loadSettingsFromEE fV
+                        .even
+ 0076           _loadSettingsFromEE:
+ 0076 4A93              st -y,R20
+ 0078                   .dbline -1
+ 0078                   .dbline 125
+ 0078           ; }
+ 0078           ; 
+ 0078           ; /*******************************************************************************
+ 0078           ;  * Functions to read and write settings to EEProm
+ 0078           ;  ******************************************************************************/
+ 0078           ; 
+ 0078           ; /**
+ 0078           ;  *  read the settings from EEProm
+ 0078           ;  */
+ 0078           ; static void loadSettingsFromEE(void)
+ 0078           ; {
+ 0078                   .dbline 126
+ 0078           ;    if (eepromReadByte(10) == 0xAA)
+ 0078 0AE0              ldi R16,10
+ 007A 10E0              ldi R17,0
+ 007C 0E940000          xcall _eepromReadByte
+ 0080 0A3A              cpi R16,170
+ 0082 F1F4              brne L20
+ 0084           X6:
+ 0084                   .dbline 127
+ 0084           ;    {
+ 0084                   .dbline 128
+ 0084           ;       dialnormSetting = eepromReadByte(12) & 0x01;  // legal values 0-1
+ 0084 0CE0              ldi R16,12
+ 0086 10E0              ldi R17,0
+ 0088 0E940000          xcall _eepromReadByte
+ 008C 802F              mov R24,R16
+ 008E 8170              andi R24,1
+ 0090 80930600          sts _dialnormSetting,R24
+ 0094                   .dbline 129
+ 0094           ;       audioGroups = eepromReadByte(13) & 0x03;      // legal values 0-3
+ 0094 0DE0              ldi R16,13
+ 0096 10E0              ldi R17,0
+ 0098 0E940000          xcall _eepromReadByte
+ 009C 402F              mov R20,R16
+ 009E 842F              mov R24,R20
+ 00A0 8370              andi R24,3
+ 00A2 80930400          sts _audioGroups,R24
+ 00A6                   .dbline 130
+ 00A6           ;       dolbySelector = eepromReadByte(14) & 0x03;    // legal values 0-3
+ 00A6 0EE0              ldi R16,14
+ 00A8 10E0              ldi R17,0
+ 00AA 0E940000          xcall _eepromReadByte
+ 00AE 402F              mov R20,R16
+ 00B0 842F              mov R24,R20
+ 00B2 8370              andi R24,3
+ 00B4 80930500          sts _dolbySelector,R24
+ 00B8                   .dbline 131
+ 00B8           ;       cprintf("restored settings\n");
+ 00B8 00E0              ldi R16,<L22
+ 00BA 10E0              ldi R17,>L22
+ 00BC 0E940000          xcall _cprintf
+ 00C0                   .dbline 132
+ 00C0           ;    }
+ 00C0           L20:
+ 00C0                   .dbline -2
+ 00C0           L19:
+ 00C0                   .dbline 0 ; func end
+ 00C0 4991              ld R20,y+
+ 00C2 0895              ret
+ 00C4                   .dbend
+ 00C4                   .dbfunc s settingsChanged _settingsChanged fc
+                        .even
+ 00C4           _settingsChanged:
+ 00C4 0E940000          xcall push_xgset300C
+ 00C8                   .dbline -1
+ 00C8                   .dbline 139
+ 00C8           ; }
+ 00C8           ; 
+ 00C8           ; /**
+ 00C8           ;  *  read the settings from EEProm
+ 00C8           ;  */
+ 00C8           ; static boolean settingsChanged(void)
+ 00C8           ; {
+ 00C8                   .dbline 140
+ 00C8           ;    return eepromReadByte(10) != 0xAA ||
+ 00C8 0AE0              ldi R16,10
+ 00CA 10E0              ldi R17,0
+ 00CC 0E940000          xcall _eepromReadByte
+ 00D0 0A3A              cpi R16,170
+ 00D2 B9F5              brne L30
+ 00D4           X7:
+ 00D4 0CE0              ldi R16,12
+ 00D6 10E0              ldi R17,0
+ 00D8 0E940000          xcall _eepromReadByte
+ 00DC 20900600          lds R2,_dialnormSetting
+ 00E0 2016              cp R2,R16
+ 00E2 19F0              breq L28
+ 00E4           X8:
+ 00E4 41E0              ldi R20,1
+ 00E6 50E0              ldi R21,0
+ 00E8 02C0              xjmp L29
+ 00EA           L28:
+ 00EA 4427              clr R20
+ 00EC 5527              clr R21
+ 00EE           L29:
+ 00EE 40FD              sbrc R20,0
+ 00F0 28C0              rjmp L30
+ 00F2           X9:
+ 00F2 0DE0              ldi R16,13
+ 00F4 10E0              ldi R17,0
+ 00F6 0E940000          xcall _eepromReadByte
+ 00FA A02E              mov R10,R16
+ 00FC 20900400          lds R2,_audioGroups
+ 0100 2016              cp R2,R16
+ 0102 19F0              breq L31
+ 0104           X10:
+ 0104 41E0              ldi R20,1
+ 0106 50E0              ldi R21,0
+ 0108 02C0              xjmp L32
+ 010A           L31:
+ 010A 4427              clr R20
+ 010C 5527              clr R21
+ 010E           L32:
+ 010E CA01              movw R24,R20
+ 0110 8370              andi R24,3
+ 0112 9070              andi R25,0
+ 0114 8030              cpi R24,0
+ 0116 8907              cpc R24,R25
+ 0118 A1F4              brne L30
+ 011A           X11:
+ 011A 0EE0              ldi R16,14
+ 011C 10E0              ldi R17,0
+ 011E 0E940000          xcall _eepromReadByte
+ 0122 A02E              mov R10,R16
+ 0124 20900500          lds R2,_dolbySelector
+ 0128 2016              cp R2,R16
+ 012A 19F0              breq L33
+ 012C           X12:
+ 012C 41E0              ldi R20,1
+ 012E 50E0              ldi R21,0
+ 0130 02C0              xjmp L34
+ 0132           L33:
+ 0132 4427              clr R20
+ 0134 5527              clr R21
+ 0136           L34:
+ 0136 CA01              movw R24,R20
+ 0138 8370              andi R24,3
+ 013A 9070              andi R25,0
+ 013C 8030              cpi R24,0
+ 013E 8907              cpc R24,R25
+ 0140 19F0              breq L24
+ 0142           X13:
+ 0142           L30:
+ 0142 41E0              ldi R20,1
+ 0144 50E0              ldi R21,0
+ 0146 02C0              xjmp L25
+ 0148           L24:
+ 0148 4427              clr R20
+ 014A 5527              clr R21
+ 014C           L25:
+ 014C 042F              mov R16,R20
+ 014E                   .dbline -2
+ 014E           L23:
+ 014E                   .dbline 0 ; func end
+ 014E 0C940000          xjmp pop_xgset300C
+ 0152                   .dbend
+ 0152                   .dbfunc s saveSettingsToEE _saveSettingsToEE fV
+                        .even
+ 0152           _saveSettingsToEE:
+ 0152                   .dbline -1
+ 0152                   .dbline 150
+ 0152           ;           dialnormSetting != eepromReadByte(12) & 0x01 ||
+ 0152           ;           audioGroups     != eepromReadByte(13) & 0x03 ||
+ 0152           ;           dolbySelector   != eepromReadByte(14) & 0x03;
+ 0152           ; }
+ 0152           ; 
+ 0152           ; /**
+ 0152           ;  *  write the settings to EEProm
+ 0152           ;  */
+ 0152           ; static void saveSettingsToEE(void)
+ 0152           ; {
+ 0152                   .dbline 153
+ 0152           ; //Ali-Rem   if (settingsChanged())
+ 0152           ; //Ali-Rem   {
+ 0152           ;       eepromWriteByte(10, 0xAA);
+ 0152 2AEA              ldi R18,170
+ 0154 0AE0              ldi R16,10
+ 0156 10E0              ldi R17,0
+ 0158 0E940000          xcall _eepromWriteByte
+ 015C                   .dbline 154
+ 015C           ;       eepromWriteByte(12, dialnormSetting);
+ 015C 20910600          lds R18,_dialnormSetting
+ 0160 0CE0              ldi R16,12
+ 0162 10E0              ldi R17,0
+ 0164 0E940000          xcall _eepromWriteByte
+ 0168                   .dbline 155
+ 0168           ;       eepromWriteByte(13, audioGroups);
+ 0168 20910400          lds R18,_audioGroups
+ 016C 0DE0              ldi R16,13
+ 016E 10E0              ldi R17,0
+ 0170 0E940000          xcall _eepromWriteByte
+ 0174                   .dbline 156
+ 0174           ;       eepromWriteByte(14, dolbySelector);
+ 0174 20910500          lds R18,_dolbySelector
+ 0178 0EE0              ldi R16,14
+ 017A 10E0              ldi R17,0
+ 017C 0E940000          xcall _eepromWriteByte
+ 0180                   .dbline 157
+ 0180           ;       cprintf("saved settings\n");
+ 0180 00E0              ldi R16,<L36
+ 0182 10E0              ldi R17,>L36
+ 0184 0E940000          xcall _cprintf
+ 0188                   .dbline -2
+ 0188           L35:
+ 0188                   .dbline 0 ; func end
+ 0188 0895              ret
+ 018A                   .dbend
+ 018A                   .dbfunc s saveRoutSettingsToEE _saveRoutSettingsToEE fV
+                        .even
+ 018A           _saveRoutSettingsToEE:
+ 018A                   .dbline -1
+ 018A                   .dbline 162
+ 018A           ; //Ali-Rem   }
+ 018A           ; }
+ 018A           ; 
+ 018A           ; static void saveRoutSettingsToEE(void)
+ 018A           ; {
+ 018A                   .dbline 163
+ 018A           ;    eepromWriteByte(SYNC_WORD_ADD, 0xAA);
+ 018A 2AEA              ldi R18,170
+ 018C 0AE0              ldi R16,10
+ 018E 10E0              ldi R17,0
+ 0190 0E940000          xcall _eepromWriteByte
+ 0194                   .dbline 164
+ 0194           ;    eepromWriteByte(AUDIO_GRP_ADD, audioGroups);
+ 0194 20910400          lds R18,_audioGroups
+ 0198 0DE0              ldi R16,13
+ 019A 10E0              ldi R17,0
+ 019C 0E940000          xcall _eepromWriteByte
+ 01A0                   .dbline 165
+ 01A0           ;    cprintf("audio routing settings saved\n");
+ 01A0 00E0              ldi R16,<L38
+ 01A2 10E0              ldi R17,>L38
+ 01A4 0E940000          xcall _cprintf
+ 01A8                   .dbline -2
+ 01A8           L37:
+ 01A8                   .dbline 0 ; func end
+ 01A8 0895              ret
+ 01AA                   .dbend
+ 01AA                   .dbfunc s saveDolbySettingsToEE _saveDolbySettingsToEE fV
+                        .even
+ 01AA           _saveDolbySettingsToEE:
+ 01AA                   .dbline -1
+ 01AA                   .dbline 169
+ 01AA           ; }
+ 01AA           ; 
+ 01AA           ; static void saveDolbySettingsToEE(void)
+ 01AA           ; {
+ 01AA                   .dbline 170
+ 01AA           ;    eepromWriteByte(SYNC_WORD_ADD, 0xAA);
+ 01AA 2AEA              ldi R18,170
+ 01AC 0AE0              ldi R16,10
+ 01AE 10E0              ldi R17,0
+ 01B0 0E940000          xcall _eepromWriteByte
+ 01B4                   .dbline 171
+ 01B4           ;    eepromWriteByte(DIAL_NORM_ADD, dialnormSetting);
+ 01B4 20910600          lds R18,_dialnormSetting
+ 01B8 0CE0              ldi R16,12
+ 01BA 10E0              ldi R17,0
+ 01BC 0E940000          xcall _eepromWriteByte
+ 01C0                   .dbline 172
+ 01C0           ;    eepromWriteByte(DOLBY_SEL_ADD, dolbySelector);
+ 01C0 20910500          lds R18,_dolbySelector
+ 01C4 0EE0              ldi R16,14
+ 01C6 10E0              ldi R17,0
+ 01C8 0E940000          xcall _eepromWriteByte
+ 01CC                   .dbline 173
+ 01CC           ;    cprintf("dolby settings saved\n");
+ 01CC 00E0              ldi R16,<L40
+ 01CE 10E0              ldi R17,>L40
+ 01D0 0E940000          xcall _cprintf
+ 01D4                   .dbline -2
+ 01D4           L39:
+ 01D4                   .dbline 0 ; func end
+ 01D4 0895              ret
+ 01D6                   .dbend
+ 01D6                   .dbfunc e initSettings _initSettings fV
+                        .even
+ 01D6           _initSettings::
+ 01D6 0E940000          xcall push_xgset300C
+ 01DA                   .dbline -1
+ 01DA                   .dbline 183
+ 01DA           ; }
+ 01DA           ; 
+ 01DA           ; /*******************************************************************************
+ 01DA           ;  * Basic functions to manage the settings
+ 01DA           ;  ******************************************************************************/
+ 01DA           ; /**
+ 01DA           ;  *  initialize the settings on bootup
+ 01DA           ;  */
+ 01DA           ; void initSettings(void)
+ 01DA           ; {
+ 01DA                   .dbline 184
+ 01DA           ;    dipSwitch = readSW1();
+ 01DA 12DF              xcall _readSW1
+ 01DC 00930300          sts _dipSwitch,R16
+ 01E0                   .dbline 187
+ 01E0           ; 
+ 01E0           ; //Ali-Add Start
+ 01E0           ;    if (dipSwitch & BIT4 != 0)
+ 01E0 00FF              sbrs R16,0
+ 01E2 02C0              rjmp L42
+ 01E4           X14:
+ 01E4                   .dbline 188
+ 01E4           ;       PORTC |= BIT2;
+ 01E4 429A              sbi 0x8,2
+ 01E6 01C0              xjmp L43
+ 01E8           L42:
+ 01E8                   .dbline 190
+ 01E8           ;    else 
+ 01E8           ;       PORTC &= ~BIT2;
+ 01E8 4298              cbi 0x8,2
+ 01EA           L43:
+ 01EA                   .dbline 194
+ 01EA           ; //Ali-Add End   
+ 01EA           ;    
+ 01EA           ;    // switch in OFF position to enable controls
+ 01EA           ;    dashboardEnabled = ((dipSwitch & BIT7) == 0 ? TRUE : FALSE);
+ 01EA 20900300          lds R2,_dipSwitch
+ 01EE 27FC              sbrc R2,7
+ 01F0 03C0              rjmp L44
+ 01F2           X15:
+ 01F2 41E0              ldi R20,1
+ 01F4 50E0              ldi R21,0
+ 01F6 02C0              xjmp L45
+ 01F8           L44:
+ 01F8 4427              clr R20
+ 01FA 5527              clr R21
+ 01FC           L45:
+ 01FC 40930000          sts _dashboardEnabled,R20
+ 0200                   .dbline 195
+ 0200           ;    dipsEnabled      = ((dipSwitch & BIT6) == 0 ? TRUE : FALSE);
+ 0200 20900300          lds R2,_dipSwitch
+ 0204 26FC              sbrc R2,6
+ 0206 03C0              rjmp L46
+ 0208           X16:
+ 0208 41E0              ldi R20,1
+ 020A 50E0              ldi R21,0
+ 020C 02C0              xjmp L47
+ 020E           L46:
+ 020E 4427              clr R20
+ 0210 5527              clr R21
+ 0212           L47:
+ 0212 40930100          sts _dipsEnabled,R20
+ 0216                   .dbline 197
+ 0216           ;    
+ 0216           ;    if (dipsEnabled)
+ 0216 4423              tst R20
+ 0218 C1F0              breq L48
+ 021A           X17:
+ 021A                   .dbline 198
+ 021A           ;    {
+ 021A                   .dbline 199
+ 021A           ;       audioGroups     = readAudioGroups(dipSwitch);
+ 021A 00910300          lds R16,_dipSwitch
+ 021E F7DE              xcall _readAudioGroups
+ 0220 00930400          sts _audioGroups,R16
+ 0224                   .dbline 200
+ 0224           ;       dolbySelector   = readDolbySelector(dipSwitch);
+ 0224 00910300          lds R16,_dipSwitch
+ 0228 FFDE              xcall _readDolbySelector
+ 022A A02E              mov R10,R16
+ 022C A0920500          sts _dolbySelector,R10
+ 0230                   .dbline 201
+ 0230           ;       dialnormSetting = readDialnorm(dipSwitch);
+ 0230 00910300          lds R16,_dipSwitch
+ 0234 06DF              xcall _readDialnorm
+ 0236 A02E              mov R10,R16
+ 0238 A0920600          sts _dialnormSetting,R10
+ 023C                   .dbline 202
+ 023C           ;       pcmDelaySetting = readPcmDelay(dipSwitch);
+ 023C 00910300          lds R16,_dipSwitch
+ 0240 0DDF              xcall _readPcmDelay
+ 0242 A02E              mov R10,R16
+ 0244 A0920700          sts _pcmDelaySetting,R10
+ 0248                   .dbline 203
+ 0248           ;    }
+ 0248 01C0              xjmp L49
+ 024A           L48:
+ 024A                   .dbline 205
+ 024A           ;    else
+ 024A           ;    {
+ 024A                   .dbline 206
+ 024A           ;       loadSettingsFromEE(); //Ali-Add
+ 024A 15DF              xcall _loadSettingsFromEE
+ 024C                   .dbline 207
+ 024C           ;    }
+ 024C           L49:
+ 024C                   .dbline 209
+ 024C           ; 
+ 024C           ;    settingsInit = TRUE;
+ 024C 81E0              ldi R24,1
+ 024E 80930200          sts _settingsInit,R24
+ 0252                   .dbline -2
+ 0252           L41:
+ 0252                   .dbline 0 ; func end
+ 0252 0C940000          xjmp pop_xgset300C
+ 0256                   .dbend
+ 0256                   .dbfunc e updateSettings _updateSettings fV
+ 0256           ;         newval -> R10
+                        .even
+ 0256           _updateSettings::
+ 0256 AA92              st -y,R10
+ 0258 CA92              st -y,R12
+ 025A                   .dbline -1
+ 025A                   .dbline 216
+ 025A           ; }
+ 025A           ; 
+ 025A           ; /**
+ 025A           ;  *  update the settings if the dip switches change
+ 025A           ;  */
+ 025A           ; void updateSettings(void)
+ 025A           ; {
+ 025A                   .dbline 218
+ 025A           ; //Ali-Add Start
+ 025A           ;    dipSwitch = readSW1();
+ 025A D2DE              xcall _readSW1
+ 025C 00930300          sts _dipSwitch,R16
+ 0260                   .dbline 219
+ 0260           ;    if (dipSwitch & BIT4 != 0)
+ 0260 00FF              sbrs R16,0
+ 0262 02C0              rjmp L51
+ 0264           X18:
+ 0264                   .dbline 220
+ 0264           ;       PORTC |= BIT2;
+ 0264 429A              sbi 0x8,2
+ 0266 01C0              xjmp L52
+ 0268           L51:
+ 0268                   .dbline 222
+ 0268           ;    else 
+ 0268           ;       PORTC &= ~BIT2;
+ 0268 4298              cbi 0x8,2
+ 026A           L52:
+ 026A                   .dbline 226
+ 026A           ; //Ali-Add End   
+ 026A           ; 
+ 026A           ;    // update dips only if enabled
+ 026A           ;    if (dipsEnabled && !dashboardEnabled)
+ 026A 20900100          lds R2,_dipsEnabled
+ 026E 2220              tst R2
+ 0270 09F4              brne X24
+ 0272 47C0              xjmp L53
+ 0274           X24:
+ 0274           X19:
+ 0274 20900000          lds R2,_dashboardEnabled
+ 0278 2220              tst R2
+ 027A 09F0              breq X25
+ 027C 42C0              xjmp L53
+ 027E           X25:
+ 027E           X20:
+ 027E                   .dbline 227
+ 027E           ;    {
+ 027E                   .dbline 229
+ 027E           ;       uint8 newval;
+ 027E           ;       dipSwitch = readSW1();
+ 027E C0DE              xcall _readSW1
+ 0280 00930300          sts _dipSwitch,R16
+ 0284                   .dbline 231
+ 0284           ;       
+ 0284           ;       newval = readAudioGroups(dipSwitch);
+ 0284 C4DE              xcall _readAudioGroups
+ 0286 A02E              mov R10,R16
+ 0288                   .dbline 232
+ 0288           ;       if (newval != audioGroups)
+ 0288 20900400          lds R2,_audioGroups
+ 028C 0215              cp R16,R2
+ 028E 69F0              breq L55
+ 0290           X21:
+ 0290                   .dbline 233
+ 0290           ;       {
+ 0290                   .dbline 234
+ 0290           ;          audioGroups = newval;
+ 0290 A0920400          sts _audioGroups,R10
+ 0294                   .dbline 235
+ 0294           ;          reportParamValue(OID_AUDIO_GROUPS);
+ 0294 02E0              ldi R16,3330
+ 0296 1DE0              ldi R17,13
+ 0298 0E940000          xcall _reportParamValue
+ 029C                   .dbline 236
+ 029C           ;          cprintf("audioGroups = %02x\n", audioGroups);
+ 029C 20910400          lds R18,_audioGroups
+ 02A0 3327              clr R19
+ 02A2 00E0              ldi R16,<L57
+ 02A4 10E0              ldi R17,>L57
+ 02A6 0E940000          xcall _cprintf
+ 02AA                   .dbline 237
+ 02AA           ;       }
+ 02AA           L55:
+ 02AA                   .dbline 239
+ 02AA           ; 
+ 02AA           ;       newval = readDolbySelector(dipSwitch);
+ 02AA 00910300          lds R16,_dipSwitch
+ 02AE BCDE              xcall _readDolbySelector
+ 02B0 C02E              mov R12,R16
+ 02B2 AC2C              mov R10,R12
+ 02B4                   .dbline 240
+ 02B4           ;       if (newval != dolbySelector)
+ 02B4 20900500          lds R2,_dolbySelector
+ 02B8 0215              cp R16,R2
+ 02BA 69F0              breq L58
+ 02BC           X22:
+ 02BC                   .dbline 241
+ 02BC           ;       {
+ 02BC                   .dbline 242
+ 02BC           ;          dolbySelector = newval;
+ 02BC A0920500          sts _dolbySelector,R10
+ 02C0                   .dbline 243
+ 02C0           ;          reportParamValue(OID_DOLBY_AUDIO_SOURCE);
+ 02C0 02E0              ldi R16,3586
+ 02C2 1EE0              ldi R17,14
+ 02C4 0E940000          xcall _reportParamValue
+ 02C8                   .dbline 244
+ 02C8           ;          cprintf("dolbySelector = %02x\n", dolbySelector);
+ 02C8 20910500          lds R18,_dolbySelector
+ 02CC 3327              clr R19
+ 02CE 00E0              ldi R16,<L60
+ 02D0 10E0              ldi R17,>L60
+ 02D2 0E940000          xcall _cprintf
+ 02D6                   .dbline 245
+ 02D6           ;       }
+ 02D6           L58:
+ 02D6                   .dbline 247
+ 02D6           ; 
+ 02D6           ;       newval = readDialnorm(dipSwitch);
+ 02D6 00910300          lds R16,_dipSwitch
+ 02DA B3DE              xcall _readDialnorm
+ 02DC C02E              mov R12,R16
+ 02DE AC2C              mov R10,R12
+ 02E0                   .dbline 248
+ 02E0           ;       if (newval != dialnormSetting)
+ 02E0 20900600          lds R2,_dialnormSetting
+ 02E4 0215              cp R16,R2
+ 02E6 69F0              breq L61
+ 02E8           X23:
+ 02E8                   .dbline 249
+ 02E8           ;       {
+ 02E8                   .dbline 250
+ 02E8           ;          dialnormSetting = newval;
+ 02E8 A0920600          sts _dialnormSetting,R10
+ 02EC                   .dbline 251
+ 02EC           ;          reportParamValue(OID_DIALNORM_SELECT);
+ 02EC 03E0              ldi R16,3587
+ 02EE 1EE0              ldi R17,14
+ 02F0 0E940000          xcall _reportParamValue
+ 02F4                   .dbline 252
+ 02F4           ;          cprintf("dialnormSetting = %02x\n", dialnormSetting);
+ 02F4 20910600          lds R18,_dialnormSetting
+ 02F8 3327              clr R19
+ 02FA 00E0              ldi R16,<L63
+ 02FC 10E0              ldi R17,>L63
+ 02FE 0E940000          xcall _cprintf
+ 0302                   .dbline 253
+ 0302           ;       }
+ 0302           L61:
+ 0302                   .dbline 262
+ 0302           ; 
+ 0302           ; /* Ali-Rem Start      newval = readPcmDelay(dipSwitch);
+ 0302           ;       if (newval != pcmDelaySetting)
+ 0302           ;       {
+ 0302           ;          pcmDelaySetting = newval;
+ 0302           ;          reportParamValue(OID_PCM_SELECTOR);
+ 0302           ;          cprintf("pcmDelay = %02x\n", pcmDelaySetting);
+ 0302           ;       } //Ali-Rem End */
+ 0302           ;    }
+ 0302           L53:
+ 0302                   .dbline -2
+ 0302           L50:
+ 0302                   .dbline 0 ; func end
+ 0302 C990              ld R12,y+
+ 0304 A990              ld R10,y+
+ 0306 0895              ret
+ 0308                   .dbsym r newval 10 c
+ 0308                   .dbend
+ 0308                   .dbfunc e saveAllSettings _saveAllSettings fV
+                        .even
+ 0308           _saveAllSettings::
+ 0308                   .dbline -1
+ 0308                   .dbline 270
+ 0308           ; }
+ 0308           ; 
+ 0308           ; /**
+ 0308           ;  * save the current settings
+ 0308           ;  * 
+ 0308           ;  */
+ 0308           ; void saveAllSettings(void)
+ 0308           ; {
+ 0308                   .dbline -2
+ 0308           L64:
+ 0308                   .dbline 0 ; func end
+ 0308 0895              ret
+ 030A                   .dbend
+ 030A                   .dbfunc e isDashboardControlEnabled _isDashboardControlEnabled fc
+                        .even
+ 030A           _isDashboardControlEnabled::
+ 030A                   .dbline -1
+ 030A                   .dbline 283
+ 030A           ; //   if (settingsInit)
+ 030A           ; //      saveSettingsToEE();
+ 030A           ; }
+ 030A           ; 
+ 030A           ; /*******************************************************************************
+ 030A           ;  * External get and set functions (used by Dashboard params)
+ 030A           ;  ******************************************************************************/
+ 030A           ; 
+ 030A           ; /**
+ 030A           ;  * return true is remote control is turned on
+ 030A           ;  */
+ 030A           ; boolean isDashboardControlEnabled()
+ 030A           ; {
+ 030A                   .dbline 284
+ 030A           ;    return dashboardEnabled;
+ 030A 00910000          lds R16,_dashboardEnabled
+ 030E                   .dbline -2
+ 030E           L65:
+ 030E                   .dbline 0 ; func end
+ 030E 0895              ret
+ 0310                   .dbend
+ 0310                   .dbfunc e getDipSwitch _getDipSwitch fc
+                        .even
+ 0310           _getDipSwitch::
+ 0310                   .dbline -1
+ 0310                   .dbline 291
+ 0310           ; }
+ 0310           ; 
+ 0310           ; /**
+ 0310           ;  * return the dip switch setting
+ 0310           ;  */
+ 0310           ; uint8 getDipSwitch(void)
+ 0310           ; {
+ 0310                   .dbline 292
+ 0310           ;    return dipSwitch;
+ 0310 00910300          lds R16,_dipSwitch
+ 0314                   .dbline -2
+ 0314           L66:
+ 0314                   .dbline 0 ; func end
+ 0314 0895              ret
+ 0316                   .dbend
+ 0316                   .dbfunc e getAudioGroups _getAudioGroups fI
+                        .even
+ 0316           _getAudioGroups::
+ 0316                   .dbline -1
+ 0316                   .dbline 299
+ 0316           ; }
+ 0316           ; 
+ 0316           ; /**
+ 0316           ;  * return the audio group setting
+ 0316           ;  */
+ 0316           ; int getAudioGroups(void)
+ 0316           ; {
+ 0316                   .dbline 300
+ 0316           ;    return audioGroups;
+ 0316 00910400          lds R16,_audioGroups
+ 031A 1127              clr R17
+ 031C                   .dbline -2
+ 031C           L67:
+ 031C                   .dbline 0 ; func end
+ 031C 0895              ret
+ 031E                   .dbend
+ 031E                   .dbfunc e setAudioGroups _setAudioGroups fV
+ 031E           ;          group -> R16,R17
+                        .even
+ 031E           _setAudioGroups::
+ 031E                   .dbline -1
+ 031E                   .dbline 307
+ 031E           ; }
+ 031E           ; 
+ 031E           ; /**
+ 031E           ;  * set the audio group setting
+ 031E           ;  */
+ 031E           ; void setAudioGroups(int group)
+ 031E           ; {
+ 031E                   .dbline 308
+ 031E           ;    if (dashboardEnabled)
+ 031E 20900000          lds R2,_dashboardEnabled
+ 0322 2220              tst R2
+ 0324 11F0              breq L69
+ 0326           X26:
+ 0326                   .dbline 309
+ 0326           ;    {
+ 0326                   .dbline 310
+ 0326           ;       audioGroups = group;
+ 0326 00930400          sts _audioGroups,R16
+ 032A                   .dbline 311
+ 032A           ;    }
+ 032A           L69:
+ 032A                   .dbline -2
+ 032A           L68:
+ 032A                   .dbline 0 ; func end
+ 032A 0895              ret
+ 032C                   .dbsym r group 16 I
+ 032C                   .dbend
+ 032C                   .dbfunc e getDolbySelector _getDolbySelector fI
+                        .even
+ 032C           _getDolbySelector::
+ 032C                   .dbline -1
+ 032C                   .dbline 318
+ 032C           ; }
+ 032C           ; 
+ 032C           ; /**
+ 032C           ;  * return the dolby selector setting
+ 032C           ;  */
+ 032C           ; int getDolbySelector(void)
+ 032C           ; {
+ 032C                   .dbline 319
+ 032C           ;    return dolbySelector;
+ 032C 00910500          lds R16,_dolbySelector
+ 0330 1127              clr R17
+ 0332                   .dbline -2
+ 0332           L71:
+ 0332                   .dbline 0 ; func end
+ 0332 0895              ret
+ 0334                   .dbend
+ 0334                   .dbfunc e setDolbySelector _setDolbySelector fV
+ 0334           ;          group -> R16,R17
+                        .even
+ 0334           _setDolbySelector::
+ 0334                   .dbline -1
+ 0334                   .dbline 326
+ 0334           ; }
+ 0334           ; 
+ 0334           ; /**
+ 0334           ;  * set the dolby selector setting
+ 0334           ;  */
+ 0334           ; void setDolbySelector(int group)
+ 0334           ; {
+ 0334                   .dbline 327
+ 0334           ;    if (dashboardEnabled)
+ 0334 20900000          lds R2,_dashboardEnabled
+ 0338 2220              tst R2
+ 033A 11F0              breq L73
+ 033C           X27:
+ 033C                   .dbline 328
+ 033C           ;    {
+ 033C                   .dbline 329
+ 033C           ;       dolbySelector = group;
+ 033C 00930500          sts _dolbySelector,R16
+ 0340                   .dbline 330
+ 0340           ;    }
+ 0340           L73:
+ 0340                   .dbline -2
+ 0340           L72:
+ 0340                   .dbline 0 ; func end
+ 0340 0895              ret
+ 0342                   .dbsym r group 16 I
+ 0342                   .dbend
+ 0342                   .dbfunc e getDialnormSetting _getDialnormSetting fI
+                        .even
+ 0342           _getDialnormSetting::
+ 0342                   .dbline -1
+ 0342                   .dbline 337
+ 0342           ; }
+ 0342           ; 
+ 0342           ; /**
+ 0342           ;  * return the dialnorm setting
+ 0342           ;  */
+ 0342           ; int getDialnormSetting(void)
+ 0342           ; {
+ 0342                   .dbline 338
+ 0342           ;    return dialnormSetting;
+ 0342 00910600          lds R16,_dialnormSetting
+ 0346 1127              clr R17
+ 0348                   .dbline -2
+ 0348           L75:
+ 0348                   .dbline 0 ; func end
+ 0348 0895              ret
+ 034A                   .dbend
+ 034A                   .dbfunc e setDialnormSetting _setDialnormSetting fV
+ 034A           ;          group -> R16,R17
+                        .even
+ 034A           _setDialnormSetting::
+ 034A                   .dbline -1
+ 034A                   .dbline 345
+ 034A           ; }
+ 034A           ; 
+ 034A           ; /**
+ 034A           ;  * set the dialnorm setting
+ 034A           ;  */
+ 034A           ; void setDialnormSetting(int group)
+ 034A           ; {
+ 034A                   .dbline 346
+ 034A           ;    if (dashboardEnabled)
+ 034A 20900000          lds R2,_dashboardEnabled
+ 034E 2220              tst R2
+ 0350 11F0              breq L77
+ 0352           X28:
+ 0352                   .dbline 347
+ 0352           ;    {
+ 0352                   .dbline 348
+ 0352           ;       dialnormSetting = group;
+ 0352 00930600          sts _dialnormSetting,R16
+ 0356                   .dbline 349
+ 0356           ;    }
+ 0356           L77:
+ 0356                   .dbline -2
+ 0356           L76:
+ 0356                   .dbline 0 ; func end
+ 0356 0895              ret
+ 0358                   .dbsym r group 16 I
+ 0358                   .dbend
+ 0358                   .dbfunc e getPcmDelaySetting _getPcmDelaySetting fI
+                        .even
+ 0358           _getPcmDelaySetting::
+ 0358                   .dbline -1
+ 0358                   .dbline 356
+ 0358           ; }
+ 0358           ; 
+ 0358           ; /**
+ 0358           ;  * return the PCM delay setting
+ 0358           ;  */
+ 0358           ; int getPcmDelaySetting(void)
+ 0358           ; {
+ 0358                   .dbline 357
+ 0358           ;    return pcmDelaySetting;
+ 0358 00910700          lds R16,_pcmDelaySetting
+ 035C 1127              clr R17
+ 035E                   .dbline -2
+ 035E           L79:
+ 035E                   .dbline 0 ; func end
+ 035E 0895              ret
+ 0360                   .dbend
+ 0360                   .dbfunc e setPcmDelaySetting _setPcmDelaySetting fV
+ 0360           ;          group -> R16,R17
+                        .even
+ 0360           _setPcmDelaySetting::
+ 0360                   .dbline -1
+ 0360                   .dbline 364
+ 0360           ; }
+ 0360           ; 
+ 0360           ; /**
+ 0360           ;  * set the PCM delay setting
+ 0360           ;  */
+ 0360           ; void setPcmDelaySetting(int group)
+ 0360           ; {
+ 0360                   .dbline 365
+ 0360           ;    if (dashboardEnabled)
+ 0360 20900000          lds R2,_dashboardEnabled
+ 0364 2220              tst R2
+ 0366 11F0              breq L81
+ 0368           X29:
+ 0368                   .dbline 366
+ 0368           ;    {
+ 0368                   .dbline 367
+ 0368           ;       pcmDelaySetting = group;
+ 0368 00930700          sts _pcmDelaySetting,R16
+ 036C                   .dbline 368
+ 036C           ;    }
+ 036C           L81:
+ 036C                   .dbline -2
+ 036C           L80:
+ 036C                   .dbline 0 ; func end
+ 036C 0895              ret
+ 036E                   .dbsym r group 16 I
+ 036E                   .dbend
+ 036E                   .dbfunc e getSdoAudioSource _getSdoAudioSource fI
+ 036E           ;          group -> R16,R17
+                        .even
+ 036E           _getSdoAudioSource::
+ 036E                   .dbline -1
+ 036E                   .dbline 375
+ 036E           ; }
+ 036E           ; 
+ 036E           ; /**
+ 036E           ;  *  return the sdo audio source for the specified group
+ 036E           ;  */
+ 036E           ; int getSdoAudioSource(int group)
+ 036E           ; {
+ 036E                   .dbline 376
+ 036E           ;    return sdoAudioSource[group];
+ 036E 80E0              ldi R24,<_sdoAudioSource
+ 0370 90E0              ldi R25,>_sdoAudioSource
+ 0372 F801              movw R30,R16
+ 0374 E80F              add R30,R24
+ 0376 F91F              adc R31,R25
+ 0378 0081              ldd R16,z+0
+ 037A 1127              clr R17
+ 037C                   .dbline -2
+ 037C           L83:
+ 037C                   .dbline 0 ; func end
+ 037C 0895              ret
+ 037E                   .dbsym r group 16 I
+ 037E                   .dbend
+ 037E                   .dbfunc e setSdoAudioSource _setSdoAudioSource fV
+ 037E           ;            val -> R18,R19
+ 037E           ;          group -> R16,R17
+                        .even
+ 037E           _setSdoAudioSource::
+ 037E                   .dbline -1
+ 037E                   .dbline 383
+ 037E           ; }
+ 037E           ; 
+ 037E           ; /**
+ 037E           ;  *  set the sdo audio source for the specified group
+ 037E           ;  */
+ 037E           ; void setSdoAudioSource(int group, int val)
+ 037E           ; {
+ 037E                   .dbline 384
+ 037E           ;    if (group < 4)
+ 037E 0430              cpi R16,4
+ 0380 E0E0              ldi R30,0
+ 0382 1E07              cpc R17,R30
+ 0384 34F4              brge L85
+ 0386           X30:
+ 0386                   .dbline 385
+ 0386           ;    { 
+ 0386                   .dbline 386
+ 0386           ;       sdoAudioSource[group] = val; 
+ 0386 80E0              ldi R24,<_sdoAudioSource
+ 0388 90E0              ldi R25,>_sdoAudioSource
+ 038A F801              movw R30,R16
+ 038C E80F              add R30,R24
+ 038E F91F              adc R31,R25
+ 0390 2083              std z+0,R18
+ 0392                   .dbline 387
+ 0392           ;    }
+ 0392           L85:
+ 0392                   .dbline -2
+ 0392           L84:
+ 0392                   .dbline 0 ; func end
+ 0392 0895              ret
+ 0394                   .dbsym r val 18 I
+ 0394                   .dbsym r group 16 I
+ 0394                   .dbend
+ 0394                   .dbfunc e getAesAudioSource _getAesAudioSource fI
+ 0394           ;          group -> R16,R17
+                        .even
+ 0394           _getAesAudioSource::
+ 0394                   .dbline -1
+ 0394                   .dbline 394
+ 0394           ; }
+ 0394           ; 
+ 0394           ; /**
+ 0394           ;  *  return the AES audio source for the specified group
+ 0394           ;  */
+ 0394           ; int getAesAudioSource(int group)
+ 0394           ; {
+ 0394                   .dbline 395
+ 0394           ;    return aesAudioSource[group];
+ 0394 80E0              ldi R24,<_aesAudioSource
+ 0396 90E0              ldi R25,>_aesAudioSource
+ 0398 F801              movw R30,R16
+ 039A E80F              add R30,R24
+ 039C F91F              adc R31,R25
+ 039E 0081              ldd R16,z+0
+ 03A0 1127              clr R17
+ 03A2                   .dbline -2
+ 03A2           L87:
+ 03A2                   .dbline 0 ; func end
+ 03A2 0895              ret
+ 03A4                   .dbsym r group 16 I
+ 03A4                   .dbend
+ 03A4                   .dbfunc e setAesAudioSource _setAesAudioSource fV
+ 03A4           ;            val -> R18,R19
+ 03A4           ;          group -> R16,R17
+                        .even
+ 03A4           _setAesAudioSource::
+ 03A4                   .dbline -1
+ 03A4                   .dbline 402
+ 03A4           ; }
+ 03A4           ; 
+ 03A4           ; /**
+ 03A4           ;  *  set the AES audio source for the specified group
+ 03A4           ;  */
+ 03A4           ; void setAesAudioSource(int group, int val)
+ 03A4           ; {
+ 03A4                   .dbline 403
+ 03A4           ;    if (group < 4)
+ 03A4 0430              cpi R16,4
+ 03A6 E0E0              ldi R30,0
+ 03A8 1E07              cpc R17,R30
+ 03AA 34F4              brge L89
+ 03AC           X31:
+ 03AC                   .dbline 404
+ 03AC           ;    { 
+ 03AC                   .dbline 405
+ 03AC           ;       aesAudioSource[group] = val; 
+ 03AC 80E0              ldi R24,<_aesAudioSource
+ 03AE 90E0              ldi R25,>_aesAudioSource
+ 03B0 F801              movw R30,R16
+ 03B2 E80F              add R30,R24
+ 03B4 F91F              adc R31,R25
+ 03B6 2083              std z+0,R18
+ 03B8                   .dbline 406
+ 03B8           ;    }
+ 03B8           L89:
+ 03B8                   .dbline -2
+ 03B8           L88:
+ 03B8                   .dbline 0 ; func end
+ 03B8 0895              ret
+ 03BA                   .dbsym r val 18 I
+ 03BA                   .dbsym r group 16 I
+ 03BA                   .dbend
+ 03BA                   .dbfunc e getSdoLevelSetting _getSdoLevelSetting fI
+                        .even
+ 03BA           _getSdoLevelSetting::
+ 03BA                   .dbline -1
+ 03BA                   .dbline 413
+ 03BA           ; }
+ 03BA           ; 
+ 03BA           ; /**
+ 03BA           ;  *  return the sdo level
+ 03BA           ;  */
+ 03BA           ; int getSdoLevelSetting(void)
+ 03BA           ; {
+ 03BA                   .dbline 414
+ 03BA           ;    return sdoLevelSetting;
+ 03BA 00910800          lds R16,_sdoLevelSetting
+ 03BE 1127              clr R17
+ 03C0                   .dbline -2
+ 03C0           L91:
+ 03C0                   .dbline 0 ; func end
+ 03C0 0895              ret
+ 03C2                   .dbend
+ 03C2                   .dbfunc e setSdoLevelSetting _setSdoLevelSetting fV
+ 03C2           ;          level -> R16,R17
+                        .even
+ 03C2           _setSdoLevelSetting::
+ 03C2                   .dbline -1
+ 03C2                   .dbline 419
+ 03C2           ; }
+ 03C2           ; 
+ 03C2           ; /** set the sdo level */
+ 03C2           ; void setSdoLevelSetting(int level)
+ 03C2           ; {
+ 03C2                   .dbline 420
+ 03C2           ;    if (dashboardEnabled)
+ 03C2 20900000          lds R2,_dashboardEnabled
+ 03C6 2220              tst R2
+ 03C8 11F0              breq L93
+ 03CA           X32:
+ 03CA                   .dbline 421
+ 03CA           ;    {
+ 03CA                   .dbline 422
+ 03CA           ;       sdoLevelSetting = level;
+ 03CA 00930800          sts _sdoLevelSetting,R16
+ 03CE                   .dbline 423
+ 03CE           ;    }
+ 03CE           L93:
+ 03CE                   .dbline -2
+ 03CE           L92:
+ 03CE                   .dbline 0 ; func end
+ 03CE 0895              ret
+ 03D0                   .dbsym r level 16 I
+ 03D0                   .dbend
+ 03D0                   .dbfunc e getAesAudioSourceBits _getAesAudioSourceBits fc
+ 03D0           ;         regval -> R10
+ 03D0           ;             ix -> R20
+                        .even
+ 03D0           _getAesAudioSourceBits::
+ 03D0 AA92              st -y,R10
+ 03D2 4A93              st -y,R20
+ 03D4                   .dbline -1
+ 03D4                   .dbline 430
+ 03D4           ; }
+ 03D4           ; 
+ 03D4           ; /**
+ 03D4           ;  *  return the AES audio source encoded into a single register 
+ 03D4           ;  */
+ 03D4           ; uint8 getAesAudioSourceBits(void)
+ 03D4           ; {
+ 03D4                   .dbline 431
+ 03D4           ;    uint8 regval = 0;
+ 03D4 AA24              clr R10
+ 03D6                   .dbline 433
+ 03D6           ;    uint8 ix;
+ 03D6           ;    for (ix = 0; ix < 2; ix++)
+ 03D6 4427              clr R20
+ 03D8 10C0              xjmp L99
+ 03DA           L96:
+ 03DA                   .dbline 434
+ 03DA           ;    {
+ 03DA                   .dbline 435
+ 03DA           ;       if (aesAudioSource[ix])
+ 03DA 80E0              ldi R24,<_aesAudioSource
+ 03DC 90E0              ldi R25,>_aesAudioSource
+ 03DE E42F              mov R30,R20
+ 03E0 FF27              clr R31
+ 03E2 E80F              add R30,R24
+ 03E4 F91F              adc R31,R25
+ 03E6 2080              ldd R2,z+0
+ 03E8 2220              tst R2
+ 03EA 31F0              breq L100
+ 03EC           X33:
+ 03EC                   .dbline 436
+ 03EC           ;          regval |= (BIT0 << (2 * ix));
+ 03EC 142F              mov R17,R20
+ 03EE 110F              lsl R17
+ 03F0 01E0              ldi R16,1
+ 03F2 0E940000          xcall lsl8
+ 03F6 A02A              or R10,R16
+ 03F8           L100:
+ 03F8                   .dbline 437
+ 03F8           ;    }
+ 03F8           L97:
+ 03F8                   .dbline 433
+ 03F8 4395              inc R20
+ 03FA           L99:
+ 03FA                   .dbline 433
+ 03FA 4230              cpi R20,2
+ 03FC 70F3              brlo L96
+ 03FE           X34:
+ 03FE                   .dbline 438
+ 03FE           ;    return regval;
+ 03FE 0A2D              mov R16,R10
+ 0400                   .dbline -2
+ 0400           L95:
+ 0400                   .dbline 0 ; func end
+ 0400 4991              ld R20,y+
+ 0402 A990              ld R10,y+
+ 0404 0895              ret
+ 0406                   .dbsym r regval 10 c
+ 0406                   .dbsym r ix 20 c
+ 0406                   .dbend
+ 0406                   .dbfunc e getSdoAudioSourceBits _getSdoAudioSourceBits fc
+ 0406           ;         regval -> R10
+ 0406           ;             ix -> R20
+                        .even
+ 0406           _getSdoAudioSourceBits::
+ 0406 AA92              st -y,R10
+ 0408 4A93              st -y,R20
+ 040A                   .dbline -1
+ 040A                   .dbline 443
+ 040A           ; }
+ 040A           ; 
+ 040A           ; /** return the SDO audio source encoded into a single register */
+ 040A           ; uint8 getSdoAudioSourceBits(void)
+ 040A           ; {
+ 040A                   .dbline 444
+ 040A           ;    uint8 regval = 0;
+ 040A AA24              clr R10
+ 040C                   .dbline 446
+ 040C           ;    uint8 ix;
+ 040C           ;    for (ix = 0; ix < 4; ix++)
+ 040C 4427              clr R20
+ 040E 10C0              xjmp L106
+ 0410           L103:
+ 0410                   .dbline 447
+ 0410           ;    {
+ 0410                   .dbline 448
+ 0410           ;       if (sdoAudioSource[ix])
+ 0410 80E0              ldi R24,<_sdoAudioSource
+ 0412 90E0              ldi R25,>_sdoAudioSource
+ 0414 E42F              mov R30,R20
+ 0416 FF27              clr R31
+ 0418 E80F              add R30,R24
+ 041A F91F              adc R31,R25
+ 041C 2080              ldd R2,z+0
+ 041E 2220              tst R2
+ 0420 31F0              breq L107
+ 0422           X35:
+ 0422                   .dbline 449
+ 0422           ;          regval |= (BIT0 << (2 * ix));
+ 0422 142F              mov R17,R20
+ 0424 110F              lsl R17
+ 0426 01E0              ldi R16,1
+ 0428 0E940000          xcall lsl8
+ 042C A02A              or R10,R16
+ 042E           L107:
+ 042E                   .dbline 450
+ 042E           ;    }
+ 042E           L104:
+ 042E                   .dbline 446
+ 042E 4395              inc R20
+ 0430           L106:
+ 0430                   .dbline 446
+ 0430 4430              cpi R20,4
+ 0432 70F3              brlo L103
+ 0434           X36:
+ 0434                   .dbline 451
+ 0434           ;    return regval;
+ 0434 0A2D              mov R16,R10
+ 0436                   .dbline -2
+ 0436           L102:
+ 0436                   .dbline 0 ; func end
+ 0436 4991              ld R20,y+
+ 0438 A990              ld R10,y+
+ 043A 0895              ret
+ 043C                   .dbsym r regval 10 c
+ 043C                   .dbsym r ix 20 c
+ 043C                   .dbend
+ 043C                   .dbfunc e setAudioRoutSave _setAudioRoutSave fV
+ 043C           ;              s -> R20,R21
+                        .even
+ 043C           _setAudioRoutSave::
+ 043C 4A93              st -y,R20
+ 043E 5A93              st -y,R21
+ 0440 A801              movw R20,R16
+ 0442                   .dbline -1
+ 0442                   .dbline 455
+ 0442           ; }
+ 0442           ; 
+ 0442           ; void setAudioRoutSave(int s)
+ 0442           ; {
+ 0442                   .dbline 456
+ 0442           ;    if (s == 1)
+ 0442 4130              cpi R20,1
+ 0444 E0E0              ldi R30,0
+ 0446 5E07              cpc R21,R30
+ 0448 09F4              brne L110
+ 044A           X37:
+ 044A                   .dbline 457
+ 044A           ;       saveRoutSettingsToEE();
+ 044A 9FDE              xcall _saveRoutSettingsToEE
+ 044C           L110:
+ 044C                   .dbline -2
+ 044C           L109:
+ 044C                   .dbline 0 ; func end
+ 044C 5991              ld R21,y+
+ 044E 4991              ld R20,y+
+ 0450 0895              ret
+ 0452                   .dbsym r s 20 I
+ 0452                   .dbend
+ 0452                   .dbfunc e setDolbySave _setDolbySave fV
+ 0452           ;              s -> R20,R21
+                        .even
+ 0452           _setDolbySave::
+ 0452 4A93              st -y,R20
+ 0454 5A93              st -y,R21
+ 0456 A801              movw R20,R16
+ 0458                   .dbline -1
+ 0458                   .dbline 461
+ 0458           ; }
+ 0458           ; 
+ 0458           ; void setDolbySave(int s)
+ 0458           ; {
+ 0458                   .dbline 462
+ 0458           ;    if (s == 1)
+ 0458 4130              cpi R20,1
+ 045A E0E0              ldi R30,0
+ 045C 5E07              cpc R21,R30
+ 045E 09F4              brne L113
+ 0460           X38:
+ 0460                   .dbline 463
+ 0460           ;       saveDolbySettingsToEE();
+ 0460 A4DE              xcall _saveDolbySettingsToEE
+ 0462           L113:
+ 0462                   .dbline -2
+ 0462           L112:
+ 0462                   .dbline 0 ; func end
+ 0462 5991              ld R21,y+
+ 0464 4991              ld R20,y+
+ 0466 0895              ret
+ 0468                   .dbsym r s 20 I
+ 0468                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\settings.c
+ 0000           _aesAudioSource:
+ 0000                   .blkb 2
+ 0002                   .dbsym s aesAudioSource _aesAudioSource A[2:2]c
+ 0002           _sdoAudioSource:
+ 0002                   .blkb 4
+ 0006                   .dbsym s sdoAudioSource _sdoAudioSource A[4:4]c
+                        .area lit(rom, con, rel)
+ 0000           L63:
+ 0000 6469616C6E6F726D53657474696E6720  .byte 'd,'i,'a,'l,'n,'o,'r,'m,'S,'e,'t,'t,'i,'n,'g,32
+ 0010 3D20253032780A00  .byte 61,32,37,48,50,'x,10,0
+ 0018           L60:
+ 0018 646F6C627953656C6563746F72203D20  .byte 'd,'o,'l,'b,'y,'S,'e,'l,'e,'c,'t,'o,'r,32,61,32
+ 0028 253032780A00      .byte 37,48,50,'x,10,0
+ 002E           L57:
+ 002E 617564696F47726F757073203D202530  .byte 'a,'u,'d,'i,'o,'G,'r,'o,'u,'p,'s,32,61,32,37,48
+ 003E 32780A00          .byte 50,'x,10,0
+ 0042           L40:
+ 0042 646F6C62792073657474696E67732073  .byte 'd,'o,'l,'b,'y,32,'s,'e,'t,'t,'i,'n,'g,'s,32,'s
+ 0052 617665640A00      .byte 'a,'v,'e,'d,10,0
+ 0058           L38:
+ 0058 617564696F20726F7574696E67207365  .byte 'a,'u,'d,'i,'o,32,'r,'o,'u,'t,'i,'n,'g,32,'s,'e
+ 0068 7474696E67732073617665640A00      .byte 't,'t,'i,'n,'g,'s,32,'s,'a,'v,'e,'d,10,0
+ 0076           L36:
+ 0076 73617665642073657474696E67730A00  .byte 's,'a,'v,'e,'d,32,'s,'e,'t,'t,'i,'n,'g,'s,10,0
+ 0086           L22:
+ 0086 726573746F7265642073657474696E67  .byte 'r,'e,'s,'t,'o,'r,'e,'d,32,'s,'e,'t,'t,'i,'n,'g
+ 0096 730A00            .byte 's,10,0
+ 0099           ; }
+ 0099           ; 

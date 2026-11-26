@@ -1,0 +1,757 @@
+                        .module wbsutils.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\wbsutils.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\wbsutils.c
+ 0000           _goInReset:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\wbsutils.c
+ 0001                   .dbsym s goInReset _goInReset c
+ 0001           _wentInReset:
+ 0001                   .blkb 1
+                        .area idata
+ 0001 00                .byte 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\wbsutils.c
+ 0002                   .dbsym s wentInReset _wentInReset c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\wbsutils.c
+ 0000                   .dbfunc e alteraStatusReset _alteraStatusReset fV
+ 0000           ;           temp -> R20
+ 0000           ;     lockstatus -> R10
+                        .even
+ 0000           _alteraStatusReset::
+ 0000 AA92              st -y,R10
+ 0002 4A93              st -y,R20
+ 0004 A02E              mov R10,R16
+ 0006                   .dbline -1
+ 0006                   .dbline 60
+ 0006           ; /*******************************************************************************
+ 0006           ;  * FILENAME:
+ 0006           ;  *    wbsutils.c
+ 0006           ;  *
+ 0006           ;  * PROJECT:
+ 0006           ;  *    M6205
+ 0006           ;  *
+ 0006           ;  * FILE DESCRIPTION:
+ 0006           ;  *    These are the functions added in WBS to the Project
+ 0006           ;  *
+ 0006           ;  * REVISION HISTORY:
+ 0006           ;  *    Ali Sharifan (22 December 2010)
+ 0006           ;  *       Created.
+ 0006           ;  ******************************************************************************/
+ 0006           ; #include <ioCAN128v.h>
+ 0006           ; #include <macros.h>
+ 0006           ; #include <stdio.h>
+ 0006           ; #include <string.h>
+ 0006           ; 
+ 0006           ; #include "wbsutils.h"
+ 0006           ; #include "apptask.h"
+ 0006           ; #include "altera.h"
+ 0006           ; #include "altspi.h"
+ 0006           ; #include "bits.h"
+ 0006           ; #include "cli.h"
+ 0006           ; #include "cs8416.h"
+ 0006           ; #include "dbmenus.h"
+ 0006           ; #include "dboids.h"
+ 0006           ; #include "dbparams.h"
+ 0006           ; #include "gspi.h"
+ 0006           ; #include "gs2962.h"
+ 0006           ; #include "gs2970.h"
+ 0006           ; #include "leds.h"
+ 0006           ; #include "portcli.h"
+ 0006           ; #include "settings.h"
+ 0006           ; #include "sigstat.h"
+ 0006           ; #include "tasklist.h"
+ 0006           ; #include "util.h"
+ 0006           ; #include "vidinfo.h"
+ 0006           ; #include "as.h"
+ 0006           ; #include "AT90CAN128Driver.h"
+ 0006           ; #include "common.h"
+ 0006           ; 
+ 0006           ; #include "common/types.h"
+ 0006           ; #include "common/upgrade.h"
+ 0006           ; 
+ 0006           ; #define ALTERA_RESET_CONSTANT       10
+ 0006           ; #define DIP_PORT_SW1  PINA
+ 0006           ; 
+ 0006           ; static uint8 goInReset = 0;
+ 0006           ; static uint8 wentInReset = 0;
+ 0006           ; static uint16 desReg;
+ 0006           ; static uint16 serReg;
+ 0006           ; /**
+ 0006           ;  * Checks the lock status, when acquires LOCK after
+ 0006           ;  * a NO_LOCK situation, It resets the FPGA for 10mS
+ 0006           ;  * then initializes everything
+ 0006           ;  */
+ 0006           ; void alteraStatusReset(uint8 lockstatus)
+ 0006           ; {
+ 0006                   .dbline 61
+ 0006           ;    if (goInReset == 1)
+ 0006 80910000          lds R24,_goInReset
+ 000A 8130              cpi R24,1
+ 000C 09F0              breq X3
+ 000E 4EC0              xjmp L2
+ 0010           X3:
+ 0010           X0:
+ 0010                   .dbline 62
+ 0010           ;    {
+ 0010                   .dbline 63
+ 0010           ;       disableAltera();
+ 0010 0E940000          xcall _disableAltera
+ 0014                   .dbline 64
+ 0014           ;         waitMillis(10);
+ 0014 0AE0              ldi R16,10
+ 0016 10E0              ldi R17,0
+ 0018 0E940000          xcall _waitMillis
+ 001C                   .dbline 65
+ 001C           ;         enableAltera();
+ 001C 0E940000          xcall _enableAltera
+ 0020                   .dbline 67
+ 0020           ; 
+ 0020           ;       alteraInitSpi();
+ 0020 0E940000          xcall _alteraInitSpi
+ 0024                   .dbline 70
+ 0024           ; 
+ 0024           ;    // bring the serdes hardware out of reset
+ 0024           ;       {
+ 0024                   .dbline 72
+ 0024           ;          // bring the GS2970 out of reset
+ 0024           ;                uint8 temp = alteraRead(0x16);
+ 0024 06E1              ldi R16,22
+ 0026 0E940000          xcall _alteraRead
+ 002A 402F              mov R20,R16
+ 002C                   .dbline 73
+ 002C           ;                temp |= 0x10;
+ 002C 4061              ori R20,16
+ 002E                   .dbline 74
+ 002E           ;                alteraWrite(0x16, temp);
+ 002E 242F              mov R18,R20
+ 0030 06E1              ldi R16,22
+ 0032 0E940000          xcall _alteraWrite
+ 0036                   .dbline 75
+ 0036           ;                waitMillis(10);
+ 0036 0AE0              ldi R16,10
+ 0038 10E0              ldi R17,0
+ 003A 0E940000          xcall _waitMillis
+ 003E                   .dbline 78
+ 003E           ; 
+ 003E           ;                // bring the GS2962 out of reset
+ 003E           ;                temp = alteraRead(0x14);
+ 003E 04E1              ldi R16,20
+ 0040 0E940000          xcall _alteraRead
+ 0044 402F              mov R20,R16
+ 0046                   .dbline 79
+ 0046           ;                temp |= 0x10;
+ 0046 4061              ori R20,16
+ 0048                   .dbline 80
+ 0048           ;                alteraWrite(0x14, temp);
+ 0048 242F              mov R18,R20
+ 004A 04E1              ldi R16,20
+ 004C 0E940000          xcall _alteraWrite
+ 0050                   .dbline 81
+ 0050           ;                waitMillis(10);
+ 0050 0AE0              ldi R16,10
+ 0052 10E0              ldi R17,0
+ 0054 0E940000          xcall _waitMillis
+ 0058                   .dbline 84
+ 0058           ; 
+ 0058           ;                // put the fpga in loopback mode to get clock to lock up
+ 0058           ;                alteraWrite(0x0d, 0x01);  // put in loopback mode
+ 0058 21E0              ldi R18,1
+ 005A 0DE0              ldi R16,13
+ 005C 0E940000          xcall _alteraWrite
+ 0060                   .dbline 85
+ 0060           ;                alteraWrite(0x0d, 0x00);  // then back to normal mode
+ 0060 2227              clr R18
+ 0062 0DE0              ldi R16,13
+ 0064 0E940000          xcall _alteraWrite
+ 0068                   .dbline 86
+ 0068           ;         }
+ 0068                   .dbline 89
+ 0068           ;   
+ 0068           ;       // init the LED registers
+ 0068           ;       initLeds();
+ 0068 0E940000          xcall _initLeds
+ 006C                   .dbline 91
+ 006C           ;    
+ 006C           ;       alteraProgStart = NO;
+ 006C 2224              clr R2
+ 006E 20920000          sts _alteraProgStart,R2
+ 0072                   .dbline 92
+ 0072           ;       alteraProgReady = NO;
+ 0072 20920000          sts _alteraProgReady,R2
+ 0076                   .dbline 93
+ 0076           ;       alteraEraseComplete = NO;
+ 0076 20920000          sts _alteraEraseComplete,R2
+ 007A                   .dbline 96
+ 007A           ; 
+ 007A           ;       // enable and initialize the audio receivers
+ 007A           ;       cs8416Enable();
+ 007A 0E940000          xcall _cs8416Enable
+ 007E                   .dbline 97
+ 007E           ;       cs8416Init(1);
+ 007E 01E0              ldi R16,1
+ 0080 0E940000          xcall _cs8416Init
+ 0084                   .dbline 98
+ 0084           ;       cs8416Init(2);
+ 0084 02E0              ldi R16,2
+ 0086 0E940000          xcall _cs8416Init
+ 008A                   .dbline 101
+ 008A           ; 
+ 008A           ;       // initialize the deserializer and serializer
+ 008A           ;       gs2970Init();
+ 008A 0E940000          xcall _gs2970Init
+ 008E                   .dbline 102
+ 008E           ;       gs2962Init();
+ 008E 0E940000          xcall _gs2962Init
+ 0092                   .dbline 104
+ 0092           ; 
+ 0092           ;         waitMillis(100);
+ 0092 04E6              ldi R16,100
+ 0094 10E0              ldi R17,0
+ 0096 0E940000          xcall _waitMillis
+ 009A                   .dbline 105
+ 009A           ;       initSettings();
+ 009A 0E940000          xcall _initSettings
+ 009E                   .dbline 107
+ 009E           ; 
+ 009E           ;         goInReset = 0;
+ 009E 2224              clr R2
+ 00A0 20920000          sts _goInReset,R2
+ 00A4                   .dbline 108
+ 00A4           ;         wentInReset = 1;
+ 00A4 81E0              ldi R24,1
+ 00A6 80930100          sts _wentInReset,R24
+ 00AA                   .dbline 109
+ 00AA           ;    }
+ 00AA 0DC0              xjmp L3
+ 00AC           L2:
+ 00AC                   .dbline 111
+ 00AC           ;    else
+ 00AC           ;    {
+ 00AC                   .dbline 112
+ 00AC           ;       if (lockstatus == LOCK_NONE)
+ 00AC AA20              tst R10
+ 00AE 21F4              brne L4
+ 00B0           X1:
+ 00B0                   .dbline 113
+ 00B0           ;       {
+ 00B0                   .dbline 114
+ 00B0           ;           wentInReset = 0;
+ 00B0 2224              clr R2
+ 00B2 20920100          sts _wentInReset,R2
+ 00B6                   .dbline 115
+ 00B6           ;         }
+ 00B6 07C0              xjmp L5
+ 00B8           L4:
+ 00B8                   .dbline 117
+ 00B8           ;       else
+ 00B8           ;       {
+ 00B8                   .dbline 118
+ 00B8           ;          if (wentInReset == 0)
+ 00B8 20900100          lds R2,_wentInReset
+ 00BC 2220              tst R2
+ 00BE 19F4              brne L6
+ 00C0           X2:
+ 00C0                   .dbline 119
+ 00C0           ;                {
+ 00C0                   .dbline 120
+ 00C0           ;                    goInReset = 1;
+ 00C0 81E0              ldi R24,1
+ 00C2 80930000          sts _goInReset,R24
+ 00C6                   .dbline 121
+ 00C6           ;                }
+ 00C6           L6:
+ 00C6                   .dbline 122
+ 00C6           ;         }
+ 00C6           L5:
+ 00C6                   .dbline 123
+ 00C6           ;    }
+ 00C6           L3:
+ 00C6                   .dbline -2
+ 00C6           L1:
+ 00C6                   .dbline 0 ; func end
+ 00C6 4991              ld R20,y+
+ 00C8 A990              ld R10,y+
+ 00CA 0895              ret
+ 00CC                   .dbsym r temp 20 c
+ 00CC                   .dbsym r lockstatus 10 c
+ 00CC                   .dbend
+ 00CC                   .dbfunc e serDesReset _serDesReset fV
+ 00CC           ;           temp -> R20
+                        .even
+ 00CC           _serDesReset::
+ 00CC 4A93              st -y,R20
+ 00CE                   .dbline -1
+ 00CE                   .dbline 130
+ 00CE           ; }    
+ 00CE           ; 
+ 00CE           ; /**
+ 00CE           ;  * Resetting and re-initializing Serializer and Deserializer 
+ 00CE           ;  */
+ 00CE           ; void serDesReset(void)
+ 00CE           ; {
+ 00CE                   .dbline 131
+ 00CE           ;    enableAltera();
+ 00CE 0E940000          xcall _enableAltera
+ 00D2                   .dbline 132
+ 00D2           ;    waitMillis(10);
+ 00D2 0AE0              ldi R16,10
+ 00D4 10E0              ldi R17,0
+ 00D6 0E940000          xcall _waitMillis
+ 00DA                   .dbline 134
+ 00DA           ;    // toggle it low to make sure it gets a negative edge
+ 00DA           ;    disableAltera();
+ 00DA 0E940000          xcall _disableAltera
+ 00DE                   .dbline 135
+ 00DE           ;    waitMillis(10);
+ 00DE 0AE0              ldi R16,10
+ 00E0 10E0              ldi R17,0
+ 00E2 0E940000          xcall _waitMillis
+ 00E6                   .dbline 136
+ 00E6           ;    enableAltera();
+ 00E6 0E940000          xcall _enableAltera
+ 00EA                   .dbline 137
+ 00EA           ;    waitMillis(10);
+ 00EA 0AE0              ldi R16,10
+ 00EC 10E0              ldi R17,0
+ 00EE 0E940000          xcall _waitMillis
+ 00F2                   .dbline 138
+ 00F2           ;    alteraInitSpi();
+ 00F2 0E940000          xcall _alteraInitSpi
+ 00F6                   .dbline 141
+ 00F6           ;    
+ 00F6           ;    // bring the serdes hardware out of reset
+ 00F6           ;    {
+ 00F6                   .dbline 143
+ 00F6           ;       // bring the GS2970 out of reset
+ 00F6           ;       uint8 temp = alteraRead(0x16);
+ 00F6 06E1              ldi R16,22
+ 00F8 0E940000          xcall _alteraRead
+ 00FC 402F              mov R20,R16
+ 00FE                   .dbline 144
+ 00FE           ;       temp |= 0x10;
+ 00FE 4061              ori R20,16
+ 0100                   .dbline 145
+ 0100           ;       alteraWrite(0x16, temp);
+ 0100 242F              mov R18,R20
+ 0102 06E1              ldi R16,22
+ 0104 0E940000          xcall _alteraWrite
+ 0108                   .dbline 146
+ 0108           ;       waitMillis(10);
+ 0108 0AE0              ldi R16,10
+ 010A 10E0              ldi R17,0
+ 010C 0E940000          xcall _waitMillis
+ 0110                   .dbline 149
+ 0110           ; 
+ 0110           ;       // bring the GS2962 out of reset
+ 0110           ;       temp = alteraRead(0x14);
+ 0110 04E1              ldi R16,20
+ 0112 0E940000          xcall _alteraRead
+ 0116 402F              mov R20,R16
+ 0118                   .dbline 150
+ 0118           ;       temp |= 0x10;
+ 0118 4061              ori R20,16
+ 011A                   .dbline 151
+ 011A           ;       alteraWrite(0x14, temp);
+ 011A 242F              mov R18,R20
+ 011C 04E1              ldi R16,20
+ 011E 0E940000          xcall _alteraWrite
+ 0122                   .dbline 152
+ 0122           ;       waitMillis(10);
+ 0122 0AE0              ldi R16,10
+ 0124 10E0              ldi R17,0
+ 0126 0E940000          xcall _waitMillis
+ 012A                   .dbline 155
+ 012A           ; 
+ 012A           ;       // put the fpga in loopback mode to get clock to lock up
+ 012A           ;       alteraWrite(0x0d, 0x01);  // put in loopback mode
+ 012A 21E0              ldi R18,1
+ 012C 0DE0              ldi R16,13
+ 012E 0E940000          xcall _alteraWrite
+ 0132                   .dbline 156
+ 0132           ;       alteraWrite(0x0d, 0x00);  // then back to normal mode
+ 0132 2227              clr R18
+ 0134 0DE0              ldi R16,13
+ 0136 0E940000          xcall _alteraWrite
+ 013A                   .dbline 157
+ 013A           ;    }
+ 013A                   .dbline 160
+ 013A           ; 
+ 013A           ;    // init the LED registers
+ 013A           ;    initLeds();
+ 013A 0E940000          xcall _initLeds
+ 013E                   .dbline 162
+ 013E           ;    
+ 013E           ;    alteraProgStart = NO;
+ 013E 2224              clr R2
+ 0140 20920000          sts _alteraProgStart,R2
+ 0144                   .dbline 163
+ 0144           ;    alteraProgReady = NO;
+ 0144 20920000          sts _alteraProgReady,R2
+ 0148                   .dbline 164
+ 0148           ;    alteraEraseComplete = NO;
+ 0148 20920000          sts _alteraEraseComplete,R2
+ 014C                   .dbline 167
+ 014C           ; 
+ 014C           ;    // enable and initialize the audio receivers
+ 014C           ;    cs8416Enable();
+ 014C 0E940000          xcall _cs8416Enable
+ 0150                   .dbline 168
+ 0150           ;    cs8416Init(1);
+ 0150 01E0              ldi R16,1
+ 0152 0E940000          xcall _cs8416Init
+ 0156                   .dbline 169
+ 0156           ;    cs8416Init(2);
+ 0156 02E0              ldi R16,2
+ 0158 0E940000          xcall _cs8416Init
+ 015C                   .dbline 172
+ 015C           ; 
+ 015C           ;    // initialize the deserializer and serializer
+ 015C           ;    gs2970Init();
+ 015C 0E940000          xcall _gs2970Init
+ 0160                   .dbline 173
+ 0160           ;    gs2962Init();
+ 0160 0E940000          xcall _gs2962Init
+ 0164                   .dbline 176
+ 0164           ; 
+ 0164           ;    // load settings from dips or EEprom
+ 0164           ;    initSettings();
+ 0164 0E940000          xcall _initSettings
+ 0168                   .dbline -2
+ 0168           L8:
+ 0168                   .dbline 0 ; func end
+ 0168 4991              ld R20,y+
+ 016A 0895              ret
+ 016C                   .dbsym r temp 20 c
+ 016C                   .dbend
+ 016C                   .dbfunc e checkConversionModes _checkConversionModes fV
+                        .even
+ 016C           _checkConversionModes::
+ 016C                   .dbline -1
+ 016C                   .dbline 184
+ 016C           ; }
+ 016C           ; 
+ 016C           ; /**
+ 016C           ;  * Check if we are converting from B to A in Deserializer
+ 016C           ;  * and from A to B in Serializer 
+ 016C           ;  */
+ 016C           ; void checkConversionModes(void)
+ 016C           ; {
+ 016C                   .dbline 185
+ 016C           ;    desReg = gs2970Read(0x0001);
+ 016C 01E0              ldi R16,1
+ 016E 10E0              ldi R17,0
+ 0170 0E940000          xcall _gs2970Read
+ 0174 10930300          sts _desReg+1,R17
+ 0178 00930200          sts _desReg,R16
+ 017C                   .dbline 186
+ 017C           ;    desReg &= 0x0100;
+ 017C C801              movw R24,R16
+ 017E 8070              andi R24,0
+ 0180 9170              andi R25,1
+ 0182 90930300          sts _desReg+1,R25
+ 0186 80930200          sts _desReg,R24
+ 018A                   .dbline 187
+ 018A           ;    if (desReg)
+ 018A 8030              cpi R24,0
+ 018C 8907              cpc R24,R25
+ 018E 11F0              breq L10
+ 0190           X4:
+ 0190                   .dbline 188
+ 0190           ;    {
+ 0190                   .dbline 189
+ 0190           ;       PORTC |= BIT0;
+ 0190 409A              sbi 0x8,0
+ 0192                   .dbline 190
+ 0192           ;    }
+ 0192 01C0              xjmp L11
+ 0194           L10:
+ 0194                   .dbline 192
+ 0194           ;    else
+ 0194           ;    {
+ 0194                   .dbline 193
+ 0194           ;       PORTC &= ~BIT0;
+ 0194 4098              cbi 0x8,0
+ 0196                   .dbline 194
+ 0196           ;    }
+ 0196           L11:
+ 0196                   .dbline 196
+ 0196           ;           
+ 0196           ;    serReg = gs2962Read(0x0000);
+ 0196 0027              clr R16
+ 0198 1127              clr R17
+ 019A 0E940000          xcall _gs2962Read
+ 019E 10930100          sts _serReg+1,R17
+ 01A2 00930000          sts _serReg,R16
+ 01A6                   .dbline 197
+ 01A6           ;    serReg &= 0x0200;
+ 01A6 C801              movw R24,R16
+ 01A8 8070              andi R24,0
+ 01AA 9270              andi R25,2
+ 01AC 90930100          sts _serReg+1,R25
+ 01B0 80930000          sts _serReg,R24
+ 01B4                   .dbline 198
+ 01B4           ;    if (serReg)
+ 01B4 8030              cpi R24,0
+ 01B6 8907              cpc R24,R25
+ 01B8 11F0              breq L12
+ 01BA           X5:
+ 01BA                   .dbline 199
+ 01BA           ;    {
+ 01BA                   .dbline 200
+ 01BA           ;       PORTC |= BIT1;
+ 01BA 419A              sbi 0x8,1
+ 01BC                   .dbline 201
+ 01BC           ;    }
+ 01BC 01C0              xjmp L13
+ 01BE           L12:
+ 01BE                   .dbline 203
+ 01BE           ;    else
+ 01BE           ;    {
+ 01BE                   .dbline 204
+ 01BE           ;       PORTC &= ~BIT1;
+ 01BE 4198              cbi 0x8,1
+ 01C0                   .dbline 205
+ 01C0           ;    }
+ 01C0           L13:
+ 01C0                   .dbline -2
+ 01C0           L9:
+ 01C0                   .dbline 0 ; func end
+ 01C0 0895              ret
+ 01C2                   .dbend
+ 01C2                   .dbfunc e set1001Flag _set1001Flag fV
+ 01C2           ;           dipS -> R10
+ 01C2           ;      timingReg -> R10,R11
+ 01C2           ;         timReg -> R20
+                        .even
+ 01C2           _set1001Flag::
+ 01C2 0E940000          xcall push_xgset300C
+ 01C6                   .dbline -1
+ 01C6                   .dbline 209
+ 01C6           ; }
+ 01C6           ; 
+ 01C6           ; void set1001Flag(void)
+ 01C6           ; {
+ 01C6                   .dbline 211
+ 01C6           ;    uint16 timingReg;
+ 01C6           ;    uint8 timReg = 0;
+ 01C6 4427              clr R20
+ 01C8                   .dbline 214
+ 01C8           ;    uint8 dipS;
+ 01C8           ;     
+ 01C8           ;    timingReg = gs2970Read(0x22);
+ 01C8 02E2              ldi R16,34
+ 01CA 10E0              ldi R17,0
+ 01CC 0E940000          xcall _gs2970Read
+ 01D0 5801              movw R10,R16
+ 01D2                   .dbline 215
+ 01D2           ;    if (timingReg & BIT13)
+ 01D2 15FF              sbrs R17,5
+ 01D4 02C0              rjmp L15
+ 01D6           X6:
+ 01D6                   .dbline 216
+ 01D6           ;       timReg &= ~BIT4;
+ 01D6 4F7E              andi R20,239
+ 01D8 01C0              xjmp L16
+ 01DA           L15:
+ 01DA                   .dbline 218
+ 01DA           ;    else
+ 01DA           ;       timReg |= BIT4;
+ 01DA 4061              ori R20,16
+ 01DC           L16:
+ 01DC                   .dbline 220
+ 01DC           ; 
+ 01DC           ;    dipS = DIP_PORT_SW1;
+ 01DC A0B0              in R10,0x0
+ 01DE                   .dbline 221
+ 01DE           ;    if (dipS & BIT4)
+ 01DE A4FE              sbrs R10,4
+ 01E0 02C0              rjmp L17
+ 01E2           X7:
+ 01E2                   .dbline 222
+ 01E2           ;       timReg &= ~BIT5;
+ 01E2 4F7D              andi R20,223
+ 01E4 01C0              xjmp L18
+ 01E6           L17:
+ 01E6                   .dbline 224
+ 01E6           ;    else 
+ 01E6           ;       timReg |= BIT5;
+ 01E6 4062              ori R20,32
+ 01E8           L18:
+ 01E8                   .dbline 226
+ 01E8           ; 
+ 01E8           ;    alteraWrite(0x0D, timReg);
+ 01E8 242F              mov R18,R20
+ 01EA 0DE0              ldi R16,13
+ 01EC 0E940000          xcall _alteraWrite
+ 01F0                   .dbline -2
+ 01F0           L14:
+ 01F0                   .dbline 0 ; func end
+ 01F0 0C940000          xjmp pop_xgset300C
+ 01F4                   .dbsym r dipS 10 c
+ 01F4                   .dbsym r timingReg 10 i
+ 01F4                   .dbsym r timReg 20 c
+ 01F4                   .dbend
+ 01F4                   .dbfunc e set50Flag _set50Flag fV
+ 01F4                   .dbstruct 0 12 _VidInfo
+ 01F4                   .dbfield 0 standard c
+ 01F4                   .dbfield 1 format c
+ 01F4                   .dbfield 2 mValue c
+ 01F4                   .dbfield 3 interlaced c
+ 01F4                   .dbfield 4 activeWords i
+ 01F4                   .dbfield 6 totalWords i
+ 01F4                   .dbfield 8 activeLines i
+ 01F4                   .dbfield 10 totalLines i
+ 01F4                   .dbend
+ 01F4           ;          reg10 -> R20
+ 01F4           ;           info -> R22,R23
+                        .even
+ 01F4           _set50Flag::
+ 01F4 0E940000          xcall push_xgsetF000
+ 01F8 B801              movw R22,R16
+ 01FA                   .dbline -1
+ 01FA                   .dbline 231
+ 01FA           ;    
+ 01FA           ; }
+ 01FA           ; 
+ 01FA           ; void set50Flag(VidInfo *info)
+ 01FA           ; {
+ 01FA                   .dbline 234
+ 01FA           ;    uint8 reg10;
+ 01FA           ;    
+ 01FA           ;    if ( (info->format == GEN_1080P50) || 
+ 01FA FB01              movw R30,R22
+ 01FC 2180              ldd R2,z+1
+ 01FE 3324              clr R3
+ 0200 822D              mov R24,R2
+ 0202 8D32              cpi R24,45
+ 0204 41F0              breq L25
+ 0206           X8:
+ 0206 8531              cpi R24,21
+ 0208 31F0              breq L25
+ 020A           X9:
+ 020A 8C30              cpi R24,12
+ 020C 21F0              breq L25
+ 020E           X10:
+ 020E 8430              cpi R24,4
+ 0210 11F0              breq L25
+ 0212           X11:
+ 0212 8530              cpi R24,5
+ 0214 11F4              brne L20
+ 0216           X12:
+ 0216           L25:
+ 0216                   .dbline 240
+ 0216           ;               (info->format == GEN_1080I50X) || 
+ 0216           ;               (info->format == GEN_1080I50) || 
+ 0216           ;               (info->format == GEN_720P50) ||
+ 0216           ;               (info->format == GEN_720P50EM)
+ 0216           ;         )     
+ 0216           ;          {
+ 0216                   .dbline 241
+ 0216           ;                   reg10 = BIT3;
+ 0216 48E0              ldi R20,8
+ 0218                   .dbline 242
+ 0218           ;                }   
+ 0218 01C0              xjmp L21
+ 021A           L20:
+ 021A                   .dbline 244
+ 021A           ;    else
+ 021A           ;       reg10 = 0;
+ 021A 4427              clr R20
+ 021C           L21:
+ 021C                   .dbline 246
+ 021C           ;         
+ 021C           ;    if ((info->standard == LOCK_3GB) || (info->standard == LOCK_3GA))
+ 021C FB01              movw R30,R22
+ 021E 2080              ldd R2,z+0
+ 0220 3324              clr R3
+ 0222 822D              mov R24,R2
+ 0224 8430              cpi R24,4
+ 0226 11F0              breq L28
+ 0228           X13:
+ 0228 8330              cpi R24,3
+ 022A 11F4              brne L26
+ 022C           X14:
+ 022C           L28:
+ 022C                   .dbline 247
+ 022C           ;       reg10 |= BIT4;
+ 022C 4061              ori R20,16
+ 022E 01C0              xjmp L27
+ 0230           L26:
+ 0230                   .dbline 249
+ 0230           ;    else 
+ 0230           ;       reg10 &= ~BIT4;
+ 0230 4F7E              andi R20,239
+ 0232           L27:
+ 0232                   .dbline 251
+ 0232           ; 
+ 0232           ;    alteraWrite(0x10, reg10);
+ 0232 242F              mov R18,R20
+ 0234 00E1              ldi R16,16
+ 0236 0E940000          xcall _alteraWrite
+ 023A                   .dbline -2
+ 023A           L19:
+ 023A                   .dbline 0 ; func end
+ 023A 0C940000          xjmp pop_xgsetF000
+ 023E                   .dbsym r reg10 20 c
+ 023E                   .dbsym r info 22 pS[_VidInfo]
+ 023E                   .dbend
+ 023E                   .dbfunc e alteraProgFlags _alteraProgFlags fV
+                        .even
+ 023E           _alteraProgFlags::
+ 023E                   .dbline -1
+ 023E                   .dbline 256
+ 023E           ;         
+ 023E           ; }
+ 023E           ; 
+ 023E           ; void alteraProgFlags(void)
+ 023E           ; {
+ 023E                   .dbline 257
+ 023E           ;    if ((alteraProgReady == YES) && (alteraEraseComplete == NO) && (alteraProgStart == NO))
+ 023E 80910000          lds R24,_alteraProgReady
+ 0242 8130              cpi R24,1
+ 0244 81F4              brne L30
+ 0246           X15:
+ 0246 20900000          lds R2,_alteraEraseComplete
+ 024A 2220              tst R2
+ 024C 61F4              brne L30
+ 024E           X16:
+ 024E 20900000          lds R2,_alteraProgStart
+ 0252 2220              tst R2
+ 0254 41F4              brne L30
+ 0256           X17:
+ 0256                   .dbline 258
+ 0256           ;    {
+ 0256                   .dbline 259
+ 0256           ;       asMain();
+ 0256 0E940000          xcall _asMain
+ 025A                   .dbline 260
+ 025A           ;         alteraEraseComplete = YES;
+ 025A 81E0              ldi R24,1
+ 025C 80930000          sts _alteraEraseComplete,R24
+ 0260                   .dbline 261
+ 0260           ;         alteraProgReady = NO;
+ 0260 2224              clr R2
+ 0262 20920000          sts _alteraProgReady,R2
+ 0266                   .dbline 262
+ 0266           ;    }
+ 0266           L30:
+ 0266                   .dbline -2
+ 0266           L29:
+ 0266                   .dbline 0 ; func end
+ 0266 0895              ret
+ 0268                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\wbsutils.c
+ 0000           _serReg:
+ 0000                   .blkb 2
+ 0002                   .dbsym s serReg _serReg i
+ 0002           _desReg:
+ 0002                   .blkb 2
+ 0004                   .dbsym s desReg _desReg i
+ 0004           ; }

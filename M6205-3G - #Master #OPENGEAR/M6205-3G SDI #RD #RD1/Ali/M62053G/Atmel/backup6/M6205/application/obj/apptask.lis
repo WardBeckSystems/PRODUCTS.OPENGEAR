@@ -1,0 +1,1493 @@
+                        .module apptask.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\apptask.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\apptask.c
+ 0000           _appTaskID:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 FF                .byte 255
+                        .area data(ram, con, rel)
+ 0001                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\apptask.c
+ 0001                   .dbsym s appTaskID _appTaskID c
+ 0001           _runCtrl:
+ 0001                   .blkb 1
+                        .area idata
+ 0001 02                .byte 2
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\apptask.c
+ 0002                   .dbsym s runCtrl _runCtrl c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\apptask.c
+ 0000                   .dbfunc e initAppTask _initAppTask fV
+ 0000           ;         taskid -> R10
+                        .even
+ 0000           _initAppTask::
+ 0000 AA92              st -y,R10
+ 0002 A02E              mov R10,R16
+ 0004                   .dbline -1
+ 0004                   .dbline 101
+ 0004           ; /*******************************************************************************
+ 0004           ;  * FILENAME:
+ 0004           ;  *    apptask.c
+ 0004           ;  *
+ 0004           ;  * PROJECT:
+ 0004           ;  *    M6205
+ 0004           ;  *
+ 0004           ;  * FILE DESCRIPTION:
+ 0004           ;  *    This is the main application task for the M6205 card.
+ 0004           ;  *    It can be run either directly (as a single main loop)
+ 0004           ;  *    or as a task managed by the gearos.
+ 0004           ;  *
+ 0004           ;  *    To run it directly, just call runAppTask().
+ 0004           ;  *    To run it within the gearos, add:
+ 0004           ;  *       the task appTask() with initializer initAppTask(), and
+ 0004           ;  *       a) a timer to schedule the loop (20 ms timing interval), or
+ 0004           ;  *       b) an interrupt to schedule the loop (signal using signalAppTask())
+ 0004           ;  *
+ 0004           ;  * REVISION HISTORY:
+ 0004           ;  *    Glenn Greig (24 August 2010)
+ 0004           ;  *       Created.
+ 0004           ;  ******************************************************************************/
+ 0004           ; 
+ 0004           ; #include <ioCAN128v.h>
+ 0004           ; #include <macros.h>
+ 0004           ; #include <stdio.h>
+ 0004           ; #include <string.h>
+ 0004           ; 
+ 0004           ; #include "apptask.h"
+ 0004           ; #include "altera.h"
+ 0004           ; #include "altspi.h"
+ 0004           ; #include "gs2962.h"
+ 0004           ; #include "gs2970.h"
+ 0004           ; #include "leds.h"
+ 0004           ; #include "settings.h"
+ 0004           ; #include "sigstat.h"
+ 0004           ; #include "util.h"
+ 0004           ; #include "vidinfo.h"
+ 0004           ; #include "wbsutils.h"
+ 0004           ; #include "bits.h"
+ 0004           ; #include "cs8416.h"
+ 0004           ; 
+ 0004           ; #include "common/gearos.h"
+ 0004           ; #include "common/candrv.h"
+ 0004           ; #include "common/clock.h"
+ 0004           ; 
+ 0004           ; // loop control constants
+ 0004           ; #define PAUSE_TASK  0
+ 0004           ; #define RUN_QUIET   1
+ 0004           ; #define RUN_ONCE    1
+ 0004           ; #define RUN_TASK    2
+ 0004           ; 
+ 0004           ; #define MAX_GROUP   4
+ 0004           ; #define MAX_PAIR    8
+ 0004           ; #define MAX_EXTAUD  2
+ 0004           ; #define LED_ON      1
+ 0004           ; #define LED_OFF     0
+ 0004           ; 
+ 0004           ; // sync word for altera transfer - define elsewhere?
+ 0004           ; #define ALIGNED_DATA0  'S'
+ 0004           ; #define ALIGNED_DATA1  'Y'
+ 0004           ; #define ALIGNED_DATA2  'N'
+ 0004           ; #define ALIGNED_DATA3  'C'
+ 0004           ; 
+ 0004           ; #define DIALNORM_ENABLE  0x01
+ 0004           ; #define DIALNORM_DISABLE 0x07
+ 0004           ; 
+ 0004           ; // size of buffers transferred to/from FPGA
+ 0004           ; #define CONTROL_BUFF_SIZE  40   // TODO:  can this be smaller? 12? or 24?
+ 0004           ; #define SIGNAL_BUFF_SIZE   40   // use 304 if metadada is recovered
+ 0004           ; #define AUDIO_STAT_SIZE     4   // 4 byte buffer holding audio status
+ 0004           ; 
+ 0004           ; typedef struct _SignalReg
+ 0004           ; {
+ 0004           ;    uint8 nothing;
+ 0004           ; } SignalReg;
+ 0004           ; 
+ 0004           ; //Ali Start
+ 0004           ; static uint8 serResetStatus;
+ 0004           ; static uint8 desResetStatus;
+ 0004           ; //Ali End
+ 0004           ; 
+ 0004           ; // task id used to signal task in GearOS
+ 0004           ; static uint8 appTaskID = NO_TASKID;
+ 0004           ; 
+ 0004           ; // run control for debug - run, pause, or single loop
+ 0004           ; static uint8 runCtrl = RUN_TASK;
+ 0004           ; 
+ 0004           ; // signal registry used to store signal status variable
+ 0004           ; static SignalReg signalReg;
+ 0004           ; 
+ 0004           ; // prototypes for local functions
+ 0004           ; static void appInit(void);
+ 0004           ; 
+ 0004           ; /**
+ 0004           ;  *  Initializes the task to run with gearos.
+ 0004           ;  *  This saves the taskid so the task can be signalled using signalApp(),
+ 0004           ;  *  then it calls appInit() to perform other initialization.
+ 0004           ;  */
+ 0004           ; void initAppTask(uint8 taskid)
+ 0004           ; {
+ 0004                   .dbline 102
+ 0004           ;    appTaskID = taskid;
+ 0004 A0920000          sts _appTaskID,R10
+ 0008                   .dbline 103
+ 0008           ;    appInit();
+ 0008 11D0              xcall _appInit
+ 000A                   .dbline -2
+ 000A           L4:
+ 000A                   .dbline 0 ; func end
+ 000A A990              ld R10,y+
+ 000C 0895              ret
+ 000E                   .dbsym r taskid 10 c
+ 000E                   .dbend
+ 000E                   .dbfunc e signalAppTask _signalAppTask fV
+                        .even
+ 000E           _signalAppTask::
+ 000E                   .dbline -1
+ 000E                   .dbline 112
+ 000E           ; }
+ 000E           ; 
+ 000E           ; /**
+ 000E           ;  *  Signals the task to execute one loop.
+ 000E           ;  *  This works only when the task is run via gearos.
+ 000E           ;  *  Use this if you want to shedule the task to run on an interrupt.
+ 000E           ;  */
+ 000E           ; void signalAppTask(void)
+ 000E           ; {
+ 000E                   .dbline 113
+ 000E           ;    osSignal(appTaskID);
+ 000E 00910000          lds R16,_appTaskID
+ 0012 0E940000          xcall _osSignal
+ 0016                   .dbline -2
+ 0016           L5:
+ 0016                   .dbline 0 ; func end
+ 0016 0895              ret
+ 0018                   .dbend
+ 0018                   .dbfunc e setRunControl _setRunControl fV
+ 0018           ;          value -> R16
+                        .even
+ 0018           _setRunControl::
+ 0018                   .dbline -1
+ 0018                   .dbline 121
+ 0018           ; }
+ 0018           ; 
+ 0018           ; /**
+ 0018           ;  *  Debug tool to pause the task or run a single loop.
+ 0018           ;  *  Set 0 to pause, 2 to run, 1 to execute a single loop.
+ 0018           ;  */
+ 0018           ; void setRunControl(uint8 value)
+ 0018           ; {
+ 0018                   .dbline 122
+ 0018           ;    runCtrl = value;
+ 0018 00930100          sts _runCtrl,R16
+ 001C                   .dbline -2
+ 001C           L6:
+ 001C                   .dbline 0 ; func end
+ 001C 0895              ret
+ 001E                   .dbsym r value 16 c
+ 001E                   .dbend
+ 001E                   .dbfunc e runAppTask _runAppTask fV
+                        .even
+ 001E           _runAppTask::
+ 001E                   .dbline -1
+ 001E                   .dbline 130
+ 001E           ; }
+ 001E           ; 
+ 001E           ; /**
+ 001E           ;  *  Runs the application without gearos. 
+ 001E           ;  *  This function never returns.
+ 001E           ;  */
+ 001E           ; void runAppTask(void)
+ 001E           ; {
+ 001E                   .dbline 131
+ 001E           ;    appInit();
+ 001E 06D0              xcall _appInit
+ 0020                   .dbline 134
+ 0020           ;    
+ 0020           ;    // run forever
+ 0020           ;    for (;;)
+ 0020           L8:
+ 0020                   .dbline 135
+ 0020           ;    {
+ 0020                   .dbline 137
+ 0020           ;       // service the application
+ 0020           ;       appTask();
+ 0020 64D1              xcall _appTask
+ 0022                   .dbline 140
+ 0022           ; 
+ 0022           ;       // see if any messages are waiting
+ 0022           ;       canReceive();
+ 0022 0E940000          xcall _canReceive
+ 0026                   .dbline 143
+ 0026           ;       
+ 0026           ;       // ping the watchdog
+ 0026           ;       WDR();
+ 0026 A895              wdr
+ 0028                   .dbline 144
+ 0028           ;    }
+ 0028                   .dbline 134
+ 0028                   .dbline 134
+ 0028 FBCF              xjmp L8
+ 002A           X0:
+ 002A                   .dbline -2
+ 002A           L7:
+ 002A                   .dbline 0 ; func end
+ 002A 0895              ret
+ 002C                   .dbend
+ 002C                   .dbfunc s appInit _appInit fV
+                        .even
+ 002C           _appInit:
+ 002C                   .dbline -1
+ 002C                   .dbline 156
+ 002C           ; }
+ 002C           ; 
+ 002C           ; /******************************************************************************
+ 002C           ;  *  Static helper functions for the application task
+ 002C           ;  ******************************************************************************/
+ 002C           ; 
+ 002C           ; /**
+ 002C           ;  *  Initializer to run before starting the main loop.
+ 002C           ;  *  Normally this should not be called directly.
+ 002C           ;  */
+ 002C           ; static void appInit(void)
+ 002C           ; {
+ 002C                   .dbline -2
+ 002C           L12:
+ 002C                   .dbline 0 ; func end
+ 002C 0895              ret
+ 002E                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           L14:
+ 0000 0401              .byte 4,1
+ 0002 0203              .byte 2,3
+                        .area text(rom, con, rel)
+ 002E                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\apptask.c
+ 002E                   .dbfunc e configureAudioDemux _configureAudioDemux fV
+ 002E           ;       audioReg -> R20,R21
+ 002E           ;       audioReg -> R22,R23
+ 002E           ;       selector -> y+0
+ 002E           ;          group -> R10
+ 002E           ;    sdiStandard -> R20
+                        .even
+ 002E           _configureAudioDemux::
+ 002E 0E940000          xcall push_xgsetF00C
+ 0032 A22E              mov R10,R18
+ 0034 402F              mov R20,R16
+ 0036 2497              sbiw R28,4
+ 0038                   .dbline -1
+ 0038                   .dbline 164
+ 0038           ;    // nothing to do?
+ 0038           ; }
+ 0038           ;    
+ 0038           ; /**
+ 0038           ;  *  set the GS2970 to demux the correct audio channels
+ 0038           ;  */
+ 0038           ; void configureAudioDemux(uint8 sdiStandard, uint8 group)
+ 0038           ; {
+ 0038                   .dbline 166
+ 0038           ;    // primary/secondary = 1/2, 2/1, 3/1, 4/1
+ 0038           ;    const uint8 selector[] = { 4, 1, 2, 3 };
+ 0038 80E0              ldi R24,<L14
+ 003A 90E0              ldi R25,>L14
+ 003C FE01              movw R30,R28
+ 003E 04E0              ldi R16,4
+ 0040 10E0              ldi R17,0
+ 0042 FA93              st -y,R31
+ 0044 EA93              st -y,R30
+ 0046 9A93              st -y,R25
+ 0048 8A93              st -y,R24
+ 004A 0E940000          xcall asgncblk
+ 004E                   .dbline 167
+ 004E           ;    if (sdiStandard == LOCK_SD)
+ 004E 4130              cpi R20,1
+ 0050 A9F4              brne L15
+ 0052           X1:
+ 0052                   .dbline 168
+ 0052           ;    {
+ 0052                   .dbline 169
+ 0052           ;       uint16 audioReg = gs2970Read(0x400);
+ 0052 00E0              ldi R16,1024
+ 0054 14E0              ldi R17,4
+ 0056 0E940000          xcall _gs2970Read
+ 005A B801              movw R22,R16
+ 005C                   .dbline 170
+ 005C           ;       gs2970Write(0x400, (audioReg & ~0x0F) + selector[group]);
+ 005C CE01              movw R24,R28
+ 005E EA2D              mov R30,R10
+ 0060 FF27              clr R31
+ 0062 E80F              add R30,R24
+ 0064 F91F              adc R31,R25
+ 0066 2080              ldd R2,z+0
+ 0068 3324              clr R3
+ 006A 9B01              movw R18,R22
+ 006C 207F              andi R18,240
+ 006E 220D              add R18,R2
+ 0070 331D              adc R19,R3
+ 0072 00E0              ldi R16,1024
+ 0074 14E0              ldi R17,4
+ 0076 0E940000          xcall _gs2970Write
+ 007A                   .dbline 171
+ 007A           ;    }
+ 007A 16C0              xjmp L16
+ 007C           L15:
+ 007C                   .dbline 172
+ 007C           ;    else if (sdiStandard != LOCK_NONE)
+ 007C 4423              tst R20
+ 007E A1F0              breq L17
+ 0080           X2:
+ 0080                   .dbline 173
+ 0080           ;    {
+ 0080                   .dbline 174
+ 0080           ;       uint16 audioReg = gs2970Read(0x200);
+ 0080 00E0              ldi R16,512
+ 0082 12E0              ldi R17,2
+ 0084 0E940000          xcall _gs2970Read
+ 0088 A801              movw R20,R16
+ 008A                   .dbline 175
+ 008A           ;       gs2970Write(0x200, (audioReg & ~0x0F) + selector[group]);
+ 008A CE01              movw R24,R28
+ 008C EA2D              mov R30,R10
+ 008E FF27              clr R31
+ 0090 E80F              add R30,R24
+ 0092 F91F              adc R31,R25
+ 0094 2080              ldd R2,z+0
+ 0096 3324              clr R3
+ 0098 9A01              movw R18,R20
+ 009A 207F              andi R18,240
+ 009C 220D              add R18,R2
+ 009E 331D              adc R19,R3
+ 00A0 00E0              ldi R16,512
+ 00A2 12E0              ldi R17,2
+ 00A4 0E940000          xcall _gs2970Write
+ 00A8                   .dbline 176
+ 00A8           ;    }
+ 00A8           L17:
+ 00A8           L16:
+ 00A8                   .dbline -2
+ 00A8           L13:
+ 00A8                   .dbline 0 ; func end
+ 00A8 2496              adiw R28,4
+ 00AA 0C940000          xjmp pop_xgsetF00C
+ 00AE                   .dbsym r audioReg 20 i
+ 00AE                   .dbsym r audioReg 22 i
+ 00AE                   .dbsym l selector 0 A[4:4]c
+ 00AE                   .dbsym r group 10 c
+ 00AE                   .dbsym r sdiStandard 20 c
+ 00AE                   .dbend
+ 00AE                   .dbfunc s readExternalAudioStatus _readExternalAudioStatus fc
+                        .even
+ 00AE           _readExternalAudioStatus:
+ 00AE                   .dbline -1
+ 00AE                   .dbline 183
+ 00AE           ; }
+ 00AE           ; 
+ 00AE           ; /**
+ 00AE           ;  *  read external audio status
+ 00AE           ;  */
+ 00AE           ; static uint8 readExternalAudioStatus(void)
+ 00AE           ; {
+ 00AE                   .dbline 185
+ 00AE           ;    // TODO: read the status bit from CS8416 parts
+ 00AE           ;    return 0;
+ 00AE 0027              clr R16
+ 00B0                   .dbline -2
+ 00B0           L19:
+ 00B0                   .dbline 0 ; func end
+ 00B0 0895              ret
+ 00B2                   .dbend
+ 00B2                   .dbfunc s hdAudioPairDetect _hdAudioPairDetect fc
+ 00B2           ;          pairs -> R20
+ 00B2           ;             ix -> R22
+ 00B2           ;         groups -> R16
+                        .even
+ 00B2           _hdAudioPairDetect:
+ 00B2 4A93              st -y,R20
+ 00B4 6A93              st -y,R22
+ 00B6                   .dbline -1
+ 00B6                   .dbline 192
+ 00B6           ; }
+ 00B6           ; 
+ 00B6           ; /**
+ 00B6           ;  *  convert 4-bit group detect to 8-bit pair detect
+ 00B6           ;  */
+ 00B6           ; static uint8 hdAudioPairDetect(uint8 groups)
+ 00B6           ; {
+ 00B6                   .dbline 194
+ 00B6           ;    uint8 ix;
+ 00B6           ;    uint8 pairs = 0;
+ 00B6 4427              clr R20
+ 00B8                   .dbline 196
+ 00B8           ;    
+ 00B8           ;    for (ix = 0; ix < MAX_GROUP; ix++)
+ 00B8 6627              clr R22
+ 00BA 07C0              xjmp L24
+ 00BC           L21:
+ 00BC                   .dbline 197
+ 00BC           ;    {
+ 00BC                   .dbline 198
+ 00BC           ;       pairs >>= 2;
+ 00BC 4695              lsr R20
+ 00BE 4695              lsr R20
+ 00C0                   .dbline 200
+ 00C0           ;       // consider both pairs to be present if the group is present
+ 00C0           ;       if ((groups & 0x01) != 0)
+ 00C0 00FF              sbrs R16,0
+ 00C2 01C0              rjmp L25
+ 00C4           X3:
+ 00C4                   .dbline 201
+ 00C4           ;          pairs |= 0xC0;
+ 00C4 406C              ori R20,192
+ 00C6           L25:
+ 00C6                   .dbline 202
+ 00C6           ;       groups >>= 1;
+ 00C6 0695              lsr R16
+ 00C8                   .dbline 203
+ 00C8           ;    }
+ 00C8           L22:
+ 00C8                   .dbline 196
+ 00C8 6395              inc R22
+ 00CA           L24:
+ 00CA                   .dbline 196
+ 00CA 6430              cpi R22,4
+ 00CC B8F3              brlo L21
+ 00CE           X4:
+ 00CE                   .dbline 204
+ 00CE           ;    return pairs;
+ 00CE 042F              mov R16,R20
+ 00D0                   .dbline -2
+ 00D0           L20:
+ 00D0                   .dbline 0 ; func end
+ 00D0 6991              ld R22,y+
+ 00D2 4991              ld R20,y+
+ 00D4 0895              ret
+ 00D6                   .dbsym r pairs 20 c
+ 00D6                   .dbsym r ix 22 c
+ 00D6                   .dbsym r groups 16 c
+ 00D6                   .dbend
+ 00D6                   .dbfunc s getEmbeddedAudioInfo _getEmbeddedAudioInfo fV
+ 00D6                   .dbstruct 0 11 _AudInfo
+ 00D6                   .dbfield 0 groupDetect c
+ 00D6                   .dbfield 1 pairDetect c
+ 00D6                   .dbfield 2 audioFlags c
+ 00D6                   .dbfield 3 aesFormat A[8:8]c
+ 00D6                   .dbend
+ 00D6           ;         detect -> R10
+ 00D6           ;             ix -> R22
+ 00D6           ;           info -> R20,R21
+ 00D6           ;    vidStandard -> R22
+                        .even
+ 00D6           _getEmbeddedAudioInfo:
+ 00D6 0E940000          xcall push_xgsetF00C
+ 00DA A901              movw R20,R18
+ 00DC 602F              mov R22,R16
+ 00DE                   .dbline -1
+ 00DE                   .dbline 211
+ 00DE           ; }
+ 00DE           ; 
+ 00DE           ; /**
+ 00DE           ;  *  read the embedded audio status
+ 00DE           ;  */
+ 00DE           ; static void getEmbeddedAudioInfo(uint8 vidStandard, AudInfo *info)
+ 00DE           ; {
+ 00DE                   .dbline 215
+ 00DE           ;    uint8 ix;
+ 00DE           ;    
+ 00DE           ;    // read the group detect based on standard
+ 00DE           ;    if (vidStandard == LOCK_NONE)
+ 00DE 6623              tst R22
+ 00E0 21F4              brne L28
+ 00E2           X5:
+ 00E2                   .dbline 216
+ 00E2           ;       info->groupDetect = 0;
+ 00E2 2224              clr R2
+ 00E4 FA01              movw R30,R20
+ 00E6 2082              std z+0,R2
+ 00E8 0BC0              xjmp L29
+ 00EA           L28:
+ 00EA                   .dbline 217
+ 00EA           ;    else if (vidStandard == LOCK_SD)
+ 00EA 6130              cpi R22,1
+ 00EC 29F4              brne L30
+ 00EE           X6:
+ 00EE                   .dbline 218
+ 00EE           ;       info->groupDetect = gs2970ReadSDAudioDetect();
+ 00EE 0E940000          xcall _gs2970ReadSDAudioDetect
+ 00F2 FA01              movw R30,R20
+ 00F4 0083              std z+0,R16
+ 00F6 04C0              xjmp L31
+ 00F8           L30:
+ 00F8                   .dbline 220
+ 00F8           ;    else
+ 00F8           ;       info->groupDetect = gs2970ReadHDAudioDetect();
+ 00F8 0E940000          xcall _gs2970ReadHDAudioDetect
+ 00FC FA01              movw R30,R20
+ 00FE 0083              std z+0,R16
+ 0100           L31:
+ 0100           L29:
+ 0100                   .dbline 223
+ 0100           ;    
+ 0100           ;    // get the pair detect from the group or channel info, based on standard.
+ 0100           ;    info->pairDetect = hdAudioPairDetect(info->groupDetect);
+ 0100 FA01              movw R30,R20
+ 0102 0081              ldd R16,z+0
+ 0104 D6DF              xcall _hdAudioPairDetect
+ 0106 A02E              mov R10,R16
+ 0108 FA01              movw R30,R20
+ 010A A182              std z+1,R10
+ 010C                   .dbline 229
+ 010C           ;    
+ 010C           ;    // TODO:  convert SD from the channel register
+ 010C           ;    
+ 010C           ;    // read the format from the appropriate register
+ 010C           ;    // TODO:  fix this
+ 010C           ;    for (ix = 0; ix < MAX_PAIR; ix++)
+ 010C 6627              clr R22
+ 010E 1CC0              xjmp L35
+ 0110           L32:
+ 0110                   .dbline 230
+ 0110           ;    {
+ 0110                   .dbline 231
+ 0110           ;       uint8 detect = (info->pairDetect >> ix) & 0x01;
+ 0110 FA01              movw R30,R20
+ 0112 0181              ldd R16,z+1
+ 0114 162F              mov R17,R22
+ 0116 0E940000          xcall lsr8
+ 011A 802F              mov R24,R16
+ 011C 8170              andi R24,1
+ 011E A82E              mov R10,R24
+ 0120                   .dbline 232
+ 0120           ;       if (detect)
+ 0120 8823              tst R24
+ 0122 49F0              breq L36
+ 0124           X7:
+ 0124                   .dbline 233
+ 0124           ;       {
+ 0124                   .dbline 234
+ 0124           ;          info->aesFormat[ix] = AUDIO_PCM;
+ 0124 CA01              movw R24,R20
+ 0126 0396              adiw R24,3
+ 0128 E62F              mov R30,R22
+ 012A FF27              clr R31
+ 012C E80F              add R30,R24
+ 012E F91F              adc R31,R25
+ 0130 81E0              ldi R24,1
+ 0132 8083              std z+0,R24
+ 0134                   .dbline 236
+ 0134           ;          // TODO: handle the compressed and Dolby cases
+ 0134           ;       }
+ 0134 08C0              xjmp L37
+ 0136           L36:
+ 0136                   .dbline 238
+ 0136           ;       else
+ 0136           ;          info->aesFormat[ix] = AUDIO_NONE;
+ 0136 CA01              movw R24,R20
+ 0138 0396              adiw R24,3
+ 013A E62F              mov R30,R22
+ 013C FF27              clr R31
+ 013E E80F              add R30,R24
+ 0140 F91F              adc R31,R25
+ 0142 2224              clr R2
+ 0144 2082              std z+0,R2
+ 0146           L37:
+ 0146                   .dbline 239
+ 0146           ;    }
+ 0146           L33:
+ 0146                   .dbline 229
+ 0146 6395              inc R22
+ 0148           L35:
+ 0148                   .dbline 229
+ 0148 6830              cpi R22,8
+ 014A 10F3              brlo L32
+ 014C           X8:
+ 014C                   .dbline -2
+ 014C           L27:
+ 014C                   .dbline 0 ; func end
+ 014C 0C940000          xjmp pop_xgsetF00C
+ 0150                   .dbsym r detect 10 c
+ 0150                   .dbsym r ix 22 c
+ 0150                   .dbsym r info 20 pS[_AudInfo]
+ 0150                   .dbsym r vidStandard 22 c
+ 0150                   .dbend
+ 0150                   .dbfunc s getExternalAudioInfo _getExternalAudioInfo fV
+ 0150           ;         detect -> R10
+ 0150           ;             ix -> R22
+ 0150           ;           info -> R20,R21
+ 0150           ;    vidStandard -> R10
+                        .even
+ 0150           _getExternalAudioInfo:
+ 0150 0E940000          xcall push_xgsetF00C
+ 0154 A901              movw R20,R18
+ 0156 A02E              mov R10,R16
+ 0158                   .dbline -1
+ 0158                   .dbline 246
+ 0158           ; }
+ 0158           ; 
+ 0158           ; /**
+ 0158           ;  *  read the external audio status
+ 0158           ;  */
+ 0158           ; static void getExternalAudioInfo(uint8 vidStandard, AudInfo *info)
+ 0158           ; {
+ 0158                   .dbline 250
+ 0158           ;    uint8 ix;
+ 0158           ;    
+ 0158           ;    // read the group detect based on standard
+ 0158           ;    if (vidStandard == LOCK_NONE)
+ 0158 AA20              tst R10
+ 015A 21F4              brne L39
+ 015C           X9:
+ 015C                   .dbline 251
+ 015C           ;       info->groupDetect = 0;
+ 015C 2224              clr R2
+ 015E FA01              movw R30,R20
+ 0160 2082              std z+0,R2
+ 0162 03C0              xjmp L40
+ 0164           L39:
+ 0164                   .dbline 253
+ 0164           ;    else
+ 0164           ;       info->groupDetect = 0;// TODO: read from Astatus
+ 0164 2224              clr R2
+ 0166 FA01              movw R30,R20
+ 0168 2082              std z+0,R2
+ 016A           L40:
+ 016A                   .dbline 256
+ 016A           ; 
+ 016A           ;    // get the pair detect from the group or channel info, based on standard.
+ 016A           ;    info->pairDetect = hdAudioPairDetect(info->groupDetect);
+ 016A FA01              movw R30,R20
+ 016C 0081              ldd R16,z+0
+ 016E A1DF              xcall _hdAudioPairDetect
+ 0170 FA01              movw R30,R20
+ 0172 0183              std z+1,R16
+ 0174                   .dbline 260
+ 0174           ;    
+ 0174           ;    // read the format from the appropriate register
+ 0174           ;    // TODO:  fix this
+ 0174           ;    for (ix = 0; ix < MAX_PAIR; ix++)
+ 0174 6627              clr R22
+ 0176 1CC0              xjmp L44
+ 0178           L41:
+ 0178                   .dbline 261
+ 0178           ;    {
+ 0178                   .dbline 262
+ 0178           ;       uint8 detect = (info->pairDetect >> ix) & 0x01;
+ 0178 FA01              movw R30,R20
+ 017A 0181              ldd R16,z+1
+ 017C 162F              mov R17,R22
+ 017E 0E940000          xcall lsr8
+ 0182 802F              mov R24,R16
+ 0184 8170              andi R24,1
+ 0186 A82E              mov R10,R24
+ 0188                   .dbline 263
+ 0188           ;       if (detect)
+ 0188 8823              tst R24
+ 018A 49F0              breq L45
+ 018C           X10:
+ 018C                   .dbline 264
+ 018C           ;       {
+ 018C                   .dbline 265
+ 018C           ;          info->aesFormat[ix] = AUDIO_PCM;
+ 018C CA01              movw R24,R20
+ 018E 0396              adiw R24,3
+ 0190 E62F              mov R30,R22
+ 0192 FF27              clr R31
+ 0194 E80F              add R30,R24
+ 0196 F91F              adc R31,R25
+ 0198 81E0              ldi R24,1
+ 019A 8083              std z+0,R24
+ 019C                   .dbline 267
+ 019C           ;          // TODO: handle the compressed and Dolby cases
+ 019C           ;       }
+ 019C 08C0              xjmp L46
+ 019E           L45:
+ 019E                   .dbline 269
+ 019E           ;       else
+ 019E           ;          info->aesFormat[ix] = AUDIO_NONE;
+ 019E CA01              movw R24,R20
+ 01A0 0396              adiw R24,3
+ 01A2 E62F              mov R30,R22
+ 01A4 FF27              clr R31
+ 01A6 E80F              add R30,R24
+ 01A8 F91F              adc R31,R25
+ 01AA 2224              clr R2
+ 01AC 2082              std z+0,R2
+ 01AE           L46:
+ 01AE                   .dbline 270
+ 01AE           ;    }
+ 01AE           L42:
+ 01AE                   .dbline 260
+ 01AE 6395              inc R22
+ 01B0           L44:
+ 01B0                   .dbline 260
+ 01B0 6830              cpi R22,8
+ 01B2 10F3              brlo L41
+ 01B4           X11:
+ 01B4                   .dbline -2
+ 01B4           L38:
+ 01B4                   .dbline 0 ; func end
+ 01B4 0C940000          xjmp pop_xgsetF00C
+ 01B8                   .dbsym r detect 10 c
+ 01B8                   .dbsym r ix 22 c
+ 01B8                   .dbsym r info 20 pS[_AudInfo]
+ 01B8                   .dbsym r vidStandard 10 c
+ 01B8                   .dbend
+ 01B8                   .dbfunc s updateHardwareState _updateHardwareState fV
+ 01B8           ;    sdiStandard -> R16
+                        .even
+ 01B8           _updateHardwareState:
+ 01B8                   .dbline -1
+ 01B8                   .dbline 277
+ 01B8           ; }
+ 01B8           ;    
+ 01B8           ; /**
+ 01B8           ;  *  check to see if any hardware needs to be reset or enabled
+ 01B8           ;  */
+ 01B8           ; static void updateHardwareState(uint8 sdiStandard)
+ 01B8           ; {
+ 01B8                   .dbline 291
+ 01B8           ;    // TODO:  CAT552 (dolby) needs to be reset
+ 01B8           ;    // 1. when we lose and reacquire SDI
+ 01B8           ;    // 2. when the dialnorm setting changes
+ 01B8           ;    // 3. if the error flag is asserted for too long
+ 01B8           ; 
+ 01B8           ;    // TODO:  SHARC DSP needs to be reset
+ 01B8           ;    // 1. on any sdi input change
+ 01B8           ;    // 2. whenever dolby is reset
+ 01B8           ;    // 3. on various audio errors:
+ 01B8           ;    //    a) audio sync check 
+ 01B8           ;    //    b) error flag from fpga
+ 01B8           ;    //    c) fifo full 
+ 01B8           ;    //    d) group mux detect = 0
+ 01B8           ;    if (sdiStandard == LOCK_NONE)
+ 01B8 0023              tst R16
+ 01BA 21F4              brne L48
+ 01BC           X12:
+ 01BC                   .dbline 292
+ 01BC           ;    {
+ 01BC                   .dbline 293
+ 01BC           ;       PORTB &= ~BIT3;   // DSP reset
+ 01BC 2B98              cbi 0x5,3
+ 01BE                   .dbline 294
+ 01BE           ;       PORTC &= ~BIT3;   // SD_RESET on AT90_FPGA3
+ 01BE 4398              cbi 0x8,3
+ 01C0                   .dbline 295
+ 01C0           ;       PORTC &= ~BIT1;   // CAT552 reset on AT90_FPGA1
+ 01C0 4198              cbi 0x8,1
+ 01C2                   .dbline 296
+ 01C2           ;    }
+ 01C2 03C0              xjmp L49
+ 01C4           L48:
+ 01C4                   .dbline 298
+ 01C4           ;    else
+ 01C4           ;    {
+ 01C4                   .dbline 299
+ 01C4           ;       PORTB |= BIT3;   // DSP reset
+ 01C4 2B9A              sbi 0x5,3
+ 01C6                   .dbline 300
+ 01C6           ;       PORTC |= BIT3;   // SD_RESET on AT90_FPGA3
+ 01C6 439A              sbi 0x8,3
+ 01C8                   .dbline 301
+ 01C8           ;       PORTC |= BIT1;   // CAT552 reset on AT90_FPGA1
+ 01C8 419A              sbi 0x8,1
+ 01CA                   .dbline 302
+ 01CA           ;    }
+ 01CA           L49:
+ 01CA                   .dbline -2
+ 01CA           L47:
+ 01CA                   .dbline 0 ; func end
+ 01CA 0895              ret
+ 01CC                   .dbsym r sdiStandard 16 c
+ 01CC                   .dbend
+ 01CC                   .dbfunc s updateStatusParams _updateStatusParams fV
+                        .even
+ 01CC           _updateStatusParams:
+ 01CC                   .dbline -1
+ 01CC                   .dbline 309
+ 01CC           ; }
+ 01CC           ; 
+ 01CC           ; /**
+ 01CC           ;  *  update the status parameters for Dashboard
+ 01CC           ;  */
+ 01CC           ; static void updateStatusParams(void)
+ 01CC           ; {
+ 01CC                   .dbline -2
+ 01CC           L50:
+ 01CC                   .dbline 0 ; func end
+ 01CC 0895              ret
+ 01CE                   .dbend
+ 01CE                   .dbfunc s updateLeds _updateLeds fV
+ 01CE           ;             ix -> R20
+ 01CE           ;   extAudDetect -> y+6
+ 01CE           ;    audioDetect -> R10
+ 01CE           ;    vidStandard -> R20
+                        .even
+ 01CE           _updateLeds:
+ 01CE 0E940000          xcall push_xgsetF00C
+ 01D2 A22E              mov R10,R18
+ 01D4 402F              mov R20,R16
+ 01D6                   .dbline -1
+ 01D6                   .dbline 321
+ 01D6           ;    // TODO: we need to compute:
+ 01D6           ;    // 1. sdiFormat to be displayed
+ 01D6           ;    // 2. embedded audio status
+ 01D6           ;    // 3. dolbyStatus for selected channel
+ 01D6           ;    // after setting, call reportParamValue if changed
+ 01D6           ; }
+ 01D6           ;    
+ 01D6           ; /**
+ 01D6           ;  *  update the front panel Leds
+ 01D6           ;  */
+ 01D6           ; static void updateLeds(uint8 vidStandard, uint8 audioDetect, uint8 extAudDetect)
+ 01D6           ; {
+ 01D6                   .dbline 325
+ 01D6           ;    uint8 ix;
+ 01D6           ;    
+ 01D6           ;    // set the video standard LEDs
+ 01D6           ;    if (vidStandard == LOCK_SD)
+ 01D6 4130              cpi R20,1
+ 01D8 69F4              brne L52
+ 01DA           X13:
+ 01DA                   .dbline 326
+ 01DA           ;    {
+ 01DA                   .dbline 327
+ 01DA           ;       setSDLed(LED_ON);
+ 01DA 01E0              ldi R16,1
+ 01DC 0E940000          xcall _setSDLed
+ 01E0                   .dbline 328
+ 01E0           ;       setHDLed(LED_OFF);
+ 01E0 0027              clr R16
+ 01E2 0E940000          xcall _setHDLed
+ 01E6                   .dbline 329
+ 01E6           ;       set3GLed(LED_OFF);
+ 01E6 0027              clr R16
+ 01E8 0E940000          xcall _set3GLed
+ 01EC                   .dbline 330
+ 01EC           ;       setErrLed(LED_OFF);
+ 01EC 0027              clr R16
+ 01EE 0E940000          xcall _setErrLed
+ 01F2                   .dbline 331
+ 01F2           ;    }
+ 01F2 2CC0              xjmp L53
+ 01F4           L52:
+ 01F4                   .dbline 332
+ 01F4           ;    else if (vidStandard == LOCK_HD)
+ 01F4 4230              cpi R20,2
+ 01F6 69F4              brne L54
+ 01F8           X14:
+ 01F8                   .dbline 333
+ 01F8           ;    {
+ 01F8                   .dbline 334
+ 01F8           ;       setSDLed(LED_OFF);
+ 01F8 0027              clr R16
+ 01FA 0E940000          xcall _setSDLed
+ 01FE                   .dbline 335
+ 01FE           ;       setHDLed(LED_ON);
+ 01FE 01E0              ldi R16,1
+ 0200 0E940000          xcall _setHDLed
+ 0204                   .dbline 336
+ 0204           ;       set3GLed(LED_OFF);
+ 0204 0027              clr R16
+ 0206 0E940000          xcall _set3GLed
+ 020A                   .dbline 337
+ 020A           ;       setErrLed(LED_OFF);
+ 020A 0027              clr R16
+ 020C 0E940000          xcall _setErrLed
+ 0210                   .dbline 338
+ 0210           ;    }
+ 0210 1DC0              xjmp L55
+ 0212           L54:
+ 0212                   .dbline 339
+ 0212           ;    else if (vidStandard == LOCK_3GA ||
+ 0212 4330              cpi R20,3
+ 0214 11F0              breq L58
+ 0216           X15:
+ 0216 4430              cpi R20,4
+ 0218 69F4              brne L56
+ 021A           X16:
+ 021A           L58:
+ 021A                   .dbline 341
+ 021A           ;             vidStandard == LOCK_3GB)
+ 021A           ;    {
+ 021A                   .dbline 342
+ 021A           ;       setSDLed(LED_OFF);
+ 021A 0027              clr R16
+ 021C 0E940000          xcall _setSDLed
+ 0220                   .dbline 343
+ 0220           ;       setHDLed(LED_OFF);
+ 0220 0027              clr R16
+ 0222 0E940000          xcall _setHDLed
+ 0226                   .dbline 344
+ 0226           ;       set3GLed(LED_ON);
+ 0226 01E0              ldi R16,1
+ 0228 0E940000          xcall _set3GLed
+ 022C                   .dbline 345
+ 022C           ;       setErrLed(LED_OFF);
+ 022C 0027              clr R16
+ 022E 0E940000          xcall _setErrLed
+ 0232                   .dbline 346
+ 0232           ;    }
+ 0232 0CC0              xjmp L57
+ 0234           L56:
+ 0234                   .dbline 348
+ 0234           ;    else
+ 0234           ;    {
+ 0234                   .dbline 349
+ 0234           ;       setSDLed(LED_OFF);
+ 0234 0027              clr R16
+ 0236 0E940000          xcall _setSDLed
+ 023A                   .dbline 350
+ 023A           ;       setHDLed(LED_OFF);
+ 023A 0027              clr R16
+ 023C 0E940000          xcall _setHDLed
+ 0240                   .dbline 351
+ 0240           ;       set3GLed(LED_OFF);
+ 0240 0027              clr R16
+ 0242 0E940000          xcall _set3GLed
+ 0246                   .dbline 352
+ 0246           ;       setErrLed(LED_ON);
+ 0246 01E0              ldi R16,1
+ 0248 0E940000          xcall _setErrLed
+ 024C                   .dbline 353
+ 024C           ;    }
+ 024C           L57:
+ 024C           L55:
+ 024C           L53:
+ 024C                   .dbline 356
+ 024C           ;    
+ 024C           ;    // set the Audio LEDs to reflect the groups detected on SDI input
+ 024C           ;    for (ix = 0; ix < MAX_GROUP; ix++)
+ 024C 4427              clr R20
+ 024E 11C0              xjmp L62
+ 0250           L59:
+ 0250                   .dbline 357
+ 0250           ;    {
+ 0250                   .dbline 358
+ 0250           ;       setAudioLed(ix, ((audioDetect >> ix) & 0x01) != 0);
+ 0250 0A2D              mov R16,R10
+ 0252 142F              mov R17,R20
+ 0254 0E940000          xcall lsr8
+ 0258 802F              mov R24,R16
+ 025A 8170              andi R24,1
+ 025C 19F0              breq L63
+ 025E           X17:
+ 025E 61E0              ldi R22,1
+ 0260 70E0              ldi R23,0
+ 0262 02C0              xjmp L64
+ 0264           L63:
+ 0264 6627              clr R22
+ 0266 7727              clr R23
+ 0268           L64:
+ 0268 262F              mov R18,R22
+ 026A 042F              mov R16,R20
+ 026C 0E940000          xcall _setAudioLed
+ 0270                   .dbline 359
+ 0270           ;    }
+ 0270           L60:
+ 0270                   .dbline 356
+ 0270 4395              inc R20
+ 0272           L62:
+ 0272                   .dbline 356
+ 0272 4430              cpi R20,4
+ 0274 68F3              brlo L59
+ 0276           X18:
+ 0276                   .dbline 362
+ 0276           ;    
+ 0276           ;    // set the Audio LEDs to reflect the groups detected on SDI input
+ 0276           ;    for (ix = 0; ix < MAX_EXTAUD; ix++)
+ 0276 4427              clr R20
+ 0278 11C0              xjmp L68
+ 027A           L65:
+ 027A                   .dbline 363
+ 027A           ;    {
+ 027A                   .dbline 364
+ 027A           ;       setAesLed(ix, ((extAudDetect >> ix) & 0x01) != 0);
+ 027A 0E81              ldd R16,y+6
+ 027C 142F              mov R17,R20
+ 027E 0E940000          xcall lsr8
+ 0282 802F              mov R24,R16
+ 0284 8170              andi R24,1
+ 0286 19F0              breq L69
+ 0288           X19:
+ 0288 61E0              ldi R22,1
+ 028A 70E0              ldi R23,0
+ 028C 02C0              xjmp L70
+ 028E           L69:
+ 028E 6627              clr R22
+ 0290 7727              clr R23
+ 0292           L70:
+ 0292 262F              mov R18,R22
+ 0294 042F              mov R16,R20
+ 0296 0E940000          xcall _setAesLed
+ 029A                   .dbline 365
+ 029A           ;    }
+ 029A           L66:
+ 029A                   .dbline 362
+ 029A 4395              inc R20
+ 029C           L68:
+ 029C                   .dbline 362
+ 029C 4230              cpi R20,2
+ 029E 68F3              brlo L65
+ 02A0           X20:
+ 02A0                   .dbline 368
+ 02A0           ; 
+ 02A0           ;    // send the values out to the LEDs
+ 02A0           ;    writeLedReg();
+ 02A0 0E940000          xcall _writeLedReg
+ 02A4                   .dbline -2
+ 02A4           L51:
+ 02A4                   .dbline 0 ; func end
+ 02A4 0C940000          xjmp pop_xgsetF00C
+ 02A8                   .dbsym r ix 20 c
+ 02A8                   .dbsym l extAudDetect 6 c
+ 02A8                   .dbsym r audioDetect 10 c
+ 02A8                   .dbsym r vidStandard 20 c
+ 02A8                   .dbend
+                        .area data(ram, con, rel)
+ 0002                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\apptask.c
+ 0002           L72:
+ 0002                   .blkb 1
+                        .area idata
+ 0002 FF                .byte 255
+                        .area data(ram, con, rel)
+ 0003                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\apptask.c
+                        .area text(rom, con, rel)
+ 02A8                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\apptask.c
+ 02A8                   .dbfunc e updateDialnorm _updateDialnorm fV
+ 02A8                   .dbsym s pDialnorm L72 c
+ 02A8           ;       dialnorm -> R10
+ 02A8           ;       standard -> R12
+                        .even
+ 02A8           _updateDialnorm::
+ 02A8 0E940000          xcall push_xgset303C
+ 02AC C02E              mov R12,R16
+ 02AE                   .dbline -1
+ 02AE                   .dbline 375
+ 02AE           ; }
+ 02AE           ; 
+ 02AE           ; /**
+ 02AE           ;  *  updates the dialnorm setting if it has changed
+ 02AE           ;  */
+ 02AE           ; void updateDialnorm(uint8 standard)
+ 02AE           ; {
+ 02AE                   .dbline 377
+ 02AE           ;    static uint8 pDialnorm = -1;
+ 02AE           ;    uint8 dialnorm = getDialnormSetting();
+ 02AE 0E940000          xcall _getDialnormSetting
+ 02B2 A02E              mov R10,R16
+ 02B4                   .dbline 380
+ 02B4           ;    
+ 02B4           ;    // update the dolby card if the setting has changed
+ 02B4           ;    if (dialnorm != pDialnorm)
+ 02B4 20900200          lds R2,L72
+ 02B8 0215              cp R16,R2
+ 02BA A9F0              breq L73
+ 02BC           X21:
+ 02BC                   .dbline 381
+ 02BC           ;    {
+ 02BC                   .dbline 382
+ 02BC           ;       if (standard != LOCK_NONE)
+ 02BC CC20              tst R12
+ 02BE 89F0              breq L75
+ 02C0           X22:
+ 02C0                   .dbline 383
+ 02C0           ;       {
+ 02C0                   .dbline 384
+ 02C0           ;          alteraWrite(0x21, dialnorm ? DIALNORM_ENABLE : DIALNORM_DISABLE);
+ 02C0 0023              tst R16
+ 02C2 19F0              breq L77
+ 02C4           X23:
+ 02C4 41E0              ldi R20,1
+ 02C6 50E0              ldi R21,0
+ 02C8 02C0              xjmp L78
+ 02CA           L77:
+ 02CA 47E0              ldi R20,7
+ 02CC 50E0              ldi R21,0
+ 02CE           L78:
+ 02CE 242F              mov R18,R20
+ 02D0 01E2              ldi R16,33
+ 02D2 0E940000          xcall _alteraWrite
+ 02D6                   .dbline 386
+ 02D6           ;          //hold the Dolby card in reset for at least 150 us
+ 02D6           ;          PORTC &= ~BIT1;   // CAT552 reset on AT90_FPGA1
+ 02D6 4198              cbi 0x8,1
+ 02D8                   .dbline 387
+ 02D8           ;          waitMillis(2);
+ 02D8 02E0              ldi R16,2
+ 02DA 10E0              ldi R17,0
+ 02DC 0E940000          xcall _waitMillis
+ 02E0                   .dbline 388
+ 02E0           ;          PORTC |= BIT1;   // CAT552 reset on AT90_FPGA1
+ 02E0 419A              sbi 0x8,1
+ 02E2                   .dbline 389
+ 02E2           ;       }
+ 02E2           L75:
+ 02E2                   .dbline 390
+ 02E2           ;       pDialnorm = dialnorm;
+ 02E2 A0920200          sts L72,R10
+ 02E6                   .dbline 391
+ 02E6           ;    }
+ 02E6           L73:
+ 02E6                   .dbline -2
+ 02E6           L71:
+ 02E6                   .dbline 0 ; func end
+ 02E6 0C940000          xjmp pop_xgset303C
+ 02EA                   .dbsym r dialnorm 10 c
+ 02EA                   .dbsym r standard 12 c
+ 02EA                   .dbend
+ 02EA                   .dbfunc e appTask _appTask fV
+ 02EA                   .dbstruct 0 12 _VidInfo
+ 02EA                   .dbfield 0 standard c
+ 02EA                   .dbfield 1 format c
+ 02EA                   .dbfield 2 mValue c
+ 02EA                   .dbfield 3 interlaced c
+ 02EA                   .dbfield 4 activeWords i
+ 02EA                   .dbfield 6 totalWords i
+ 02EA                   .dbfield 8 activeLines i
+ 02EA                   .dbfield 10 totalLines i
+ 02EA                   .dbend
+ 02EA           ;        outputB -> R10
+ 02EA           ;      loopStart -> R10,R11
+ 02EA           ;       extAudio -> y+40
+ 02EA           ;      pSdoLevel -> R22
+ 02EA           ;       embAudio -> y+29
+ 02EA           ;       pVidInfo -> y+17
+ 02EA           ;       sdoLevel -> R20
+ 02EA           ;      audioStat -> y+13
+ 02EA           ;        vidInfo -> y+1
+                        .even
+ 02EA           _appTask::
+ 02EA 0E940000          xcall push_xgsetF00C
+ 02EE E397              sbiw R28,51
+ 02F0                   .dbline -1
+ 02F0                   .dbline 398
+ 02F0           ; }
+ 02F0           ; 
+ 02F0           ; /**
+ 02F0           ;  *  Single iteration of the main task loop (used for gearos).
+ 02F0           ;  */
+ 02F0           ; void appTask(void)
+ 02F0           ; {
+ 02F0                   .dbline 404
+ 02F0           ;    char audioStat[AUDIO_STAT_SIZE];
+ 02F0           ;    VidInfo vidInfo;
+ 02F0           ;    VidInfo pVidInfo;
+ 02F0           ;    AudInfo embAudio;
+ 02F0           ;    AudInfo extAudio;
+ 02F0           ;    uint16 loopStart = getTickCount();
+ 02F0 0E940000          xcall _getTickCount
+ 02F4 5801              movw R10,R16
+ 02F6                   .dbline 407
+ 02F6           ; //Ali-Rem   uint8 pcFirst = PINC & BIT0;
+ 02F6           ; //Ali-Rem   uint8 pcLast;
+ 02F6           ;    uint8 sdoLevel, pSdoLevel = -1;
+ 02F6 6FEF              ldi R22,255
+ 02F8                   .dbline 411
+ 02F8           ;    
+ 02F8           ; //Ali-Rem   setRunStatus(runCtrl);
+ 02F8           ; 
+ 02F8           ;    if (runCtrl == PAUSE_TASK)
+ 02F8 20900100          lds R2,_runCtrl
+ 02FC 2220              tst R2
+ 02FE 09F4              brne L80
+ 0300           X24:
+ 0300                   .dbline 412
+ 0300           ;       return;
+ 0300 93C0              xjmp L79
+ 0302           L80:
+ 0302                   .dbline 415
+ 0302           ;       
+ 0302           ;    // check for any changes to dip settings
+ 0302           ;    updateSettings();
+ 0302 0E940000          xcall _updateSettings
+ 0306                   .dbline 418
+ 0306           ; 
+ 0306           ;    // get the video input information - this includes the lock bit
+ 0306           ;    gs2970ReadVidInfo(&vidInfo);
+ 0306 8E01              movw R16,R28
+ 0308 0F5F              subi R16,255  ; offset = 1
+ 030A 1F4F              sbci R17,255
+ 030C 0E940000          xcall _gs2970ReadVidInfo
+ 0310                   .dbline 421
+ 0310           ; 
+ 0310           ;    //Ali Start
+ 0310           ;    alteraStatusReset(vidInfo.standard);
+ 0310 0981              ldd R16,y+1
+ 0312 0E940000          xcall _alteraStatusReset
+ 0316                   .dbline 427
+ 0316           ;    //Ali End
+ 0316           ;    
+ 0316           ;    // configure the serializer to provide the correct 3G output level
+ 0316           ; //Ali-Rem   sdoLevel = getSdoLevelSetting();
+ 0316           ; //Ali-Rem   if (sdoLevel == SDO_3G_IN)
+ 0316           ;    sdoLevel = (vidInfo.standard == LOCK_3GB ? SDO_3G_B : SDO_3G_A);
+ 0316 8981              ldd R24,y+1
+ 0318 8430              cpi R24,4
+ 031A 19F4              brne L82
+ 031C           X25:
+ 031C 41E0              ldi R20,1
+ 031E 50E0              ldi R21,0
+ 0320 02C0              xjmp L83
+ 0322           L82:
+ 0322 4427              clr R20
+ 0324 5527              clr R21
+ 0326           L83:
+ 0326                   .dbline 430
+ 0326           ;          
+ 0326           ;    // update the smpte 352M payload info if converting from B to A
+ 0326           ;    if (sdoLevel != pSdoLevel ||
+ 0326 4617              cp R20,R22
+ 0328 41F4              brne L89
+ 032A           X26:
+ 032A 2988              ldd R2,y+17
+ 032C 3980              ldd R3,y+1
+ 032E 3214              cp R3,R2
+ 0330 21F4              brne L89
+ 0332           X27:
+ 0332 2A88              ldd R2,y+18
+ 0334 3A80              ldd R3,y+2
+ 0336 3214              cp R3,R2
+ 0338 A1F0              breq L84
+ 033A           X28:
+ 033A           L89:
+ 033A                   .dbline 433
+ 033A           ;        vidInfo.standard != pVidInfo.standard ||
+ 033A           ;        vidInfo.format   != pVidInfo.format)
+ 033A           ;    {
+ 033A                   .dbline 434
+ 033A           ;       boolean outputB = (sdoLevel == SDO_3G_B);
+ 033A 4130              cpi R20,1
+ 033C 21F4              brne L90
+ 033E           X29:
+ 033E 81E0              ldi R24,1
+ 0340 90E0              ldi R25,0
+ 0342 5C01              movw R10,R24
+ 0344 02C0              xjmp L91
+ 0346           L90:
+ 0346 AA24              clr R10
+ 0348 BB24              clr R11
+ 034A           L91:
+ 034A                   .dbline 435
+ 034A           ;         gs2970SetPayloadID(&vidInfo, outputB); //Ali-Add
+ 034A 2A2D              mov R18,R10
+ 034C 8E01              movw R16,R28
+ 034E 0F5F              subi R16,255  ; offset = 1
+ 0350 1F4F              sbci R17,255
+ 0352 0E940000          xcall _gs2970SetPayloadID
+ 0356                   .dbline 437
+ 0356           ; //      gs2962Set3GLevel(&vidInfo, outputB);
+ 0356           ;       gs2962Set3GLevel(&vidInfo, 0);
+ 0356 2227              clr R18
+ 0358 8E01              movw R16,R28
+ 035A 0F5F              subi R16,255  ; offset = 1
+ 035C 1F4F              sbci R17,255
+ 035E 0E940000          xcall _gs2962Set3GLevel
+ 0362                   .dbline 438
+ 0362           ;    }
+ 0362           L84:
+ 0362                   .dbline 447
+ 0362           ; 
+ 0362           ;    // configure the AES output channels on the FPGA
+ 0362           ; //Ali-Rem   alteraWrite(0x17, getAesAudioSourceBits());
+ 0362           ;       
+ 0362           ;    // configure the SDO output channels on the FPGA
+ 0362           ; //Ali-Rem   alteraWrite(0x18, getSdoAudioSourceBits());
+ 0362           ;       
+ 0362           ;    // configure the dolby input channel on the FPGA
+ 0362           ;    alteraWrite(0x19, getDolbySelector());
+ 0362 0E940000          xcall _getDolbySelector
+ 0366 202F              mov R18,R16
+ 0368 09E1              ldi R16,25
+ 036A 0E940000          xcall _alteraWrite
+ 036E                   .dbline 450
+ 036E           ;       
+ 036E           ;    // configure the audio group count on the FPGA
+ 036E           ;    alteraWrite(0x22, getAudioGroups());
+ 036E 0E940000          xcall _getAudioGroups
+ 0372 5801              movw R10,R16
+ 0374 2A2D              mov R18,R10
+ 0376 02E2              ldi R16,34
+ 0378 0E940000          xcall _alteraWrite
+ 037C                   .dbline 453
+ 037C           ; 
+ 037C           ; //Ali Start
+ 037C           ;    desResetStatus = alteraRead(0x16);
+ 037C 06E1              ldi R16,22
+ 037E 0E940000          xcall _alteraRead
+ 0382 A02E              mov R10,R16
+ 0384 A0920100          sts _desResetStatus,R10
+ 0388                   .dbline 454
+ 0388           ;    if ((desResetStatus != BIT4)/* || (serResetStatus != BIT4)*/) 
+ 0388 0031              cpi R16,16
+ 038A 11F0              breq L92
+ 038C           X30:
+ 038C                   .dbline 455
+ 038C           ;    {
+ 038C                   .dbline 456
+ 038C           ;       serDesReset();
+ 038C 0E940000          xcall _serDesReset
+ 0390                   .dbline 457
+ 0390           ;    }
+ 0390           L92:
+ 0390                   .dbline 461
+ 0390           ; //Ali End */
+ 0390           ;    
+ 0390           ;    // set the GS2970 to demux the correct audio channels
+ 0390           ;    configureAudioDemux(vidInfo.standard, getDolbySelector());
+ 0390 0E940000          xcall _getDolbySelector
+ 0394 5801              movw R10,R16
+ 0396 2A2D              mov R18,R10
+ 0398 0981              ldd R16,y+1
+ 039A 49DE              xcall _configureAudioDemux
+ 039C                   .dbline 464
+ 039C           ; 
+ 039C           ;    // get the embedded audio information
+ 039C           ;    getEmbeddedAudioInfo(vidInfo.standard, &embAudio);
+ 039C 9E01              movw R18,R28
+ 039E 235E              subi R18,227  ; offset = 29
+ 03A0 3F4F              sbci R19,255
+ 03A2 0981              ldd R16,y+1
+ 03A4 98DE              xcall _getEmbeddedAudioInfo
+ 03A6                   .dbline 473
+ 03A6           ; 
+ 03A6           ;    // get the external audio information
+ 03A6           ; //Ali-Rem   getExternalAudioInfo(vidInfo.standard, &extAudio);
+ 03A6           ; 
+ 03A6           ;    // read external audio status
+ 03A6           ; //Ali-Rem   readExternalAudioStatus();
+ 03A6           ;    
+ 03A6           ;    // DEBUG: send the audio info to the param
+ 03A6           ;    audioStat[0] = alteraRead(0x30);
+ 03A6 00E3              ldi R16,48
+ 03A8 0E940000          xcall _alteraRead
+ 03AC A02E              mov R10,R16
+ 03AE AD86              std y+13,R10
+ 03B0                   .dbline 474
+ 03B0           ;    audioStat[1] = alteraRead(0x31);
+ 03B0 01E3              ldi R16,49
+ 03B2 0E940000          xcall _alteraRead
+ 03B6 A02E              mov R10,R16
+ 03B8 AE86              std y+14,R10
+ 03BA                   .dbline 475
+ 03BA           ;    audioStat[2] = alteraRead(0x32);
+ 03BA 02E3              ldi R16,50
+ 03BC 0E940000          xcall _alteraRead
+ 03C0 A02E              mov R10,R16
+ 03C2 AF86              std y+15,R10
+ 03C4                   .dbline 476
+ 03C4           ;    audioStat[3] = alteraRead(0x33);
+ 03C4 03E3              ldi R16,51
+ 03C6 0E940000          xcall _alteraRead
+ 03CA A02E              mov R10,R16
+ 03CC A88A              std y+16,R10
+ 03CE                   .dbline 485
+ 03CE           ;    
+ 03CE           ; //Ali-Rem   setDspAudioStatus(embAudio.pairDetect, audioStat);
+ 03CE           ;    
+ 03CE           ;    // check to see if any hardware needs to be reset or enabled
+ 03CE           ; //Ali-Rem   updateHardwareState(vidInfo.standard);
+ 03CE           ; //Ali-Rem   updateDialnorm(vidInfo.standard);
+ 03CE           ; 
+ 03CE           ;    // update the status parameters for Dashboard
+ 03CE           ;    setSdiStandard(vidInfo.standard);
+ 03CE 0981              ldd R16,y+1
+ 03D0 1127              clr R17
+ 03D2 0E940000          xcall _setSdiStandard
+ 03D6                   .dbline 486
+ 03D6           ;    setSdiFormat(&vidInfo);
+ 03D6 8E01              movw R16,R28
+ 03D8 0F5F              subi R16,255  ; offset = 1
+ 03DA 1F4F              sbci R17,255
+ 03DC 0E940000          xcall _setSdiFormat
+ 03E0                   .dbline 488
+ 03E0           ; //Ali-Rem   setSdoFormat(gs2962Read(0x04));
+ 03E0           ;    setEmbFormat(embAudio.pairDetect);
+ 03E0 0E8D              ldd R16,y+30
+ 03E2 1127              clr R17
+ 03E4 0E940000          xcall _setEmbFormat
+ 03E8                   .dbline 490
+ 03E8           ; //Ali-Rem   updateStatusParams();
+ 03E8           ;    setDolbyStatus(alteraRead(0x20));
+ 03E8 00E2              ldi R16,32
+ 03EA 0E940000          xcall _alteraRead
+ 03EE A02E              mov R10,R16
+ 03F0 1127              clr R17
+ 03F2 0E940000          xcall _setDolbyStatus
+ 03F6                   .dbline 493
+ 03F6           ; 
+ 03F6           ;    // update the LEDs
+ 03F6           ;    updateLeds(vidInfo.standard, embAudio.groupDetect, extAudio.groupDetect);
+ 03F6 28A4              ldd R2,y+40
+ 03F8 2882              std y+0,R2
+ 03FA 2D8D              ldd R18,y+29
+ 03FC 0981              ldd R16,y+1
+ 03FE E7DE              xcall _updateLeds
+ 0400                   .dbline 496
+ 0400           ;    
+ 0400           ;    // save vidInfo for next loop
+ 0400           ;    copyVidInfo(&pVidInfo, &vidInfo);
+ 0400 9E01              movw R18,R28
+ 0402 2F5F              subi R18,255  ; offset = 1
+ 0404 3F4F              sbci R19,255
+ 0406 8E01              movw R16,R28
+ 0408 0F5E              subi R16,239  ; offset = 17
+ 040A 1F4F              sbci R17,255
+ 040C 0E940000          xcall _copyVidInfo
+ 0410                   .dbline 497
+ 0410           ;    pSdoLevel = sdoLevel;
+ 0410 642F              mov R22,R20
+ 0412                   .dbline 504
+ 0412           ; 
+ 0412           ; //Ali-Rem   pcLast = PINC & BIT0;
+ 0412           ; //Ali-Rem   if (pcFirst != pcLast)
+ 0412           ; //Ali-Rem      cprintf("PC0: first %d, last %d\n", pcFirst, pcLast);
+ 0412           ; 
+ 0412           ;    // update loop control
+ 0412           ;    if (runCtrl < RUN_TASK)
+ 0412 80910100          lds R24,_runCtrl
+ 0416 8230              cpi R24,2
+ 0418 18F4              brsh L98
+ 041A           X31:
+ 041A                   .dbline 505
+ 041A           ;       runCtrl = PAUSE_TASK;
+ 041A 2224              clr R2
+ 041C 20920100          sts _runCtrl,R2
+ 0420           L98:
+ 0420                   .dbline 508
+ 0420           ; 
+ 0420           ; //Ali Start     
+ 0420           ;    checkConversionModes();
+ 0420 0E940000          xcall _checkConversionModes
+ 0424                   .dbline 509
+ 0424           ;    set1001Flag();
+ 0424 0E940000          xcall _set1001Flag
+ 0428                   .dbline -2
+ 0428           L79:
+ 0428                   .dbline 0 ; func end
+ 0428 E396              adiw R28,51
+ 042A 0C940000          xjmp pop_xgsetF00C
+ 042E                   .dbsym r outputB 10 c
+ 042E                   .dbsym r loopStart 10 i
+ 042E                   .dbsym l extAudio 40 S[_AudInfo]
+ 042E                   .dbsym r pSdoLevel 22 c
+ 042E                   .dbsym l embAudio 29 S[_AudInfo]
+ 042E                   .dbsym l pVidInfo 17 S[_VidInfo]
+ 042E                   .dbsym r sdoLevel 20 c
+ 042E                   .dbsym l audioStat 13 A[4:4]c
+ 042E                   .dbsym l vidInfo 1 S[_VidInfo]
+ 042E                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\apptask.c
+ 0000           _signalReg:
+ 0000                   .blkb 1
+ 0001                   .dbstruct 0 1 _SignalReg
+ 0001                   .dbfield 0 nothing c
+ 0001                   .dbend
+ 0001                   .dbsym s signalReg _signalReg S[_SignalReg]
+ 0001           _desResetStatus:
+ 0001                   .blkb 1
+ 0002                   .dbsym s desResetStatus _desResetStatus c
+ 0002           _serResetStatus:
+ 0002                   .blkb 1
+ 0003                   .dbsym s serResetStatus _serResetStatus c
+ 0003           ; //Ali End       
+ 0003           ; }

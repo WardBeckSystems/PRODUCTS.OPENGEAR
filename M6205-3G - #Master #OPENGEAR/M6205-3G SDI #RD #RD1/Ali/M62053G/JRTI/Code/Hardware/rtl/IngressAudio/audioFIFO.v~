@@ -1,0 +1,71 @@
+//
+//
+//    audio FIFO 
+//      
+//     Written by: Thane Brown
+//     Date      : Oct 27 2010
+//
+
+module audioFIFO
+  (
+   input wire        reset_n,
+   input wire        pclk,
+   
+   input wire        write,
+   input wire [23:0] writeData,
+   
+   input wire        read,
+   output reg [23:0] readData
+   );     
+
+   wire [3:0] fillLevel;
+   wire [3:0] readAddr;
+   wire [3:0] writeAddr;
+   wire       readLast;
+   wire       writeLast;
+ //  wire       reading;
+ //  wire       writing;
+   
+   reg [24:0] mem[3:0];
+   
+  // assign     reading  = (readLast  && read);
+  // assign     writeing = (writeLast && write);
+   
+   always @(posedge pclk or negedge reset_n) begin   //
+      if (reset_n == 0) begin
+	 fillLevel  <=  4'h1;
+	 readAddr   <=  4'h0;
+	 writeAddr  <=  4'h0;
+	 readData   <= 24'h0;
+	 readLast   <=  1'b0;
+	 writeLast  <=  1'b0;
+      end else begin
+	 readLast       <= read;
+	 writeLast      <= write;
+	 
+	 if (fillLevel > 4'h0) begin
+	    readData       <= mem[readAddr];
+	 end else begin
+	    readData       <= 24'h1;
+	 end
+	 if ((read == 1'b1) && (readLast ==1'b0)) begin      // preform read address advance
+	    if (fillLevel > 4'h0) begin  // only if not underflowing
+	       readAddr[3:0] <= readAddr[3:0] + 1'b1;
+	    end 
+	 end   
+	 if ((write == 1'b0) && (writeLast == 1'b1)) begin // preform write
+	    mem[writeAddr] <= writeData;
+	    writeAddr[3:0] <= writeAddr[3:0] + 1'b1;
+	 end
+	 if (((read == 1'b1) && (readLast == 1'b0)) && ((write == 1'b1) && (writeLast == 1'b0))) begin
+	    fillLevel <= fillLevel - 1'b1;
+	 end else begin
+	    if (((read == 1'b0) && (readLast == 1'b1 )) && ((write == 1'b0) && (writeLast == 1'b1))) begin
+	       fillLevel <= fillLevel + 1'b1;
+	    end
+	 end
+      end // else: !if(reset_n == 0)
+   end // always @ (posedge pclk or negedge reset_n)
+endmodule 
+
+

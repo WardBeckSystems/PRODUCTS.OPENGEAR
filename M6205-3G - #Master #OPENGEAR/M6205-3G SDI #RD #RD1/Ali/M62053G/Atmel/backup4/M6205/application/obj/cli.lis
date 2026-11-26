@@ -1,0 +1,2958 @@
+                        .module cli.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\cli.c
+                        .area lit(rom, con, rel)
+ 0000           _menuItems::
+ 0000 2E00              .word PL_showAdc
+ 0002 8106              .word L1
+ 0004 7206              .word L2
+ 0006 2C00              .word PL_cliRWPort
+ 0008 6D06              .word L3
+ 000A 5306              .word L4
+ 000C 2A00              .word PL_cliAllPorts
+ 000E 4D06              .word L5
+ 0010 2006              .word L6
+ 0012 2800              .word PL_cliRWPin
+ 0014 1C06              .word L7
+ 0016 0306              .word L8
+ 0018 2600              .word PL_cmdAltRead
+ 001A FE05              .word L9
+ 001C D505              .word L10
+ 001E 2400              .word PL_cmdAltWrite
+ 0020 D005              .word L11
+ 0022 A805              .word L12
+ 0024 2200              .word PL_cmdAltDump
+ 0026 A305              .word L13
+ 0028 7F05              .word L14
+ 002A 2000              .word PL_cmdDesRead
+ 002C 7A05              .word L15
+ 002E 4F05              .word L16
+ 0030 1E00              .word PL_cmdDesWrite
+ 0032 4A05              .word L17
+ 0034 2005              .word L18
+ 0036 1C00              .word PL_cmdDesDump
+ 0038 1B05              .word L19
+ 003A F304              .word L20
+ 003C 1A00              .word PL_cmdDesVid
+ 003E EE04              .word L21
+ 0040 C304              .word L22
+ 0042 1800              .word PL_cmdSerRead
+ 0044 BE04              .word L23
+ 0046 9304              .word L24
+ 0048 1600              .word PL_cmdSerWrite
+ 004A 8E04              .word L25
+ 004C 6404              .word L26
+ 004E 1400              .word PL_cmdSerDump
+ 0050 5F04              .word L27
+ 0052 3704              .word L28
+ 0054 1200              .word PL_cmdSerVid
+ 0056 3204              .word L29
+ 0058 0704              .word L30
+ 005A 1000              .word PL_cmdAes1Read
+ 005C 0104              .word L31
+ 005E DB03              .word L32
+ 0060 0E00              .word PL_cmdAes1Write
+ 0062 D503              .word L33
+ 0064 B003              .word L34
+ 0066 0C00              .word PL_cmdAes1Dump
+ 0068 AA03              .word L35
+ 006A 8903              .word L36
+ 006C 0A00              .word PL_cmdAes2Read
+ 006E 8303              .word L37
+ 0070 5D03              .word L38
+ 0072 0800              .word PL_cmdAes2Write
+ 0074 5703              .word L39
+ 0076 3203              .word L40
+ 0078 0600              .word PL_cmdAes2Dump
+ 007A 2C03              .word L41
+ 007C 0B03              .word L42
+ 007E 0400              .word PL_appRun
+ 0080 0703              .word L43
+ 0082 E102              .word L44
+ 0084 0200              .word PL_appPause
+ 0086 DB02              .word L45
+ 0088 C002              .word L46
+ 008A 0000              .word PL_appLoop
+ 008C BB02              .word L47
+ 008E 9602              .word L48
+ 0090                   .dbstruct 0 6 sMenuItem
+ 0090                   .dbfield 0 handler pfV
+ 0090                   .dbfield 2 name pkc
+ 0090                   .dbfield 4 description pkc
+ 0090                   .dbend
+ 0090                   .dbsym e menuItems _menuItems A[144:24]kS[sMenuItem]
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053G\Atmel\M6205\application\cli.c
+ 0000                   .dbfunc e showVersion _showVersion fV
+ 0000           ;            rev -> y+34
+ 0000           ;           name -> y+2
+ 0000           ;           argv -> R12,R13
+ 0000           ;           argc -> R10,R11
+                        .even
+ 0000           _showVersion::
+ 0000 0E940000          xcall push_xgset003C
+ 0004 6901              movw R12,R18
+ 0006 5801              movw R10,R16
+ 0008 EF97              sbiw R28,63
+ 000A 2397              sbiw R28,3  ; offset = 66
+ 000C                   .dbline -1
+ 000C                   .dbline 120
+ 000C           ; /*******************************************************************************
+ 000C           ;  * FILENAME:
+ 000C           ;  *    cli.c
+ 000C           ;  *
+ 000C           ;  * PROJECT:
+ 000C           ;  *    openGear CAN demo
+ 000C           ;  *
+ 000C           ;  * FILE DESCRIPTION:
+ 000C           ;  *    Command-line interface.
+ 000C           ;  *
+ 000C           ;  * REVISION HISTORY:
+ 000C           ;  *    Glenn Greig (18 August 2010)
+ 000C           ;  *        Created.
+ 000C           ;  *
+ 000C           ;  ******************************************************************************/
+ 000C           ; 
+ 000C           ; #include <stdio.h>
+ 000C           ; #include <string.h>
+ 000C           ; #include <stdlib.h>
+ 000C           ; 
+ 000C           ; #include "cli.h"
+ 000C           ; 
+ 000C           ; #include "altspi.h"
+ 000C           ; #include "cs8416.h"
+ 000C           ; #include "gs2962.h"
+ 000C           ; #include "gs2970.h"
+ 000C           ; #include "leds.h"
+ 000C           ; #include "portcli.h"
+ 000C           ; #include "sigstat.h"
+ 000C           ; #include "util.h"
+ 000C           ; 
+ 000C           ; #include "common/adclib.h"
+ 000C           ; #include "common/checkarg.h"
+ 000C           ; #include "common/command.h"
+ 000C           ; #include "common/hexio.h"
+ 000C           ; #include "common/product.h"
+ 000C           ; #include "common/stackchk.h"
+ 000C           ; 
+ 000C           ; // maximum number of registers to read
+ 000C           ; #define MAX_BYTES  256
+ 000C           ; #define MAX_WORDS  128
+ 000C           ; 
+ 000C           ; #define ALT_REG_COUNT 64               // number of registers in fpga
+ 000C           ; #define DES_REG_COUNT 64               // number of registers in GS2970
+ 000C           ; #define SER_REG_COUNT 64               // number of registers in GS2962
+ 000C           ; #define AES_REG_COUNT 32               // number of registers in CS8416
+ 000C           ; 
+ 000C           ; /**********************************************/
+ 000C           ; /* static declaration of menu functions    */
+ 000C           ; /**********************************************/
+ 000C           ; // local avr functions
+ 000C           ; static void showAdc(int argc, char* argv[]);
+ 000C           ; // altera fpga access
+ 000C           ; static void cmdAltRead(int argc, char* argv[]);
+ 000C           ; static void cmdAltWrite(int argc, char* argv[]);
+ 000C           ; static void cmdAltDump(int argc, char* argv[]);
+ 000C           ; // GS2970 deserializer access
+ 000C           ; static void cmdDesRead(int argc, char* argv[]);
+ 000C           ; static void cmdDesWrite(int argc, char* argv[]);
+ 000C           ; static void cmdDesDump(int argc, char* argv[]);
+ 000C           ; static void cmdDesVid(int argc, char* argv[]);
+ 000C           ; // GS2962 serializer access
+ 000C           ; static void cmdSerRead(int argc, char* argv[]);
+ 000C           ; static void cmdSerWrite(int argc, char* argv[]);
+ 000C           ; static void cmdSerDump(int argc, char* argv[]);
+ 000C           ; static void cmdSerVid(int argc, char* argv[]);
+ 000C           ; // CS8416 audio access
+ 000C           ; static void cmdAes1Read(int argc, char* argv[]);
+ 000C           ; static void cmdAes1Write(int argc, char* argv[]);
+ 000C           ; static void cmdAes1Dump(int argc, char* argv[]);
+ 000C           ; static void cmdAes2Read(int argc, char* argv[]);
+ 000C           ; static void cmdAes2Write(int argc, char* argv[]);
+ 000C           ; static void cmdAes2Dump(int argc, char* argv[]);
+ 000C           ; 
+ 000C           ; static void appRun(int argc, char* argv[]);
+ 000C           ; static void appPause(int argc, char* argv[]);
+ 000C           ; static void appLoop(int argc, char* argv[]);
+ 000C           ; 
+ 000C           ; // structure for holding menu info
+ 000C           ; const MenuItem menuItems[] =
+ 000C           ; {
+ 000C           ;    { &showAdc,      "adc",    "sample the ADC" },
+ 000C           ;    { &cliRWPort,    "port",   "read or write an I/O port" },
+ 000C           ;    { &cliAllPorts,  "ports",  "read value (and direction) for all I/O ports" },
+ 000C           ;    { &cliRWPin,     "pin",    "read or write an I/O pin" },
+ 000C           ;    { &cmdAltRead,   "altr",   "read one or more registers from the FPGA" },
+ 000C           ;    { &cmdAltWrite,  "altw",   "write one or more registers to the FPGA" },
+ 000C           ;    { &cmdAltDump,   "altd",   "display all registers from the FPGA" },
+ 000C           ;    { &cmdDesRead,   "desr",   "read one or more registers from the GS2970" },
+ 000C           ;    { &cmdDesWrite,  "desw",   "write one or more registers to the GS2970" },
+ 000C           ;    { &cmdDesDump,   "desd",   "display a register bank from the GS2970" },
+ 000C           ;    { &cmdDesVid,    "desv",   "display the GS2970 primary video registers" },
+ 000C           ;    { &cmdSerRead,   "serr",   "read one or more registers from the GS2962" },
+ 000C           ;    { &cmdSerWrite,  "serw",   "write one or more registers to the GS2962" },
+ 000C           ;    { &cmdSerDump,   "serd",   "display a register bank from the GS2962" },
+ 000C           ;    { &cmdSerVid,    "serv",   "display the GS2962 primary video registers" },
+ 000C           ;    { &cmdAes1Read,  "aes1r",  "read one or more registers from AES 1" },
+ 000C           ;    { &cmdAes1Write, "aes1w",  "write one or more registers to AES 1" },
+ 000C           ;    { &cmdAes1Dump,  "aes1d",  "display all registers from AES 1" },
+ 000C           ;    { &cmdAes2Read,  "aes2r",  "read one or more registers from AES 2" },
+ 000C           ;    { &cmdAes2Write, "aes2w",  "write one or more registers to AES 2" },
+ 000C           ;    { &cmdAes2Dump,  "aes2d",  "display all registers from AES 2" },
+ 000C           ;    { &appRun,       "run",    "run the application loop continuously" },
+ 000C           ;    { &appPause,     "pause",  "pause the application loop" },
+ 000C           ;    { &appLoop,      "loop",   "run a single loop of the application" },
+ 000C           ; };
+ 000C           ; #define MENUSIZE (sizeof(menuItems)/sizeof(MenuItem))
+ 000C           ; 
+ 000C           ; /**********************************************/
+ 000C           ; /* static implementation of menu functions    */
+ 000C           ; /**********************************************/
+ 000C           ; 
+ 000C           ; /**
+ 000C           ;  *  \fn     void showVersion(int argc, char *argv[])
+ 000C           ;  *  \brief  Display the product name, software version and date stamp
+ 000C           ;  *  \param
+ 000C           ;  *  \return void
+ 000C           ;  */
+ 000C           ; void showVersion(int argc, char* argv[])
+ 000C           ; {
+ 000C                   .dbline 123
+ 000C           ;    char name[32];
+ 000C           ;    char rev[32];
+ 000C           ;    flagUnusedArguments(argc, argv);
+ 000C 9601              movw R18,R12
+ 000E 8501              movw R16,R10
+ 0010 0E940000          xcall _flagUnusedArguments
+ 0014                   .dbline 125
+ 0014           ; 
+ 0014           ;    cprintf("%s v%s", getProductName(name), getSoftwareRevString(rev));
+ 0014 8E01              movw R16,R28
+ 0016 0E5F              subi R16,254  ; offset = 2
+ 0018 1F4F              sbci R17,255
+ 001A 0E940000          xcall _getProductName
+ 001E 1801              movw R2,R16
+ 0020 8E01              movw R16,R28
+ 0022 0E5D              subi R16,222  ; offset = 34
+ 0024 1F4F              sbci R17,255
+ 0026 2F92              push R2
+ 0028 3F92              push R3
+ 002A 0E940000          xcall _getSoftwareRevString
+ 002E 3F90              pop R3
+ 0030 2F90              pop R2
+ 0032 1983              std y+1,R17
+ 0034 0883              std y+0,R16
+ 0036 9101              movw R18,R2
+ 0038 00E0              ldi R16,<L50
+ 003A 10E0              ldi R17,>L50
+ 003C 0E940000          xcall _cprintf
+ 0040                   .dbline 126
+ 0040           ;    cprintf(" - built %S, %S\n", __DATE__, __TIME__);
+ 0040 80E0              ldi R24,<L53
+ 0042 90E0              ldi R25,>L53
+ 0044 9983              std y+1,R25
+ 0046 8883              std y+0,R24
+ 0048 20E0              ldi R18,<L52
+ 004A 30E0              ldi R19,>L52
+ 004C 00E0              ldi R16,<L51
+ 004E 10E0              ldi R17,>L51
+ 0050 0E940000          xcall _cprintf
+ 0054                   .dbline -2
+ 0054           L49:
+ 0054                   .dbline 0 ; func end
+ 0054 EF96              adiw R28,63
+ 0056 2396              adiw R28,3  ; offset = 66
+ 0058 0C940000          xjmp pop_xgset003C
+ 005C                   .dbsym l rev 34 A[32:32]c
+ 005C                   .dbsym l name 2 A[32:32]c
+ 005C                   .dbsym r argv 12 ppc
+ 005C                   .dbsym r argc 10 I
+ 005C                   .dbend
+ 005C                   .dbfunc s adcToBin _adcToBin fi
+ 005C           ;          value -> R20,R21
+                        .even
+ 005C           _adcToBin:
+ 005C 4A93              st -y,R20
+ 005E 5A93              st -y,R21
+ 0060 A801              movw R20,R16
+ 0062                   .dbline -1
+ 0062                   .dbline 138
+ 0062           ; }
+ 0062           ; 
+ 0062           ; #define ADC_BIN      32  // bin size in counts
+ 0062           ; #define MAX_BIN      32  // number of bins in 10-bit register
+ 0062           ; #define ADC_ROUND    16  // half-bin used for rounding
+ 0062           ; 
+ 0062           ; /**
+ 0062           ;  *  Converts a 10-bit adc value to a bin using
+ 0062           ;  * the openGear standard resistor values.
+ 0062           ;  */
+ 0062           ; static unsigned int adcToBin(unsigned int value)
+ 0062           ; {
+ 0062                   .dbline 139
+ 0062           ;    return MAX_BIN - (value + ADC_ROUND) / ADC_BIN;
+ 0062 25E0              ldi R18,5
+ 0064 30E0              ldi R19,0
+ 0066 8A01              movw R16,R20
+ 0068 005F              subi R16,240  ; offset = 16
+ 006A 1F4F              sbci R17,255
+ 006C 0E940000          xcall lsr16
+ 0070 1801              movw R2,R16
+ 0072 00E2              ldi R16,32
+ 0074 10E0              ldi R17,0
+ 0076 0219              sub R16,R2
+ 0078 1309              sbc R17,R3
+ 007A                   .dbline -2
+ 007A           L54:
+ 007A                   .dbline 0 ; func end
+ 007A 5991              ld R21,y+
+ 007C 4991              ld R20,y+
+ 007E 0895              ret
+ 0080                   .dbsym r value 20 i
+ 0080                   .dbend
+ 0080                   .dbfunc s showAdc _showAdc fV
+ 0080           ;      converted -> y+4
+ 0080           ;            adc -> R10,R11
+ 0080           ;        channel -> R20
+ 0080           ;           argv -> R12,R13
+ 0080           ;           argc -> R10,R11
+                        .even
+ 0080           _showAdc:
+ 0080 0E940000          xcall push_xgset303C
+ 0084 6901              movw R12,R18
+ 0086 5801              movw R10,R16
+ 0088 2897              sbiw R28,8
+ 008A                   .dbline -1
+ 008A                   .dbline 144
+ 008A           ; }
+ 008A           ; 
+ 008A           ; /** read and display the adc values */
+ 008A           ; static void showAdc(int argc, char* argv[])
+ 008A           ; {
+ 008A                   .dbline 148
+ 008A           ;     uint16 adc;
+ 008A           ;     float  converted;
+ 008A           ;     uint8  channel;
+ 008A           ;     flagUnusedArguments(argc, argv);
+ 008A 9601              movw R18,R12
+ 008C 8501              movw R16,R10
+ 008E 0E940000          xcall _flagUnusedArguments
+ 0092                   .dbline 150
+ 0092           ; 
+ 0092           ;     for (channel = 0; channel < ADC_CHANNELS; channel++)
+ 0092 4427              clr R20
+ 0094 10C0              xjmp L59
+ 0096           L56:
+ 0096                   .dbline 151
+ 0096           ;     {
+ 0096                   .dbline 152
+ 0096           ;         adc = getAdcValue(channel);
+ 0096 042F              mov R16,R20
+ 0098 0E940000          xcall _getAdcValue
+ 009C 5801              movw R10,R16
+ 009E                   .dbline 153
+ 009E           ;         cprintf("adc %d = %4d  (%d)\n", channel, adc, adcToBin(adc));
+ 009E DEDF              xcall _adcToBin
+ 00A0 1B83              std y+3,R17
+ 00A2 0A83              std y+2,R16
+ 00A4 B982              std y+1,R11
+ 00A6 A882              std y+0,R10
+ 00A8 242F              mov R18,R20
+ 00AA 3327              clr R19
+ 00AC 00E0              ldi R16,<L60
+ 00AE 10E0              ldi R17,>L60
+ 00B0 0E940000          xcall _cprintf
+ 00B4                   .dbline 154
+ 00B4           ;     }
+ 00B4           L57:
+ 00B4                   .dbline 150
+ 00B4 4395              inc R20
+ 00B6           L59:
+ 00B6                   .dbline 150
+ 00B6 4830              cpi R20,8
+ 00B8 70F3              brlo L56
+ 00BA           X0:
+ 00BA                   .dbline -2
+ 00BA           L55:
+ 00BA                   .dbline 0 ; func end
+ 00BA 2896              adiw R28,8
+ 00BC 0C940000          xjmp pop_xgset303C
+ 00C0                   .dbsym l converted 4 D
+ 00C0                   .dbsym r adc 10 i
+ 00C0                   .dbsym r channel 20 c
+ 00C0                   .dbsym r argv 12 ppc
+ 00C0                   .dbsym r argc 10 I
+ 00C0                   .dbend
+ 00C0                   .dbfunc s displayAltReg _displayAltReg fV
+ 00C0           ;           data -> y+2
+ 00C0           ;             ix -> R12
+ 00C0           ;          count -> R20
+ 00C0           ;           addr -> R10
+                        .even
+ 00C0           _displayAltReg:
+ 00C0 0E940000          xcall push_xgset303C
+ 00C4 422F              mov R20,R18
+ 00C6 A02E              mov R10,R16
+ 00C8 EF97              sbiw R28,63
+ 00CA EF97              sbiw R28,63
+ 00CC 2497              sbiw R28,4  ; offset = 130
+ 00CE                   .dbline -1
+ 00CE                   .dbline 159
+ 00CE           ; }
+ 00CE           ; 
+ 00CE           ; /** display one or more registers from the FPGA */
+ 00CE           ; static void displayAltReg(uint8 addr, uint8 count)
+ 00CE           ; {
+ 00CE                   .dbline 163
+ 00CE           ;    uint8 data[MAX_WORDS];
+ 00CE           ;    uint8 ix;
+ 00CE           ; 
+ 00CE           ;    if (count > MAX_WORDS)
+ 00CE 80E8              ldi R24,128
+ 00D0 8417              cp R24,R20
+ 00D2 08F4              brsh L62
+ 00D4           X1:
+ 00D4                   .dbline 164
+ 00D4           ;       count = MAX_WORDS;
+ 00D4 40E8              ldi R20,128
+ 00D6           L62:
+ 00D6                   .dbline 166
+ 00D6           ; 
+ 00D6           ;    for (ix = 0; ix < count; ix++)
+ 00D6 CC24              clr R12
+ 00D8 0CC0              xjmp L67
+ 00DA           L64:
+ 00DA                   .dbline 167
+ 00DA           ;       data[ix] = alteraRead(addr + ix);
+ 00DA 0A2D              mov R16,R10
+ 00DC 0C0D              add R16,R12
+ 00DE 0E940000          xcall _alteraRead
+ 00E2 CE01              movw R24,R28
+ 00E4 0296              adiw R24,2
+ 00E6 EC2D              mov R30,R12
+ 00E8 FF27              clr R31
+ 00EA E80F              add R30,R24
+ 00EC F91F              adc R31,R25
+ 00EE 0083              std z+0,R16
+ 00F0           L65:
+ 00F0                   .dbline 166
+ 00F0 C394              inc R12
+ 00F2           L67:
+ 00F2                   .dbline 166
+ 00F2 C416              cp R12,R20
+ 00F4 90F3              brlo L64
+ 00F6           X2:
+ 00F6                   .dbline 169
+ 00F6           ;          
+ 00F6           ;    cprintf("Reading fpga registers:\n");
+ 00F6 00E0              ldi R16,<L68
+ 00F8 10E0              ldi R17,>L68
+ 00FA 0E940000          xcall _cprintf
+ 00FE                   .dbline 170
+ 00FE           ;    displayByteReg(data, count, addr);
+ 00FE 2A2C              mov R2,R10
+ 0100 3324              clr R3
+ 0102 3982              std y+1,R3
+ 0104 2882              std y+0,R2
+ 0106 242F              mov R18,R20
+ 0108 3327              clr R19
+ 010A 8E01              movw R16,R28
+ 010C 0E5F              subi R16,254  ; offset = 2
+ 010E 1F4F              sbci R17,255
+ 0110 0E940000          xcall _displayByteReg
+ 0114                   .dbline -2
+ 0114           L61:
+ 0114                   .dbline 0 ; func end
+ 0114 EF96              adiw R28,63
+ 0116 EF96              adiw R28,63
+ 0118 2496              adiw R28,4  ; offset = 130
+ 011A 0C940000          xjmp pop_xgset303C
+ 011E                   .dbsym l data 2 A[128:128]c
+ 011E                   .dbsym r ix 12 c
+ 011E                   .dbsym r count 20 c
+ 011E                   .dbsym r addr 10 c
+ 011E                   .dbend
+ 011E                   .dbfunc s cmdAltRead _cmdAltRead fV
+ 011E           ;             ix -> <dead>
+ 011E           ;           data -> y+0
+ 011E           ;           addr -> R10
+ 011E           ;          count -> R20,R21
+ 011E           ;           argv -> R22,R23
+ 011E           ;           argc -> R12,R13
+                        .even
+ 011E           _cmdAltRead:
+ 011E 0E940000          xcall push_xgsetF03C
+ 0122 B901              movw R22,R18
+ 0124 6801              movw R12,R16
+ 0126 EF97              sbiw R28,63
+ 0128 EF97              sbiw R28,63
+ 012A EF97              sbiw R28,63
+ 012C EF97              sbiw R28,63
+ 012E 2497              sbiw R28,4  ; offset = 256
+ 0130                   .dbline -1
+ 0130                   .dbline 175
+ 0130           ; }
+ 0130           ; 
+ 0130           ; /** read one or more registers from the FPGA */
+ 0130           ; static void cmdAltRead(int argc, char* argv[])
+ 0130           ; {
+ 0130                   .dbline 176
+ 0130           ;    if (argc <= 1)
+ 0130 81E0              ldi R24,1
+ 0132 90E0              ldi R25,0
+ 0134 8C15              cp R24,R12
+ 0136 9D05              cpc R25,R13
+ 0138 44F0              brlt L70
+ 013A           X3:
+ 013A                   .dbline 177
+ 013A           ;    {
+ 013A                   .dbline 178
+ 013A           ;       cprintf("usage: %s addr [count] where count = # values to read\n", argv[0]);
+ 013A FB01              movw R30,R22
+ 013C 2081              ldd R18,z+0
+ 013E 3181              ldd R19,z+1
+ 0140 00E0              ldi R16,<L72
+ 0142 10E0              ldi R17,>L72
+ 0144 0E940000          xcall _cprintf
+ 0148                   .dbline 179
+ 0148           ;    }
+ 0148 16C0              xjmp L71
+ 014A           L70:
+ 014A                   .dbline 181
+ 014A           ;    else
+ 014A           ;    {
+ 014A                   .dbline 183
+ 014A           ;       uint8 data[MAX_BYTES];
+ 014A           ;       uint8 addr = parseHex(argv[1]);
+ 014A FB01              movw R30,R22
+ 014C 0281              ldd R16,z+2
+ 014E 1381              ldd R17,z+3
+ 0150 0E940000          xcall _parseHex
+ 0154 A02E              mov R10,R16
+ 0156                   .dbline 185
+ 0156           ;       uint16 ix;
+ 0156           ;       uint16 count = 1;
+ 0156 41E0              ldi R20,1
+ 0158 50E0              ldi R21,0
+ 015A                   .dbline 187
+ 015A           ; 
+ 015A           ;       if (argc > 2)
+ 015A 82E0              ldi R24,2
+ 015C 90E0              ldi R25,0
+ 015E 8C15              cp R24,R12
+ 0160 9D05              cpc R25,R13
+ 0162 34F4              brge L73
+ 0164           X4:
+ 0164                   .dbline 188
+ 0164           ;          count = atoi(argv[2]);
+ 0164 FB01              movw R30,R22
+ 0166 0481              ldd R16,z+4
+ 0168 1581              ldd R17,z+5
+ 016A 0E940000          xcall _atoi
+ 016E A801              movw R20,R16
+ 0170           L73:
+ 0170                   .dbline 190
+ 0170           ; 
+ 0170           ;       displayAltReg(addr, count);
+ 0170 242F              mov R18,R20
+ 0172 0A2D              mov R16,R10
+ 0174 A5DF              xcall _displayAltReg
+ 0176                   .dbline 191
+ 0176           ;    }
+ 0176           L71:
+ 0176                   .dbline -2
+ 0176           L69:
+ 0176                   .dbline 0 ; func end
+ 0176 EF96              adiw R28,63
+ 0178 EF96              adiw R28,63
+ 017A EF96              adiw R28,63
+ 017C EF96              adiw R28,63
+ 017E 2496              adiw R28,4  ; offset = 256
+ 0180 0C940000          xjmp pop_xgsetF03C
+ 0184                   .dbsym l ix 1 i
+ 0184                   .dbsym l data 0 A[256:256]c
+ 0184                   .dbsym r addr 10 c
+ 0184                   .dbsym r count 20 i
+ 0184                   .dbsym r argv 22 ppc
+ 0184                   .dbsym r argc 12 I
+ 0184                   .dbend
+ 0184                   .dbfunc s cmdAltWrite _cmdAltWrite fV
+ 0184           ;           addr -> R10
+ 0184           ;          count -> R20
+ 0184           ;           data -> y+2
+ 0184           ;             ix -> R22
+ 0184           ;          start -> R12
+ 0184           ;           argv -> y+28
+ 0184           ;           argc -> R14,R15
+                        .even
+ 0184           _cmdAltWrite:
+ 0184 3A93              st -y,r19
+ 0186 2A93              st -y,r18
+ 0188 0E940000          xcall push_xgsetF0FC
+ 018C 7801              movw R14,R16
+ 018E 6297              sbiw R28,18
+ 0190                   .dbline -1
+ 0190                   .dbline 196
+ 0190           ; }
+ 0190           ; 
+ 0190           ; /** write one or more registers to the FPGA */
+ 0190           ; static void cmdAltWrite(int argc, char* argv[])
+ 0190           ; {
+ 0190                   .dbline 197
+ 0190           ;    uint8 start = 2;
+ 0190 82E0              ldi R24,2
+ 0192 C82E              mov R12,R24
+ 0194                   .dbline 198
+ 0194           ;    if (argc <= start)
+ 0194 282E              mov R2,R24
+ 0196 3324              clr R3
+ 0198 2E14              cp R2,R14
+ 019A 3F04              cpc R3,R15
+ 019C 4CF0              brlt L76
+ 019E           X5:
+ 019E                   .dbline 199
+ 019E           ;    {
+ 019E                   .dbline 200
+ 019E           ;       cprintf("usage: %s addr value [more values]\n", argv[0]);
+ 019E EC8D              ldd R30,y+28
+ 01A0 FD8D              ldd R31,y+29
+ 01A2 2081              ldd R18,z+0
+ 01A4 3181              ldd R19,z+1
+ 01A6 00E0              ldi R16,<L78
+ 01A8 10E0              ldi R17,>L78
+ 01AA 0E940000          xcall _cprintf
+ 01AE                   .dbline 201
+ 01AE           ;    }
+ 01AE 4BC0              xjmp L77
+ 01B0           L76:
+ 01B0                   .dbline 203
+ 01B0           ;    else
+ 01B0           ;    {
+ 01B0                   .dbline 204
+ 01B0           ;       uint8 addr = parseHex(argv[1]);
+ 01B0 EC8D              ldd R30,y+28
+ 01B2 FD8D              ldd R31,y+29
+ 01B4 0281              ldd R16,z+2
+ 01B6 1381              ldd R17,z+3
+ 01B8 0E940000          xcall _parseHex
+ 01BC A02E              mov R10,R16
+ 01BE                   .dbline 206
+ 01BE           ;       uint8 data[16];
+ 01BE           ;       uint8 count = 0;
+ 01BE 4427              clr R20
+ 01C0                   .dbline 208
+ 01C0           ;       uint8 ix;
+ 01C0           ;       for (ix = start; ix < argc; ix++)
+ 01C0 6C2D              mov R22,R12
+ 01C2 18C0              xjmp L82
+ 01C4           L79:
+ 01C4                   .dbline 209
+ 01C4           ;       {
+ 01C4                   .dbline 210
+ 01C4           ;          data[ix - start] = parseHex(argv[ix]);
+ 01C4 E62F              mov R30,R22
+ 01C6 FF27              clr R31
+ 01C8 EE0F              lsl R30
+ 01CA FF1F              rol R31
+ 01CC 0C8C              ldd R0,y+28
+ 01CE 1D8C              ldd R1,y+29
+ 01D0 E00D              add R30,R0
+ 01D2 F11D              adc R31,R1
+ 01D4 0081              ldd R16,z+0
+ 01D6 1181              ldd R17,z+1
+ 01D8 0E940000          xcall _parseHex
+ 01DC 2C2C              mov R2,R12
+ 01DE 3324              clr R3
+ 01E0 E62F              mov R30,R22
+ 01E2 FF27              clr R31
+ 01E4 E219              sub R30,R2
+ 01E6 F309              sbc R31,R3
+ 01E8 CE01              movw R24,R28
+ 01EA 0296              adiw R24,2
+ 01EC E80F              add R30,R24
+ 01EE F91F              adc R31,R25
+ 01F0 0083              std z+0,R16
+ 01F2                   .dbline 211
+ 01F2           ;       }
+ 01F2           L80:
+ 01F2                   .dbline 208
+ 01F2 6395              inc R22
+ 01F4           L82:
+ 01F4                   .dbline 208
+ 01F4 262E              mov R2,R22
+ 01F6 3324              clr R3
+ 01F8 2E14              cp R2,R14
+ 01FA 3F04              cpc R3,R15
+ 01FC 1CF3              brlt L79
+ 01FE           X6:
+ 01FE                   .dbline 212
+ 01FE           ;       count = ix - 2;
+ 01FE 422D              mov R20,R2
+ 0200 4250              subi R20,2
+ 0202                   .dbline 213
+ 0202           ;       for (ix = 0; ix < count; ix++)
+ 0202 6627              clr R22
+ 0204 0CC0              xjmp L86
+ 0206           L83:
+ 0206                   .dbline 214
+ 0206           ;          alteraWrite(addr + ix, data[ix]);
+ 0206 CE01              movw R24,R28
+ 0208 0296              adiw R24,2
+ 020A E62F              mov R30,R22
+ 020C FF27              clr R31
+ 020E E80F              add R30,R24
+ 0210 F91F              adc R31,R25
+ 0212 2081              ldd R18,z+0
+ 0214 0A2D              mov R16,R10
+ 0216 060F              add R16,R22
+ 0218 0E940000          xcall _alteraWrite
+ 021C           L84:
+ 021C                   .dbline 213
+ 021C 6395              inc R22
+ 021E           L86:
+ 021E                   .dbline 213
+ 021E 6417              cp R22,R20
+ 0220 90F3              brlo L83
+ 0222           X7:
+ 0222                   .dbline 215
+ 0222           ;       cprintf("Setting fpga register values:\n");
+ 0222 00E0              ldi R16,<L87
+ 0224 10E0              ldi R17,>L87
+ 0226 0E940000          xcall _cprintf
+ 022A                   .dbline 216
+ 022A           ;       displayByteReg(data, count, addr);
+ 022A 2A2C              mov R2,R10
+ 022C 3324              clr R3
+ 022E 3982              std y+1,R3
+ 0230 2882              std y+0,R2
+ 0232 242F              mov R18,R20
+ 0234 3327              clr R19
+ 0236 8E01              movw R16,R28
+ 0238 0E5F              subi R16,254  ; offset = 2
+ 023A 1F4F              sbci R17,255
+ 023C 0E940000          xcall _displayByteReg
+ 0240                   .dbline 218
+ 0240           ;       // readback
+ 0240           ;       displayAltReg(addr, count);
+ 0240 242F              mov R18,R20
+ 0242 0A2D              mov R16,R10
+ 0244 3DDF              xcall _displayAltReg
+ 0246                   .dbline 219
+ 0246           ;    } 
+ 0246           L77:
+ 0246                   .dbline -2
+ 0246           L75:
+ 0246                   .dbline 0 ; func end
+ 0246 6296              adiw R28,18
+ 0248 0E940000          xcall pop_xgsetF0FC
+ 024C 2296              adiw R28,2
+ 024E 0895              ret
+ 0250                   .dbsym r addr 10 c
+ 0250                   .dbsym r count 20 c
+ 0250                   .dbsym l data 2 A[16:16]c
+ 0250                   .dbsym r ix 22 c
+ 0250                   .dbsym r start 12 c
+ 0250                   .dbsym l argv 28 ppc
+ 0250                   .dbsym r argc 14 I
+ 0250                   .dbend
+ 0250                   .dbfunc s cmdAltDump _cmdAltDump fV
+ 0250           ;           argv -> R12,R13
+ 0250           ;           argc -> R10,R11
+                        .even
+ 0250           _cmdAltDump:
+ 0250 0E940000          xcall push_xgset003C
+ 0254 6901              movw R12,R18
+ 0256 5801              movw R10,R16
+ 0258                   .dbline -1
+ 0258                   .dbline 224
+ 0258           ; }
+ 0258           ; 
+ 0258           ; /** display all registers from the FPGA */
+ 0258           ; static void cmdAltDump(int argc, char* argv[])
+ 0258           ; {
+ 0258                   .dbline 225
+ 0258           ;    displayAltReg(0x00, ALT_REG_COUNT);
+ 0258 20E4              ldi R18,64
+ 025A 0027              clr R16
+ 025C 31DF              xcall _displayAltReg
+ 025E                   .dbline 226
+ 025E           ;    flagUnusedArguments(argc, argv);
+ 025E 9601              movw R18,R12
+ 0260 8501              movw R16,R10
+ 0262 0E940000          xcall _flagUnusedArguments
+ 0266                   .dbline -2
+ 0266           L88:
+ 0266                   .dbline 0 ; func end
+ 0266 0C940000          xjmp pop_xgset003C
+ 026A                   .dbsym r argv 12 ppc
+ 026A                   .dbsym r argc 10 I
+ 026A                   .dbend
+ 026A                   .dbfunc s displayDesReg _displayDesReg fV
+ 026A           ;           data -> y+2
+ 026A           ;             ix -> R22,R23
+ 026A           ;          count -> R20
+ 026A           ;           addr -> R10,R11
+                        .even
+ 026A           _displayDesReg:
+ 026A 0E940000          xcall push_xgsetF00C
+ 026E 422F              mov R20,R18
+ 0270 5801              movw R10,R16
+ 0272 EF97              sbiw R28,63
+ 0274 EF97              sbiw R28,63
+ 0276 EF97              sbiw R28,63
+ 0278 EF97              sbiw R28,63
+ 027A 2697              sbiw R28,6  ; offset = 258
+ 027C                   .dbline -1
+ 027C                   .dbline 231
+ 027C           ; }
+ 027C           ; 
+ 027C           ; /** display one or more registers from the GS2970 */
+ 027C           ; static void displayDesReg(uint16 addr, uint8 count)
+ 027C           ; {
+ 027C                   .dbline 235
+ 027C           ;    uint16 data[MAX_WORDS];
+ 027C           ;    uint16 ix;
+ 027C           ; 
+ 027C           ;    if (count > MAX_WORDS)
+ 027C 80E8              ldi R24,128
+ 027E 8417              cp R24,R20
+ 0280 08F4              brsh L90
+ 0282           X8:
+ 0282                   .dbline 236
+ 0282           ;       count = MAX_WORDS;
+ 0282 40E8              ldi R20,128
+ 0284           L90:
+ 0284                   .dbline 238
+ 0284           ; 
+ 0284           ;    for (ix = 0; ix < count; ix++)
+ 0284 6627              clr R22
+ 0286 7727              clr R23
+ 0288 10C0              xjmp L95
+ 028A           L92:
+ 028A                   .dbline 239
+ 028A           ;       data[ix] = gs2970Read(addr + ix);
+ 028A 8501              movw R16,R10
+ 028C 060F              add R16,R22
+ 028E 171F              adc R17,R23
+ 0290 0E940000          xcall _gs2970Read
+ 0294 CE01              movw R24,R28
+ 0296 0296              adiw R24,2
+ 0298 FB01              movw R30,R22
+ 029A EE0F              lsl R30
+ 029C FF1F              rol R31
+ 029E E80F              add R30,R24
+ 02A0 F91F              adc R31,R25
+ 02A2 1183              std z+1,R17
+ 02A4 0083              std z+0,R16
+ 02A6           L93:
+ 02A6                   .dbline 238
+ 02A6 6F5F              subi R22,255  ; offset = 1
+ 02A8 7F4F              sbci R23,255
+ 02AA           L95:
+ 02AA                   .dbline 238
+ 02AA 242E              mov R2,R20
+ 02AC 3324              clr R3
+ 02AE 6215              cp R22,R2
+ 02B0 7305              cpc R23,R3
+ 02B2 58F3              brlo L92
+ 02B4           X9:
+ 02B4                   .dbline 241
+ 02B4           ;          
+ 02B4           ;    cprintf("Reading GS2970 registers:\n");
+ 02B4 00E0              ldi R16,<L96
+ 02B6 10E0              ldi R17,>L96
+ 02B8 0E940000          xcall _cprintf
+ 02BC                   .dbline 242
+ 02BC           ;    displayWordReg(data, count, addr);
+ 02BC B982              std y+1,R11
+ 02BE A882              std y+0,R10
+ 02C0 242F              mov R18,R20
+ 02C2 3327              clr R19
+ 02C4 8E01              movw R16,R28
+ 02C6 0E5F              subi R16,254  ; offset = 2
+ 02C8 1F4F              sbci R17,255
+ 02CA 0E940000          xcall _displayWordReg
+ 02CE                   .dbline -2
+ 02CE           L89:
+ 02CE                   .dbline 0 ; func end
+ 02CE EF96              adiw R28,63
+ 02D0 EF96              adiw R28,63
+ 02D2 EF96              adiw R28,63
+ 02D4 EF96              adiw R28,63
+ 02D6 2696              adiw R28,6  ; offset = 258
+ 02D8 0C940000          xjmp pop_xgsetF00C
+ 02DC                   .dbsym l data 2 A[256:128]i
+ 02DC                   .dbsym r ix 22 i
+ 02DC                   .dbsym r count 20 c
+ 02DC                   .dbsym r addr 10 i
+ 02DC                   .dbend
+ 02DC                   .dbfunc s cmdDesRead _cmdDesRead fV
+ 02DC           ;           addr -> R10,R11
+ 02DC           ;          count -> R20,R21
+ 02DC           ;           argv -> R22,R23
+ 02DC           ;           argc -> R12,R13
+                        .even
+ 02DC           _cmdDesRead:
+ 02DC 0E940000          xcall push_xgsetF03C
+ 02E0 B901              movw R22,R18
+ 02E2 6801              movw R12,R16
+ 02E4                   .dbline -1
+ 02E4                   .dbline 247
+ 02E4           ; }
+ 02E4           ; 
+ 02E4           ; /** read one or more registers from the GS2970 */
+ 02E4           ; static void cmdDesRead(int argc, char* argv[])
+ 02E4           ; {
+ 02E4                   .dbline 248
+ 02E4           ;    if (argc <= 1)
+ 02E4 81E0              ldi R24,1
+ 02E6 90E0              ldi R25,0
+ 02E8 8C15              cp R24,R12
+ 02EA 9D05              cpc R25,R13
+ 02EC 44F0              brlt L98
+ 02EE           X10:
+ 02EE                   .dbline 249
+ 02EE           ;    {
+ 02EE                   .dbline 250
+ 02EE           ;       cprintf("usage: %s addr [count] where count = # values to read\n", argv[0]);
+ 02EE FB01              movw R30,R22
+ 02F0 2081              ldd R18,z+0
+ 02F2 3181              ldd R19,z+1
+ 02F4 00E0              ldi R16,<L72
+ 02F6 10E0              ldi R17,>L72
+ 02F8 0E940000          xcall _cprintf
+ 02FC                   .dbline 251
+ 02FC           ;    }
+ 02FC 16C0              xjmp L99
+ 02FE           L98:
+ 02FE                   .dbline 253
+ 02FE           ;    else
+ 02FE           ;    {
+ 02FE                   .dbline 254
+ 02FE           ;       uint16 addr = parseHex(argv[1]);
+ 02FE FB01              movw R30,R22
+ 0300 0281              ldd R16,z+2
+ 0302 1381              ldd R17,z+3
+ 0304 0E940000          xcall _parseHex
+ 0308 5801              movw R10,R16
+ 030A                   .dbline 255
+ 030A           ;       uint16 count = 1;
+ 030A 41E0              ldi R20,1
+ 030C 50E0              ldi R21,0
+ 030E                   .dbline 257
+ 030E           ; 
+ 030E           ;       if (argc > 2)
+ 030E 82E0              ldi R24,2
+ 0310 90E0              ldi R25,0
+ 0312 8C15              cp R24,R12
+ 0314 9D05              cpc R25,R13
+ 0316 34F4              brge L100
+ 0318           X11:
+ 0318                   .dbline 258
+ 0318           ;          count = atoi(argv[2]);
+ 0318 FB01              movw R30,R22
+ 031A 0481              ldd R16,z+4
+ 031C 1581              ldd R17,z+5
+ 031E 0E940000          xcall _atoi
+ 0322 A801              movw R20,R16
+ 0324           L100:
+ 0324                   .dbline 260
+ 0324           ; 
+ 0324           ;       displayDesReg(addr, count);
+ 0324 242F              mov R18,R20
+ 0326 8501              movw R16,R10
+ 0328 A0DF              xcall _displayDesReg
+ 032A                   .dbline 261
+ 032A           ;    }
+ 032A           L99:
+ 032A                   .dbline -2
+ 032A           L97:
+ 032A                   .dbline 0 ; func end
+ 032A 0C940000          xjmp pop_xgsetF03C
+ 032E                   .dbsym r addr 10 i
+ 032E                   .dbsym r count 20 i
+ 032E                   .dbsym r argv 22 ppc
+ 032E                   .dbsym r argc 12 I
+ 032E                   .dbend
+ 032E                   .dbfunc s cmdDesWrite _cmdDesWrite fV
+ 032E           ;           addr -> R10,R11
+ 032E           ;          count -> R20
+ 032E           ;           data -> y+2
+ 032E           ;             ix -> R22
+ 032E           ;          start -> R12
+ 032E           ;           argv -> y+44
+ 032E           ;           argc -> R14,R15
+                        .even
+ 032E           _cmdDesWrite:
+ 032E 3A93              st -y,r19
+ 0330 2A93              st -y,r18
+ 0332 0E940000          xcall push_xgsetF0FC
+ 0336 7801              movw R14,R16
+ 0338 A297              sbiw R28,34
+ 033A                   .dbline -1
+ 033A                   .dbline 266
+ 033A           ; }
+ 033A           ; 
+ 033A           ; /** write one or more registers to the GS2970 */
+ 033A           ; static void cmdDesWrite(int argc, char* argv[])
+ 033A           ; {
+ 033A                   .dbline 267
+ 033A           ;    uint8 start = 2;
+ 033A 82E0              ldi R24,2
+ 033C C82E              mov R12,R24
+ 033E                   .dbline 268
+ 033E           ;    if (argc <= start)
+ 033E 282E              mov R2,R24
+ 0340 3324              clr R3
+ 0342 2E14              cp R2,R14
+ 0344 3F04              cpc R3,R15
+ 0346 4CF0              brlt L103
+ 0348           X12:
+ 0348                   .dbline 269
+ 0348           ;    {
+ 0348                   .dbline 270
+ 0348           ;       cprintf("usage: %s addr value [more values]\n", argv[0]);
+ 0348 ECA5              ldd R30,y+44
+ 034A FDA5              ldd R31,y+45
+ 034C 2081              ldd R18,z+0
+ 034E 3181              ldd R19,z+1
+ 0350 00E0              ldi R16,<L78
+ 0352 10E0              ldi R17,>L78
+ 0354 0E940000          xcall _cprintf
+ 0358                   .dbline 271
+ 0358           ;    }
+ 0358 52C0              xjmp L104
+ 035A           L103:
+ 035A                   .dbline 273
+ 035A           ;    else
+ 035A           ;    {
+ 035A                   .dbline 274
+ 035A           ;       uint16 addr = parseHex(argv[1]);
+ 035A ECA5              ldd R30,y+44
+ 035C FDA5              ldd R31,y+45
+ 035E 0281              ldd R16,z+2
+ 0360 1381              ldd R17,z+3
+ 0362 0E940000          xcall _parseHex
+ 0366 5801              movw R10,R16
+ 0368                   .dbline 276
+ 0368           ;       uint16 data[16];
+ 0368           ;       uint8 count = 0;
+ 0368 4427              clr R20
+ 036A                   .dbline 278
+ 036A           ;       uint8 ix;
+ 036A           ;       for (ix = start; ix < argc; ix++)
+ 036A 6C2D              mov R22,R12
+ 036C 1BC0              xjmp L108
+ 036E           L105:
+ 036E                   .dbline 279
+ 036E           ;       {
+ 036E                   .dbline 280
+ 036E           ;          data[ix - start] = parseHex(argv[ix]);
+ 036E E62F              mov R30,R22
+ 0370 FF27              clr R31
+ 0372 EE0F              lsl R30
+ 0374 FF1F              rol R31
+ 0376 0CA4              ldd R0,y+44
+ 0378 1DA4              ldd R1,y+45
+ 037A E00D              add R30,R0
+ 037C F11D              adc R31,R1
+ 037E 0081              ldd R16,z+0
+ 0380 1181              ldd R17,z+1
+ 0382 0E940000          xcall _parseHex
+ 0386 2C2C              mov R2,R12
+ 0388 3324              clr R3
+ 038A E62F              mov R30,R22
+ 038C FF27              clr R31
+ 038E E219              sub R30,R2
+ 0390 F309              sbc R31,R3
+ 0392 EE0F              lsl R30
+ 0394 FF1F              rol R31
+ 0396 CE01              movw R24,R28
+ 0398 0296              adiw R24,2
+ 039A E80F              add R30,R24
+ 039C F91F              adc R31,R25
+ 039E 1183              std z+1,R17
+ 03A0 0083              std z+0,R16
+ 03A2                   .dbline 281
+ 03A2           ;       }
+ 03A2           L106:
+ 03A2                   .dbline 278
+ 03A2 6395              inc R22
+ 03A4           L108:
+ 03A4                   .dbline 278
+ 03A4 262E              mov R2,R22
+ 03A6 3324              clr R3
+ 03A8 2E14              cp R2,R14
+ 03AA 3F04              cpc R3,R15
+ 03AC 04F3              brlt L105
+ 03AE           X13:
+ 03AE                   .dbline 282
+ 03AE           ;       count = ix - 2;
+ 03AE 422D              mov R20,R2
+ 03B0 4250              subi R20,2
+ 03B2                   .dbline 283
+ 03B2           ;       for (ix = 0; ix < count; ix++)
+ 03B2 6627              clr R22
+ 03B4 12C0              xjmp L112
+ 03B6           L109:
+ 03B6                   .dbline 284
+ 03B6           ;          gs2970Write(addr + ix, data[ix]);
+ 03B6 CE01              movw R24,R28
+ 03B8 0296              adiw R24,2
+ 03BA E62F              mov R30,R22
+ 03BC FF27              clr R31
+ 03BE EE0F              lsl R30
+ 03C0 FF1F              rol R31
+ 03C2 E80F              add R30,R24
+ 03C4 F91F              adc R31,R25
+ 03C6 2081              ldd R18,z+0
+ 03C8 3181              ldd R19,z+1
+ 03CA 262E              mov R2,R22
+ 03CC 3324              clr R3
+ 03CE 8501              movw R16,R10
+ 03D0 020D              add R16,R2
+ 03D2 131D              adc R17,R3
+ 03D4 0E940000          xcall _gs2970Write
+ 03D8           L110:
+ 03D8                   .dbline 283
+ 03D8 6395              inc R22
+ 03DA           L112:
+ 03DA                   .dbline 283
+ 03DA 6417              cp R22,R20
+ 03DC 60F3              brlo L109
+ 03DE           X14:
+ 03DE                   .dbline 285
+ 03DE           ;       cprintf("Set GS2970 register values:\n");
+ 03DE 00E0              ldi R16,<L113
+ 03E0 10E0              ldi R17,>L113
+ 03E2 0E940000          xcall _cprintf
+ 03E6                   .dbline 286
+ 03E6           ;       displayWordReg(data, count, addr);
+ 03E6 B982              std y+1,R11
+ 03E8 A882              std y+0,R10
+ 03EA 242F              mov R18,R20
+ 03EC 3327              clr R19
+ 03EE 8E01              movw R16,R28
+ 03F0 0E5F              subi R16,254  ; offset = 2
+ 03F2 1F4F              sbci R17,255
+ 03F4 0E940000          xcall _displayWordReg
+ 03F8                   .dbline 288
+ 03F8           ;       // readback
+ 03F8           ;       displayDesReg(addr, count);
+ 03F8 242F              mov R18,R20
+ 03FA 8501              movw R16,R10
+ 03FC 36DF              xcall _displayDesReg
+ 03FE                   .dbline 289
+ 03FE           ;    } 
+ 03FE           L104:
+ 03FE                   .dbline -2
+ 03FE           L102:
+ 03FE                   .dbline 0 ; func end
+ 03FE A296              adiw R28,34
+ 0400 0E940000          xcall pop_xgsetF0FC
+ 0404 2296              adiw R28,2
+ 0406 0895              ret
+ 0408                   .dbsym r addr 10 i
+ 0408                   .dbsym r count 20 c
+ 0408                   .dbsym l data 2 A[32:16]i
+ 0408                   .dbsym r ix 22 c
+ 0408                   .dbsym r start 12 c
+ 0408                   .dbsym l argv 44 ppc
+ 0408                   .dbsym r argc 14 I
+ 0408                   .dbend
+ 0408                   .dbfunc s cmdDesDump _cmdDesDump fV
+ 0408           ;           base -> R12,R13
+ 0408           ;           addr -> R22,R23
+ 0408           ;          count -> R10
+ 0408           ;           argv -> R20,R21
+ 0408           ;           argc -> R12,R13
+                        .even
+ 0408           _cmdDesDump:
+ 0408 0E940000          xcall push_xgsetF03C
+ 040C A901              movw R20,R18
+ 040E 6801              movw R12,R16
+ 0410                   .dbline -1
+ 0410                   .dbline 294
+ 0410           ; }
+ 0410           ; 
+ 0410           ; /** display a bank of registers from the GS2970 */
+ 0410           ; static void cmdDesDump(int argc, char* argv[])
+ 0410           ; {
+ 0410                   .dbline 295
+ 0410           ;    uint16 addr = 0xffff;
+ 0410 6FEF              ldi R22,65535
+ 0412 7FEF              ldi R23,255
+ 0414                   .dbline 296
+ 0414           ;    uint8 count = 0;
+ 0414 AA24              clr R10
+ 0416                   .dbline 298
+ 0416           ;    
+ 0416           ;    if (argc >= 2)
+ 0416 C601              movw R24,R12
+ 0418 8230              cpi R24,2
+ 041A E0E0              ldi R30,0
+ 041C 9E07              cpc R25,R30
+ 041E 54F1              brlt L115
+ 0420           X15:
+ 0420                   .dbline 299
+ 0420           ;    {
+ 0420                   .dbline 300
+ 0420           ;       char* base = argv[1];
+ 0420 FA01              movw R30,R20
+ 0422 C280              ldd R12,z+2
+ 0424 D380              ldd R13,z+3
+ 0426                   .dbline 301
+ 0426           ;       if (cstrcmp("vid", base) == 0)
+ 0426 9601              movw R18,R12
+ 0428 00E0              ldi R16,<L119
+ 042A 10E0              ldi R17,>L119
+ 042C 0E940000          xcall _cstrcmp
+ 0430 0030              cpi R16,0
+ 0432 0107              cpc R16,R17
+ 0434 29F4              brne L117
+ 0436           X16:
+ 0436                   .dbline 302
+ 0436           ;       {
+ 0436                   .dbline 303
+ 0436           ;          addr = 0x000;
+ 0436 6627              clr R22
+ 0438 7727              clr R23
+ 043A                   .dbline 304
+ 043A           ;          count = MAX_WORDS;
+ 043A 80E8              ldi R24,128
+ 043C A82E              mov R10,R24
+ 043E                   .dbline 305
+ 043E           ;       }
+ 043E 1AC0              xjmp L118
+ 0440           L117:
+ 0440                   .dbline 306
+ 0440           ;       else if (cstrcmp("sd", base) == 0)
+ 0440 9601              movw R18,R12
+ 0442 00E0              ldi R16,<L122
+ 0444 10E0              ldi R17,>L122
+ 0446 0E940000          xcall _cstrcmp
+ 044A 0030              cpi R16,0
+ 044C 0107              cpc R16,R17
+ 044E 29F4              brne L120
+ 0450           X17:
+ 0450                   .dbline 307
+ 0450           ;       {
+ 0450                   .dbline 308
+ 0450           ;          addr = 0x400;
+ 0450 60E0              ldi R22,1024
+ 0452 74E0              ldi R23,4
+ 0454                   .dbline 309
+ 0454           ;          count = MAX_WORDS;
+ 0454 80E8              ldi R24,128
+ 0456 A82E              mov R10,R24
+ 0458                   .dbline 310
+ 0458           ;       }
+ 0458 0DC0              xjmp L121
+ 045A           L120:
+ 045A                   .dbline 311
+ 045A           ;       else if (cstrcmp("hd", base) == 0)
+ 045A 9601              movw R18,R12
+ 045C 00E0              ldi R16,<L125
+ 045E 10E0              ldi R17,>L125
+ 0460 0E940000          xcall _cstrcmp
+ 0464 6801              movw R12,R16
+ 0466 0030              cpi R16,0
+ 0468 0107              cpc R16,R17
+ 046A 21F4              brne L123
+ 046C           X18:
+ 046C                   .dbline 312
+ 046C           ;       {
+ 046C                   .dbline 313
+ 046C           ;          addr = 0x200;
+ 046C 60E0              ldi R22,512
+ 046E 72E0              ldi R23,2
+ 0470                   .dbline 314
+ 0470           ;          count = MAX_WORDS;
+ 0470 80E8              ldi R24,128
+ 0472 A82E              mov R10,R24
+ 0474                   .dbline 315
+ 0474           ;       }
+ 0474           L123:
+ 0474           L121:
+ 0474           L118:
+ 0474                   .dbline 316
+ 0474           ;    }
+ 0474           L115:
+ 0474                   .dbline 318
+ 0474           ;    
+ 0474           ;    if (count > 0)
+ 0474 80E0              ldi R24,0
+ 0476 8A15              cp R24,R10
+ 0478 20F4              brsh L126
+ 047A           X19:
+ 047A                   .dbline 319
+ 047A           ;    {
+ 047A                   .dbline 320
+ 047A           ;       displayDesReg(addr, count);
+ 047A 2A2D              mov R18,R10
+ 047C 8B01              movw R16,R22
+ 047E F5DE              xcall _displayDesReg
+ 0480                   .dbline 321
+ 0480           ;    }
+ 0480 07C0              xjmp L127
+ 0482           L126:
+ 0482                   .dbline 323
+ 0482           ;    else
+ 0482           ;    {
+ 0482                   .dbline 324
+ 0482           ;       cprintf("usage:  %s [vid|sd|hd] where sd/hd are audio banks\n", argv[0]);
+ 0482 FA01              movw R30,R20
+ 0484 2081              ldd R18,z+0
+ 0486 3181              ldd R19,z+1
+ 0488 00E0              ldi R16,<L128
+ 048A 10E0              ldi R17,>L128
+ 048C 0E940000          xcall _cprintf
+ 0490                   .dbline 325
+ 0490           ;    }
+ 0490           L127:
+ 0490                   .dbline -2
+ 0490           L114:
+ 0490                   .dbline 0 ; func end
+ 0490 0C940000          xjmp pop_xgsetF03C
+ 0494                   .dbsym r base 12 pc
+ 0494                   .dbsym r addr 22 i
+ 0494                   .dbsym r count 10 c
+ 0494                   .dbsym r argv 20 ppc
+ 0494                   .dbsym r argc 12 I
+ 0494                   .dbend
+ 0494                   .dbfunc s cmdDesVid _cmdDesVid fV
+ 0494           ;           argv -> R12,R13
+ 0494           ;           argc -> R10,R11
+                        .even
+ 0494           _cmdDesVid:
+ 0494 0E940000          xcall push_xgset003C
+ 0498 6901              movw R12,R18
+ 049A 5801              movw R10,R16
+ 049C                   .dbline -1
+ 049C                   .dbline 330
+ 049C           ; }
+ 049C           ; 
+ 049C           ; /** display the main video registers from the GS2970 */
+ 049C           ; static void cmdDesVid(int argc, char* argv[])
+ 049C           ; {
+ 049C                   .dbline 331
+ 049C           ;    displayDesReg(0x00, 40);
+ 049C 28E2              ldi R18,40
+ 049E 0027              clr R16
+ 04A0 1127              clr R17
+ 04A2 E3DE              xcall _displayDesReg
+ 04A4                   .dbline 332
+ 04A4           ;    flagUnusedArguments(argc, argv);
+ 04A4 9601              movw R18,R12
+ 04A6 8501              movw R16,R10
+ 04A8 0E940000          xcall _flagUnusedArguments
+ 04AC                   .dbline -2
+ 04AC           L129:
+ 04AC                   .dbline 0 ; func end
+ 04AC 0C940000          xjmp pop_xgset003C
+ 04B0                   .dbsym r argv 12 ppc
+ 04B0                   .dbsym r argc 10 I
+ 04B0                   .dbend
+ 04B0                   .dbfunc s displaySerReg _displaySerReg fV
+ 04B0           ;           data -> y+2
+ 04B0           ;             ix -> R22,R23
+ 04B0           ;          count -> R20
+ 04B0           ;           addr -> R10,R11
+                        .even
+ 04B0           _displaySerReg:
+ 04B0 0E940000          xcall push_xgsetF00C
+ 04B4 422F              mov R20,R18
+ 04B6 5801              movw R10,R16
+ 04B8 EF97              sbiw R28,63
+ 04BA EF97              sbiw R28,63
+ 04BC EF97              sbiw R28,63
+ 04BE EF97              sbiw R28,63
+ 04C0 2697              sbiw R28,6  ; offset = 258
+ 04C2                   .dbline -1
+ 04C2                   .dbline 337
+ 04C2           ; }
+ 04C2           ; 
+ 04C2           ; /** display one or more registers from the GS2962 */
+ 04C2           ; static void displaySerReg(uint16 addr, uint8 count)
+ 04C2           ; {
+ 04C2                   .dbline 341
+ 04C2           ;    uint16 data[MAX_WORDS];
+ 04C2           ;    uint16 ix;
+ 04C2           ; 
+ 04C2           ;    if (count > MAX_WORDS)
+ 04C2 80E8              ldi R24,128
+ 04C4 8417              cp R24,R20
+ 04C6 08F4              brsh L131
+ 04C8           X20:
+ 04C8                   .dbline 342
+ 04C8           ;       count = MAX_WORDS;
+ 04C8 40E8              ldi R20,128
+ 04CA           L131:
+ 04CA                   .dbline 344
+ 04CA           ; 
+ 04CA           ;    for (ix = 0; ix < count; ix++)
+ 04CA 6627              clr R22
+ 04CC 7727              clr R23
+ 04CE 10C0              xjmp L136
+ 04D0           L133:
+ 04D0                   .dbline 345
+ 04D0           ;       data[ix] = gs2962Read(addr + ix);
+ 04D0 8501              movw R16,R10
+ 04D2 060F              add R16,R22
+ 04D4 171F              adc R17,R23
+ 04D6 0E940000          xcall _gs2962Read
+ 04DA CE01              movw R24,R28
+ 04DC 0296              adiw R24,2
+ 04DE FB01              movw R30,R22
+ 04E0 EE0F              lsl R30
+ 04E2 FF1F              rol R31
+ 04E4 E80F              add R30,R24
+ 04E6 F91F              adc R31,R25
+ 04E8 1183              std z+1,R17
+ 04EA 0083              std z+0,R16
+ 04EC           L134:
+ 04EC                   .dbline 344
+ 04EC 6F5F              subi R22,255  ; offset = 1
+ 04EE 7F4F              sbci R23,255
+ 04F0           L136:
+ 04F0                   .dbline 344
+ 04F0 242E              mov R2,R20
+ 04F2 3324              clr R3
+ 04F4 6215              cp R22,R2
+ 04F6 7305              cpc R23,R3
+ 04F8 58F3              brlo L133
+ 04FA           X21:
+ 04FA                   .dbline 347
+ 04FA           ;          
+ 04FA           ;    cprintf("Reading GS2962 registers:\n");
+ 04FA 00E0              ldi R16,<L137
+ 04FC 10E0              ldi R17,>L137
+ 04FE 0E940000          xcall _cprintf
+ 0502                   .dbline 348
+ 0502           ;    displayWordReg(data, count, addr);
+ 0502 B982              std y+1,R11
+ 0504 A882              std y+0,R10
+ 0506 242F              mov R18,R20
+ 0508 3327              clr R19
+ 050A 8E01              movw R16,R28
+ 050C 0E5F              subi R16,254  ; offset = 2
+ 050E 1F4F              sbci R17,255
+ 0510 0E940000          xcall _displayWordReg
+ 0514                   .dbline -2
+ 0514           L130:
+ 0514                   .dbline 0 ; func end
+ 0514 EF96              adiw R28,63
+ 0516 EF96              adiw R28,63
+ 0518 EF96              adiw R28,63
+ 051A EF96              adiw R28,63
+ 051C 2696              adiw R28,6  ; offset = 258
+ 051E 0C940000          xjmp pop_xgsetF00C
+ 0522                   .dbsym l data 2 A[256:128]i
+ 0522                   .dbsym r ix 22 i
+ 0522                   .dbsym r count 20 c
+ 0522                   .dbsym r addr 10 i
+ 0522                   .dbend
+ 0522                   .dbfunc s cmdSerRead _cmdSerRead fV
+ 0522           ;           addr -> R10,R11
+ 0522           ;          count -> R20,R21
+ 0522           ;           argv -> R22,R23
+ 0522           ;           argc -> R12,R13
+                        .even
+ 0522           _cmdSerRead:
+ 0522 0E940000          xcall push_xgsetF03C
+ 0526 B901              movw R22,R18
+ 0528 6801              movw R12,R16
+ 052A                   .dbline -1
+ 052A                   .dbline 353
+ 052A           ; }
+ 052A           ; 
+ 052A           ; /** read one or more registers from the GS2962 */
+ 052A           ; static void cmdSerRead(int argc, char* argv[])
+ 052A           ; {
+ 052A                   .dbline 354
+ 052A           ;    if (argc <= 1)
+ 052A 81E0              ldi R24,1
+ 052C 90E0              ldi R25,0
+ 052E 8C15              cp R24,R12
+ 0530 9D05              cpc R25,R13
+ 0532 44F0              brlt L139
+ 0534           X22:
+ 0534                   .dbline 355
+ 0534           ;    {
+ 0534                   .dbline 356
+ 0534           ;       cprintf("usage: %s addr [count] where count = # values to read\n", argv[0]);
+ 0534 FB01              movw R30,R22
+ 0536 2081              ldd R18,z+0
+ 0538 3181              ldd R19,z+1
+ 053A 00E0              ldi R16,<L72
+ 053C 10E0              ldi R17,>L72
+ 053E 0E940000          xcall _cprintf
+ 0542                   .dbline 357
+ 0542           ;    }
+ 0542 16C0              xjmp L140
+ 0544           L139:
+ 0544                   .dbline 359
+ 0544           ;    else
+ 0544           ;    {
+ 0544                   .dbline 360
+ 0544           ;       uint16 addr = parseHex(argv[1]);
+ 0544 FB01              movw R30,R22
+ 0546 0281              ldd R16,z+2
+ 0548 1381              ldd R17,z+3
+ 054A 0E940000          xcall _parseHex
+ 054E 5801              movw R10,R16
+ 0550                   .dbline 361
+ 0550           ;       uint16 count = 1;
+ 0550 41E0              ldi R20,1
+ 0552 50E0              ldi R21,0
+ 0554                   .dbline 363
+ 0554           ; 
+ 0554           ;       if (argc > 2)
+ 0554 82E0              ldi R24,2
+ 0556 90E0              ldi R25,0
+ 0558 8C15              cp R24,R12
+ 055A 9D05              cpc R25,R13
+ 055C 34F4              brge L141
+ 055E           X23:
+ 055E                   .dbline 364
+ 055E           ;          count = atoi(argv[2]);
+ 055E FB01              movw R30,R22
+ 0560 0481              ldd R16,z+4
+ 0562 1581              ldd R17,z+5
+ 0564 0E940000          xcall _atoi
+ 0568 A801              movw R20,R16
+ 056A           L141:
+ 056A                   .dbline 366
+ 056A           ; 
+ 056A           ;       displaySerReg(addr, count);
+ 056A 242F              mov R18,R20
+ 056C 8501              movw R16,R10
+ 056E A0DF              xcall _displaySerReg
+ 0570                   .dbline 367
+ 0570           ;    }
+ 0570           L140:
+ 0570                   .dbline -2
+ 0570           L138:
+ 0570                   .dbline 0 ; func end
+ 0570 0C940000          xjmp pop_xgsetF03C
+ 0574                   .dbsym r addr 10 i
+ 0574                   .dbsym r count 20 i
+ 0574                   .dbsym r argv 22 ppc
+ 0574                   .dbsym r argc 12 I
+ 0574                   .dbend
+ 0574                   .dbfunc s cmdSerWrite _cmdSerWrite fV
+ 0574           ;           addr -> R10,R11
+ 0574           ;          count -> R20
+ 0574           ;           data -> y+2
+ 0574           ;             ix -> R22
+ 0574           ;          start -> R12
+ 0574           ;           argv -> y+44
+ 0574           ;           argc -> R14,R15
+                        .even
+ 0574           _cmdSerWrite:
+ 0574 3A93              st -y,r19
+ 0576 2A93              st -y,r18
+ 0578 0E940000          xcall push_xgsetF0FC
+ 057C 7801              movw R14,R16
+ 057E A297              sbiw R28,34
+ 0580                   .dbline -1
+ 0580                   .dbline 372
+ 0580           ; }
+ 0580           ; 
+ 0580           ; /** write one or more registers to the GS2962 */
+ 0580           ; static void cmdSerWrite(int argc, char* argv[])
+ 0580           ; {
+ 0580                   .dbline 373
+ 0580           ;    uint8 start = 2;
+ 0580 82E0              ldi R24,2
+ 0582 C82E              mov R12,R24
+ 0584                   .dbline 374
+ 0584           ;    if (argc <= start)
+ 0584 282E              mov R2,R24
+ 0586 3324              clr R3
+ 0588 2E14              cp R2,R14
+ 058A 3F04              cpc R3,R15
+ 058C 4CF0              brlt L144
+ 058E           X24:
+ 058E                   .dbline 375
+ 058E           ;    {
+ 058E                   .dbline 376
+ 058E           ;       cprintf("usage: %s addr value [more values]\n", argv[0]);
+ 058E ECA5              ldd R30,y+44
+ 0590 FDA5              ldd R31,y+45
+ 0592 2081              ldd R18,z+0
+ 0594 3181              ldd R19,z+1
+ 0596 00E0              ldi R16,<L78
+ 0598 10E0              ldi R17,>L78
+ 059A 0E940000          xcall _cprintf
+ 059E                   .dbline 377
+ 059E           ;    }
+ 059E 52C0              xjmp L145
+ 05A0           L144:
+ 05A0                   .dbline 379
+ 05A0           ;    else
+ 05A0           ;    {
+ 05A0                   .dbline 380
+ 05A0           ;       uint16 addr = parseHex(argv[1]);
+ 05A0 ECA5              ldd R30,y+44
+ 05A2 FDA5              ldd R31,y+45
+ 05A4 0281              ldd R16,z+2
+ 05A6 1381              ldd R17,z+3
+ 05A8 0E940000          xcall _parseHex
+ 05AC 5801              movw R10,R16
+ 05AE                   .dbline 382
+ 05AE           ;       uint16 data[16];
+ 05AE           ;       uint8 count = 0;
+ 05AE 4427              clr R20
+ 05B0                   .dbline 384
+ 05B0           ;       uint8 ix;
+ 05B0           ;       for (ix = start; ix < argc; ix++)
+ 05B0 6C2D              mov R22,R12
+ 05B2 1BC0              xjmp L149
+ 05B4           L146:
+ 05B4                   .dbline 385
+ 05B4           ;       {
+ 05B4                   .dbline 386
+ 05B4           ;          data[ix - start] = parseHex(argv[ix]);
+ 05B4 E62F              mov R30,R22
+ 05B6 FF27              clr R31
+ 05B8 EE0F              lsl R30
+ 05BA FF1F              rol R31
+ 05BC 0CA4              ldd R0,y+44
+ 05BE 1DA4              ldd R1,y+45
+ 05C0 E00D              add R30,R0
+ 05C2 F11D              adc R31,R1
+ 05C4 0081              ldd R16,z+0
+ 05C6 1181              ldd R17,z+1
+ 05C8 0E940000          xcall _parseHex
+ 05CC 2C2C              mov R2,R12
+ 05CE 3324              clr R3
+ 05D0 E62F              mov R30,R22
+ 05D2 FF27              clr R31
+ 05D4 E219              sub R30,R2
+ 05D6 F309              sbc R31,R3
+ 05D8 EE0F              lsl R30
+ 05DA FF1F              rol R31
+ 05DC CE01              movw R24,R28
+ 05DE 0296              adiw R24,2
+ 05E0 E80F              add R30,R24
+ 05E2 F91F              adc R31,R25
+ 05E4 1183              std z+1,R17
+ 05E6 0083              std z+0,R16
+ 05E8                   .dbline 387
+ 05E8           ;       }
+ 05E8           L147:
+ 05E8                   .dbline 384
+ 05E8 6395              inc R22
+ 05EA           L149:
+ 05EA                   .dbline 384
+ 05EA 262E              mov R2,R22
+ 05EC 3324              clr R3
+ 05EE 2E14              cp R2,R14
+ 05F0 3F04              cpc R3,R15
+ 05F2 04F3              brlt L146
+ 05F4           X25:
+ 05F4                   .dbline 388
+ 05F4           ;       count = ix - 2;
+ 05F4 422D              mov R20,R2
+ 05F6 4250              subi R20,2
+ 05F8                   .dbline 389
+ 05F8           ;       for (ix = 0; ix < count; ix++)
+ 05F8 6627              clr R22
+ 05FA 12C0              xjmp L153
+ 05FC           L150:
+ 05FC                   .dbline 390
+ 05FC           ;          gs2962Write(addr + ix, data[ix]);
+ 05FC CE01              movw R24,R28
+ 05FE 0296              adiw R24,2
+ 0600 E62F              mov R30,R22
+ 0602 FF27              clr R31
+ 0604 EE0F              lsl R30
+ 0606 FF1F              rol R31
+ 0608 E80F              add R30,R24
+ 060A F91F              adc R31,R25
+ 060C 2081              ldd R18,z+0
+ 060E 3181              ldd R19,z+1
+ 0610 262E              mov R2,R22
+ 0612 3324              clr R3
+ 0614 8501              movw R16,R10
+ 0616 020D              add R16,R2
+ 0618 131D              adc R17,R3
+ 061A 0E940000          xcall _gs2962Write
+ 061E           L151:
+ 061E                   .dbline 389
+ 061E 6395              inc R22
+ 0620           L153:
+ 0620                   .dbline 389
+ 0620 6417              cp R22,R20
+ 0622 60F3              brlo L150
+ 0624           X26:
+ 0624                   .dbline 391
+ 0624           ;       cprintf("Set GS2962 register values:\n");
+ 0624 00E0              ldi R16,<L154
+ 0626 10E0              ldi R17,>L154
+ 0628 0E940000          xcall _cprintf
+ 062C                   .dbline 392
+ 062C           ;       displayWordReg(data, count, addr);
+ 062C B982              std y+1,R11
+ 062E A882              std y+0,R10
+ 0630 242F              mov R18,R20
+ 0632 3327              clr R19
+ 0634 8E01              movw R16,R28
+ 0636 0E5F              subi R16,254  ; offset = 2
+ 0638 1F4F              sbci R17,255
+ 063A 0E940000          xcall _displayWordReg
+ 063E                   .dbline 394
+ 063E           ;       // readback
+ 063E           ;       displaySerReg(addr, count);
+ 063E 242F              mov R18,R20
+ 0640 8501              movw R16,R10
+ 0642 36DF              xcall _displaySerReg
+ 0644                   .dbline 395
+ 0644           ;    } 
+ 0644           L145:
+ 0644                   .dbline -2
+ 0644           L143:
+ 0644                   .dbline 0 ; func end
+ 0644 A296              adiw R28,34
+ 0646 0E940000          xcall pop_xgsetF0FC
+ 064A 2296              adiw R28,2
+ 064C 0895              ret
+ 064E                   .dbsym r addr 10 i
+ 064E                   .dbsym r count 20 c
+ 064E                   .dbsym l data 2 A[32:16]i
+ 064E                   .dbsym r ix 22 c
+ 064E                   .dbsym r start 12 c
+ 064E                   .dbsym l argv 44 ppc
+ 064E                   .dbsym r argc 14 I
+ 064E                   .dbend
+ 064E                   .dbfunc s cmdSerDump _cmdSerDump fV
+ 064E           ;           base -> R12,R13
+ 064E           ;           addr -> R22,R23
+ 064E           ;          count -> R10
+ 064E           ;           argv -> R20,R21
+ 064E           ;           argc -> R12,R13
+                        .even
+ 064E           _cmdSerDump:
+ 064E 0E940000          xcall push_xgsetF0FC
+ 0652 A901              movw R20,R18
+ 0654 6801              movw R12,R16
+ 0656                   .dbline -1
+ 0656                   .dbline 400
+ 0656           ; }
+ 0656           ; 
+ 0656           ; /** display a bank of registers from the GS2962 */
+ 0656           ; static void cmdSerDump(int argc, char* argv[])
+ 0656           ; {
+ 0656                   .dbline 401
+ 0656           ;    uint16 addr = 0xffff;
+ 0656 6FEF              ldi R22,65535
+ 0658 7FEF              ldi R23,255
+ 065A                   .dbline 402
+ 065A           ;    uint8 count = 0;
+ 065A AA24              clr R10
+ 065C                   .dbline 404
+ 065C           ;    
+ 065C           ;    if (argc >= 2)
+ 065C C601              movw R24,R12
+ 065E 8230              cpi R24,2
+ 0660 E0E0              ldi R30,0
+ 0662 9E07              cpc R25,R30
+ 0664 0CF4              brge X35
+ 0666 54C0              xjmp L156
+ 0668           X35:
+ 0668           X27:
+ 0668                   .dbline 405
+ 0668           ;    {
+ 0668                   .dbline 406
+ 0668           ;       char* base = argv[1];
+ 0668 FA01              movw R30,R20
+ 066A C280              ldd R12,z+2
+ 066C D380              ldd R13,z+3
+ 066E                   .dbline 407
+ 066E           ;       if (cstrcmp("vid", base) == 0)
+ 066E 9601              movw R18,R12
+ 0670 00E0              ldi R16,<L119
+ 0672 10E0              ldi R17,>L119
+ 0674 0E940000          xcall _cstrcmp
+ 0678 0030              cpi R16,0
+ 067A 0107              cpc R16,R17
+ 067C 29F4              brne L158
+ 067E           X28:
+ 067E                   .dbline 408
+ 067E           ;       {
+ 067E                   .dbline 409
+ 067E           ;          addr = 0x000;
+ 067E 6627              clr R22
+ 0680 7727              clr R23
+ 0682                   .dbline 410
+ 0682           ;          count = 48;
+ 0682 80E3              ldi R24,48
+ 0684 A82E              mov R10,R24
+ 0686                   .dbline 411
+ 0686           ;       }
+ 0686 44C0              xjmp L159
+ 0688           L158:
+ 0688                   .dbline 412
+ 0688           ;       else if (cstrcmp("anc1", base) == 0)
+ 0688 9601              movw R18,R12
+ 068A 00E0              ldi R16,<L162
+ 068C 10E0              ldi R17,>L162
+ 068E 0E940000          xcall _cstrcmp
+ 0692 0030              cpi R16,0
+ 0694 0107              cpc R16,R17
+ 0696 29F4              brne L160
+ 0698           X29:
+ 0698                   .dbline 413
+ 0698           ;       {
+ 0698                   .dbline 414
+ 0698           ;          addr = 0x40;
+ 0698 60E4              ldi R22,64
+ 069A 70E0              ldi R23,0
+ 069C                   .dbline 415
+ 069C           ;          count = 64;
+ 069C 80E4              ldi R24,64
+ 069E A82E              mov R10,R24
+ 06A0                   .dbline 416
+ 06A0           ;       }
+ 06A0 37C0              xjmp L161
+ 06A2           L160:
+ 06A2                   .dbline 417
+ 06A2           ;       else if (cstrcmp("anc2", base) == 0)
+ 06A2 9601              movw R18,R12
+ 06A4 00E0              ldi R16,<L165
+ 06A6 10E0              ldi R17,>L165
+ 06A8 0E940000          xcall _cstrcmp
+ 06AC 7801              movw R14,R16
+ 06AE 0030              cpi R16,0
+ 06B0 0107              cpc R16,R17
+ 06B2 29F4              brne L163
+ 06B4           X30:
+ 06B4                   .dbline 418
+ 06B4           ;       {
+ 06B4                   .dbline 419
+ 06B4           ;          addr = 0x80;
+ 06B4 60E8              ldi R22,128
+ 06B6 70E0              ldi R23,0
+ 06B8                   .dbline 420
+ 06B8           ;          count = 64;
+ 06B8 80E4              ldi R24,64
+ 06BA A82E              mov R10,R24
+ 06BC                   .dbline 421
+ 06BC           ;       }
+ 06BC 29C0              xjmp L164
+ 06BE           L163:
+ 06BE                   .dbline 422
+ 06BE           ;       else if (cstrcmp("anc3", base) == 0)
+ 06BE 9601              movw R18,R12
+ 06C0 00E0              ldi R16,<L168
+ 06C2 10E0              ldi R17,>L168
+ 06C4 0E940000          xcall _cstrcmp
+ 06C8 7801              movw R14,R16
+ 06CA 0030              cpi R16,0
+ 06CC 0107              cpc R16,R17
+ 06CE 29F4              brne L166
+ 06D0           X31:
+ 06D0                   .dbline 423
+ 06D0           ;       {
+ 06D0                   .dbline 424
+ 06D0           ;          addr = 0xC0;
+ 06D0 60EC              ldi R22,192
+ 06D2 70E0              ldi R23,0
+ 06D4                   .dbline 425
+ 06D4           ;          count = 64;
+ 06D4 80E4              ldi R24,64
+ 06D6 A82E              mov R10,R24
+ 06D8                   .dbline 426
+ 06D8           ;       }
+ 06D8 1BC0              xjmp L167
+ 06DA           L166:
+ 06DA                   .dbline 427
+ 06DA           ;       else if (cstrcmp("anc4", base) == 0)
+ 06DA 9601              movw R18,R12
+ 06DC 00E0              ldi R16,<L171
+ 06DE 10E0              ldi R17,>L171
+ 06E0 0E940000          xcall _cstrcmp
+ 06E4 7801              movw R14,R16
+ 06E6 0030              cpi R16,0
+ 06E8 0107              cpc R16,R17
+ 06EA 29F4              brne L169
+ 06EC           X32:
+ 06EC                   .dbline 428
+ 06EC           ;       {
+ 06EC                   .dbline 429
+ 06EC           ;          addr = 0x100;
+ 06EC 60E0              ldi R22,256
+ 06EE 71E0              ldi R23,1
+ 06F0                   .dbline 430
+ 06F0           ;          count = 64;
+ 06F0 80E4              ldi R24,64
+ 06F2 A82E              mov R10,R24
+ 06F4                   .dbline 431
+ 06F4           ;       }
+ 06F4 0DC0              xjmp L170
+ 06F6           L169:
+ 06F6                   .dbline 432
+ 06F6           ;       else if (cstrcmp("xtra", base) == 0)
+ 06F6 9601              movw R18,R12
+ 06F8 00E0              ldi R16,<L174
+ 06FA 10E0              ldi R17,>L174
+ 06FC 0E940000          xcall _cstrcmp
+ 0700 6801              movw R12,R16
+ 0702 0030              cpi R16,0
+ 0704 0107              cpc R16,R17
+ 0706 21F4              brne L172
+ 0708           X33:
+ 0708                   .dbline 433
+ 0708           ;       {
+ 0708                   .dbline 434
+ 0708           ;          addr = 0x20A;
+ 0708 6AE0              ldi R22,522
+ 070A 72E0              ldi R23,2
+ 070C                   .dbline 435
+ 070C           ;          count = 8;
+ 070C 88E0              ldi R24,8
+ 070E A82E              mov R10,R24
+ 0710                   .dbline 436
+ 0710           ;       }
+ 0710           L172:
+ 0710           L170:
+ 0710           L167:
+ 0710           L164:
+ 0710           L161:
+ 0710           L159:
+ 0710                   .dbline 437
+ 0710           ;    }
+ 0710           L156:
+ 0710                   .dbline 439
+ 0710           ;    
+ 0710           ;    if (count > 0)
+ 0710 80E0              ldi R24,0
+ 0712 8A15              cp R24,R10
+ 0714 20F4              brsh L175
+ 0716           X34:
+ 0716                   .dbline 440
+ 0716           ;    {
+ 0716                   .dbline 441
+ 0716           ;       displaySerReg(addr, count);
+ 0716 2A2D              mov R18,R10
+ 0718 8B01              movw R16,R22
+ 071A CADE              xcall _displaySerReg
+ 071C                   .dbline 442
+ 071C           ;    }
+ 071C 07C0              xjmp L176
+ 071E           L175:
+ 071E                   .dbline 444
+ 071E           ;    else
+ 071E           ;    {
+ 071E                   .dbline 445
+ 071E           ;       cprintf("usage:  %s [vid|anc1|anc2|anc3|anc4|xtra]\n", argv[0]);
+ 071E FA01              movw R30,R20
+ 0720 2081              ldd R18,z+0
+ 0722 3181              ldd R19,z+1
+ 0724 00E0              ldi R16,<L177
+ 0726 10E0              ldi R17,>L177
+ 0728 0E940000          xcall _cprintf
+ 072C                   .dbline 446
+ 072C           ;    }
+ 072C           L176:
+ 072C                   .dbline -2
+ 072C           L155:
+ 072C                   .dbline 0 ; func end
+ 072C 0C940000          xjmp pop_xgsetF0FC
+ 0730                   .dbsym r base 12 pc
+ 0730                   .dbsym r addr 22 i
+ 0730                   .dbsym r count 10 c
+ 0730                   .dbsym r argv 20 ppc
+ 0730                   .dbsym r argc 12 I
+ 0730                   .dbend
+ 0730                   .dbfunc s cmdSerVid _cmdSerVid fV
+ 0730           ;           argv -> R12,R13
+ 0730           ;           argc -> R10,R11
+                        .even
+ 0730           _cmdSerVid:
+ 0730 0E940000          xcall push_xgset003C
+ 0734 6901              movw R12,R18
+ 0736 5801              movw R10,R16
+ 0738                   .dbline -1
+ 0738                   .dbline 451
+ 0738           ; }
+ 0738           ; 
+ 0738           ; /** display the main video registers from the GS2962 */
+ 0738           ; static void cmdSerVid(int argc, char* argv[])
+ 0738           ; {
+ 0738                   .dbline 452
+ 0738           ;    displaySerReg(0x00, 40);
+ 0738 28E2              ldi R18,40
+ 073A 0027              clr R16
+ 073C 1127              clr R17
+ 073E B8DE              xcall _displaySerReg
+ 0740                   .dbline 453
+ 0740           ;    flagUnusedArguments(argc, argv);
+ 0740 9601              movw R18,R12
+ 0742 8501              movw R16,R10
+ 0744 0E940000          xcall _flagUnusedArguments
+ 0748                   .dbline -2
+ 0748           L178:
+ 0748                   .dbline 0 ; func end
+ 0748 0C940000          xjmp pop_xgset003C
+ 074C                   .dbsym r argv 12 ppc
+ 074C                   .dbsym r argc 10 I
+ 074C                   .dbend
+ 074C                   .dbfunc s displayAesReg _displayAesReg fV
+ 074C           ;           data -> y+2
+ 074C           ;             ix -> R14
+ 074C           ;          count -> R20
+ 074C           ;           addr -> R10
+ 074C           ;         device -> R12
+                        .even
+ 074C           _displayAesReg:
+ 074C 0E940000          xcall push_xgset30FC
+ 0750 A22E              mov R10,R18
+ 0752 C02E              mov R12,R16
+ 0754 EF97              sbiw R28,63
+ 0756 EF97              sbiw R28,63
+ 0758 2497              sbiw R28,4  ; offset = 130
+ 075A FE01              movw R30,R28
+ 075C E657              subi R30,118  ; addi 138
+ 075E FF4F              sbci R31,255
+ 0760 4081              ldd R20,z+0
+ 0762                   .dbline -1
+ 0762                   .dbline 458
+ 0762           ; }
+ 0762           ; 
+ 0762           ; /** display one or more registers from the CS8416 */
+ 0762           ; static void displayAesReg(uint8 device, uint8 addr, uint8 count)
+ 0762           ; {
+ 0762                   .dbline 462
+ 0762           ;    uint8 data[MAX_WORDS];
+ 0762           ;    uint8 ix;
+ 0762           ; 
+ 0762           ;    if (count > MAX_WORDS)
+ 0762 80E8              ldi R24,128
+ 0764 8417              cp R24,R20
+ 0766 08F4              brsh L180
+ 0768           X36:
+ 0768                   .dbline 463
+ 0768           ;       count = MAX_WORDS;
+ 0768 40E8              ldi R20,128
+ 076A           L180:
+ 076A                   .dbline 465
+ 076A           ; 
+ 076A           ;    for (ix = 0; ix < count; ix++)
+ 076A EE24              clr R14
+ 076C 0DC0              xjmp L185
+ 076E           L182:
+ 076E                   .dbline 466
+ 076E           ;       data[ix] = cs8416Read(device, addr + ix);
+ 076E 2A2D              mov R18,R10
+ 0770 2E0D              add R18,R14
+ 0772 0C2D              mov R16,R12
+ 0774 0E940000          xcall _cs8416Read
+ 0778 CE01              movw R24,R28
+ 077A 0296              adiw R24,2
+ 077C EE2D              mov R30,R14
+ 077E FF27              clr R31
+ 0780 E80F              add R30,R24
+ 0782 F91F              adc R31,R25
+ 0784 0083              std z+0,R16
+ 0786           L183:
+ 0786                   .dbline 465
+ 0786 E394              inc R14
+ 0788           L185:
+ 0788                   .dbline 465
+ 0788 E416              cp R14,R20
+ 078A 88F3              brlo L182
+ 078C           X37:
+ 078C                   .dbline 468
+ 078C           ;          
+ 078C           ;    cprintf("Reading CS8416[%d] registers:\n", device);
+ 078C 2C2D              mov R18,R12
+ 078E 3327              clr R19
+ 0790 00E0              ldi R16,<L186
+ 0792 10E0              ldi R17,>L186
+ 0794 0E940000          xcall _cprintf
+ 0798                   .dbline 469
+ 0798           ;    displayByteReg(data, count, addr);
+ 0798 2A2C              mov R2,R10
+ 079A 3324              clr R3
+ 079C 3982              std y+1,R3
+ 079E 2882              std y+0,R2
+ 07A0 242F              mov R18,R20
+ 07A2 3327              clr R19
+ 07A4 8E01              movw R16,R28
+ 07A6 0E5F              subi R16,254  ; offset = 2
+ 07A8 1F4F              sbci R17,255
+ 07AA 0E940000          xcall _displayByteReg
+ 07AE                   .dbline -2
+ 07AE           L179:
+ 07AE                   .dbline 0 ; func end
+ 07AE EF96              adiw R28,63
+ 07B0 EF96              adiw R28,63
+ 07B2 2496              adiw R28,4  ; offset = 130
+ 07B4 0C940000          xjmp pop_xgset30FC
+ 07B8                   .dbsym l data 2 A[128:128]c
+ 07B8                   .dbsym r ix 14 c
+ 07B8                   .dbsym r count 20 c
+ 07B8                   .dbsym r addr 10 c
+ 07B8                   .dbsym r device 12 c
+ 07B8                   .dbend
+ 07B8                   .dbfunc s cmdAesRead _cmdAesRead fV
+ 07B8           ;           addr -> R12
+ 07B8           ;          count -> R20
+ 07B8           ;           argv -> R22,R23
+ 07B8           ;           argc -> R14,R15
+ 07B8           ;         device -> R10
+                        .even
+ 07B8           _cmdAesRead:
+ 07B8 0E940000          xcall push_xgsetF0FC
+ 07BC 7901              movw R14,R18
+ 07BE A02E              mov R10,R16
+ 07C0 2197              sbiw R28,1
+ 07C2 6B85              ldd R22,y+11
+ 07C4 7C85              ldd R23,y+12
+ 07C6                   .dbline -1
+ 07C6                   .dbline 474
+ 07C6           ; }
+ 07C6           ; 
+ 07C6           ; /** read one or more registers from the CS8416 */
+ 07C6           ; static void cmdAesRead(uint8 device, int argc, char* argv[])
+ 07C6           ; {
+ 07C6                   .dbline 475
+ 07C6           ;    if (argc <= 1)
+ 07C6 81E0              ldi R24,1
+ 07C8 90E0              ldi R25,0
+ 07CA 8E15              cp R24,R14
+ 07CC 9F05              cpc R25,R15
+ 07CE 44F0              brlt L188
+ 07D0           X38:
+ 07D0                   .dbline 476
+ 07D0           ;    {
+ 07D0                   .dbline 477
+ 07D0           ;       cprintf("usage: %s addr [count] where count = # values to read\n", argv[0]);
+ 07D0 FB01              movw R30,R22
+ 07D2 2081              ldd R18,z+0
+ 07D4 3181              ldd R19,z+1
+ 07D6 00E0              ldi R16,<L72
+ 07D8 10E0              ldi R17,>L72
+ 07DA 0E940000          xcall _cprintf
+ 07DE                   .dbline 478
+ 07DE           ;    }
+ 07DE 16C0              xjmp L189
+ 07E0           L188:
+ 07E0                   .dbline 480
+ 07E0           ;    else
+ 07E0           ;    {
+ 07E0                   .dbline 481
+ 07E0           ;       uint8 addr = parseHex(argv[1]);
+ 07E0 FB01              movw R30,R22
+ 07E2 0281              ldd R16,z+2
+ 07E4 1381              ldd R17,z+3
+ 07E6 0E940000          xcall _parseHex
+ 07EA C02E              mov R12,R16
+ 07EC                   .dbline 482
+ 07EC           ;       uint8 count = 1;
+ 07EC 41E0              ldi R20,1
+ 07EE                   .dbline 484
+ 07EE           ; 
+ 07EE           ;       if (argc > 2)
+ 07EE 82E0              ldi R24,2
+ 07F0 90E0              ldi R25,0
+ 07F2 8E15              cp R24,R14
+ 07F4 9F05              cpc R25,R15
+ 07F6 34F4              brge L190
+ 07F8           X39:
+ 07F8                   .dbline 485
+ 07F8           ;          count = atoi(argv[2]);
+ 07F8 FB01              movw R30,R22
+ 07FA 0481              ldd R16,z+4
+ 07FC 1581              ldd R17,z+5
+ 07FE 0E940000          xcall _atoi
+ 0802 402F              mov R20,R16
+ 0804           L190:
+ 0804                   .dbline 487
+ 0804           ; 
+ 0804           ;       displayAesReg(device, addr, count);
+ 0804 4883              std y+0,R20
+ 0806 2C2D              mov R18,R12
+ 0808 0A2D              mov R16,R10
+ 080A A0DF              xcall _displayAesReg
+ 080C                   .dbline 488
+ 080C           ;    }
+ 080C           L189:
+ 080C                   .dbline -2
+ 080C           L187:
+ 080C                   .dbline 0 ; func end
+ 080C 2196              adiw R28,1
+ 080E 0C940000          xjmp pop_xgsetF0FC
+ 0812                   .dbsym r addr 12 c
+ 0812                   .dbsym r count 20 c
+ 0812                   .dbsym r argv 22 ppc
+ 0812                   .dbsym r argc 14 I
+ 0812                   .dbsym r device 10 c
+ 0812                   .dbend
+ 0812                   .dbfunc s cmdAesWrite _cmdAesWrite fV
+ 0812           ;           addr -> R12
+ 0812           ;          count -> R20
+ 0812           ;           data -> y+2
+ 0812           ;             ix -> R22
+ 0812           ;          start -> R14
+ 0812           ;           argv -> y+32
+ 0812           ;           argc -> R10,R11
+ 0812           ;         device -> y+28
+                        .even
+ 0812           _cmdAesWrite:
+ 0812 0E940000          xcall push_arg4
+ 0816 0E940000          xcall push_xgsetF0FC
+ 081A 5901              movw R10,R18
+ 081C 6297              sbiw R28,18
+ 081E                   .dbline -1
+ 081E                   .dbline 493
+ 081E           ; }
+ 081E           ; 
+ 081E           ; /** write one or more registers to the CS8416 */
+ 081E           ; static void cmdAesWrite(uint8 device, int argc, char* argv[])
+ 081E           ; {
+ 081E                   .dbline 494
+ 081E           ;    uint8 start = 2;
+ 081E 82E0              ldi R24,2
+ 0820 E82E              mov R14,R24
+ 0822                   .dbline 495
+ 0822           ;    if (argc <= start)
+ 0822 282E              mov R2,R24
+ 0824 3324              clr R3
+ 0826 2A14              cp R2,R10
+ 0828 3B04              cpc R3,R11
+ 082A 4CF0              brlt L193
+ 082C           X40:
+ 082C                   .dbline 496
+ 082C           ;    {
+ 082C                   .dbline 497
+ 082C           ;       cprintf("usage: %s addr value [more values]\n", argv[0]);
+ 082C E8A1              ldd R30,y+32
+ 082E F9A1              ldd R31,y+33
+ 0830 2081              ldd R18,z+0
+ 0832 3181              ldd R19,z+1
+ 0834 00E0              ldi R16,<L78
+ 0836 10E0              ldi R17,>L78
+ 0838 0E940000          xcall _cprintf
+ 083C                   .dbline 498
+ 083C           ;    }
+ 083C 50C0              xjmp L194
+ 083E           L193:
+ 083E                   .dbline 500
+ 083E           ;    else
+ 083E           ;    {
+ 083E                   .dbline 501
+ 083E           ;       uint8 addr = parseHex(argv[1]);
+ 083E E8A1              ldd R30,y+32
+ 0840 F9A1              ldd R31,y+33
+ 0842 0281              ldd R16,z+2
+ 0844 1381              ldd R17,z+3
+ 0846 0E940000          xcall _parseHex
+ 084A C02E              mov R12,R16
+ 084C                   .dbline 503
+ 084C           ;       uint8 data[16];
+ 084C           ;       uint8 count = 0;
+ 084C 4427              clr R20
+ 084E                   .dbline 505
+ 084E           ;       uint8 ix;
+ 084E           ;       for (ix = start; ix < argc; ix++)
+ 084E 6E2D              mov R22,R14
+ 0850 18C0              xjmp L198
+ 0852           L195:
+ 0852                   .dbline 506
+ 0852           ;       {
+ 0852                   .dbline 507
+ 0852           ;          data[ix - start] = parseHex(argv[ix]);
+ 0852 E62F              mov R30,R22
+ 0854 FF27              clr R31
+ 0856 EE0F              lsl R30
+ 0858 FF1F              rol R31
+ 085A 08A0              ldd R0,y+32
+ 085C 19A0              ldd R1,y+33
+ 085E E00D              add R30,R0
+ 0860 F11D              adc R31,R1
+ 0862 0081              ldd R16,z+0
+ 0864 1181              ldd R17,z+1
+ 0866 0E940000          xcall _parseHex
+ 086A 2E2C              mov R2,R14
+ 086C 3324              clr R3
+ 086E E62F              mov R30,R22
+ 0870 FF27              clr R31
+ 0872 E219              sub R30,R2
+ 0874 F309              sbc R31,R3
+ 0876 CE01              movw R24,R28
+ 0878 0296              adiw R24,2
+ 087A E80F              add R30,R24
+ 087C F91F              adc R31,R25
+ 087E 0083              std z+0,R16
+ 0880                   .dbline 508
+ 0880           ;       }
+ 0880           L196:
+ 0880                   .dbline 505
+ 0880 6395              inc R22
+ 0882           L198:
+ 0882                   .dbline 505
+ 0882 262E              mov R2,R22
+ 0884 3324              clr R3
+ 0886 2A14              cp R2,R10
+ 0888 3B04              cpc R3,R11
+ 088A 1CF3              brlt L195
+ 088C           X41:
+ 088C                   .dbline 509
+ 088C           ;       count = ix - 2;
+ 088C 422D              mov R20,R2
+ 088E 4250              subi R20,2
+ 0890                   .dbline 510
+ 0890           ;       for (ix = 0; ix < count; ix++)
+ 0890 6627              clr R22
+ 0892 0EC0              xjmp L202
+ 0894           L199:
+ 0894                   .dbline 511
+ 0894           ;          cs8416Write(device, addr + ix, data[ix]);
+ 0894 CE01              movw R24,R28
+ 0896 0296              adiw R24,2
+ 0898 E62F              mov R30,R22
+ 089A FF27              clr R31
+ 089C E80F              add R30,R24
+ 089E F91F              adc R31,R25
+ 08A0 2080              ldd R2,z+0
+ 08A2 2882              std y+0,R2
+ 08A4 2C2D              mov R18,R12
+ 08A6 260F              add R18,R22
+ 08A8 0C8D              ldd R16,y+28
+ 08AA 0E940000          xcall _cs8416Write
+ 08AE           L200:
+ 08AE                   .dbline 510
+ 08AE 6395              inc R22
+ 08B0           L202:
+ 08B0                   .dbline 510
+ 08B0 6417              cp R22,R20
+ 08B2 80F3              brlo L199
+ 08B4           X42:
+ 08B4                   .dbline 512
+ 08B4           ;       cprintf("Set CS8416[%d] register values:\n", device);
+ 08B4 2C8D              ldd R18,y+28
+ 08B6 3327              clr R19
+ 08B8 00E0              ldi R16,<L203
+ 08BA 10E0              ldi R17,>L203
+ 08BC 0E940000          xcall _cprintf
+ 08C0                   .dbline 513
+ 08C0           ;       displayByteReg(data, count, addr);
+ 08C0 2C2C              mov R2,R12
+ 08C2 3324              clr R3
+ 08C4 3982              std y+1,R3
+ 08C6 2882              std y+0,R2
+ 08C8 242F              mov R18,R20
+ 08CA 3327              clr R19
+ 08CC 8E01              movw R16,R28
+ 08CE 0E5F              subi R16,254  ; offset = 2
+ 08D0 1F4F              sbci R17,255
+ 08D2 0E940000          xcall _displayByteReg
+ 08D6                   .dbline 515
+ 08D6           ;       // readback
+ 08D6           ;       displayAesReg(device, addr, count);
+ 08D6 4883              std y+0,R20
+ 08D8 2C2D              mov R18,R12
+ 08DA 0C8D              ldd R16,y+28
+ 08DC 37DF              xcall _displayAesReg
+ 08DE                   .dbline 516
+ 08DE           ;    } 
+ 08DE           L194:
+ 08DE                   .dbline -2
+ 08DE           L192:
+ 08DE                   .dbline 0 ; func end
+ 08DE 6296              adiw R28,18
+ 08E0 0E940000          xcall pop_xgsetF0FC
+ 08E4 2496              adiw R28,4
+ 08E6 0895              ret
+ 08E8                   .dbsym r addr 12 c
+ 08E8                   .dbsym r count 20 c
+ 08E8                   .dbsym l data 2 A[16:16]c
+ 08E8                   .dbsym r ix 22 c
+ 08E8                   .dbsym r start 14 c
+ 08E8                   .dbsym l argv 32 ppc
+ 08E8                   .dbsym r argc 10 I
+ 08E8                   .dbsym l device 28 c
+ 08E8                   .dbend
+ 08E8                   .dbfunc s cmdAesDump _cmdAesDump fV
+ 08E8           ;           argv -> y+5
+ 08E8           ;           argc -> R10,R11
+ 08E8           ;         device -> R12
+                        .even
+ 08E8           _cmdAesDump:
+ 08E8 0E940000          xcall push_xgset003C
+ 08EC 5901              movw R10,R18
+ 08EE C02E              mov R12,R16
+ 08F0 2197              sbiw R28,1
+ 08F2                   .dbline -1
+ 08F2                   .dbline 521
+ 08F2           ; }
+ 08F2           ; 
+ 08F2           ; /** display a bank of registers from the CS8416 */
+ 08F2           ; static void cmdAesDump(uint8 device, int argc, char* argv[])
+ 08F2           ; {
+ 08F2                   .dbline 522
+ 08F2           ;    displayAesReg(device, 0x00, 40);
+ 08F2 88E2              ldi R24,40
+ 08F4 8883              std y+0,R24
+ 08F6 2227              clr R18
+ 08F8 0C2D              mov R16,R12
+ 08FA 28DF              xcall _displayAesReg
+ 08FC                   .dbline 523
+ 08FC           ;    flagUnusedArguments(argc, argv);
+ 08FC 2D81              ldd R18,y+5
+ 08FE 3E81              ldd R19,y+6
+ 0900 8501              movw R16,R10
+ 0902 0E940000          xcall _flagUnusedArguments
+ 0906                   .dbline -2
+ 0906           L204:
+ 0906                   .dbline 0 ; func end
+ 0906 2196              adiw R28,1
+ 0908 0C940000          xjmp pop_xgset003C
+ 090C                   .dbsym l argv 5 ppc
+ 090C                   .dbsym r argc 10 I
+ 090C                   .dbsym r device 12 c
+ 090C                   .dbend
+ 090C                   .dbfunc s cmdAes1Read _cmdAes1Read fV
+ 090C           ;           argv -> R12,R13
+ 090C           ;           argc -> R10,R11
+                        .even
+ 090C           _cmdAes1Read:
+ 090C 0E940000          xcall push_xgset003C
+ 0910 6901              movw R12,R18
+ 0912 5801              movw R10,R16
+ 0914 2297              sbiw R28,2
+ 0916                   .dbline -1
+ 0916                   .dbline 528
+ 0916           ; }
+ 0916           ; 
+ 0916           ; /** read one or more registers from AES 1 */
+ 0916           ; static void cmdAes1Read(int argc, char* argv[])
+ 0916           ; {
+ 0916                   .dbline 529
+ 0916           ;    cmdAesRead(1, argc, argv);
+ 0916 D982              std y+1,R13
+ 0918 C882              std y+0,R12
+ 091A 9501              movw R18,R10
+ 091C 01E0              ldi R16,1
+ 091E 4CDF              xcall _cmdAesRead
+ 0920                   .dbline -2
+ 0920           L205:
+ 0920                   .dbline 0 ; func end
+ 0920 2296              adiw R28,2
+ 0922 0C940000          xjmp pop_xgset003C
+ 0926                   .dbsym r argv 12 ppc
+ 0926                   .dbsym r argc 10 I
+ 0926                   .dbend
+ 0926                   .dbfunc s cmdAes1Write _cmdAes1Write fV
+ 0926           ;           argv -> R12,R13
+ 0926           ;           argc -> R10,R11
+                        .even
+ 0926           _cmdAes1Write:
+ 0926 0E940000          xcall push_xgset003C
+ 092A 6901              movw R12,R18
+ 092C 5801              movw R10,R16
+ 092E 2297              sbiw R28,2
+ 0930                   .dbline -1
+ 0930                   .dbline 534
+ 0930           ; }
+ 0930           ; 
+ 0930           ; /** write one or more registers on AES 1 */
+ 0930           ; static void cmdAes1Write(int argc, char* argv[])
+ 0930           ; {
+ 0930                   .dbline 535
+ 0930           ;    cmdAesWrite(1, argc, argv);
+ 0930 D982              std y+1,R13
+ 0932 C882              std y+0,R12
+ 0934 9501              movw R18,R10
+ 0936 01E0              ldi R16,1
+ 0938 6CDF              xcall _cmdAesWrite
+ 093A                   .dbline -2
+ 093A           L206:
+ 093A                   .dbline 0 ; func end
+ 093A 2296              adiw R28,2
+ 093C 0C940000          xjmp pop_xgset003C
+ 0940                   .dbsym r argv 12 ppc
+ 0940                   .dbsym r argc 10 I
+ 0940                   .dbend
+ 0940                   .dbfunc s cmdAes1Dump _cmdAes1Dump fV
+ 0940           ;           argv -> R12,R13
+ 0940           ;           argc -> R10,R11
+                        .even
+ 0940           _cmdAes1Dump:
+ 0940 0E940000          xcall push_xgset003C
+ 0944 6901              movw R12,R18
+ 0946 5801              movw R10,R16
+ 0948 2297              sbiw R28,2
+ 094A                   .dbline -1
+ 094A                   .dbline 540
+ 094A           ; }
+ 094A           ; 
+ 094A           ; /** display all registers from AES 1 */
+ 094A           ; static void cmdAes1Dump(int argc, char* argv[])
+ 094A           ; {
+ 094A                   .dbline 541
+ 094A           ;    cmdAesDump(1, argc, argv);
+ 094A D982              std y+1,R13
+ 094C C882              std y+0,R12
+ 094E 9501              movw R18,R10
+ 0950 01E0              ldi R16,1
+ 0952 CADF              xcall _cmdAesDump
+ 0954                   .dbline -2
+ 0954           L207:
+ 0954                   .dbline 0 ; func end
+ 0954 2296              adiw R28,2
+ 0956 0C940000          xjmp pop_xgset003C
+ 095A                   .dbsym r argv 12 ppc
+ 095A                   .dbsym r argc 10 I
+ 095A                   .dbend
+ 095A                   .dbfunc s cmdAes2Read _cmdAes2Read fV
+ 095A           ;           argv -> R12,R13
+ 095A           ;           argc -> R10,R11
+                        .even
+ 095A           _cmdAes2Read:
+ 095A 0E940000          xcall push_xgset003C
+ 095E 6901              movw R12,R18
+ 0960 5801              movw R10,R16
+ 0962 2297              sbiw R28,2
+ 0964                   .dbline -1
+ 0964                   .dbline 546
+ 0964           ; }
+ 0964           ; 
+ 0964           ; /** read one or more registers from AES 2 */
+ 0964           ; static void cmdAes2Read(int argc, char* argv[])
+ 0964           ; {
+ 0964                   .dbline 547
+ 0964           ;    cmdAesRead(2, argc, argv);
+ 0964 D982              std y+1,R13
+ 0966 C882              std y+0,R12
+ 0968 9501              movw R18,R10
+ 096A 02E0              ldi R16,2
+ 096C 25DF              xcall _cmdAesRead
+ 096E                   .dbline -2
+ 096E           L208:
+ 096E                   .dbline 0 ; func end
+ 096E 2296              adiw R28,2
+ 0970 0C940000          xjmp pop_xgset003C
+ 0974                   .dbsym r argv 12 ppc
+ 0974                   .dbsym r argc 10 I
+ 0974                   .dbend
+ 0974                   .dbfunc s cmdAes2Write _cmdAes2Write fV
+ 0974           ;           argv -> R12,R13
+ 0974           ;           argc -> R10,R11
+                        .even
+ 0974           _cmdAes2Write:
+ 0974 0E940000          xcall push_xgset003C
+ 0978 6901              movw R12,R18
+ 097A 5801              movw R10,R16
+ 097C 2297              sbiw R28,2
+ 097E                   .dbline -1
+ 097E                   .dbline 552
+ 097E           ; }
+ 097E           ; 
+ 097E           ; /** write one or more registers on AES 2 */
+ 097E           ; static void cmdAes2Write(int argc, char* argv[])
+ 097E           ; {
+ 097E                   .dbline 553
+ 097E           ;    cmdAesWrite(2, argc, argv);
+ 097E D982              std y+1,R13
+ 0980 C882              std y+0,R12
+ 0982 9501              movw R18,R10
+ 0984 02E0              ldi R16,2
+ 0986 45DF              xcall _cmdAesWrite
+ 0988                   .dbline -2
+ 0988           L209:
+ 0988                   .dbline 0 ; func end
+ 0988 2296              adiw R28,2
+ 098A 0C940000          xjmp pop_xgset003C
+ 098E                   .dbsym r argv 12 ppc
+ 098E                   .dbsym r argc 10 I
+ 098E                   .dbend
+ 098E                   .dbfunc s cmdAes2Dump _cmdAes2Dump fV
+ 098E           ;           argv -> R12,R13
+ 098E           ;           argc -> R10,R11
+                        .even
+ 098E           _cmdAes2Dump:
+ 098E 0E940000          xcall push_xgset003C
+ 0992 6901              movw R12,R18
+ 0994 5801              movw R10,R16
+ 0996 2297              sbiw R28,2
+ 0998                   .dbline -1
+ 0998                   .dbline 558
+ 0998           ; }
+ 0998           ; 
+ 0998           ; /** display all registers from AES 2 */
+ 0998           ; static void cmdAes2Dump(int argc, char* argv[])
+ 0998           ; {
+ 0998                   .dbline 559
+ 0998           ;    cmdAesDump(2, argc, argv);
+ 0998 D982              std y+1,R13
+ 099A C882              std y+0,R12
+ 099C 9501              movw R18,R10
+ 099E 02E0              ldi R16,2
+ 09A0 A3DF              xcall _cmdAesDump
+ 09A2                   .dbline -2
+ 09A2           L210:
+ 09A2                   .dbline 0 ; func end
+ 09A2 2296              adiw R28,2
+ 09A4 0C940000          xjmp pop_xgset003C
+ 09A8                   .dbsym r argv 12 ppc
+ 09A8                   .dbsym r argc 10 I
+ 09A8                   .dbend
+ 09A8                   .dbfunc s appRun _appRun fV
+ 09A8           ;           argv -> R12,R13
+ 09A8           ;           argc -> R10,R11
+                        .even
+ 09A8           _appRun:
+ 09A8 0E940000          xcall push_xgset003C
+ 09AC 6901              movw R12,R18
+ 09AE 5801              movw R10,R16
+ 09B0                   .dbline -1
+ 09B0                   .dbline 566
+ 09B0           ; }
+ 09B0           ; 
+ 09B0           ; /** DEBUG: signal the app to run */
+ 09B0           ; #include "apptask.h"
+ 09B0           ; /** run the application loop continuously */
+ 09B0           ; static void appRun(int argc, char* argv[])
+ 09B0           ; {
+ 09B0                   .dbline 567
+ 09B0           ;    setRunControl(2);
+ 09B0 02E0              ldi R16,2
+ 09B2 0E940000          xcall _setRunControl
+ 09B6                   .dbline 568
+ 09B6           ;    flagUnusedArguments(argc, argv);
+ 09B6 9601              movw R18,R12
+ 09B8 8501              movw R16,R10
+ 09BA 0E940000          xcall _flagUnusedArguments
+ 09BE                   .dbline -2
+ 09BE           L211:
+ 09BE                   .dbline 0 ; func end
+ 09BE 0C940000          xjmp pop_xgset003C
+ 09C2                   .dbsym r argv 12 ppc
+ 09C2                   .dbsym r argc 10 I
+ 09C2                   .dbend
+ 09C2                   .dbfunc s appPause _appPause fV
+ 09C2           ;           argv -> R12,R13
+ 09C2           ;           argc -> R10,R11
+                        .even
+ 09C2           _appPause:
+ 09C2 0E940000          xcall push_xgset003C
+ 09C6 6901              movw R12,R18
+ 09C8 5801              movw R10,R16
+ 09CA                   .dbline -1
+ 09CA                   .dbline 573
+ 09CA           ; }
+ 09CA           ; 
+ 09CA           ; /** pause the application loop */
+ 09CA           ; static void appPause(int argc, char* argv[])
+ 09CA           ; {
+ 09CA                   .dbline 574
+ 09CA           ;    setRunControl(0);
+ 09CA 0027              clr R16
+ 09CC 0E940000          xcall _setRunControl
+ 09D0                   .dbline 575
+ 09D0           ;    flagUnusedArguments(argc, argv);
+ 09D0 9601              movw R18,R12
+ 09D2 8501              movw R16,R10
+ 09D4 0E940000          xcall _flagUnusedArguments
+ 09D8                   .dbline -2
+ 09D8           L212:
+ 09D8                   .dbline 0 ; func end
+ 09D8 0C940000          xjmp pop_xgset003C
+ 09DC                   .dbsym r argv 12 ppc
+ 09DC                   .dbsym r argc 10 I
+ 09DC                   .dbend
+ 09DC                   .dbfunc s appLoop _appLoop fV
+ 09DC           ;           argv -> R12,R13
+ 09DC           ;           argc -> R10,R11
+                        .even
+ 09DC           _appLoop:
+ 09DC 0E940000          xcall push_xgset003C
+ 09E0 6901              movw R12,R18
+ 09E2 5801              movw R10,R16
+ 09E4                   .dbline -1
+ 09E4                   .dbline 580
+ 09E4           ; }
+ 09E4           ; 
+ 09E4           ; /** run a single loop of the application */
+ 09E4           ; static void appLoop(int argc, char* argv[])
+ 09E4           ; {
+ 09E4                   .dbline 581
+ 09E4           ;    setRunControl(1);
+ 09E4 01E0              ldi R16,1
+ 09E6 0E940000          xcall _setRunControl
+ 09EA                   .dbline 582
+ 09EA           ;    flagUnusedArguments(argc, argv);
+ 09EA 9601              movw R18,R12
+ 09EC 8501              movw R16,R10
+ 09EE 0E940000          xcall _flagUnusedArguments
+ 09F2                   .dbline -2
+ 09F2           L213:
+ 09F2                   .dbline 0 ; func end
+ 09F2 0C940000          xjmp pop_xgset003C
+ 09F6                   .dbsym r argv 12 ppc
+ 09F6                   .dbsym r argc 10 I
+ 09F6                   .dbend
+ 09F6                   .dbfunc e initCli _initCli fV
+                        .even
+ 09F6           _initCli::
+ 09F6                   .dbline -1
+ 09F6                   .dbline 589
+ 09F6           ; }
+ 09F6           ; 
+ 09F6           ; /**
+ 09F6           ;  *  initialize the command line interface
+ 09F6           ;  */
+ 09F6           ; void  initCli(void)
+ 09F6           ; {
+ 09F6                   .dbline 590
+ 09F6           ;    initCliMenu(menuItems, MENUSIZE);
+ 09F6 28E1              ldi R18,24
+ 09F8 00E0              ldi R16,<_menuItems
+ 09FA 10E0              ldi R17,>_menuItems
+ 09FC 0E940000          xcall _initCliMenu
+ 0A00                   .dbline -2
+ 0A00           L214:
+ 0A00                   .dbline 0 ; func end
+ 0A00 0895              ret
+ 0A02                   .dbend
+                        .area lit(rom, con, rel)
+ 0090           L203:
+ 0090 536574204353383431365B25645D2072  .byte 'S,'e,'t,32,'C,'S,56,52,49,54,91,37,'d,93,32,'r
+ 00A0 656769737465722076616C7565733A0A  .byte 'e,'g,'i,'s,'t,'e,'r,32,'v,'a,'l,'u,'e,'s,58,10
+ 00B0 00                .byte 0
+ 00B1           L186:
+ 00B1 52656164696E67204353383431365B25  .byte 'R,'e,'a,'d,'i,'n,'g,32,'C,'S,56,52,49,54,91,37
+ 00C1 645D207265676973746572733A0A00    .byte 'd,93,32,'r,'e,'g,'i,'s,'t,'e,'r,'s,58,10,0
+ 00D0           L177:
+ 00D0 75736167653A20202573205B7669647C  .byte 'u,'s,'a,'g,'e,58,32,32,37,'s,32,91,'v,'i,'d,124
+ 00E0 616E63317C616E63327C616E63337C61  .byte 'a,'n,'c,49,124,'a,'n,'c,50,124,'a,'n,'c,51,124,'a
+ 00F0 6E63347C787472615D0A00    .byte 'n,'c,52,124,'x,'t,'r,'a,93,10,0
+ 00FB           L174:
+ 00FB 7874726100        .byte 'x,'t,'r,'a,0
+ 0100           L171:
+ 0100 616E633400        .byte 'a,'n,'c,52,0
+ 0105           L168:
+ 0105 616E633300        .byte 'a,'n,'c,51,0
+ 010A           L165:
+ 010A 616E633200        .byte 'a,'n,'c,50,0
+ 010F           L162:
+ 010F 616E633100        .byte 'a,'n,'c,49,0
+ 0114           L154:
+ 0114 53657420475332393632207265676973  .byte 'S,'e,'t,32,'G,'S,50,57,54,50,32,'r,'e,'g,'i,'s
+ 0124 7465722076616C7565733A0A00        .byte 't,'e,'r,32,'v,'a,'l,'u,'e,'s,58,10,0
+ 0131           L137:
+ 0131 52656164696E67204753323936322072  .byte 'R,'e,'a,'d,'i,'n,'g,32,'G,'S,50,57,54,50,32,'r
+ 0141 65676973746572733A0A00    .byte 'e,'g,'i,'s,'t,'e,'r,'s,58,10,0
+ 014C           L128:
+ 014C 75736167653A20202573205B7669647C  .byte 'u,'s,'a,'g,'e,58,32,32,37,'s,32,91,'v,'i,'d,124
+ 015C 73647C68645D2077686572652073642F  .byte 's,'d,124,'h,'d,93,32,'w,'h,'e,'r,'e,32,'s,'d,47
+ 016C 68642061726520617564696F2062616E  .byte 'h,'d,32,'a,'r,'e,32,'a,'u,'d,'i,'o,32,'b,'a,'n
+ 017C 6B730A00          .byte 'k,'s,10,0
+ 0180           L125:
+ 0180 686400            .byte 'h,'d,0
+ 0183           L122:
+ 0183 736400            .byte 's,'d,0
+ 0186           L119:
+ 0186 76696400          .byte 'v,'i,'d,0
+ 018A           L113:
+ 018A 53657420475332393730207265676973  .byte 'S,'e,'t,32,'G,'S,50,57,55,48,32,'r,'e,'g,'i,'s
+ 019A 7465722076616C7565733A0A00        .byte 't,'e,'r,32,'v,'a,'l,'u,'e,'s,58,10,0
+ 01A7           L96:
+ 01A7 52656164696E67204753323937302072  .byte 'R,'e,'a,'d,'i,'n,'g,32,'G,'S,50,57,55,48,32,'r
+ 01B7 65676973746572733A0A00    .byte 'e,'g,'i,'s,'t,'e,'r,'s,58,10,0
+ 01C2           L87:
+ 01C2 53657474696E67206670676120726567  .byte 'S,'e,'t,'t,'i,'n,'g,32,'f,'p,'g,'a,32,'r,'e,'g
+ 01D2 69737465722076616C7565733A0A00    .byte 'i,'s,'t,'e,'r,32,'v,'a,'l,'u,'e,'s,58,10,0
+ 01E1           L78:
+ 01E1 75736167653A20257320616464722076  .byte 'u,'s,'a,'g,'e,58,32,37,'s,32,'a,'d,'d,'r,32,'v
+ 01F1 616C7565205B6D6F72652076616C7565  .byte 'a,'l,'u,'e,32,91,'m,'o,'r,'e,32,'v,'a,'l,'u,'e
+ 0201 735D0A00          .byte 's,93,10,0
+ 0205           L72:
+ 0205 75736167653A2025732061646472205B  .byte 'u,'s,'a,'g,'e,58,32,37,'s,32,'a,'d,'d,'r,32,91
+ 0215 636F756E745D20776865726520636F75  .byte 'c,'o,'u,'n,'t,93,32,'w,'h,'e,'r,'e,32,'c,'o,'u
+ 0225 6E74203D20232076616C75657320746F  .byte 'n,'t,32,61,32,35,32,'v,'a,'l,'u,'e,'s,32,'t,'o
+ 0235 20726561640A00    .byte 32,'r,'e,'a,'d,10,0
+ 023C           L68:
+ 023C 52656164696E67206670676120726567  .byte 'R,'e,'a,'d,'i,'n,'g,32,'f,'p,'g,'a,32,'r,'e,'g
+ 024C 6973746572733A0A00        .byte 'i,'s,'t,'e,'r,'s,58,10,0
+ 0255           L60:
+ 0255 616463202564203D2025346420202825  .byte 'a,'d,'c,32,37,'d,32,61,32,37,52,'d,32,32,40,37
+ 0265 64290A00          .byte 'd,41,10,0
+ 0269           L53:
+ 0269 31303A35303A353900        .byte 49,48,58,53,48,58,53,57,0
+ 0272           L52:
+ 0272 4A616E202034203230313100  .byte 'J,'a,'n,32,32,52,32,50,48,49,49,0
+ 027E           L51:
+ 027E 202D206275696C742025532C2025530A  .byte 32,45,32,'b,'u,'i,'l,'t,32,37,'S,44,32,37,'S,10
+ 028E 00                .byte 0
+ 028F           L50:
+ 028F 25732076257300    .byte 37,'s,32,'v,37,'s,0
+ 0296           L48:
+ 0296 72756E20612073696E676C65206C6F6F  .byte 'r,'u,'n,32,'a,32,'s,'i,'n,'g,'l,'e,32,'l,'o,'o
+ 02A6 70206F6620746865206170706C696361  .byte 'p,32,'o,'f,32,'t,'h,'e,32,'a,'p,'p,'l,'i,'c,'a
+ 02B6 74696F6E00        .byte 't,'i,'o,'n,0
+ 02BB           L47:
+ 02BB 6C6F6F7000        .byte 'l,'o,'o,'p,0
+ 02C0           L46:
+ 02C0 706175736520746865206170706C6963  .byte 'p,'a,'u,'s,'e,32,'t,'h,'e,32,'a,'p,'p,'l,'i,'c
+ 02D0 6174696F6E206C6F6F7000    .byte 'a,'t,'i,'o,'n,32,'l,'o,'o,'p,0
+ 02DB           L45:
+ 02DB 706175736500      .byte 'p,'a,'u,'s,'e,0
+ 02E1           L44:
+ 02E1 72756E20746865206170706C69636174  .byte 'r,'u,'n,32,'t,'h,'e,32,'a,'p,'p,'l,'i,'c,'a,'t
+ 02F1 696F6E206C6F6F7020636F6E74696E75  .byte 'i,'o,'n,32,'l,'o,'o,'p,32,'c,'o,'n,'t,'i,'n,'u
+ 0301 6F75736C7900      .byte 'o,'u,'s,'l,'y,0
+ 0307           L43:
+ 0307 72756E00          .byte 'r,'u,'n,0
+ 030B           L42:
+ 030B 646973706C617920616C6C2072656769  .byte 'd,'i,'s,'p,'l,'a,'y,32,'a,'l,'l,32,'r,'e,'g,'i
+ 031B 73746572732066726F6D204145532032  .byte 's,'t,'e,'r,'s,32,'f,'r,'o,'m,32,'A,'E,'S,32,50
+ 032B 00                .byte 0
+ 032C           L41:
+ 032C 616573326400      .byte 'a,'e,'s,50,'d,0
+ 0332           L40:
+ 0332 7772697465206F6E65206F72206D6F72  .byte 'w,'r,'i,'t,'e,32,'o,'n,'e,32,'o,'r,32,'m,'o,'r
+ 0342 652072656769737465727320746F2041  .byte 'e,32,'r,'e,'g,'i,'s,'t,'e,'r,'s,32,'t,'o,32,'A
+ 0352 4553203200        .byte 'E,'S,32,50,0
+ 0357           L39:
+ 0357 616573327700      .byte 'a,'e,'s,50,'w,0
+ 035D           L38:
+ 035D 72656164206F6E65206F72206D6F7265  .byte 'r,'e,'a,'d,32,'o,'n,'e,32,'o,'r,32,'m,'o,'r,'e
+ 036D 207265676973746572732066726F6D20  .byte 32,'r,'e,'g,'i,'s,'t,'e,'r,'s,32,'f,'r,'o,'m,32
+ 037D 414553203200      .byte 'A,'E,'S,32,50,0
+ 0383           L37:
+ 0383 616573327200      .byte 'a,'e,'s,50,'r,0
+ 0389           L36:
+ 0389 646973706C617920616C6C2072656769  .byte 'd,'i,'s,'p,'l,'a,'y,32,'a,'l,'l,32,'r,'e,'g,'i
+ 0399 73746572732066726F6D204145532031  .byte 's,'t,'e,'r,'s,32,'f,'r,'o,'m,32,'A,'E,'S,32,49
+ 03A9 00                .byte 0
+ 03AA           L35:
+ 03AA 616573316400      .byte 'a,'e,'s,49,'d,0
+ 03B0           L34:
+ 03B0 7772697465206F6E65206F72206D6F72  .byte 'w,'r,'i,'t,'e,32,'o,'n,'e,32,'o,'r,32,'m,'o,'r
+ 03C0 652072656769737465727320746F2041  .byte 'e,32,'r,'e,'g,'i,'s,'t,'e,'r,'s,32,'t,'o,32,'A
+ 03D0 4553203100        .byte 'E,'S,32,49,0
+ 03D5           L33:
+ 03D5 616573317700      .byte 'a,'e,'s,49,'w,0
+ 03DB           L32:
+ 03DB 72656164206F6E65206F72206D6F7265  .byte 'r,'e,'a,'d,32,'o,'n,'e,32,'o,'r,32,'m,'o,'r,'e
+ 03EB 207265676973746572732066726F6D20  .byte 32,'r,'e,'g,'i,'s,'t,'e,'r,'s,32,'f,'r,'o,'m,32
+ 03FB 414553203100      .byte 'A,'E,'S,32,49,0
+ 0401           L31:
+ 0401 616573317200      .byte 'a,'e,'s,49,'r,0
+ 0407           L30:
+ 0407 646973706C6179207468652047533239  .byte 'd,'i,'s,'p,'l,'a,'y,32,'t,'h,'e,32,'G,'S,50,57
+ 0417 3632207072696D61727920766964656F  .byte 54,50,32,'p,'r,'i,'m,'a,'r,'y,32,'v,'i,'d,'e,'o
+ 0427 2072656769737465727300    .byte 32,'r,'e,'g,'i,'s,'t,'e,'r,'s,0
+ 0432           L29:
+ 0432 7365727600        .byte 's,'e,'r,'v,0
+ 0437           L28:
+ 0437 646973706C6179206120726567697374  .byte 'd,'i,'s,'p,'l,'a,'y,32,'a,32,'r,'e,'g,'i,'s,'t
+ 0447 65722062616E6B2066726F6D20746865  .byte 'e,'r,32,'b,'a,'n,'k,32,'f,'r,'o,'m,32,'t,'h,'e
+ 0457 2047533239363200  .byte 32,'G,'S,50,57,54,50,0
+ 045F           L27:
+ 045F 7365726400        .byte 's,'e,'r,'d,0
+ 0464           L26:
+ 0464 7772697465206F6E65206F72206D6F72  .byte 'w,'r,'i,'t,'e,32,'o,'n,'e,32,'o,'r,32,'m,'o,'r
+ 0474 652072656769737465727320746F2074  .byte 'e,32,'r,'e,'g,'i,'s,'t,'e,'r,'s,32,'t,'o,32,'t
+ 0484 68652047533239363200      .byte 'h,'e,32,'G,'S,50,57,54,50,0
+ 048E           L25:
+ 048E 7365727700        .byte 's,'e,'r,'w,0
+ 0493           L24:
+ 0493 72656164206F6E65206F72206D6F7265  .byte 'r,'e,'a,'d,32,'o,'n,'e,32,'o,'r,32,'m,'o,'r,'e
+ 04A3 207265676973746572732066726F6D20  .byte 32,'r,'e,'g,'i,'s,'t,'e,'r,'s,32,'f,'r,'o,'m,32
+ 04B3 7468652047533239363200    .byte 't,'h,'e,32,'G,'S,50,57,54,50,0
+ 04BE           L23:
+ 04BE 7365727200        .byte 's,'e,'r,'r,0
+ 04C3           L22:
+ 04C3 646973706C6179207468652047533239  .byte 'd,'i,'s,'p,'l,'a,'y,32,'t,'h,'e,32,'G,'S,50,57
+ 04D3 3730207072696D61727920766964656F  .byte 55,48,32,'p,'r,'i,'m,'a,'r,'y,32,'v,'i,'d,'e,'o
+ 04E3 2072656769737465727300    .byte 32,'r,'e,'g,'i,'s,'t,'e,'r,'s,0
+ 04EE           L21:
+ 04EE 6465737600        .byte 'd,'e,'s,'v,0
+ 04F3           L20:
+ 04F3 646973706C6179206120726567697374  .byte 'd,'i,'s,'p,'l,'a,'y,32,'a,32,'r,'e,'g,'i,'s,'t
+ 0503 65722062616E6B2066726F6D20746865  .byte 'e,'r,32,'b,'a,'n,'k,32,'f,'r,'o,'m,32,'t,'h,'e
+ 0513 2047533239373000  .byte 32,'G,'S,50,57,55,48,0
+ 051B           L19:
+ 051B 6465736400        .byte 'd,'e,'s,'d,0
+ 0520           L18:
+ 0520 7772697465206F6E65206F72206D6F72  .byte 'w,'r,'i,'t,'e,32,'o,'n,'e,32,'o,'r,32,'m,'o,'r
+ 0530 652072656769737465727320746F2074  .byte 'e,32,'r,'e,'g,'i,'s,'t,'e,'r,'s,32,'t,'o,32,'t
+ 0540 68652047533239373000      .byte 'h,'e,32,'G,'S,50,57,55,48,0
+ 054A           L17:
+ 054A 6465737700        .byte 'd,'e,'s,'w,0
+ 054F           L16:
+ 054F 72656164206F6E65206F72206D6F7265  .byte 'r,'e,'a,'d,32,'o,'n,'e,32,'o,'r,32,'m,'o,'r,'e
+ 055F 207265676973746572732066726F6D20  .byte 32,'r,'e,'g,'i,'s,'t,'e,'r,'s,32,'f,'r,'o,'m,32
+ 056F 7468652047533239373000    .byte 't,'h,'e,32,'G,'S,50,57,55,48,0
+ 057A           L15:
+ 057A 6465737200        .byte 'd,'e,'s,'r,0
+ 057F           L14:
+ 057F 646973706C617920616C6C2072656769  .byte 'd,'i,'s,'p,'l,'a,'y,32,'a,'l,'l,32,'r,'e,'g,'i
+ 058F 73746572732066726F6D207468652046  .byte 's,'t,'e,'r,'s,32,'f,'r,'o,'m,32,'t,'h,'e,32,'F
+ 059F 50474100          .byte 'P,'G,'A,0
+ 05A3           L13:
+ 05A3 616C746400        .byte 'a,'l,'t,'d,0
+ 05A8           L12:
+ 05A8 7772697465206F6E65206F72206D6F72  .byte 'w,'r,'i,'t,'e,32,'o,'n,'e,32,'o,'r,32,'m,'o,'r
+ 05B8 652072656769737465727320746F2074  .byte 'e,32,'r,'e,'g,'i,'s,'t,'e,'r,'s,32,'t,'o,32,'t
+ 05C8 6865204650474100  .byte 'h,'e,32,'F,'P,'G,'A,0
+ 05D0           L11:
+ 05D0 616C747700        .byte 'a,'l,'t,'w,0
+ 05D5           L10:
+ 05D5 72656164206F6E65206F72206D6F7265  .byte 'r,'e,'a,'d,32,'o,'n,'e,32,'o,'r,32,'m,'o,'r,'e
+ 05E5 207265676973746572732066726F6D20  .byte 32,'r,'e,'g,'i,'s,'t,'e,'r,'s,32,'f,'r,'o,'m,32
+ 05F5 746865204650474100        .byte 't,'h,'e,32,'F,'P,'G,'A,0
+ 05FE           L9:
+ 05FE 616C747200        .byte 'a,'l,'t,'r,0
+ 0603           L8:
+ 0603 72656164206F7220777269746520616E  .byte 'r,'e,'a,'d,32,'o,'r,32,'w,'r,'i,'t,'e,32,'a,'n
+ 0613 20492F4F2070696E00        .byte 32,'I,47,'O,32,'p,'i,'n,0
+ 061C           L7:
+ 061C 70696E00          .byte 'p,'i,'n,0
+ 0620           L6:
+ 0620 726561642076616C75652028616E6420  .byte 'r,'e,'a,'d,32,'v,'a,'l,'u,'e,32,40,'a,'n,'d,32
+ 0630 646972656374696F6E2920666F722061  .byte 'd,'i,'r,'e,'c,'t,'i,'o,'n,41,32,'f,'o,'r,32,'a
+ 0640 6C6C20492F4F20706F72747300        .byte 'l,'l,32,'I,47,'O,32,'p,'o,'r,'t,'s,0
+ 064D           L5:
+ 064D 706F72747300      .byte 'p,'o,'r,'t,'s,0
+ 0653           L4:
+ 0653 72656164206F7220777269746520616E  .byte 'r,'e,'a,'d,32,'o,'r,32,'w,'r,'i,'t,'e,32,'a,'n
+ 0663 20492F4F20706F727400      .byte 32,'I,47,'O,32,'p,'o,'r,'t,0
+ 066D           L3:
+ 066D 706F727400        .byte 'p,'o,'r,'t,0
+ 0672           L2:
+ 0672 73616D706C65207468652041444300    .byte 's,'a,'m,'p,'l,'e,32,'t,'h,'e,32,'A,'D,'C,0
+ 0681           L1:
+ 0681 61646300          .byte 'a,'d,'c,0
+ 0685           ; }
+                        .area  func_lit
+ 0000 EE04      PL_appLoop:     .word `_appLoop
+ 0002 E104      PL_appPause:    .word `_appPause
+ 0004 D404      PL_appRun:      .word `_appRun
+ 0006 C704      PL_cmdAes2Dump: .word `_cmdAes2Dump
+ 0008 BA04      PL_cmdAes2Write:        .word `_cmdAes2Write
+ 000A AD04      PL_cmdAes2Read: .word `_cmdAes2Read
+ 000C A004      PL_cmdAes1Dump: .word `_cmdAes1Dump
+ 000E 9304      PL_cmdAes1Write:        .word `_cmdAes1Write
+ 0010 8604      PL_cmdAes1Read: .word `_cmdAes1Read
+ 0012 9803      PL_cmdSerVid:   .word `_cmdSerVid
+ 0014 2703      PL_cmdSerDump:  .word `_cmdSerDump
+ 0016 BA02      PL_cmdSerWrite: .word `_cmdSerWrite
+ 0018 9102      PL_cmdSerRead:  .word `_cmdSerRead
+ 001A 4A02      PL_cmdDesVid:   .word `_cmdDesVid
+ 001C 0402      PL_cmdDesDump:  .word `_cmdDesDump
+ 001E 9701      PL_cmdDesWrite: .word `_cmdDesWrite
+ 0020 6E01      PL_cmdDesRead:  .word `_cmdDesRead
+ 0022 2801      PL_cmdAltDump:  .word `_cmdAltDump
+ 0024 C200      PL_cmdAltWrite: .word `_cmdAltWrite
+ 0026 8F00      PL_cmdAltRead:  .word `_cmdAltRead
+ 0028 0000      PL_cliRWPin:    .word `_cliRWPin
+ 002A 0000      PL_cliAllPorts: .word `_cliAllPorts
+ 002C 0000      PL_cliRWPort:   .word `_cliRWPort
+ 002E 4000      PL_showAdc:     .word `_showAdc

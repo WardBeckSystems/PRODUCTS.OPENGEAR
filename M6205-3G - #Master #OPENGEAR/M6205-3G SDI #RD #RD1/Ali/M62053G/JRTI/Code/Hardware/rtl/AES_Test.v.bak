@@ -1,0 +1,552 @@
+//
+//
+//     top level verilog code for AES tester
+//     3G-SDI Embedded Audio Processor with Dolby E/AC-3 Decoding
+//      
+//     Written by: Thane Brown
+//     Date      : Sept 30 2010
+//
+
+module AES_Test
+  (
+   //ICS662 on BANK 2
+   output reg ICS662_SEL3,
+   output reg ICS662_SEL2,
+   output reg ICS662_SEL1,
+   output reg ICS662_SEL0,
+   output reg ICS662_REF_IN,
+   input wire ICS662_HDCLK,
+   
+   //BANK 3 Receiver
+   input wire RECEIVER_AMCLK,
+   output reg RECEIVER_SDO_EN,
+   input wire RECEIVER_RC_BYP_N,
+   output reg RECEIVER_SDIN,
+   output reg RECEIVER_SCLK,
+   output reg RECEIVER_CS_N,
+   output reg RECEIVER_AUDIO_EN,
+   output reg RECEIVER_RESET_N,
+   output reg RECEIVER_STANDBY,
+   output reg RECEIVER_IPROC_EN,
+   input wire RECEIVER_SMTPE_BYPASS,
+   output reg RECEIVER_20BIT_10BIT,
+   output reg RECEIVER_TIM_861,
+   output reg RECEIVER_SW_EN,
+   input wire RECEIVER_DVB_ASI,	      
+   input wire RECEIVER_SDOUT_TDO,
+   input wire RECEIVER_AOUT_1_2,
+   input wire RECEIVER_AOUT_3_4,
+   input wire RECEIVER_AOUT_5_6,
+   input wire RECEIVER_AOUT_7_8,
+   input wire RECEIVER_ACLK,
+   input wire RECEIVER_WCLK,
+   
+   
+   //BANK4 
+   input wire [19:0] RECEIVER_DOUT,
+   input wire [5:0]  RECEIVER_STAT,	      
+   input wire        RECEIVER_PCLK_PLL,	      
+   
+   
+   //BANK 5 Meta, LED, GPIO, AES
+   
+   output reg FPGA_AES_OUT1,
+   output reg FPGA_AES_OUT2,
+   output reg FPGA_AES_OUT3,
+   output reg FPGA_AES_OUT4,
+   
+   input wire FPGA_LED_CLK,	      
+   input wire FPGA_LED_DATA,	      
+   input wire FPGA_LED_ST,
+   output reg FPGA_LED_1,	      
+   output reg LED0,
+   output reg LED1,
+   output reg LED2,
+   output reg LED3,
+   output reg LED4,
+   output reg LED5,
+   output reg LED6,
+   output reg LED7,
+   output reg LED8,
+   output reg LED9,
+   output reg LED10,
+   output reg LED11,
+   output reg TP1,
+   output reg TP2,
+   output reg TP3,
+   output reg TP4,
+   output reg TP5,
+   output reg TP6,
+   output reg TP7,  
+   
+   //BANK 6 Serializer
+   output reg SERIALIZER_F,
+   output reg SERIALIZER_V,
+   output reg SERIALIZER_H,
+   output reg SERIALIZER_CS_N,
+   output reg SERIALIZER_SDIN,
+   output reg SERIALIZER_SCLK,
+   output reg SERIALIZER_RESET_N,
+   output reg SERIALIZER_STANDBY,
+   output reg SERIALIZER_TIM_861,
+   output reg SERIALIZER_SMPTE_BYPASS_N,
+   output reg SERIALIZER_DVB_ASI,
+   output reg SERIALIZER_SEL0,
+   output reg SERIALIZER_SEL1,
+   output reg SERIALIZER_IOPROC,
+   output reg SERIALIZER_20BIT_10BIT,
+   output reg SERIALIZER_SDO_EN,
+   output reg SERIALIZER_DETECT_TRS,
+   output reg SERIALIZER_ANC_BLANK,
+   
+   output reg [19:0]   SERIALIZER_DIN,
+   
+   input wire SERIALIZER_SDOUT,
+   input wire SERIALIZER_LOCKED,
+   
+   //BANK 7 VCO MICRO PLL1705 CAN
+   
+   input wire FPGA_RESET_N,    //GLOBAL RESET
+   
+   input wire VCO_OUT1,
+   output reg VCO_DN1,
+   output reg VCO_UP1,
+   
+   input wire CBL_EQ_MUTE,
+   input wire CBL_EQ_BYPASS,
+   input wire CBL_EQ_CD_N,
+   
+   input wire PLL1705_AUDIO_CLOCK,
+   output reg PLL1705_XT1,
+   
+   
+   input wire CAN_DRV_TX,  // input for debug only		
+   input wire CAN_DRV_RX,
+   input wire CAN_DRV_TX_EN_N  // input for debug only
+   
+   //BANK 8 Dolby
+   
+   );
+   
+   /************************************************************************/
+   // fpga_reset_n is the meta stable hardened reset for the fpga
+   // FPGA_RESET_N is the asynchronous reset
+   // RECEIVER_PCLK is not free running it is devived from the video stream
+   // all functions will go into reset asynchronously when FPGA_RESET_N is aserted
+   // functions that require RECEIVER_PCLK will not come out of reset until RECEIVER_PCLK is present
+   // Functions will come out of reset scynchronously
+   /***********************************************************************/
+   
+   wire  pclk;
+   
+   wire  fpga_reset_n;
+   wire  fpga_reset_pclk_n;
+   wire  fpga_reset_n_mh;  // in between two flops used to metastable harden the reset pin
+   wire  fpga_reset_pclk_n_mh; // in between two flops used to metastable harden the reset pin 
+   wire  serializer_pll_locked;
+   wire  SERIALIZER_PHASE1;
+   wire  SERIALIZER_PHASE2;
+   
+   always @(posedge VCO_OUT1 or negedge FPGA_RESET_N) begin   // metastable harden the the reset
+      if (FPGA_RESET_N == 0) begin             
+	 fpga_reset_n    <= 1'b0; 
+      end else begin 
+	 fpga_reset_n_mh <= FPGA_RESET_N;
+ 	 fpga_reset_n    <= fpga_reset_n_mh;  
+      end
+   end
+   
+  always @(posedge pclk or negedge FPGA_RESET_N) begin   // metastable harden the the reset
+          if (FPGA_RESET_N == 0) begin             
+	     fpga_reset_pclk_n    <= 1'b0; 
+	  end else begin 
+	     fpga_reset_pclk_n_mh <= FPGA_RESET_N;
+ 	     fpga_reset_pclk_n    <= fpga_reset_pclk_n_mh;  
+	  end
+  end   
+
+   wire RECEIVER_PCLK_90;
+   wire RECEIVER_PCLK_180;
+   wire RECEIVER_PCLK_270;
+   wire PLL_OUT;
+   reg [7:0] count_out;
+   
+   
+   always @(posedge PLL_OUT or negedge FPGA_RESET_N) begin
+      if (FPGA_RESET_N == 0) begin             
+	 count_out    <= 8'h00; 
+      end else begin 
+	 count_out <= count_out +1;
+	 
+      end
+   end
+
+   //assign RECEIVER_PCLK = RECEIVER_PCLK_PLL;
+    // or
+serializer_pll serializer_pll_inst
+  (
+   .inclk0   (RECEIVER_PCLK_PLL),
+   .c0       (PLL_OUT ),
+   .c1       (pclk),
+ 
+   .locked   (serializer_pll_locked)
+   );
+
+   det1001 audio_inst75
+     (
+      .refclk  (VCO_OUT1),
+      .pclk    (pclk),
+      .out1    (ICS662_SEL3),
+      .out2    (det1001)
+      );
+   
+   switch2x1 audio_inst73
+     (
+      .in1   (ICS662_HDCLK),
+      .in2   (pclk),
+      .sel   (RECEIVER_STAT[4]),
+      .out1  (PLL1705_XT1)
+      );
+   
+   /***********************************************************/
+   // SERDES I/O STATUS
+   /***********************************************************/
+   wire [9:0] 	     y_data_in;        // half of the RECEIVER_DOUT bus 
+   wire [9:0] 	     c_data_in;        // half of the RECEIVER_DOUT bus 
+   wire [9:0] 	     y_data_out;        // half of the RECEIVER_DOUT bus 
+   wire [9:0] 	     c_data_out;        // half of the RECEIVER_DOUT bus
+   wire 	     sdi_lock;
+   wire 	     sd_lock;          // SD SDI
+   wire 	     hd_lock;          // HD SDI
+   wire              loopback;         // puts video into loopback mode, comes from spi(register)
+   wire              bypass_dsp;       
+   wire [7:0] 	     audio_aes;	       // defines where aes outputs get there audio   
+   wire [7:0] 	     audio_sdi;	       // defines where aes outputs get there audio 
+   wire [7:0] 	     audio_dolby;      // defines where dolby outputs get there audio     
+   wire [7:0] 	     dialnorm_dolby;   // tells the Dolby card weather to use dialague normalization
+   wire [7:0] 	     sel_dolby;	       
+   wire [31:0] 	     audioFormat;      // comes from video stream, defines audio as PCM, DolbyD, Dolby E,
+   wire [7:0] 	     dolby_stat;
+   wire [31:0] 	     i2s_select;
+   wire  	     i2s_sdi_mclk;
+   wire [10:0] 	     videoLineNum;
+   wire              h_blank;	     
+   wire [3:0]        group_det_hd;	     
+
+   
+  always @(posedge RECEIVER_PCLK or negedge fpga_reset_pclk_n) begin 
+      if (fpga_reset_pclk_n == 0) begin              // except or reset_n
+	 //reset state
+         y_data_in[9:0] <= 10'h0;
+	 c_data_in[9:0] <= 10'h0;
+	 SERIALIZER_DIN[19:0] <= 20'h0;
+	 
+      end else begin 
+	 if (loopback == 1'b1) begin
+	    SERIALIZER_DIN[19:0] <= RECEIVER_DOUT[19:0]; 
+	    SERIALIZER_F         <= RECEIVER_STAT[2];
+	    SERIALIZER_V         <= RECEIVER_STAT[1];
+	    SERIALIZER_H         <= RECEIVER_STAT[0];
+	    SERIALIZER_SEL1      <= RECEIVER_STAT[5];
+	    SERIALIZER_SEL0      <= RECEIVER_STAT[4];
+	    SERIALIZER_SMPTE_BYPASS_N <= RECEIVER_SMTPE_BYPASS;
+	    //FPGA_AES_OUT2             <= FPGA_OUT1_RX;
+	 end else  begin
+	    // out of reset ( mission mode)
+	    SERIALIZER_F         <= RECEIVER_STAT[2];
+	    SERIALIZER_V         <= RECEIVER_STAT[1];
+	    SERIALIZER_H         <= RECEIVER_STAT[0];    
+	    SERIALIZER_SEL1      <= RECEIVER_STAT[5];
+	    SERIALIZER_SEL0      <= RECEIVER_STAT[4];
+	    //lpm dff  inst 4
+	    y_data_in[9:0] <= RECEIVER_DOUT[19:10]; // these signals are flopped again in the module that uses them
+	    //lpm dff  inst 3	 
+	    c_data_in[9:0] <= RECEIVER_DOUT[9:0];
+	    //lpm dff  inst 25
+	    SERIALIZER_DIN[19:10] <= y_data_out[9:0];
+	    //lpm dff  inst 9
+	    SERIALIZER_DIN[9:0]   <= c_data_out[9:0];	 
+	 end // else: !if(loopback == 1'b1)
+      end // else: !if(fpga_reset_n == 0)
+  end // always @ (posedge RECEIVER_PCLK or negedge fpga_reset_n)
+
+
+   /***********************************************************/
+   // tourists
+   /***********************************************************/
+   
+   assign VCO_DN1 = 1'b0;
+   assign VCO_DN2 = 1'b0;
+   assign VCO_UP1 = 1'b0;
+   assign VCO_UP2 = 1'b0;
+   assign RECEIVER_SCLK   = FPGA_LED_CLK;
+   assign SERIALIZER_SCLK = FPGA_LED_CLK;
+   
+     
+   assign ICS662_REF_IN = pclk;
+
+
+   /***********************************************************/
+   // assigns
+   /***********************************************************/
+   assign sd_hd                  = RECEIVER_STAT[4];
+   assign RECEIVER_20BIT_10BIT   = ~sd_hd;
+   assign SERIALIZER_20BIT_10BIT = ~sd_hd;
+ 
+
+
+   
+   
+ 
+   /***********************************************************/
+   // Ingress_Video
+   /***********************************************************/
+   
+ 
+ IngressVideo IngressVideo_inst
+   (
+    .RECEIVER_PCLK (pclk ),
+    .y_data_in     (y_data_in[9:0]),
+    .c_data_in     (c_data_in[9:0]),
+   
+    .RECEIVER_STAT         (RECEIVER_STAT[5:0]),
+    .RECEIVER_SMTPE_BYPASS (RECEIVER_SMTPE_BYPASS),
+    .RECEIVER_RC_BYP_N     (RECEIVER_RC_BYP_N),
+ 
+    .fpga_reset_n  (fpga_reset_pclk_n  ),                 
+    .mclk          (PLL1705_AUDIO_CLOCK),
+
+    .videoLineNum  (videoLineNum),
+    .h_blank       (h_blank),
+   
+    .group_det_hd  (group_det_hd), 
+    //.srclock1      (srclock1    ),	 
+     
+    .i2s_sdi_mclk  	(i2s_sdi_mclk ),
+    .i2s_sdi_sclk  	(i2s_sdi_sclk ),
+    .i2s_sdi_lrclk	(i2s_sdi_lrclk),
+    .i2s_sdi_1_2   	(i2s_sdi_1_2  ),
+    .i2s_sdi_3_4   	(i2s_sdi_3_4  ),
+    .i2s_sdi_5_6   	(i2s_sdi_5_6  ),
+    .i2s_sdi_7_8   	(i2s_sdi_7_8  ),
+    .i2s_sdi_9_10  	(i2s_sdi_9_10 ),
+    .i2s_sdi_11_12	(i2s_sdi_11_12),
+    .i2s_sdi_13_14	(i2s_sdi_13_14),
+    .i2s_sdi_15_16	(i2s_sdi_15_16),
+    
+    .audioFormat        (audioFormat[31:0]) // audio format
+   
+    );
+    
+   /***********************************************************/
+   // egress audio
+   /***********************************************************/
+  
+   EgressAudio EgressAudio_inst
+     (
+      .i2s_sdi_mclk	(i2s_sdi_mclk),
+      .i2s_aes_mclk	(RECEIVER_AMCLK),
+     
+      .reset_n		(fpga_reset_pclk_n),
+      .i2s_select	(i2s_select[31:0]), //from spi
+      
+      .i2s_sdi_sclk  	(i2s_sdi_sclk ),
+      .i2s_sdi_lrclk	(i2s_sdi_lrclk),
+      .i2s_sdi_1_2   	(i2s_sdi_1_2  ),
+      .i2s_sdi_3_4   	(i2s_sdi_3_4  ),
+      .i2s_sdi_5_6   	(i2s_sdi_5_6  ),
+      .i2s_sdi_7_8   	(i2s_sdi_7_8  ),
+      .i2s_sdi_9_10  	(i2s_sdi_9_10 ),
+      .i2s_sdi_11_12	(i2s_sdi_11_12),
+      .i2s_sdi_13_14	(i2s_sdi_13_14),
+      .i2s_sdi_15_16	(i2s_sdi_15_16),
+      
+      .i2s_aes_sclk	(RECEIVER_ACLK),
+      .i2s_aes_lrclk	(RECEIVER_WCLK),
+      .i2s_aes_1_2	(RECEIVER_AOUT_1_2),
+      .i2s_aes_3_4	(RECEIVER_AOUT_3_4),
+      .i2s_aes_5_6	(RECEIVER_AOUT_5_6),
+      .i2s_aes_7_8	(RECEIVER_AOUT_7_8),
+      
+      .aes_out1         (FPGA_AES_OUT1),
+      .aes_out2         (FPGA_AES_OUT2),
+      .aes_out3         (FPGA_AES_OUT3),
+      .aes_out4         (FPGA_AES_OUT4)     
+      );
+
+
+   /***********************************************************/
+   // Egress_Video is audio power meter
+   /***********************************************************/
+   
+ EgressVideo_AudioPowerMeter EgressVideo_AudioPowerMeter_inst
+   (
+    .pclk          (RECEIVER_PCLK ),
+    .reset_n       (fpga_reset_pclk_n  ),                 
+    
+    .y_data_in     (y_data_in[9:0]),
+    .c_data_in     (c_data_in[9:0]),
+
+    .videoLineNum  (videoLineNum[9:0]),
+    .h_blank       (h_blank),
+  
+    .y_data_out    (y_data_out[9:0]),
+    .c_data_out    (c_data_out[9:0])
+    );
+   
+   /***********************************************************/
+   // SPI 
+   /***********************************************************/
+  
+   assign RECEIVER_SCLK   = FPGA_LED_CLK;
+   assign SERIALIZER_SCLK = FPGA_LED_CLK;
+  
+   spi spi1
+     (
+      .sclk         (FPGA_LED_CLK),
+      .sdin         (FPGA_LED_DATA),
+      .cs           (FPGA_LED_ST),
+      .gs2962_sdout (SERIALIZER_SDOUT),
+      .gs2970_sdout (RECEIVER_SDOUT_TDO),
+     
+      .reset_n      (fpga_reset_n),
+      
+      .sdout        (FPGA_LED_1),
+      
+      .gs2962_cs    (SERIALIZER_CS_N),	 
+      .gs2970_cs    (RECEIVER_CS_N),
+      .gs2962_sdin  (SERIALIZER_SDIN),	 
+      .gs2970_sdin  (RECEIVER_SDIN),
+      .gs2962_sclk  (),
+      .gs2970_sclk  (),
+
+      .led11        (),
+      .led10        (LED10),
+      .led9         (LED9),
+      .led8         (LED8),  
+      .led7         (LED7),
+      .led6         (LED6),
+      .led5         (LED5), 
+      .led4         (LED4),
+      .led3         (LED3),
+      .led2         (LED2),
+      .led1         (LED1), 
+      .led0         (LED0),
+
+      .SERIALIZER_STANDBY        (SERIALIZER_STANDBY    ),
+      .SERIALIZER_TIM_861   	 (SERIALIZER_TIM_861    ),
+      .SERIALIZER_20BIT_10BIT	 (),
+      .SERIALIZER_DETECT_TRS	 (SERIALIZER_DETECT_TRS	),
+      .SERIALIZER_DVB_ASI   	 (SERIALIZER_DVB_ASI   	),
+      .SERIALIZER_SEL0      	 (/*SERIALIZER_SEL0*/ 	),
+      .SERIALIZER_SEL1      	 (/*SERIALIZER_SEL1*/  	),
+      .SERIALIZER_SDO_EN    	 (SERIALIZER_SDO_EN    	),
+      .SERIALIZER_ANC_BLANK 	 (SERIALIZER_ANC_BLANK 	),
+      .SERIALIZER_IOPROC    	 (SERIALIZER_IOPROC    	),
+      .SERIALIZER_RESET_N    	 (SERIALIZER_RESET_N   	),
+    
+      .SERIALIZER_PHASE1    	 (SERIALIZER_PHASE1    	),
+      .SERIALIZER_PHASE2    	 (SERIALIZER_PHASE2    	),
+                           	                      	 
+      .RECEIVER_SDO_EN	  	 (RECEIVER_SDO_EN	),  
+      .RECEIVER_AUDIO_EN	 (RECEIVER_AUDIO_EN 	),
+      .RECEIVER_STANDBY	  	 (RECEIVER_STANDBY	),  
+      .RECEIVER_IPROC_EN	 (RECEIVER_IPROC_EN 	),
+      .RECEIVER_20BIT_10BIT 	 (),
+      .RECEIVER_TIM_861	  	 (RECEIVER_TIM_861	),  
+      .RECEIVER_SW_EN	  	 (RECEIVER_SW_EN	),
+      .RECEIVER_DVB_ASI	  	 (RECEIVER_DVB_ASI	),
+
+      .RECEIVER_RESET_N	  	 (RECEIVER_RESET_N	),
+
+      .CS8416_SEL2               (/*CS8416_SEL2 */          ),
+  
+
+      .loopback         (loopback),
+      .audio_aes        (audio_aes[7:0]),
+      .audio_sdi        (audio_sdi[7:0]),
+      .audio_dolby      (audio_dolby[7:0]),
+      .dialnorm_dolby   (dialnorm_dolby[7:0]),
+      .sel_dolby        (sel_dolby[7:0]),
+      .dolby_stat       (dolby_stat[7:0]),
+      .audioFormat      (audioFormat[31:0]),
+
+      .i2s_select       (i2s_select[31:0]),
+        
+      .sd_hd            (),
+      .hd_lock          (),
+      .lock59           ()
+      );
+
+   
+   /***********************************************************/
+   // debug
+   /***********************************************************/
+   
+   reg [24:0] clock1_cnt;
+   reg [27:0] clock2_cnt;
+   reg [27:0] clock3_cnt;
+   reg [24:0] clock4_cnt;
+   reg 	      test_out1;
+   reg 	      test_out2;
+
+   assign     test_out2 =  group_det_hd[0] & group_det_hd[1] & group_det_hd[2] & group_det_hd[3];
+  
+   
+   assign     LED11 = clock2_cnt[27];// vco2
+   assign     TP1   = group_det_hd[0];
+   assign     TP2   = clock1_cnt[27];
+   assign     TP3   = RECEIVER_PCLK_PLL;
+   assign     TP4   = PLL_OUT ;
+   assign     TP5   = RECEIVER_PCLK;
+   assign     TP6   = serializer_pll_locked ;              //  serializer_pll_locked;
+   assign     TP7   = test_out2;
+   
+   always @(posedge VCO_OUT1 or negedge fpga_reset_n) begin 
+      if (fpga_reset_n == 0) begin              // except or reset_n
+	 //reset state
+         clock1_cnt <= 1'b0;
+	 
+      end else begin
+	 // out of reset ( mission mode)) begin // 27 MHZ
+	 clock1_cnt <= clock1_cnt +1;
+      end
+   end
+   
+   always @(posedge RECEIVER_PCLK  or negedge fpga_reset_pclk_n ) begin // 150 MHZ
+      if (fpga_reset_pclk_n == 0) begin              // except or reset_n
+	 //reset state
+         clock2_cnt <= 1'b0;
+	 
+      end else begin
+	 // out of reset ( mission mode)) begin // 148.5 MHZ
+	 clock2_cnt <= clock2_cnt+ 1;
+      end
+   end
+
+  always @(posedge RECEIVER_PCLK_PLL  or negedge fpga_reset_pclk_n ) begin // 150 MHZ
+      if (fpga_reset_pclk_n == 0) begin              // except or reset_n
+	 //reset state
+         clock3_cnt <= 1'b0;
+	 
+      end else begin
+	 // out of reset ( mission mode)) begin // 148.5 MHZ
+	 clock3_cnt <= clock3_cnt+ 1;
+      end
+   end
+
+
+   /***********************************************************/
+   // SFL
+   /***********************************************************/  
+   serial_flash_loader	serial_flash_loader_inst
+     (
+      .noe_in ( 1'b0 )
+      );
+   
+
+
+
+
+   
+endmodule // m6205c

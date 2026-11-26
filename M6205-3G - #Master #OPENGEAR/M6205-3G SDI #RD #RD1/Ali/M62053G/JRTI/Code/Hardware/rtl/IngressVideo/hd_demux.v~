@@ -1,0 +1,285 @@
+//
+//
+//     
+//      
+//     Written by: Thane Brown
+//     Date      : June 13 2010
+//
+
+module hd_demux
+  (
+   output wire  [63:32]  stupid,        
+   input wire         pclk ,
+   input wire         reset_n       ,
+   input wire         eav           , 
+   input wire         lrclk         ,
+   input wire [9:0]   hanc_data_c   ,
+
+   output reg [23:0]  audio1, 
+   output reg [23:0]  audio2, 
+   output reg [23:0]  audio3, 
+   output reg [23:0]  audio4,   
+   output reg [23:0]  audio5, 
+   output reg [23:0]  audio6, 
+   output reg [23:0]  audio7, 
+   output reg [23:0]  audio8,   
+   output reg [23:0]  audio9, 
+   output reg [23:0]  audio10, 
+   output reg [23:0]  audio11, 
+   output reg [23:0]  audio12,   
+   output reg [23:0]  audio13, 
+   output reg [23:0]  audio14, 
+   output reg [23:0]  audio15, 
+   output reg [23:0]  audio16,   
+  
+   output reg [3:0]  group_det_hd
+   
+   );
+   
+   wire   group1          ;
+   wire   group1_pres     ;
+   wire   group2          ;
+   wire   group2_pres     ;
+   wire   group3          ;
+   wire   group3_pres     ;
+   wire   group4          ;
+   wire   group4_pres     ;
+
+   assign group_det_hd[0] = group1_pres ;
+   assign group_det_hd[1] = group2_pres ;
+   assign group_det_hd[2] = group3_pres ;
+   assign group_det_hd[3] = group4_pres ;
+  
+   assign stupid[62:39]  = hd_fifo1[62:39];
+//   assign stupid[63]     = rdempty_1a;
+/*
+   assign audio1[23:0]  = hd_fifo1[62:39];
+   assign audio2[23:0]  = hd_fifo1[30:7];
+   assign audio3[23:0]  = hd_fifo2[62:39];
+   assign audio4[23:0]  = hd_fifo2[30:7];
+   assign audio5[23:0]  = hd_fifo3[62:39];
+   assign audio6[23:0]  = hd_fifo3[30:7];
+   assign audio7[23:0]  = hd_fifo4[62:39];
+   assign audio8[23:0]  = hd_fifo4[30:7]; 
+   assign audio9[23:0]  = hd_fifo5[62:39];
+   assign audio10[23:0] = hd_fifo5[30:7];
+   assign audio11[23:0] = hd_fifo6[62:39];
+   assign audio12[23:0] = hd_fifo6[30:7];
+   assign audio13[23:0] = hd_fifo7[62:39];
+   assign audio14[23:0] = hd_fifo7[30:7];
+   assign audio15[23:0] = hd_fifo8[62:39];
+   assign audio16[23:0] = hd_fifo8[30:7]; 
+ */
+ 
+   wire  [63:0]  audioa	  ;
+   wire  [63:0]  audiob	  ;
+   wire  [63:0]  hd_fifo1;
+   wire  [63:0]  hd_fifo2;
+   wire  [63:0]  hd_fifo3;
+   wire  [63:0]  hd_fifo4;
+   wire  [63:0]  hd_fifo5;
+   wire  [63:0]  hd_fifo6;
+   wire  [63:0]  hd_fifo7;
+   wire  [63:0]  hd_fifo8;
+  
+
+   wire [12:0] 	 clock_phase_data1;
+   
+   
+   /***********************************************************/
+   // audio group detyector HD
+   /***********************************************************/
+   audio_group_detector_HD  audio_group_detector_HD_inst
+     (
+      
+      .clock             (pclk  ), 
+      
+      .eav	         (eav	         ),
+      .data              (hanc_data_c    ),  
+      .group1            (group1         ),
+      .group1_pres       (group1_pres    ),
+      .group2            (group2         ),
+      .group2_pres       (group2_pres    ),
+      .group3            (group3         ),
+      .group3_pres       (group3_pres    ),
+      .group4            (group4         ),
+      .group4_pres       (group4_pres    ),       	              
+      .audio1	         (audioa[63:0]	 ),
+      .audio2	         (audiob[63:0]	 ),
+                   	              
+      .clock_phase1	 (clock_phase_data1[12:0]),
+      .clock_phase2	 (),
+      .clock_phase3	 (),
+      .clock_phase4	 ()
+		
+      );
+   
+   /***********************************************************/
+   // fifo
+   /***********************************************************/
+
+   // group 1
+audioFIFO audioFIFO_AES1R
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group1),
+   .writeData   (audioa[62:39]), //(audio1[23:0]),
+   .read        (lrclk),
+   .readData    (audio1[23:0])   // (audioa[62:39])
+   );
+   
+audioFIFO audioFIFO_AES1L
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group1),
+   .writeData   (audioa[30:7]),  //(audio1[23:0]),
+   .read        (lrclk),
+   .readData    (audio2[23:0])  //(audioa[30:7])
+   );
+   
+audioFIFO audioFIFO_AES2R
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group1),
+   .writeData   (audioa[62:39]),  //(audio2[23:0]),
+   .read        (lrclk),
+   .readData    (audio3[23:0]),  //(audioa[62:39])
+   );
+   
+audioFIFO audioFIFO_AES2L
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group1),
+   .writeData   (audioa[30:7]), //(audio2[23:0]),
+   .read        (lrclk),
+   .readData    (audio4[23:0]) //(audioa[30:7])
+   );	
+
+  // group 2
+audioFIFO audioFIFO_AES3R
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group2),
+   .writeData   (audioa[62:39]), //(audio1[23:0]),
+   .read        (lrclk),
+   .readData    (audio5[23:0])   //(audioa[62:39])
+   );
+   
+audioFIFO audioFIFO_AES3L
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group2),
+   .writeData   (audioa[30:7]),  //(audio1[23:0]),
+   .read        (lrclk),
+   .readData    (audio6[23:0])  //(audioa[30:7])
+   );
+   
+audioFIFO audioFIFO_AES4R
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group2),
+   .writeData   (audioa[62:39]), //(audio2[23:0]),
+   .read        (lrclk),
+   .readData    (audio7[23:0])  //(audioa[62:39])
+   );
+   
+audioFIFO audioFIFO_AES4L
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group2),
+   .writeData   (audioa[30:7]), //(audio2[23:0]),
+   .read        (lrclk),
+   .readData    (audio8[23:0]) // (audioa[30:7])
+   );	
+
+  // group 3
+audioFIFO audioFIFO_AES5R
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group3),
+   .writeData   (audioa[62:39]), //(audio1[23:0]),
+   .read        (lrclk),
+   .readData    (audio9[23:0])  //(audioa[62:39])
+   );
+   
+audioFIFO audioFIFO_AES5L
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group3),
+   .writeData   (audioa[30:7]), // (audio1[23:0]),
+   .read        (lrclk),
+   .readData    (audio10[23:0]  )// (audioa[30:7])
+   );
+   
+audioFIFO audioFIFO_AES6R
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group4),
+   .writeData   (audioa[62:39]), //(audio2[23:0]),
+   .read        (lrclk),
+   .readData    (audio11[23:0])  //(audioa[62:39])
+   );
+   
+audioFIFO audioFIFO_AES6L
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group4),
+   .writeData   (audioa[30:7]), // (audio2[23:0]),
+   .read        (lrclk),
+   .readData    (audio12[23:0])   // (audioa[30:7])
+   );	
+
+  // group 4
+audioFIFO audioFIFO_AES7R
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group4),
+   .writeData   (audioa[62:39]), //(audio1[23:0]),
+   .read        (lrclk),
+   .readData    (audio13[23:0]) //(audioa[62:39])
+   );
+   
+audioFIFO audioFIFO_AES7L
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group4),
+   .writeData   (audioa[30:7]), //(audio1[23:0]),
+   .read        (lrclk),
+   .readData    (audio14[23:0])  //(audioa[30:7])
+   );
+   
+audioFIFO audioFIFO_AES8R
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group4),
+   .writeData   (audioa[62:39]),  //(audio2[23:0]),
+   .read        (lrclk),
+   .readData    (audio15[23:0])  //(audioa[62:39])
+   );
+   
+audioFIFO audioFIFO_AES8L
+  (
+   .reset_n     (reset_n),
+   .pclk        (pclk),
+   .write       (group4),
+   .writeData   (audioa[30:7]),  //(audio2[23:0]),
+   .read        (lrclk),
+   .readData    (audio16[23:0])  //(audioa[30:7])
+   );	
+   
+endmodule // m6205c

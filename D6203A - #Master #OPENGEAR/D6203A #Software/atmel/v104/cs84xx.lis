@@ -1,0 +1,1043 @@
+                        .module cs84xx.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6203A\Software\atmel\V104-N~1\cs84xx.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6203A\Software\atmel\V104-N~1\cs84xx.c
+ 0000           _pAstatus::
+ 0000                   .blkb 1
+                        .area idata
+ 0000 FF                .byte 255
+                        .area data(ram, con, rel)
+ 0001                   .dbfile H:\OPENGE~1\D62XX\D6203A\Software\atmel\V104-N~1\cs84xx.c
+ 0001                   .dbsym e pAstatus _pAstatus c
+ 0001           _lock_status::
+ 0001                   .blkb 1
+                        .area idata
+ 0001 00                .byte 0
+                        .area data(ram, con, rel)
+ 0002                   .dbfile H:\OPENGE~1\D62XX\D6203A\Software\atmel\V104-N~1\cs84xx.c
+ 0002                   .dbsym e lock_status _lock_status c
+ 0002           _lock_counter::
+ 0002                   .blkb 2
+                        .area idata
+ 0002 0000              .word 0
+                        .area data(ram, con, rel)
+ 0004                   .dbfile H:\OPENGE~1\D62XX\D6203A\Software\atmel\V104-N~1\cs84xx.c
+ 0004                   .dbsym e lock_counter _lock_counter i
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6203A\Software\atmel\V104-N~1\cs84xx.c
+ 0000                   .dbfunc e init_CS8416 _init_CS8416 fV
+                        .even
+ 0000           _init_CS8416::
+ 0000                   .dbline -1
+ 0000                   .dbline 38
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; #include "common.h"
+ 0000           ; #include "cs84xx.h"
+ 0000           ; 
+ 0000           ; unsigned char Aformat, Astatus, pAstatus = 0xFF, Adata, lock_status=0;
+ 0000           ; unsigned int lock_counter=0;
+ 0000           ; 
+ 0000           ; void init_CS8416(void);
+ 0000           ; void CS8416_write_ALL(unsigned char address, unsigned char data);
+ 0000           ; void CS8416_write1(unsigned char address, unsigned char data);
+ 0000           ; void CS8416_write2(unsigned char address, unsigned char data);
+ 0000           ; void CS8416_write3(unsigned char address, unsigned char data);
+ 0000           ; void CS8416_write4(unsigned char address, unsigned char data);
+ 0000           ; void CS8416_write5(unsigned char address, unsigned char data);
+ 0000           ; void CS8416_write6(unsigned char address, unsigned char data);
+ 0000           ; void CS8416_write7(unsigned char address, unsigned char data);
+ 0000           ; void CS8416_write8(unsigned char address, unsigned char data);
+ 0000           ; void CS8416_write_data(unsigned char data_out);
+ 0000           ; unsigned char CS8416_read_data(void);
+ 0000           ; unsigned char CS8416_read1(unsigned char address);
+ 0000           ; unsigned char CS8416_read2(unsigned char address);
+ 0000           ; unsigned char CS8416_read3(unsigned char address);
+ 0000           ; unsigned char CS8416_read4(unsigned char address);
+ 0000           ; unsigned char CS8416_read5(unsigned char address);
+ 0000           ; unsigned char CS8416_read6(unsigned char address);
+ 0000           ; unsigned char CS8416_read7(unsigned char address);
+ 0000           ; unsigned char CS8416_read8(unsigned char address);
+ 0000           ; unsigned char CS8416_READ_LOCK_ALL(void);
+ 0000           ; void RESET_CS8416(void);
+ 0000           ; 
+ 0000           ; /****************************************************/
+ 0000           ; //  CS8416 SUBROUTINES
+ 0000           ; /****************************************************/
+ 0000           ; /*****************************************************************/
+ 0000           ; // call this routine to initialise the audio receiver
+ 0000           ; void init_CS8416(void)
+ 0000           ; {
+ 0000                   .dbline 39
+ 0000           ;  CS8416_RS1_HIGH;               // take CS8416 out of reset
+ 0000 459A              sbi 0x8,5
+ 0002                   .dbline 44
+ 0002           ; #ifdef AES2_AVAILABLE
+ 0002           ;  CS8416_RS2_HIGH;               // take CS8416 out of reset
+ 0002           ; #endif
+ 0002           ;  
+ 0002           ;  CS8416_write_ALL(0x00,0x00); // send to address 0
+ 0002 2227              clr R18
+ 0004 0027              clr R16
+ 0006 13D0              xcall _CS8416_write_ALL
+ 0008                   .dbline 45
+ 0008           ;  CS8416_write_ALL(0x01,0x04); // send to address 1
+ 0008 24E0              ldi R18,4
+ 000A 01E0              ldi R16,1
+ 000C 10D0              xcall _CS8416_write_ALL
+ 000E                   .dbline 47
+ 000E           ;  //CS8416_write_ALL(0x01,0x06); // send to address 1 - 128fs
+ 000E           ;  CS8416_write_ALL(0x02,0x08); // send to address 2
+ 000E 28E0              ldi R18,8
+ 0010 02E0              ldi R16,2
+ 0012 0DD0              xcall _CS8416_write_ALL
+ 0014                   .dbline 48
+ 0014           ;  CS8416_write_ALL(0x03,0x88); // send to address 3 - GPO2/1 AES PASS THROUGHS
+ 0014 28E8              ldi R18,136
+ 0016 03E0              ldi R16,3
+ 0018 0AD0              xcall _CS8416_write_ALL
+ 001A                   .dbline 49
+ 001A           ;  CS8416_write_ALL(0x04,0x80); // send to address 4
+ 001A 20E8              ldi R18,128
+ 001C 04E0              ldi R16,4
+ 001E 07D0              xcall _CS8416_write_ALL
+ 0020                   .dbline 50
+ 0020           ;  CS8416_write_ALL(0x05,0xB0); // send to address 5 - Master Mode - aes output
+ 0020 20EB              ldi R18,176
+ 0022 05E0              ldi R16,5
+ 0024 04D0              xcall _CS8416_write_ALL
+ 0026                   .dbline 53
+ 0026           ;  //CS8416_write_ALL(0x05,0x85); // send to address 5 - Master Mode - I2S output
+ 0026           ;  //CS8416_write_ALL(0x05,0x05); // send to address 5 - Slave Mode - I2S output
+ 0026           ;  CS8416_write_ALL(0x06,0x10); // send to address 6
+ 0026 20E1              ldi R18,16
+ 0028 06E0              ldi R16,6
+ 002A 01D0              xcall _CS8416_write_ALL
+ 002C                   .dbline -2
+ 002C           L3:
+ 002C                   .dbline 0 ; func end
+ 002C 0895              ret
+ 002E                   .dbend
+ 002E                   .dbfunc e CS8416_write_ALL _CS8416_write_ALL fV
+ 002E           ;         header -> R20
+ 002E           ;           data -> R10
+ 002E           ;        address -> R12
+                        .even
+ 002E           _CS8416_write_ALL::
+ 002E 0E940000          xcall push_xgset303C
+ 0032 A22E              mov R10,R18
+ 0034 C02E              mov R12,R16
+ 0036                   .dbline -1
+ 0036                   .dbline 58
+ 0036           ; }
+ 0036           ; /*****************************************************************/
+ 0036           ; // call this routine to write to the audio reciever
+ 0036           ; void CS8416_write_ALL(unsigned char address, unsigned char data)
+ 0036           ; {
+ 0036                   .dbline 61
+ 0036           ;  unsigned char header;
+ 0036           ;  
+ 0036           ;  CS8416_CS1_LOW;                //CS LOW
+ 0036 4498              cbi 0x8,4
+ 0038                   .dbline 84
+ 0038           ; #ifdef AES2_AVAILABLE
+ 0038           ;  CS8416_CS2_LOW;                //CS LOW
+ 0038           ; #endif
+ 0038           ; #ifdef AES3_AVAILABLE
+ 0038           ;  CS8416_CS3_LOW;                //CS LOW
+ 0038           ; #endif
+ 0038           ; #ifdef AES4_AVAILABLE
+ 0038           ;  CS8416_CS4_LOW;                //CS LOW
+ 0038           ; #endif
+ 0038           ; #ifdef AES5_AVAILABLE
+ 0038           ;  CS8416_CS5_LOW;                //CS LOW
+ 0038           ; #endif
+ 0038           ; #ifdef AES6_AVAILABLE
+ 0038           ;  CS8416_CS6_LOW;                //CS LOW
+ 0038           ; #endif
+ 0038           ; #ifdef AES7_AVAILABLE
+ 0038           ;  CS8416_CS7_LOW;                //CS LOW
+ 0038           ; #endif
+ 0038           ; #ifdef AES8_AVAILABLE
+ 0038           ;  CS8416_CS8_LOW;                //CS LOW
+ 0038           ; #endif
+ 0038           ;  
+ 0038           ;  header = 0x20;                       // this 0010 000(0) for write
+ 0038 40E2              ldi R20,32
+ 003A                   .dbline 85
+ 003A           ;  CS8416_write_data(header);   
+ 003A 042F              mov R16,R20
+ 003C 16D0              xcall _CS8416_write_data
+ 003E                   .dbline 86
+ 003E           ;  CS8416_write_data(address);
+ 003E 0C2D              mov R16,R12
+ 0040 14D0              xcall _CS8416_write_data
+ 0042                   .dbline 87
+ 0042           ;  CS8416_write_data(data);
+ 0042 0A2D              mov R16,R10
+ 0044 12D0              xcall _CS8416_write_data
+ 0046                   .dbline 89
+ 0046           ; 
+ 0046           ;  CS8416_CS1_HIGH;                     // CS HIGH
+ 0046 449A              sbi 0x8,4
+ 0048                   .dbline -2
+ 0048           L4:
+ 0048                   .dbline 0 ; func end
+ 0048 0C940000          xjmp pop_xgset303C
+ 004C                   .dbsym r header 20 c
+ 004C                   .dbsym r data 10 c
+ 004C                   .dbsym r address 12 c
+ 004C                   .dbend
+ 004C                   .dbfunc e CS8416_write1 _CS8416_write1 fV
+ 004C           ;         header -> R20
+ 004C           ;           data -> R10
+ 004C           ;        address -> R12
+                        .even
+ 004C           _CS8416_write1::
+ 004C 0E940000          xcall push_xgset303C
+ 0050 A22E              mov R10,R18
+ 0052 C02E              mov R12,R16
+ 0054                   .dbline -1
+ 0054                   .dbline 115
+ 0054           ; #ifdef AES2_AVAILABLE
+ 0054           ;  CS8416_CS2_HIGH;                     // CS HIGH
+ 0054           ; #endif
+ 0054           ; #ifdef AES3_AVAILABLE
+ 0054           ;  CS8416_CS3_HIGH;                     // CS HIGH
+ 0054           ; #endif
+ 0054           ; #ifdef AES4_AVAILABLE
+ 0054           ;  CS8416_CS4_HIGH;                     // CS HIGH
+ 0054           ; #endif
+ 0054           ; #ifdef AES5_AVAILABLE
+ 0054           ;  CS8416_CS5_HIGH;                     // CS HIGH
+ 0054           ; #endif
+ 0054           ; #ifdef AES6_AVAILABLE
+ 0054           ;  CS8416_CS6_HIGH;                     // CS HIGH
+ 0054           ; #endif
+ 0054           ; #ifdef AES7_AVAILABLE
+ 0054           ;  CS8416_CS7_HIGH;                     // CS HIGH
+ 0054           ; #endif
+ 0054           ; #ifdef AES8_AVAILABLE
+ 0054           ;  CS8416_CS8_HIGH;                     // CS HIGH
+ 0054           ; #endif
+ 0054           ; }
+ 0054           ; /*****************************************************************/
+ 0054           ; // call this routine to write to the audio reciever
+ 0054           ; void CS8416_write1(unsigned char address, unsigned char data)
+ 0054           ; {
+ 0054                   .dbline 118
+ 0054           ;  unsigned char header;
+ 0054           ;  
+ 0054           ;  CS8416_CS1_LOW;                //CS LOW
+ 0054 4498              cbi 0x8,4
+ 0056                   .dbline 119
+ 0056           ;  header = 0x20;                       // this 0010 000(0) for write
+ 0056 40E2              ldi R20,32
+ 0058                   .dbline 120
+ 0058           ;  CS8416_write_data(header);   
+ 0058 042F              mov R16,R20
+ 005A 07D0              xcall _CS8416_write_data
+ 005C                   .dbline 121
+ 005C           ;  CS8416_write_data(address);
+ 005C 0C2D              mov R16,R12
+ 005E 05D0              xcall _CS8416_write_data
+ 0060                   .dbline 122
+ 0060           ;  CS8416_write_data(data);
+ 0060 0A2D              mov R16,R10
+ 0062 03D0              xcall _CS8416_write_data
+ 0064                   .dbline 123
+ 0064           ;  CS8416_CS1_HIGH;                     // CS HIGH
+ 0064 449A              sbi 0x8,4
+ 0066                   .dbline -2
+ 0066           L5:
+ 0066                   .dbline 0 ; func end
+ 0066 0C940000          xjmp pop_xgset303C
+ 006A                   .dbsym r header 20 c
+ 006A                   .dbsym r data 10 c
+ 006A                   .dbsym r address 12 c
+ 006A                   .dbend
+ 006A                   .dbfunc e CS8416_write_data _CS8416_write_data fV
+ 006A           ;              i -> R20
+ 006A           ;       data_out -> R16
+                        .even
+ 006A           _CS8416_write_data::
+ 006A 4A93              st -y,R20
+ 006C                   .dbline -1
+ 006C                   .dbline 234
+ 006C           ; }
+ 006C           ; #ifdef AES2_AVAILABLE
+ 006C           ; /*****************************************************************/
+ 006C           ; // call this routine to write to the audio reciever
+ 006C           ; void CS8416_write2(unsigned char address, unsigned char data)
+ 006C           ; {
+ 006C           ;  unsigned char header;
+ 006C           ;  
+ 006C           ;  CS8416_CS2_LOW;                //CS LOW
+ 006C           ;  header = 0x20;                       // this 0010 000(0) for write
+ 006C           ;  CS8416_write_data(header);   
+ 006C           ;  CS8416_write_data(address);
+ 006C           ;  CS8416_write_data(data);
+ 006C           ;  CS8416_CS2_HIGH;               //CS HIGH
+ 006C           ;  
+ 006C           ; }
+ 006C           ; #endif
+ 006C           ; #ifdef AES3_AVAILABLE
+ 006C           ; /*****************************************************************/
+ 006C           ; // call this routine to write to the audio reciever
+ 006C           ; void CS8416_write3(unsigned char address, unsigned char data)
+ 006C           ; {
+ 006C           ;  unsigned char header;
+ 006C           ;  
+ 006C           ;  CS8416_CS3_LOW;                //CS LOW
+ 006C           ;  header = 0x20;                       // this 0010 000(0) for write
+ 006C           ;  CS8416_write_data(header);   
+ 006C           ;  CS8416_write_data(address);
+ 006C           ;  CS8416_write_data(data);
+ 006C           ;  CS8416_CS3_HIGH;               //CS HIGH
+ 006C           ; }
+ 006C           ; #endif
+ 006C           ; #ifdef AES4_AVAILABLE
+ 006C           ; /*****************************************************************/
+ 006C           ; // call this routine to write to the audio reciever
+ 006C           ; void CS8416_write4(unsigned char address, unsigned char data)
+ 006C           ; {
+ 006C           ;  unsigned char header;
+ 006C           ;  
+ 006C           ;  CS8416_CS4_LOW;                //CS LOW
+ 006C           ;  header = 0x20;                       // this 0010 000(0) for write
+ 006C           ;  CS8416_write_data(header);   
+ 006C           ;  CS8416_write_data(address);
+ 006C           ;  CS8416_write_data(data);
+ 006C           ;  CS8416_CS4_HIGH;               //CS LOW
+ 006C           ; }
+ 006C           ; #endif
+ 006C           ; #ifdef AES5_AVAILABLE
+ 006C           ; /*****************************************************************/
+ 006C           ; // call this routine to write to the audio reciever
+ 006C           ; void CS8416_write5(unsigned char address, unsigned char data)
+ 006C           ; {
+ 006C           ;  unsigned char header;
+ 006C           ;  
+ 006C           ;  CS8416_CS5_LOW;                //CS LOW
+ 006C           ;  header = 0x20;                       // this 0010 000(0) for write
+ 006C           ;  CS8416_write_data(header);   
+ 006C           ;  CS8416_write_data(address);
+ 006C           ;  CS8416_write_data(data);
+ 006C           ;  CS8416_CS5_HIGH;               //CS HIGH
+ 006C           ; }
+ 006C           ; #endif
+ 006C           ; #ifdef AES6_AVAILABLE
+ 006C           ; /*****************************************************************/
+ 006C           ; // call this routine to write to the audio reciever
+ 006C           ; void CS8416_write6(unsigned char address, unsigned char data)
+ 006C           ; {
+ 006C           ;  unsigned char header;
+ 006C           ;  
+ 006C           ;  CS8416_CS6_LOW;                //CS LOW
+ 006C           ;  header = 0x20;                       // this 0010 000(0) for write
+ 006C           ;  CS8416_write_data(header);   
+ 006C           ;  CS8416_write_data(address);
+ 006C           ;  CS8416_write_data(data);
+ 006C           ;  CS8416_CS6_HIGH;               //CS HIGH
+ 006C           ; }
+ 006C           ; #endif
+ 006C           ; #ifdef AES7_AVAILABLE
+ 006C           ; /*****************************************************************/
+ 006C           ; // call this routine to write to the audio reciever
+ 006C           ; void CS8416_write7(unsigned char address, unsigned char data)
+ 006C           ; {
+ 006C           ;  unsigned char header;
+ 006C           ;  
+ 006C           ;  CS8416_CS7_LOW;                //CS LOW
+ 006C           ;  header = 0x20;                       // this 0010 000(0) for write
+ 006C           ;  CS8416_write_data(header);   
+ 006C           ;  CS8416_write_data(address);
+ 006C           ;  CS8416_write_data(data);
+ 006C           ;  CS8416_CS7_HIGH;               //CS HIGH
+ 006C           ; }
+ 006C           ; #endif
+ 006C           ; #ifdef AES8_AVAILABLE
+ 006C           ; /*****************************************************************/
+ 006C           ; // call this routine to write to the audio reciever
+ 006C           ; void CS8416_write8(unsigned char address, unsigned char data)
+ 006C           ; {
+ 006C           ;  unsigned char header;
+ 006C           ;  
+ 006C           ;  CS8416_CS8_LOW;                //CS LOW
+ 006C           ;  header = 0x20;                       // this 0010 000(0) for write
+ 006C           ;  CS8416_write_data(header);   
+ 006C           ;  CS8416_write_data(address);
+ 006C           ;  CS8416_write_data(data);
+ 006C           ;  CS8416_CS8_HIGH;               //CS HIGH
+ 006C           ; }
+ 006C           ; #endif
+ 006C           ; /*****************************************************************/
+ 006C           ; // call this routine to write data  
+ 006C           ; void CS8416_write_data(unsigned char data_out)
+ 006C           ; {
+ 006C                   .dbline 237
+ 006C           ;  unsigned char i;
+ 006C           ;  
+ 006C           ;  CS8416_CLK_LOW;                // HAVE CLOCK LOW
+ 006C 4298              cbi 0x8,2
+ 006E                   .dbline 238
+ 006E           ;  for (i=0;i<BIT_COUNTER;i++)
+ 006E 4427              clr R20
+ 0070 09C0              xjmp L10
+ 0072           L7:
+ 0072                   .dbline 239
+ 0072           ;  {
+ 0072                   .dbline 240
+ 0072           ;   if ((data_out & 0x80) == 0) 
+ 0072 07FD              sbrc R16,7
+ 0074 02C0              rjmp L11
+ 0076           X0:
+ 0076                   .dbline 241
+ 0076           ;        CS8416_DATA_LOW;                  // SEND 0 FOR DATA
+ 0076 4198              cbi 0x8,1
+ 0078 01C0              xjmp L12
+ 007A           L11:
+ 007A                   .dbline 243
+ 007A           ;   else
+ 007A           ;        CS8416_DATA_HIGH;                 // SEND 1 FOR DATA
+ 007A 419A              sbi 0x8,1
+ 007C           L12:
+ 007C                   .dbline 245
+ 007C           ;   
+ 007C           ;   data_out = data_out << 1;    // left shift 1 place
+ 007C 000F              lsl R16
+ 007E                   .dbline 247
+ 007E           ; 
+ 007E           ;   CS8416_CLK_HIGH;                    // CLOCK HIGH
+ 007E 429A              sbi 0x8,2
+ 0080                   .dbline 248
+ 0080           ;   CS8416_CLK_LOW;                 // CLOCK LOW
+ 0080 4298              cbi 0x8,2
+ 0082                   .dbline 249
+ 0082           ;  }
+ 0082           L8:
+ 0082                   .dbline 238
+ 0082 4395              inc R20
+ 0084           L10:
+ 0084                   .dbline 238
+ 0084 4830              cpi R20,8
+ 0086 A8F3              brlo L7
+ 0088           X1:
+ 0088                   .dbline -2
+ 0088           L6:
+ 0088                   .dbline 0 ; func end
+ 0088 4991              ld R20,y+
+ 008A 0895              ret
+ 008C                   .dbsym r i 20 c
+ 008C                   .dbsym r data_out 16 c
+ 008C                   .dbend
+ 008C                   .dbfunc e CS8416_read1 _CS8416_read1 fc
+ 008C           ;           data -> R10
+ 008C           ;         header -> R20
+ 008C           ;        address -> R10
+                        .even
+ 008C           _CS8416_read1::
+ 008C AA92              st -y,R10
+ 008E 4A93              st -y,R20
+ 0090 A02E              mov R10,R16
+ 0092                   .dbline -1
+ 0092                   .dbline 254
+ 0092           ; }
+ 0092           ; /******************************************************************/
+ 0092           ;  // call this routine to read the audio reciever
+ 0092           ; unsigned char CS8416_read1(unsigned char address)
+ 0092           ; {
+ 0092                   .dbline 258
+ 0092           ;  unsigned char header;
+ 0092           ;  unsigned char data;
+ 0092           ;  
+ 0092           ;  CS8416_CS1_LOW;                // CS LOW
+ 0092 4498              cbi 0x8,4
+ 0094                   .dbline 259
+ 0094           ;  header = 0x20;                       // this 0010 000(0) for write
+ 0094 40E2              ldi R20,32
+ 0096                   .dbline 260
+ 0096           ;  CS8416_write_data(header);   
+ 0096 042F              mov R16,R20
+ 0098 E8DF              xcall _CS8416_write_data
+ 009A                   .dbline 261
+ 009A           ;  CS8416_write_data(address);
+ 009A 0A2D              mov R16,R10
+ 009C E6DF              xcall _CS8416_write_data
+ 009E                   .dbline 262
+ 009E           ;  CS8416_CS1_HIGH;               // CS HIGH
+ 009E 449A              sbi 0x8,4
+ 00A0                   .dbline 264
+ 00A0           ;  
+ 00A0           ;  CS8416_CS1_LOW;              // CS LOW
+ 00A0 4498              cbi 0x8,4
+ 00A2                   .dbline 265
+ 00A2           ;  header = 0x21;                       // this 0010 000(1) for read
+ 00A2 41E2              ldi R20,33
+ 00A4                   .dbline 266
+ 00A4           ;  CS8416_write_data(header);
+ 00A4 042F              mov R16,R20
+ 00A6 E1DF              xcall _CS8416_write_data
+ 00A8                   .dbline 267
+ 00A8           ;  data = CS8416_read_data();
+ 00A8 05D0              xcall _CS8416_read_data
+ 00AA A02E              mov R10,R16
+ 00AC                   .dbline 268
+ 00AC           ;  CS8416_CS1_HIGH;               // CS HIGH
+ 00AC 449A              sbi 0x8,4
+ 00AE                   .dbline 270
+ 00AE           ;  
+ 00AE           ;  return data;
+ 00AE                   .dbline -2
+ 00AE           L13:
+ 00AE                   .dbline 0 ; func end
+ 00AE 4991              ld R20,y+
+ 00B0 A990              ld R10,y+
+ 00B2 0895              ret
+ 00B4                   .dbsym r data 10 c
+ 00B4                   .dbsym r header 20 c
+ 00B4                   .dbsym r address 10 c
+ 00B4                   .dbend
+ 00B4                   .dbfunc e CS8416_read_data _CS8416_read_data fc
+ 00B4           ;              i -> R18
+ 00B4           ;        data_in -> R16
+                        .even
+ 00B4           _CS8416_read_data::
+ 00B4                   .dbline -1
+ 00B4                   .dbline 436
+ 00B4           ; }
+ 00B4           ; #ifdef AES2_AVAILABLE
+ 00B4           ; /******************************************************************/
+ 00B4           ;  // call this routine to read the audio reciever
+ 00B4           ; unsigned char CS8416_read2(unsigned char address)
+ 00B4           ; {
+ 00B4           ;  unsigned char header;
+ 00B4           ;  unsigned char data;
+ 00B4           ;  
+ 00B4           ;  CS8416_CS2_LOW;              // CS LOW
+ 00B4           ;  header = 0x20;                       // this 0010 000(0) for write
+ 00B4           ;  CS8416_write_data(header);   
+ 00B4           ;  CS8416_write_data(address);
+ 00B4           ;  CS8416_CS2_HIGH;             // CS HIGH
+ 00B4           ;  
+ 00B4           ;  CS8416_CS2_LOW;              // CS LOW
+ 00B4           ;  header = 0x21;                       // this 0010 000(1) for read
+ 00B4           ;  CS8416_write_data(header);
+ 00B4           ;  data = CS8416_read_data();
+ 00B4           ;  CS8416_CS2_HIGH;             // CS HIGH
+ 00B4           ;   
+ 00B4           ;  return data;
+ 00B4           ; }
+ 00B4           ; #endif
+ 00B4           ; #ifdef AES3_AVAILABLE
+ 00B4           ; /******************************************************************/
+ 00B4           ;  // call this routine to read the audio reciever
+ 00B4           ; unsigned char CS8416_read3(unsigned char address)
+ 00B4           ; {
+ 00B4           ;  unsigned char header;
+ 00B4           ;  unsigned char data;
+ 00B4           ;  
+ 00B4           ;  CS8416_CS3_LOW;              // CS LOW
+ 00B4           ;  header = 0x20;                       // this 0010 000(0) for write
+ 00B4           ;  CS8416_write_data(header);   
+ 00B4           ;  CS8416_write_data(address);
+ 00B4           ;  CS8416_CS3_HIGH;             // CS HIGH
+ 00B4           ;  
+ 00B4           ;  CS8416_CS3_LOW;              // CS LOW
+ 00B4           ;  header = 0x21;                       // this 0010 000(1) for read
+ 00B4           ;  CS8416_write_data(header);
+ 00B4           ;  data = CS8416_read_data();
+ 00B4           ;  CS8416_CS3_HIGH;             // CS HIGH
+ 00B4           ;   
+ 00B4           ;  return data;
+ 00B4           ; }
+ 00B4           ; #endif
+ 00B4           ; #ifdef AES4_AVAILABLE
+ 00B4           ; /******************************************************************/
+ 00B4           ;  // call this routine to read the audio reciever
+ 00B4           ; unsigned char CS8416_read4(unsigned char address)
+ 00B4           ; {
+ 00B4           ;  unsigned char header;
+ 00B4           ;  unsigned char data;
+ 00B4           ;  
+ 00B4           ;  CS8416_CS4_LOW;              // CS LOW
+ 00B4           ;  header = 0x20;                       // this 0010 000(0) for write
+ 00B4           ;  CS8416_write_data(header);   
+ 00B4           ;  CS8416_write_data(address);
+ 00B4           ;  CS8416_CS4_HIGH;             // CS HIGH
+ 00B4           ;  
+ 00B4           ;  CS8416_CS4_LOW;              // CS LOW
+ 00B4           ;  header = 0x21;                       // this 0010 000(1) for read
+ 00B4           ;  CS8416_write_data(header);
+ 00B4           ;  data = CS8416_read_data();
+ 00B4           ;  CS8416_CS4_HIGH;             // CS HIGH
+ 00B4           ;   
+ 00B4           ;  return data;
+ 00B4           ; }
+ 00B4           ; #endif
+ 00B4           ; #ifdef AES5_AVAILABLE
+ 00B4           ; /******************************************************************/
+ 00B4           ;  // call this routine to read the audio reciever
+ 00B4           ; unsigned char CS8416_read5(unsigned char address)
+ 00B4           ; {
+ 00B4           ;  unsigned char header;
+ 00B4           ;  unsigned char data;
+ 00B4           ;  
+ 00B4           ;  CS8416_CS5_LOW;              // CS LOW
+ 00B4           ;  header = 0x20;                       // this 0010 000(0) for write
+ 00B4           ;  CS8416_write_data(header);   
+ 00B4           ;  CS8416_write_data(address);
+ 00B4           ;  CS8416_CS5_HIGH;             // CS HIGH
+ 00B4           ;  
+ 00B4           ;  CS8416_CS5_LOW;              // CS LOW
+ 00B4           ;  header = 0x21;                       // this 0010 000(1) for read
+ 00B4           ;  CS8416_write_data(header);
+ 00B4           ;  data = CS8416_read_data();
+ 00B4           ;  CS8416_CS5_HIGH;             // CS HIGH
+ 00B4           ;   
+ 00B4           ;  return data;
+ 00B4           ; }
+ 00B4           ; #endif
+ 00B4           ; #ifdef AES6_AVAILABLE
+ 00B4           ; /******************************************************************/
+ 00B4           ;  // call this routine to read the audio reciever
+ 00B4           ; unsigned char CS8416_read6(unsigned char address)
+ 00B4           ; {
+ 00B4           ;  unsigned char header;
+ 00B4           ;  unsigned char data;
+ 00B4           ;  
+ 00B4           ;  CS8416_CS6_LOW;              // CS LOW
+ 00B4           ;  header = 0x20;                       // this 0010 000(0) for write
+ 00B4           ;  CS8416_write_data(header);   
+ 00B4           ;  CS8416_write_data(address);
+ 00B4           ;  CS8416_CS6_HIGH;             // CS HIGH
+ 00B4           ;  
+ 00B4           ;  CS8416_CS6_LOW;              // CS LOW
+ 00B4           ;  header = 0x21;                       // this 0010 000(1) for read
+ 00B4           ;  CS8416_write_data(header);
+ 00B4           ;  data = CS8416_read_data();
+ 00B4           ;  CS8416_CS6_HIGH;             // CS HIGH
+ 00B4           ;   
+ 00B4           ;  return data;
+ 00B4           ; }
+ 00B4           ; #endif
+ 00B4           ; #ifdef AES7_AVAILABLE
+ 00B4           ; /******************************************************************/
+ 00B4           ;  // call this routine to read the audio reciever
+ 00B4           ; unsigned char CS8416_read7(unsigned char address)
+ 00B4           ; {
+ 00B4           ;  unsigned char header;
+ 00B4           ;  unsigned char data;
+ 00B4           ;  
+ 00B4           ;  CS8416_CS7_LOW;              // CS LOW
+ 00B4           ;  header = 0x20;                       // this 0010 000(0) for write
+ 00B4           ;  CS8416_write_data(header);   
+ 00B4           ;  CS8416_write_data(address);
+ 00B4           ;  CS8416_CS7_HIGH;             // CS HIGH
+ 00B4           ;  
+ 00B4           ;  CS8416_CS7_LOW;              // CS LOW
+ 00B4           ;  header = 0x21;                       // this 0010 000(1) for read
+ 00B4           ;  CS8416_write_data(header);
+ 00B4           ;  data = CS8416_read_data();
+ 00B4           ;  CS8416_CS7_HIGH;             // CS HIGH
+ 00B4           ;   
+ 00B4           ;  return data;
+ 00B4           ; }
+ 00B4           ; #endif
+ 00B4           ; #ifdef AES8_AVAILABLE
+ 00B4           ; /******************************************************************/
+ 00B4           ;  // call this routine to read the audio reciever
+ 00B4           ; unsigned char CS8416_read8(unsigned char address)
+ 00B4           ; {
+ 00B4           ;  unsigned char header;
+ 00B4           ;  unsigned char data;
+ 00B4           ;  
+ 00B4           ;  CS8416_CS8_LOW;              // CS LOW
+ 00B4           ;  header = 0x20;                       // this 0010 000(0) for write
+ 00B4           ;  CS8416_write_data(header);   
+ 00B4           ;  CS8416_write_data(address);
+ 00B4           ;  CS8416_CS8_HIGH;             // CS HIGH
+ 00B4           ;  
+ 00B4           ;  CS8416_CS8_LOW;              // CS LOW
+ 00B4           ;  header = 0x21;                       // this 0010 000(1) for read
+ 00B4           ;  CS8416_write_data(header);
+ 00B4           ;  data = CS8416_read_data();
+ 00B4           ;  CS8416_CS8_HIGH;             // CS HIGH
+ 00B4           ;   
+ 00B4           ;  return data;
+ 00B4           ; }
+ 00B4           ; #endif
+ 00B4           ; /*****************************************************************/
+ 00B4           ; // call this routine to write data  
+ 00B4           ; unsigned char CS8416_read_data(void)
+ 00B4           ; {
+ 00B4                   .dbline 439
+ 00B4           ;  unsigned char i,data_in;
+ 00B4           ; 
+ 00B4           ;  CS8416_CLK_LOW;                // HAVE CLOCK LOW
+ 00B4 4298              cbi 0x8,2
+ 00B6                   .dbline 440
+ 00B6           ;  data_in = 0;                   // reset the data register
+ 00B6 0027              clr R16
+ 00B8                   .dbline 442
+ 00B8           ;  
+ 00B8           ;  for (i=0;i<BIT_COUNTER;i++)
+ 00B8 2227              clr R18
+ 00BA 09C0              xjmp L18
+ 00BC           L15:
+ 00BC                   .dbline 443
+ 00BC           ;  {
+ 00BC                   .dbline 445
+ 00BC           ;  
+ 00BC           ;   data_in = data_in << 1;      // left shift 1 place
+ 00BC 000F              lsl R16
+ 00BE                   .dbline 447
+ 00BE           ; 
+ 00BE           ;   if ((CS8416_READ_DATA) == 0)
+ 00BE 3399              sbic 0x6,3
+ 00C0 02C0              rjmp L19
+ 00C2           X2:
+ 00C2                   .dbline 448
+ 00C2           ;        data_in &= ~0x01;        // read 0 for data
+ 00C2 0E7F              andi R16,254
+ 00C4 01C0              xjmp L20
+ 00C6           L19:
+ 00C6                   .dbline 450
+ 00C6           ;   else
+ 00C6           ;        data_in |= 0x01;         // read 1 for data
+ 00C6 0160              ori R16,1
+ 00C8           L20:
+ 00C8                   .dbline 452
+ 00C8           ;   
+ 00C8           ;   CS8416_CLK_HIGH;    // CLOCK HIGH
+ 00C8 429A              sbi 0x8,2
+ 00CA                   .dbline 453
+ 00CA           ;   CS8416_CLK_LOW;     // CLOCK LOW
+ 00CA 4298              cbi 0x8,2
+ 00CC                   .dbline 454
+ 00CC           ;  }
+ 00CC           L16:
+ 00CC                   .dbline 442
+ 00CC 2395              inc R18
+ 00CE           L18:
+ 00CE                   .dbline 442
+ 00CE 2830              cpi R18,8
+ 00D0 A8F3              brlo L15
+ 00D2           X3:
+ 00D2                   .dbline 455
+ 00D2           ;  return data_in;
+ 00D2                   .dbline -2
+ 00D2           L14:
+ 00D2                   .dbline 0 ; func end
+ 00D2 0895              ret
+ 00D4                   .dbsym r i 18 c
+ 00D4                   .dbsym r data_in 16 c
+ 00D4                   .dbend
+ 00D4                   .dbfunc e CS8416_READ_LOCK_ALL _CS8416_READ_LOCK_ALL fc
+ 00D4           ;              i -> R10
+ 00D4           ;         status -> R20
+                        .even
+ 00D4           _CS8416_READ_LOCK_ALL::
+ 00D4 AA92              st -y,R10
+ 00D6 4A93              st -y,R20
+ 00D8                   .dbline -1
+ 00D8                   .dbline 459
+ 00D8           ; }
+ 00D8           ; /*****************************************************************/
+ 00D8           ; unsigned char CS8416_READ_LOCK_ALL(void)
+ 00D8           ; {
+ 00D8                   .dbline 460
+ 00D8           ;  unsigned char status=0;
+ 00D8 4427              clr R20
+ 00DA                   .dbline 461
+ 00DA           ;  unsigned char i=0;
+ 00DA                   .dbline 463
+ 00DA           ;  
+ 00DA           ;  i = CS8416_read1(0x0C);                      // read the lock bit
+ 00DA 0CE0              ldi R16,12
+ 00DC D7DF              xcall _CS8416_read1
+ 00DE A02E              mov R10,R16
+ 00E0                   .dbline 464
+ 00E0           ;  if (i == 0)
+ 00E0 0023              tst R16
+ 00E2 11F4              brne L22
+ 00E4           X4:
+ 00E4                   .dbline 465
+ 00E4           ;       status &= ~BIT0;                                // signal is locked
+ 00E4 4E7F              andi R20,254
+ 00E6 01C0              xjmp L23
+ 00E8           L22:
+ 00E8                   .dbline 467
+ 00E8           ;  else
+ 00E8           ;       status |= BIT0;                                 // signal is not locked
+ 00E8 4160              ori R20,1
+ 00EA           L23:
+ 00EA                   .dbline 517
+ 00EA           ; #ifdef AES2_AVAILABLE
+ 00EA           ;  i = CS8416_read2(0x0C);                      // read the lock bit
+ 00EA           ;  if (i == 0)
+ 00EA           ;       status &= ~BIT1;                                // signal is locked
+ 00EA           ;  else
+ 00EA           ;       status |= BIT1;                                 // signal is not locked
+ 00EA           ; #endif
+ 00EA           ; #ifdef AES3_AVAILABLE
+ 00EA           ;  i = CS8416_read3(0x0C);                      // read the lock bit
+ 00EA           ;  if (i == 0)
+ 00EA           ;       status &= ~BIT2;                                // signal is locked
+ 00EA           ;  else
+ 00EA           ;       status |= BIT2;                                 // signal is not locked
+ 00EA           ; #endif
+ 00EA           ; #ifdef AES4_AVAILABLE
+ 00EA           ;  i = CS8416_read4(0x0C);                      // read the lock bit
+ 00EA           ;  if (i == 0)
+ 00EA           ;       status &= ~BIT3;                                // signal is locked
+ 00EA           ;  else
+ 00EA           ;       status |= BIT3;                                 // signal is not locked
+ 00EA           ; #endif
+ 00EA           ; #ifdef AES5_AVAILABLE
+ 00EA           ;  i = CS8416_read5(0x0C);                      // read the lock bit
+ 00EA           ;  if (i == 0)
+ 00EA           ;       status &= ~BIT4;                                // signal is locked
+ 00EA           ;  else
+ 00EA           ;       status |= BIT4;                                 // signal is not locked*/
+ 00EA           ; #endif
+ 00EA           ; #ifdef AES6_AVAILABLE
+ 00EA           ;  i = CS8416_read6(0x0C);                      // read the lock bit
+ 00EA           ;  if (i == 0)
+ 00EA           ;       status &= ~BIT5;                                // signal is locked
+ 00EA           ;  else
+ 00EA           ;       status |= BIT5;                                 // signal is not locked*/
+ 00EA           ; #endif
+ 00EA           ; #ifdef AES7_AVAILABLE
+ 00EA           ;  i = CS8416_read7(0x0C);                      // read the lock bit
+ 00EA           ;  if (i == 0)
+ 00EA           ;       status &= ~BIT6;                                // signal is locked
+ 00EA           ;  else
+ 00EA           ;       status |= BIT6;                                 // signal is not locked*/
+ 00EA           ; #endif
+ 00EA           ; #ifdef AES8_AVAILABLE
+ 00EA           ;  i = CS8416_read8(0x0C);                      // read the lock bit
+ 00EA           ;  if (i == 0)
+ 00EA           ;       status &= ~BIT7;                                // signal is locked
+ 00EA           ;  else
+ 00EA           ;       status |= BIT7;                                 // signal is not locked*/
+ 00EA           ; #endif
+ 00EA           ;  return status;
+ 00EA 042F              mov R16,R20
+ 00EC                   .dbline -2
+ 00EC           L21:
+ 00EC                   .dbline 0 ; func end
+ 00EC 4991              ld R20,y+
+ 00EE A990              ld R10,y+
+ 00F0 0895              ret
+ 00F2                   .dbsym r i 10 c
+ 00F2                   .dbsym r status 20 c
+ 00F2                   .dbend
+ 00F2                   .dbfunc e RESET_CS8416 _RESET_CS8416 fV
+                        .even
+ 00F2           _RESET_CS8416::
+ 00F2                   .dbline -1
+ 00F2                   .dbline 553
+ 00F2           ; }
+ 00F2           ; /*****************************************************************
+ 00F2           ; unsigned char CS8416_READ_AUDIO_ALL(void)
+ 00F2           ; {
+ 00F2           ;  unsigned char status=0;
+ 00F2           ;  unsigned char i=0;
+ 00F2           ;  
+ 00F2           ;  i = CS8416_read1(0x0B);                      // read the pcm bit
+ 00F2           ;  if ((i & PCM_MASK) == 0)
+ 00F2           ;       status |= 0x01;                                 // signal is not PCM audio
+ 00F2           ;  else
+ 00F2           ;       status &= ~0x01;                                // signal is PCM audio
+ 00F2           ; 
+ 00F2           ;  i = CS8416_read2(0x0B);                      // read the pcm bit
+ 00F2           ;  if ((i & PCM_MASK) == 0)
+ 00F2           ;       status |= 0x02;                                 // signal is not PCM audio
+ 00F2           ;  else
+ 00F2           ;       status &= ~0x02;                                // signal is PCM audio
+ 00F2           ;       
+ 00F2           ;  i = CS8416_read3(0x0B);                      // read the pcm bit
+ 00F2           ;  if ((i & PCM_MASK) == 0)
+ 00F2           ;       status |= 0x04;                                 // signal is not PCM audio
+ 00F2           ;  else
+ 00F2           ;       status &= ~0x04;                                // signal is PCM audio
+ 00F2           ;       
+ 00F2           ;  i = CS8416_read4(0x0B);                      // read the pcm bit
+ 00F2           ;  if ((i & PCM_MASK) == 0)
+ 00F2           ;       status |= 0x08;                                 // signal is not PCM audio
+ 00F2           ;  else
+ 00F2           ;       status &= ~0x08;                                // signal is PCM audio
+ 00F2           ; 
+ 00F2           ;  return status;
+ 00F2           ; }
+ 00F2           ; /*****************************************************************/
+ 00F2           ; void RESET_CS8416(void)
+ 00F2           ; {
+ 00F2                   .dbline 554
+ 00F2           ;  if ((Astatus == 0) && lock_status != LOCKED){ 
+ 00F2 20900100          lds R2,_Astatus
+ 00F6 2220              tst R2
+ 00F8 C1F4              brne L25
+ 00FA           X5:
+ 00FA 80910100          lds R24,_lock_status
+ 00FE 8130              cpi R24,1
+ 0100 A1F0              breq L25
+ 0102           X6:
+ 0102                   .dbline 554
+ 0102                   .dbline 556
+ 0102           ;     //system is not locked and was previously not locked
+ 0102           ;     lock_status = NO_LOCK;              // system is not locked
+ 0102 2224              clr R2
+ 0104 20920100          sts _lock_status,R2
+ 0108                   .dbline 558
+ 0108           ;       
+ 0108           ;       if (lock_counter <= (3*LOCK_COUNTER))  //increment counter, the value that is important is that it is greater than LOCK_COUNTER
+ 0108 8BE4              ldi R24,75
+ 010A 90E0              ldi R25,0
+ 010C 20900200          lds R2,_lock_counter
+ 0110 30900300          lds R3,_lock_counter+1
+ 0114 8215              cp R24,R2
+ 0116 9305              cpc R25,R3
+ 0118 08F4              brsh X13
+ 011A 44C0              xjmp L26
+ 011C           X13:
+ 011C           X7:
+ 011C                   .dbline 559
+ 011C           ;          lock_counter++;                        // increment counter
+ 011C C101              movw R24,R2
+ 011E 0196              adiw R24,1
+ 0120 90930300          sts _lock_counter+1,R25
+ 0124 80930200          sts _lock_counter,R24
+ 0128                   .dbline 560
+ 0128           ;       }
+ 0128 3DC0              xjmp L26
+ 012A           L25:
+ 012A                   .dbline 562
+ 012A           ;  
+ 012A           ;  else if ((Astatus == 0) && lock_status == LOCKED){ 
+ 012A 20900100          lds R2,_Astatus
+ 012E 2220              tst R2
+ 0130 41F4              brne L29
+ 0132           X8:
+ 0132 80910100          lds R24,_lock_status
+ 0136 8130              cpi R24,1
+ 0138 21F4              brne L29
+ 013A           X9:
+ 013A                   .dbline 562
+ 013A                   .dbline 564
+ 013A           ;     //system is not locked and was previously locked
+ 013A           ;     lock_status = NO_LOCK;              // system is not locked
+ 013A 2224              clr R2
+ 013C 20920100          sts _lock_status,R2
+ 0140                   .dbline 565
+ 0140           ;       }
+ 0140 31C0              xjmp L30
+ 0142           L29:
+ 0142                   .dbline 567
+ 0142           ;  
+ 0142           ;  else if ((Astatus != 0) && lock_status != LOCKED && lock_counter >= LOCK_COUNTER){ 
+ 0142 20900100          lds R2,_Astatus
+ 0146 2220              tst R2
+ 0148 21F1              breq L31
+ 014A           X10:
+ 014A 80910100          lds R24,_lock_status
+ 014E 8130              cpi R24,1
+ 0150 01F1              breq L31
+ 0152           X11:
+ 0152 80910200          lds R24,_lock_counter
+ 0156 90910300          lds R25,_lock_counter+1
+ 015A 8931              cpi R24,25
+ 015C E0E0              ldi R30,0
+ 015E 9E07              cpc R25,R30
+ 0160 C0F0              brlo L31
+ 0162           X12:
+ 0162                   .dbline 567
+ 0162                   .dbline 569
+ 0162           ;       //system is locked and was previously not locked
+ 0162           ;     CS8416_write1(0x04,0x00); // stop operation of CS8416 RUN=0 
+ 0162 2227              clr R18
+ 0164 04E0              ldi R16,4
+ 0166 72DF              xcall _CS8416_write1
+ 0168                   .dbline 574
+ 0168           ;       //CS8416_write2(0x04,0x00); // stop operation of CS8416 RUN=0 
+ 0168           ;       //CS8416_write3(0x04,0x00); // stop operation of CS8416 RUN=0 
+ 0168           ;       //CS8416_write4(0x04,0x00); // stop operation of CS8416 RUN=0 
+ 0168           ;       
+ 0168           ;       wait(500);
+ 0168 04EF              ldi R16,500
+ 016A 11E0              ldi R17,1
+ 016C 0E940000          xcall _wait
+ 0170                   .dbline 576
+ 0170           ;       
+ 0170           ;       CS8416_write1(0x04,0x80); // normal operation of CS8416 RUN=1
+ 0170 20E8              ldi R18,128
+ 0172 04E0              ldi R16,4
+ 0174 6BDF              xcall _CS8416_write1
+ 0176                   .dbline 582
+ 0176           ;       //CS8416_write2(0x04,0x80); // normal operation of CS8416 RUN=1
+ 0176           ;       //CS8416_write3(0x04,0x80); // normal operation of CS8416 RUN=1
+ 0176           ;       //CS8416_write4(0x04,0x80); // normal operation of CS8416 RUN=1
+ 0176           ;       
+ 0176           ;       //PORTE &= ~0x04;                                // reset the DOLBY card (RST)
+ 0176           ;       wait(500);
+ 0176 04EF              ldi R16,500
+ 0178 11E0              ldi R17,1
+ 017A 0E940000          xcall _wait
+ 017E                   .dbline 583
+ 017E           ;       lock_status = LOCKED;            //system is locked
+ 017E 81E0              ldi R24,1
+ 0180 80930100          sts _lock_status,R24
+ 0184                   .dbline 584
+ 0184           ;       lock_counter = 0;                        //restart counter
+ 0184 2224              clr R2
+ 0186 3324              clr R3
+ 0188 30920300          sts _lock_counter+1,R3
+ 018C 20920200          sts _lock_counter,R2
+ 0190                   .dbline 590
+ 0190           ;       //PORTE |= 0x04;                                 // take the DOLBY card out of reset (RST)
+ 0190           ; 
+ 0190           ;       //reset METADATA buffer
+ 0190           ;       //frame_sync = NO;       
+ 0190           ;       //buffer_full = NO;      
+ 0190           ;       }
+ 0190 09C0              xjmp L32
+ 0192           L31:
+ 0192                   .dbline 592
+ 0192           ; 
+ 0192           ;   else { 
+ 0192                   .dbline 595
+ 0192           ;       //system is locked and was already locked
+ 0192           ;       //PORTE |= 0x10;                                // take CS8416 out of reset
+ 0192           ;       lock_status = LOCKED;           // system is locked
+ 0192 81E0              ldi R24,1
+ 0194 80930100          sts _lock_status,R24
+ 0198                   .dbline 596
+ 0198           ;       lock_counter = 0;                       //restart counter
+ 0198 2224              clr R2
+ 019A 3324              clr R3
+ 019C 30920300          sts _lock_counter+1,R3
+ 01A0 20920200          sts _lock_counter,R2
+ 01A4                   .dbline 597
+ 01A4           ;       }       
+ 01A4           L32:
+ 01A4           L30:
+ 01A4           L26:
+ 01A4                   .dbline -2
+ 01A4           L24:
+ 01A4                   .dbline 0 ; func end
+ 01A4 0895              ret
+ 01A6                   .dbend
+                        .area bss(ram, con, rel)
+ 0000                   .dbfile H:\OPENGE~1\D62XX\D6203A\Software\atmel\V104-N~1\cs84xx.c
+ 0000           _Adata::
+ 0000                   .blkb 1
+ 0001                   .dbsym e Adata _Adata c
+ 0001           _Astatus::
+ 0001                   .blkb 1
+ 0002                   .dbsym e Astatus _Astatus c
+ 0002           _Aformat::
+ 0002                   .blkb 1
+ 0003                   .dbsym e Aformat _Aformat c
+ 0003           ; }
