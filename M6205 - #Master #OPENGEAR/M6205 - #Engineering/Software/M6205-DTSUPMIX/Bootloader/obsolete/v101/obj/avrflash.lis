@@ -1,0 +1,405 @@
+                        .module avrflash.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053Gdts\Atmel\Bootloader\V101\common\avrflash.c
+ 0000                   .dbfunc e flashReadPage _flashReadPage fpc
+ 0000           ;      saveRAMPZ -> R10
+ 0000           ;           data -> R12,R13
+ 0000           ;             ix -> R20,R21
+ 0000           ;         buffer -> R18,R19
+ 0000           ;           page -> R16,R17
+                        .even
+ 0000           _flashReadPage::
+ 0000 0E940000          xcall push_xgset303C
+ 0004                   .dbline -1
+ 0004                   .dbline 58
+ 0004           ; // Filename: avrflash.c
+ 0004           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the Bootloader
+ 0004           ; //                                                                          
+ 0004           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0004           ; //                                                                          
+ 0004           ; // This file is distributed under the terms of the License Agreement made   
+ 0004           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0004           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0004           ; // If you do not intend to be bound by the License, then you must immediately
+ 0004           ; // cease to use this file and delete all copies of it from your system and/or
+ 0004           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0004           ; // License and the statements made herein, the provisions of the License shall
+ 0004           ; // govern.                                                                  
+ 0004           ; //                                                                          
+ 0004           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0004           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0004           ; // and creation of design files limited to openGear devices or technologies. 
+ 0004           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0004           ; // technologies is expressly prohibited and immediately terminates your     
+ 0004           ; // license. You are prohibited from reverse engineering this file and from  
+ 0004           ; // modifying it in any way without the express prior written consent of     
+ 0004           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0004           ; // you of this file must acknowledge in writing that it is the property of  
+ 0004           ; // Ross Video Ltd and used under license.                                   
+ 0004           ; //                                                                          
+ 0004           ; // This file is provided without any express or implied warranties, including,
+ 0004           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0004           ; // for a particular purpose. It is not intended for use in life support     
+ 0004           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0004           ; // prohibited.                                                              
+ 0004           ; //                                                                          
+ 0004           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0004           ; // of, or the results of the use of, the software and documentation in terms 
+ 0004           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0004           ; // rely on the software, documentation and results solely at your own risk. 
+ 0004           ; //                                                                          
+ 0004           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0004           ; //                                                                          
+ 0004           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:40 $                            
+ 0004           ; //                                                                          
+ 0004           ; // Description:
+ 0004           ; //      Functions to read and write flash on the AVR.
+ 0004           ; //      Low level support is provided by flashdrv.s.
+ 0004           ; 
+ 0004           ; 
+ 0004           ; #include <ioCAN128v.h>
+ 0004           ; #include <macros.h>
+ 0004           ; #include <string.h>
+ 0004           ; 
+ 0004           ; #include "common/types.h"
+ 0004           ; #include "common/avrflash.h"
+ 0004           ; #include "common/flashdrv.h"
+ 0004           ; 
+ 0004           ; /**
+ 0004           ;  * read the specified 256-byte page from flash into the buffer
+ 0004           ;  */
+ 0004           ; unsigned char* flashReadPage(unsigned int page, unsigned char* buffer)
+ 0004           ; {
+ 0004                   .dbline 59
+ 0004           ;    unsigned char saveRAMPZ = RAMPZ;
+ 0004 ABB6              in R10,0x3b
+ 0006                   .dbline 60
+ 0006           ;    const unsigned char *data = (const unsigned char *) (page << 8);
+ 0006 6801              movw R12,R16
+ 0008 DC2C              mov R13,R12
+ 000A CC24              clr R12
+ 000C                   .dbline 63
+ 000C           ;    unsigned int ix;  // loop counter
+ 000C           ;    
+ 000C           ;    if (buffer)
+ 000C 2030              cpi R18,0
+ 000E 2307              cpc R18,R19
+ 0010 C1F0              breq L2
+ 0012           X0:
+ 0012                   .dbline 64
+ 0012           ;    {
+ 0012                   .dbline 65
+ 0012           ;       RAMPZ = (page >> 8) & 0x01;
+ 0012 C801              movw R24,R16
+ 0014 892F              mov R24,R25
+ 0016 9927              clr R25
+ 0018 8170              andi R24,1
+ 001A 9070              andi R25,0
+ 001C 8BBF              out 0x3b,R24
+ 001E                   .dbline 66
+ 001E           ;       for (ix = 0; ix < FLASH_PAGE; ix++)
+ 001E 4427              clr R20
+ 0020 5527              clr R21
+ 0022 0AC0              xjmp L7
+ 0024           L4:
+ 0024                   .dbline 67
+ 0024           ;       {
+ 0024                   .dbline 68
+ 0024           ;          buffer[ix] = data[ix];
+ 0024 FA01              movw R30,R20
+ 0026 EC0D              add R30,R12
+ 0028 FD1D              adc R31,R13
+ 002A 2690              elpm R2,Z
+ 002C FA01              movw R30,R20
+ 002E E20F              add R30,R18
+ 0030 F31F              adc R31,R19
+ 0032 2082              std z+0,R2
+ 0034                   .dbline 69
+ 0034           ;       }
+ 0034           L5:
+ 0034                   .dbline 66
+ 0034 4F5F              subi R20,255  ; offset = 1
+ 0036 5F4F              sbci R21,255
+ 0038           L7:
+ 0038                   .dbline 66
+ 0038 4030              cpi R20,0
+ 003A E1E0              ldi R30,1
+ 003C 5E07              cpc R21,R30
+ 003E 90F3              brlo L4
+ 0040           X1:
+ 0040                   .dbline 70
+ 0040           ;       RAMPZ = saveRAMPZ;
+ 0040 ABBE              out 0x3b,R10
+ 0042                   .dbline 71
+ 0042           ;    }
+ 0042           L2:
+ 0042                   .dbline 72
+ 0042           ;    return buffer;
+ 0042 8901              movw R16,R18
+ 0044                   .dbline -2
+ 0044           L1:
+ 0044                   .dbline 0 ; func end
+ 0044 0C940000          xjmp pop_xgset303C
+ 0048                   .dbsym r saveRAMPZ 10 c
+ 0048                   .dbsym r data 12 pkc
+ 0048                   .dbsym r ix 20 i
+ 0048                   .dbsym r buffer 18 pc
+ 0048                   .dbsym r page 16 i
+ 0048                   .dbend
+ 0048                   .dbfunc e flashErasePage _flashErasePage fV
+ 0048           ;           page -> R20,R21
+                        .even
+ 0048           _flashErasePage::
+ 0048 4A93              st -y,R20
+ 004A 5A93              st -y,R21
+ 004C A801              movw R20,R16
+ 004E                   .dbline -1
+ 004E                   .dbline 77
+ 004E           ; }
+ 004E           ; 
+ 004E           ; /** erase the flash page containing the specified address */
+ 004E           ; void flashErasePage(unsigned int page)
+ 004E           ; {
+ 004E                   .dbline 78
+ 004E           ;    flashProgram(page << 8, (page & 0xff00) | BIT(PGERS) | BIT(SPMEN));              
+ 004E 9A01              movw R18,R20
+ 0050 2070              andi R18,0
+ 0052 2360              ori R18,3
+ 0054 8A01              movw R16,R20
+ 0056 102F              mov R17,R16
+ 0058 0027              clr R16
+ 005A 0E940000          xcall _flashProgram
+ 005E                   .dbline -2
+ 005E           L8:
+ 005E                   .dbline 0 ; func end
+ 005E 5991              ld R21,y+
+ 0060 4991              ld R20,y+
+ 0062 0895              ret
+ 0064                   .dbsym r page 20 i
+ 0064                   .dbend
+ 0064                   .dbfunc e flashStorePage _flashStorePage fV
+ 0064           ;           page -> R20,R21
+                        .even
+ 0064           _flashStorePage::
+ 0064 4A93              st -y,R20
+ 0066 5A93              st -y,R21
+ 0068 A801              movw R20,R16
+ 006A                   .dbline -1
+ 006A                   .dbline 83
+ 006A           ; }
+ 006A           ;  
+ 006A           ; /** store the flash page containing the specified address */
+ 006A           ; void flashStorePage(unsigned int page)
+ 006A           ; {
+ 006A                   .dbline 84
+ 006A           ;    flashProgram(page << 8, (page & 0xff00) | BIT(PGWRT) | BIT(SPMEN));              
+ 006A 9A01              movw R18,R20
+ 006C 2070              andi R18,0
+ 006E 2560              ori R18,5
+ 0070 8A01              movw R16,R20
+ 0072 102F              mov R17,R16
+ 0074 0027              clr R16
+ 0076 0E940000          xcall _flashProgram
+ 007A                   .dbline -2
+ 007A           L9:
+ 007A                   .dbline 0 ; func end
+ 007A 5991              ld R21,y+
+ 007C 4991              ld R20,y+
+ 007E 0895              ret
+ 0080                   .dbsym r page 20 i
+ 0080                   .dbend
+ 0080                   .dbfunc e flashEnableRWW _flashEnableRWW fV
+                        .even
+ 0080           _flashEnableRWW::
+ 0080                   .dbline -1
+ 0080                   .dbline 89
+ 0080           ; }
+ 0080           ;  
+ 0080           ; /** enable flash reads from the application area */
+ 0080           ; void flashEnableRWW(void)
+ 0080           ; {
+ 0080                   .dbline 90
+ 0080           ;    flashProgram(0x00, BIT(RWWSRE)|BIT(SPMEN));
+ 0080 21E1              ldi R18,17
+ 0082 30E0              ldi R19,0
+ 0084 0027              clr R16
+ 0086 1127              clr R17
+ 0088 0E940000          xcall _flashProgram
+ 008C                   .dbline -2
+ 008C           L10:
+ 008C                   .dbline 0 ; func end
+ 008C 0895              ret
+ 008E                   .dbend
+ 008E                   .dbfunc e flashWritePage _flashWritePage fV
+ 008E           ;           buff -> y+2
+ 008E           ;      saveRAMPZ -> R12
+ 008E           ;           dest -> R22,R23
+ 008E           ;            src -> R14,R15
+ 008E           ;             ix -> R20,R21
+ 008E           ;            len -> R20,R21
+ 008E           ;           data -> R12,R13
+ 008E           ;           page -> R10,R11
+                        .even
+ 008E           _flashWritePage::
+ 008E 0E940000          xcall push_xgsetF0FC
+ 0092 6901              movw R12,R18
+ 0094 5801              movw R10,R16
+ 0096 EF97              sbiw R28,63
+ 0098 EF97              sbiw R28,63
+ 009A EF97              sbiw R28,63
+ 009C EF97              sbiw R28,63
+ 009E 2697              sbiw R28,6  ; offset = 258
+ 00A0 FE01              movw R30,R28
+ 00A2 E45F              subi R30,244  ; addi 268
+ 00A4 FE4F              sbci R31,254
+ 00A6 4081              ldd R20,z+0
+ 00A8 5181              ldd R21,z+1
+ 00AA                   .dbline -1
+ 00AA                   .dbline 97
+ 00AA           ; }
+ 00AA           ; 
+ 00AA           ; /**
+ 00AA           ;  *  write len bytes from data to dest
+ 00AA           ;  */
+ 00AA           ; void flashWritePage(unsigned int page, unsigned char* data, int len)
+ 00AA           ; {
+ 00AA                   .dbline 99
+ 00AA           ;    int ix;  // loop counter
+ 00AA           ;    unsigned int dest = page << 8;
+ 00AA B501              movw R22,R10
+ 00AC 762F              mov R23,R22
+ 00AE 6627              clr R22
+ 00B0                   .dbline 101
+ 00B0           ;    unsigned char buff[FLASH_PAGE];
+ 00B0           ;    unsigned char *src = data;
+ 00B0 7601              movw R14,R12
+ 00B2                   .dbline 105
+ 00B2           ;    unsigned char saveRAMPZ;
+ 00B2           ;    
+ 00B2           ;    // make sure we have real data
+ 00B2           ;    if (!data)
+ 00B2 EE20              tst R14
+ 00B4 19F4              brne L12
+ 00B6 FF20              tst R15
+ 00B8 09F4              brne L12
+ 00BA           X2:
+ 00BA                   .dbline 106
+ 00BA           ;       return;
+ 00BA 33C0              xjmp L11
+ 00BC           L12:
+ 00BC                   .dbline 109
+ 00BC           ; 
+ 00BC           ;    // if writing less than a full page, read the current page first
+ 00BC           ;    if (len < FLASH_PAGE)
+ 00BC 4030              cpi R20,0
+ 00BE E1E0              ldi R30,1
+ 00C0 5E07              cpc R21,R30
+ 00C2 84F4              brge L14
+ 00C4           X3:
+ 00C4                   .dbline 110
+ 00C4           ;    {
+ 00C4                   .dbline 111
+ 00C4           ;       flashReadPage(page, buff);
+ 00C4 9E01              movw R18,R28
+ 00C6 2E5F              subi R18,254  ; offset = 2
+ 00C8 3F4F              sbci R19,255
+ 00CA 8501              movw R16,R10
+ 00CC 99DF              xcall _flashReadPage
+ 00CE                   .dbline 112
+ 00CE           ;       memcpy(buff, data,  len);
+ 00CE 5983              std y+1,R21
+ 00D0 4883              std y+0,R20
+ 00D2 9601              movw R18,R12
+ 00D4 8E01              movw R16,R28
+ 00D6 0E5F              subi R16,254  ; offset = 2
+ 00D8 1F4F              sbci R17,255
+ 00DA 0E940000          xcall _memcpy
+ 00DE                   .dbline 113
+ 00DE           ;       src = buff;
+ 00DE CE01              movw R24,R28
+ 00E0 0296              adiw R24,2
+ 00E2 7C01              movw R14,R24
+ 00E4                   .dbline 114
+ 00E4           ;    }
+ 00E4           L14:
+ 00E4                   .dbline 116
+ 00E4           ; 
+ 00E4           ;    saveRAMPZ = RAMPZ;
+ 00E4 CBB6              in R12,0x3b
+ 00E6                   .dbline 117
+ 00E6           ;    RAMPZ = (page >> 8) & 0x01;
+ 00E6 C501              movw R24,R10
+ 00E8 892F              mov R24,R25
+ 00EA 9927              clr R25
+ 00EC 8170              andi R24,1
+ 00EE 9070              andi R25,0
+ 00F0 8BBF              out 0x3b,R24
+ 00F2                   .dbline 120
+ 00F2           ; 
+ 00F2           ;    // copy all the data into the temp buffer
+ 00F2           ;    for (ix = 0; ix < FLASH_PAGE; ix += 2)
+ 00F2 4427              clr R20
+ 00F4 5527              clr R21
+ 00F6           L16:
+ 00F6                   .dbline 121
+ 00F6           ;    {
+ 00F6                   .dbline 122
+ 00F6           ;       flashFillBuffer(dest + ix, *(unsigned int*) (src + ix));
+ 00F6 FA01              movw R30,R20
+ 00F8 EE0D              add R30,R14
+ 00FA FF1D              adc R31,R15
+ 00FC 2081              ldd R18,z+0
+ 00FE 3181              ldd R19,z+1
+ 0100 8B01              movw R16,R22
+ 0102 040F              add R16,R20
+ 0104 151F              adc R17,R21
+ 0106 0E940000          xcall _flashFillBuffer
+ 010A                   .dbline 123
+ 010A           ;    }
+ 010A           L17:
+ 010A                   .dbline 120
+ 010A 4E5F              subi R20,254  ; offset = 2
+ 010C 5F4F              sbci R21,255
+ 010E                   .dbline 120
+ 010E 4030              cpi R20,0
+ 0110 E1E0              ldi R30,1
+ 0112 5E07              cpc R21,R30
+ 0114 84F3              brlt L16
+ 0116           X4:
+ 0116                   .dbline 124
+ 0116           ;    RAMPZ = saveRAMPZ;
+ 0116 CBBE              out 0x3b,R12
+ 0118                   .dbline 127
+ 0118           ; 
+ 0118           ;    // erase the page and write the new one
+ 0118           ;    flashErasePage(page);
+ 0118 8501              movw R16,R10
+ 011A 96DF              xcall _flashErasePage
+ 011C                   .dbline 128
+ 011C           ;    flashStorePage(page);
+ 011C 8501              movw R16,R10
+ 011E A2DF              xcall _flashStorePage
+ 0120                   .dbline 131
+ 0120           ;    
+ 0120           ;    // enable the RWW section
+ 0120           ;    flashEnableRWW(); 
+ 0120 AFDF              xcall _flashEnableRWW
+ 0122                   .dbline -2
+ 0122           L11:
+ 0122                   .dbline 0 ; func end
+ 0122 EF96              adiw R28,63
+ 0124 EF96              adiw R28,63
+ 0126 EF96              adiw R28,63
+ 0128 EF96              adiw R28,63
+ 012A 2696              adiw R28,6  ; offset = 258
+ 012C 0C940000          xjmp pop_xgsetF0FC
+ 0130                   .dbsym l buff 2 A[256:256]c
+ 0130                   .dbsym r saveRAMPZ 12 c
+ 0130                   .dbsym r dest 22 i
+ 0130                   .dbsym r src 14 pc
+ 0130                   .dbsym r ix 20 I
+ 0130                   .dbsym r len 20 I
+ 0130                   .dbsym r data 12 pc
+ 0130                   .dbsym r page 10 i
+ 0130                   .dbend
+ 0130           ; }

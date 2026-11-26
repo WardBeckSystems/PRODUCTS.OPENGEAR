@@ -1,0 +1,1497 @@
+                        .module stringarray.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile H:\Engineering\WBSProducts\OPENGE~1\M62XX\M6205\Software\M6205-DTSUPMIX\ATMEL\v601\M6205\zeuslib\params\stringarray.c
+ 0000                   .dbfunc s getStringArrayNumElements _getStringArrayNumElements fc
+ 0000                   .dbstruct 0 20 sParamType
+ 0000                   .dbfield 0 writeDesc pfc
+ 0000                   .dbfield 2 readValue pfc
+ 0000                   .dbfield 4 writeValue pfc
+ 0000                   .dbfield 6 readElement pfc
+ 0000                   .dbfield 8 writeElement pfc
+ 0000                   .dbfield 10 adjustValue pfV
+ 0000                   .dbfield 12 setDefault pfV
+ 0000                   .dbfield 14 toString pfpc
+ 0000                   .dbfield 16 getSize pfc
+ 0000                   .dbfield 18 type I
+ 0000                   .dbend
+ 0000                   .dbstruct 0 14 sParam
+ 0000                   .dbfield 0 name pkc
+ 0000                   .dbfield 2 oid i
+ 0000                   .dbfield 4 tag i
+ 0000                   .dbfield 6 access pfc
+ 0000                   .dbfield 8 precision c
+ 0000                   .dbfield 9 widget c
+ 0000                   .dbfield 10 impl pkS[sParamType]
+ 0000                   .dbfield 12 data pkV
+ 0000                   .dbend
+ 0000                   .dbstruct 0 5 sStringConstraintType
+ 0000                   .dbfield 0 type c
+ 0000                   .dbfield 1 isValid pfc
+ 0000                   .dbfield 3 encode pfc
+ 0000                   .dbend
+ 0000                   .dbstruct 0 6 sStringConstraint
+ 0000                   .dbfield 0 impl pkS[sStringConstraintType]
+ 0000                   .dbfield 2 length I
+ 0000                   .dbfield 4 cdata pkV
+ 0000                   .dbend
+ 0000                   .dbstruct 0 11 sStringArray
+ 0000                   .dbfield 0 dval pkc
+ 0000                   .dbfield 2 maxLen c
+ 0000                   .dbfield 3 getIndex pfI
+ 0000                   .dbfield 5 get pfpc
+ 0000                   .dbfield 7 set pfV
+ 0000                   .dbfield 9 constraint pkS[sStringConstraint]
+ 0000                   .dbend
+ 0000           ;         sarray -> R20,R21
+ 0000           ;          param -> R22,R23
+                        .even
+ 0000           _getStringArrayNumElements:
+ 0000 0E940000          xcall push_xgsetF000
+ 0004 B801              movw R22,R16
+ 0006                   .dbline -1
+ 0006                   .dbline 55
+ 0006           ; // Filename: stringarray.c
+ 0006           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0006           ; //                                                                          
+ 0006           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0006           ; //                                                                          
+ 0006           ; // This file is distributed under the terms of the License Agreement made   
+ 0006           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0006           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0006           ; // If you do not intend to be bound by the License, then you must immediately
+ 0006           ; // cease to use this file and delete all copies of it from your system and/or
+ 0006           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0006           ; // License and the statements made herein, the provisions of the License shall
+ 0006           ; // govern.                                                                  
+ 0006           ; //                                                                          
+ 0006           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0006           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0006           ; // and creation of design files limited to openGear devices or technologies. 
+ 0006           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0006           ; // technologies is expressly prohibited and immediately terminates your     
+ 0006           ; // license. You are prohibited from reverse engineering this file and from  
+ 0006           ; // modifying it in any way without the express prior written consent of     
+ 0006           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0006           ; // you of this file must acknowledge in writing that it is the property of  
+ 0006           ; // Ross Video Ltd and used under license.                                   
+ 0006           ; //                                                                          
+ 0006           ; // This file is provided without any express or implied warranties, including,
+ 0006           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0006           ; // for a particular purpose. It is not intended for use in life support     
+ 0006           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0006           ; // prohibited.                                                              
+ 0006           ; //                                                                          
+ 0006           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0006           ; // of, or the results of the use of, the software and documentation in terms 
+ 0006           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0006           ; // rely on the software, documentation and results solely at your own risk. 
+ 0006           ; //                                                                          
+ 0006           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0006           ; //                                                                          
+ 0006           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:57 $                            
+ 0006           ; //                                                                          
+ 0006           ; // Description:
+ 0006           ; //      Parameter database - string array parameter
+ 0006           ; 
+ 0006           ; 
+ 0006           ; #include <stdio.h>
+ 0006           ; #include <string.h>
+ 0006           ; 
+ 0006           ; #include "common/binio.h"
+ 0006           ; #include "params/stringarray.h"
+ 0006           ; #include "params/paramdef.h"
+ 0006           ; 
+ 0006           ; #define MAX_STRING_LENGTH  32
+ 0006           ; 
+ 0006           ; static uint8 getStringArrayNumElements (Param* param)
+ 0006           ; {
+ 0006                   .dbline 56
+ 0006           ;    StringArray* sarray = (StringArray*)param->data;
+ 0006 FB01              movw R30,R22
+ 0008 3C96              adiw R30,12
+ 000A 4791              elpm R20,Z+
+ 000C 5691              elpm R21,Z
+ 000E                   .dbline 59
+ 000E           ;    // maxLen is the max size of the serialized data, including a length byte
+ 000E           ;    // and null character byte for each element 
+ 000E           ;    return sarray->maxLen / (param->precision + 2);
+ 000E FB01              movw R30,R22
+ 0010 3896              adiw R30,8
+ 0012 1691              elpm R17,Z
+ 0014 1E5F              subi R17,254    ; addi 2
+ 0016 FA01              movw R30,R20
+ 0018 3296              adiw R30,2
+ 001A 0691              elpm R16,Z
+ 001C 0E940000          xcall div8u
+ 0020                   .dbline -2
+ 0020           L1:
+ 0020                   .dbline 0 ; func end
+ 0020 0C940000          xjmp pop_xgsetF000
+ 0024                   .dbsym r sarray 20 pkS[sStringArray]
+ 0024                   .dbsym r param 22 pkS[sParam]
+ 0024                   .dbend
+ 0024                   .dbfunc s getMaxElementSize _getMaxElementSize fc
+ 0024           ;          param -> R16,R17
+                        .even
+ 0024           _getMaxElementSize:
+ 0024                   .dbline -1
+ 0024                   .dbline 65
+ 0024           ; }
+ 0024           ; 
+ 0024           ; // Precision is the string length. Maximum element size includes the null 
+ 0024           ; // character
+ 0024           ; static uint8 getMaxElementSize (Param* param)
+ 0024           ; {
+ 0024                   .dbline 66
+ 0024           ;     return param->precision + 1;
+ 0024 F801              movw R30,R16
+ 0026 3896              adiw R30,8
+ 0028 0691              elpm R16,Z
+ 002A 0F5F              subi R16,255    ; addi 1
+ 002C                   .dbline -2
+ 002C           L2:
+ 002C                   .dbline 0 ; func end
+ 002C 0895              ret
+ 002E                   .dbsym r param 16 pkS[sParam]
+ 002E                   .dbend
+ 002E                   .dbfunc s getStringArrayDefaultElementValue _getStringArrayDefaultElementValue fpc
+ 002E           ;            len -> R12
+ 002E           ; maxElementSize -> R22,R23
+ 002E           ;         buffer -> R10,R11
+ 002E           ;          index -> R20,R21
+ 002E           ;          param -> R14,R15
+                        .even
+ 002E           _getStringArrayDefaultElementValue:
+ 002E 0E940000          xcall push_xgsetF0FC
+ 0032 A901              movw R20,R18
+ 0034 7801              movw R14,R16
+ 0036 2297              sbiw R28,2
+ 0038 AC84              ldd R10,y+12
+ 003A BD84              ldd R11,y+13
+ 003C 6E85              ldd R22,y+14
+ 003E 7F85              ldd R23,y+15
+ 0040                   .dbline -1
+ 0040                   .dbline 71
+ 0040           ; }
+ 0040           ; 
+ 0040           ; static char* getStringArrayDefaultElementValue(StringArray* param, int index, 
+ 0040           ;                                                char* buffer, int maxElementSize)
+ 0040           ; {
+ 0040                   .dbline 72
+ 0040           ;     uint8 len = cstrlen(param->dval);
+ 0040 F701              movw R30,R14
+ 0042 0791              elpm R16,Z+
+ 0044 1691              elpm R17,Z
+ 0046 0E940000          xcall _cstrlen
+ 004A C02E              mov R12,R16
+ 004C                   .dbline 73
+ 004C           ;     cstrncpy(buffer, param->dval, maxElementSize);
+ 004C 7983              std y+1,R23
+ 004E 6883              std y+0,R22
+ 0050 F701              movw R30,R14
+ 0052 2791              elpm R18,Z+
+ 0054 3691              elpm R19,Z
+ 0056 8501              movw R16,R10
+ 0058 0E940000          xcall _cstrncpy
+ 005C                   .dbline 74
+ 005C           ;       buffer[maxElementSize - 1] = 0;
+ 005C FB01              movw R30,R22
+ 005E 3197              sbiw R30,1
+ 0060 EA0D              add R30,R10
+ 0062 FB1D              adc R31,R11
+ 0064 2224              clr R2
+ 0066 2082              std z+0,R2
+ 0068                   .dbline 77
+ 0068           ;       // try to append 4 bytes which includes 1-byte space, 2-byte index and 
+ 0068           ;       // 1-byte null character
+ 0068           ;       if (len > (maxElementSize - 4))
+ 0068 CB01              movw R24,R22
+ 006A 0497              sbiw R24,4
+ 006C 2C2C              mov R2,R12
+ 006E 3324              clr R3
+ 0070 8215              cp R24,R2
+ 0072 9305              cpc R25,R3
+ 0074 1CF4              brge L4
+ 0076           X0:
+ 0076                   .dbline 78
+ 0076           ;          len = maxElementSize - 4;
+ 0076 CB01              movw R24,R22
+ 0078 0497              sbiw R24,4
+ 007A C82E              mov R12,R24
+ 007C           L4:
+ 007C                   .dbline 79
+ 007C           ;       csprintf (&buffer[len], " %02x", index + 1);
+ 007C CA01              movw R24,R20
+ 007E 0196              adiw R24,1
+ 0080 9983              std y+1,R25
+ 0082 8883              std y+0,R24
+ 0084 20E0              ldi R18,<L6
+ 0086 30E0              ldi R19,>L6
+ 0088 0C2D              mov R16,R12
+ 008A 1127              clr R17
+ 008C 0A0D              add R16,R10
+ 008E 1B1D              adc R17,R11
+ 0090 0E940000          xcall _csprintf
+ 0094                   .dbline 80
+ 0094           ;     return buffer;
+ 0094 8501              movw R16,R10
+ 0096                   .dbline -2
+ 0096           L3:
+ 0096                   .dbline 0 ; func end
+ 0096 2296              adiw R28,2
+ 0098 0C940000          xjmp pop_xgsetF0FC
+ 009C                   .dbsym r len 12 c
+ 009C                   .dbsym r maxElementSize 22 I
+ 009C                   .dbsym r buffer 10 pc
+ 009C                   .dbsym r index 20 I
+ 009C                   .dbsym r param 14 pkS[sStringArray]
+ 009C                   .dbend
+ 009C                   .dbfunc s getStringArrayIndex _getStringArrayIndex fI
+ 009C           ;          index -> R20,R21
+ 009C           ;    numElements -> R10
+ 009C           ;          param -> R22,R23
+                        .even
+ 009C           _getStringArrayIndex:
+ 009C 0E940000          xcall push_xgsetF00C
+ 00A0 A22E              mov R10,R18
+ 00A2 B801              movw R22,R16
+ 00A4                   .dbline -1
+ 00A4                   .dbline 89
+ 00A4           ; }
+ 00A4           ; 
+ 00A4           ; /**
+ 00A4           ;  *  return the current value of the array index
+ 00A4           ;  *  as determined by getIndex()
+ 00A4           ;  *  returns 0 if out of range
+ 00A4           ;  */
+ 00A4           ; static int getStringArrayIndex(StringArray* param, uint8 numElements)
+ 00A4           ; {
+ 00A4                   .dbline 90
+ 00A4           ;    int index = 0;
+ 00A4 4427              clr R20
+ 00A6 5527              clr R21
+ 00A8                   .dbline 91
+ 00A8           ;    if (param->getIndex != NULL)
+ 00A8 FB01              movw R30,R22
+ 00AA 3396              adiw R30,3
+ 00AC 2790              elpm R2,Z+
+ 00AE 3690              elpm R3,Z
+ 00B0 2220              tst R2
+ 00B2 11F4              brne X1
+ 00B4 3320              tst R3
+ 00B6 41F0              breq L8
+ 00B8           X1:
+ 00B8                   .dbline 92
+ 00B8           ;       index = param->getIndex();
+ 00B8 FB01              movw R30,R22
+ 00BA 3396              adiw R30,3
+ 00BC 0790              elpm R0,Z+
+ 00BE 1690              elpm R1,Z
+ 00C0 F001              movw R30,R0
+ 00C2 0E940000          xcall xicallx
+ 00C6 A801              movw R20,R16
+ 00C8           L8:
+ 00C8                   .dbline 93
+ 00C8           ;    if (index < 0 || index >= numElements)
+ 00C8 4030              cpi R20,0
+ 00CA E0E0              ldi R30,0
+ 00CC 5E07              cpc R21,R30
+ 00CE 2CF0              brlt L12
+ 00D0           X2:
+ 00D0 2A2C              mov R2,R10
+ 00D2 3324              clr R3
+ 00D4 4215              cp R20,R2
+ 00D6 5305              cpc R21,R3
+ 00D8 14F0              brlt L10
+ 00DA           X3:
+ 00DA           L12:
+ 00DA                   .dbline 94
+ 00DA           ;       index = 0;
+ 00DA 4427              clr R20
+ 00DC 5527              clr R21
+ 00DE           L10:
+ 00DE                   .dbline 95
+ 00DE           ;    return index;
+ 00DE 8A01              movw R16,R20
+ 00E0                   .dbline -2
+ 00E0           L7:
+ 00E0                   .dbline 0 ; func end
+ 00E0 0C940000          xjmp pop_xgsetF00C
+ 00E4                   .dbsym r index 20 I
+ 00E4                   .dbsym r numElements 10 c
+ 00E4                   .dbsym r param 22 pkS[sStringArray]
+ 00E4                   .dbend
+ 00E4                   .dbfunc s getStringArrayElement _getStringArrayElement fpc
+ 00E4           ; maxElementSize -> y+12
+ 00E4           ;         buffer -> R10,R11
+ 00E4           ;          index -> R12,R13
+ 00E4           ;          param -> R20,R21
+                        .even
+ 00E4           _getStringArrayElement:
+ 00E4 0E940000          xcall push_xgset303C
+ 00E8 6901              movw R12,R18
+ 00EA A801              movw R20,R16
+ 00EC 2497              sbiw R28,4
+ 00EE AA84              ldd R10,y+10
+ 00F0 BB84              ldd R11,y+11
+ 00F2                   .dbline -1
+ 00F2                   .dbline 103
+ 00F2           ; }
+ 00F2           ; 
+ 00F2           ; /**
+ 00F2           ;  *   get an array element
+ 00F2           ;  */
+ 00F2           ; static char* getStringArrayElement(StringArray* param, int index, 
+ 00F2           ;                                    char* buffer,       int maxElementSize)
+ 00F2           ; {
+ 00F2                   .dbline 104
+ 00F2           ;    if (param->get != NULL)
+ 00F2 FA01              movw R30,R20
+ 00F4 3596              adiw R30,5
+ 00F6 2790              elpm R2,Z+
+ 00F8 3690              elpm R3,Z
+ 00FA 2220              tst R2
+ 00FC 11F4              brne X4
+ 00FE 3320              tst R3
+ 0100 51F0              breq L14
+ 0102           X4:
+ 0102                   .dbline 105
+ 0102           ;       return param->get(index, buffer);
+ 0102 9501              movw R18,R10
+ 0104 8601              movw R16,R12
+ 0106 FA01              movw R30,R20
+ 0108 3596              adiw R30,5
+ 010A 0790              elpm R0,Z+
+ 010C 1690              elpm R1,Z
+ 010E F001              movw R30,R0
+ 0110 0E940000          xcall xicallx
+ 0114 0AC0              xjmp L13
+ 0116           L14:
+ 0116                   .dbline 107
+ 0116           ;    else
+ 0116           ;    {
+ 0116                   .dbline 108
+ 0116           ;       getStringArrayDefaultElementValue (param, index, buffer, maxElementSize);
+ 0116 0C84              ldd R0,y+12
+ 0118 1D84              ldd R1,y+13
+ 011A 1B82              std y+3,R1
+ 011C 0A82              std y+2,R0
+ 011E B982              std y+1,R11
+ 0120 A882              std y+0,R10
+ 0122 9601              movw R18,R12
+ 0124 8A01              movw R16,R20
+ 0126 83DF              xcall _getStringArrayDefaultElementValue
+ 0128                   .dbline 109
+ 0128           ;       return buffer;
+ 0128 8501              movw R16,R10
+ 012A                   .dbline -2
+ 012A           L13:
+ 012A                   .dbline 0 ; func end
+ 012A 2496              adiw R28,4
+ 012C 0C940000          xjmp pop_xgset303C
+ 0130                   .dbsym l maxElementSize 12 I
+ 0130                   .dbsym r buffer 10 pc
+ 0130                   .dbsym r index 12 I
+ 0130                   .dbsym r param 20 pkS[sStringArray]
+ 0130                   .dbend
+ 0130                   .dbfunc s getStringArrayElementString _getStringArrayElementString fpc
+ 0130           ; maxElementSize -> y+10
+ 0130           ;           buff -> y+8
+ 0130           ;          index -> R12,R13
+ 0130           ;          param -> R10,R11
+                        .even
+ 0130           _getStringArrayElementString:
+ 0130 0E940000          xcall push_xgset003C
+ 0134 6901              movw R12,R18
+ 0136 5801              movw R10,R16
+ 0138 2497              sbiw R28,4
+ 013A                   .dbline -1
+ 013A                   .dbline 118
+ 013A           ;    }
+ 013A           ; }
+ 013A           ; 
+ 013A           ; /**
+ 013A           ;  *   get an array element as a string
+ 013A           ;  */
+ 013A           ; static char* getStringArrayElementString(StringArray* param, int index, 
+ 013A           ;                                          char* buff, int maxElementSize)
+ 013A           ; {
+ 013A                   .dbline 119
+ 013A           ;    return getStringArrayElement (param, index, buff, maxElementSize);
+ 013A 0A84              ldd R0,y+10
+ 013C 1B84              ldd R1,y+11
+ 013E 1B82              std y+3,R1
+ 0140 0A82              std y+2,R0
+ 0142 0884              ldd R0,y+8
+ 0144 1984              ldd R1,y+9
+ 0146 1982              std y+1,R1
+ 0148 0882              std y+0,R0
+ 014A 9601              movw R18,R12
+ 014C 8501              movw R16,R10
+ 014E CADF              xcall _getStringArrayElement
+ 0150                   .dbline -2
+ 0150           L16:
+ 0150                   .dbline 0 ; func end
+ 0150 2496              adiw R28,4
+ 0152 0C940000          xjmp pop_xgset003C
+ 0156                   .dbsym l maxElementSize 10 I
+ 0156                   .dbsym l buff 8 pc
+ 0156                   .dbsym r index 12 I
+ 0156                   .dbsym r param 10 pkS[sStringArray]
+ 0156                   .dbend
+ 0156                   .dbfunc s setStringArrayElement _setStringArrayElement fc
+ 0156           ;     constraint -> R14,R15
+ 0156           ;            val -> R12,R13
+ 0156           ;          index -> R10,R11
+ 0156           ;          param -> R20,R21
+                        .even
+ 0156           _setStringArrayElement:
+ 0156 0E940000          xcall push_xgset30FC
+ 015A 5901              movw R10,R18
+ 015C A801              movw R20,R16
+ 015E C884              ldd R12,y+8
+ 0160 D984              ldd R13,y+9
+ 0162                   .dbline -1
+ 0162                   .dbline 126
+ 0162           ; }
+ 0162           ; 
+ 0162           ; /**
+ 0162           ;  *   set the value of the specified array element
+ 0162           ;  */
+ 0162           ; static boolean setStringArrayElement(StringArray* param, int index, char* val)
+ 0162           ; {
+ 0162                   .dbline 127
+ 0162           ;    StringConstraint *constraint = param->constraint;
+ 0162 FA01              movw R30,R20
+ 0164 3996              adiw R30,9
+ 0166 E790              elpm R14,Z+
+ 0168 F690              elpm R15,Z
+ 016A                   .dbline 130
+ 016A           ; 
+ 016A           ;    // if the value does not meet the constraint, reject it
+ 016A           ;    if (constraint != NULL && !constraint->impl->isValid(constraint, val))
+ 016A EE20              tst R14
+ 016C 11F4              brne X5
+ 016E FF20              tst R15
+ 0170 81F0              breq L18
+ 0172           X5:
+ 0172 9601              movw R18,R12
+ 0174 8701              movw R16,R14
+ 0176 F701              movw R30,R14
+ 0178 0790              elpm R0,Z+
+ 017A 1690              elpm R1,Z
+ 017C F001              movw R30,R0
+ 017E 3196              adiw R30,1
+ 0180 0790              elpm R0,Z+
+ 0182 1690              elpm R1,Z
+ 0184 F001              movw R30,R0
+ 0186 0E940000          xcall xicallx
+ 018A 0023              tst R16
+ 018C 11F4              brne L18
+ 018E           X6:
+ 018E                   .dbline 131
+ 018E           ;    {
+ 018E                   .dbline 132
+ 018E           ;       return FALSE;
+ 018E 0027              clr R16
+ 0190 14C0              xjmp L17
+ 0192           L18:
+ 0192                   .dbline 136
+ 0192           ;    }
+ 0192           ; 
+ 0192           ;    // if there is no set function, we cannot set it
+ 0192           ;    else if (param->set == NULL)
+ 0192 FA01              movw R30,R20
+ 0194 3796              adiw R30,7
+ 0196 2790              elpm R2,Z+
+ 0198 3690              elpm R3,Z
+ 019A 2220              tst R2
+ 019C 21F4              brne L20
+ 019E 3320              tst R3
+ 01A0 11F4              brne L20
+ 01A2           X7:
+ 01A2                   .dbline 137
+ 01A2           ;    {
+ 01A2                   .dbline 138
+ 01A2           ;       return FALSE;
+ 01A2 0027              clr R16
+ 01A4 0AC0              xjmp L17
+ 01A6           L20:
+ 01A6                   .dbline 143
+ 01A6           ;    }
+ 01A6           ; 
+ 01A6           ;    // everything OK - set the value
+ 01A6           ;    else
+ 01A6           ;    {
+ 01A6                   .dbline 144
+ 01A6           ;       param->set(index, val);
+ 01A6 9601              movw R18,R12
+ 01A8 8501              movw R16,R10
+ 01AA FA01              movw R30,R20
+ 01AC 3796              adiw R30,7
+ 01AE 0790              elpm R0,Z+
+ 01B0 1690              elpm R1,Z
+ 01B2 F001              movw R30,R0
+ 01B4 0E940000          xcall xicallx
+ 01B8                   .dbline 145
+ 01B8           ;       return TRUE;
+ 01B8 01E0              ldi R16,1
+ 01BA                   .dbline -2
+ 01BA           L17:
+ 01BA                   .dbline 0 ; func end
+ 01BA 0C940000          xjmp pop_xgset30FC
+ 01BE                   .dbsym r constraint 14 pkS[sStringConstraint]
+ 01BE                   .dbsym r val 12 pc
+ 01BE                   .dbsym r index 10 I
+ 01BE                   .dbsym r param 20 pkS[sStringArray]
+ 01BE                   .dbend
+ 01BE                   .dbfunc s defaultStringArray _defaultStringArray fV
+ 01BE           ;         buffer -> y+4
+ 01BE           ;             ix -> R10
+ 01BE           ; maxElementSize -> y+42
+ 01BE           ;    numElements -> R12,R13
+ 01BE           ;          param -> R20,R21
+                        .even
+ 01BE           _defaultStringArray:
+ 01BE 0E940000          xcall push_xgset303C
+ 01C2 6901              movw R12,R18
+ 01C4 A801              movw R20,R16
+ 01C6 A497              sbiw R28,36
+ 01C8                   .dbline -1
+ 01C8                   .dbline 154
+ 01C8           ;    }
+ 01C8           ; }
+ 01C8           ; 
+ 01C8           ; /**
+ 01C8           ;  *   set the parameter to its default value
+ 01C8           ;  */
+ 01C8           ; static void defaultStringArray(StringArray* param, int numElements, 
+ 01C8           ;                                int maxElementSize)
+ 01C8           ; {
+ 01C8                   .dbline 155
+ 01C8           ;    if (param->set != NULL)
+ 01C8 FA01              movw R30,R20
+ 01CA 3796              adiw R30,7
+ 01CC 2790              elpm R2,Z+
+ 01CE 3690              elpm R3,Z
+ 01D0 2220              tst R2
+ 01D2 11F4              brne X8
+ 01D4 3320              tst R3
+ 01D6 01F1              breq L23
+ 01D8           X8:
+ 01D8                   .dbline 156
+ 01D8           ;    {
+ 01D8                   .dbline 161
+ 01D8           ;      uint8 ix;
+ 01D8           ;      // we have to copy the const string into a RAM string
+ 01D8           ;      char buffer[MAX_STRING_LENGTH];
+ 01D8           ; 
+ 01D8           ;      for (ix = 0; ix < numElements; ix++)
+ 01D8 AA24              clr R10
+ 01DA 19C0              xjmp L28
+ 01DC           L25:
+ 01DC                   .dbline 162
+ 01DC           ;      {
+ 01DC                   .dbline 163
+ 01DC           ;          getStringArrayDefaultElementValue(param, ix, buffer, maxElementSize);
+ 01DC 0AA4              ldd R0,y+42
+ 01DE 1BA4              ldd R1,y+43
+ 01E0 1B82              std y+3,R1
+ 01E2 0A82              std y+2,R0
+ 01E4 CE01              movw R24,R28
+ 01E6 0496              adiw R24,4
+ 01E8 9983              std y+1,R25
+ 01EA 8883              std y+0,R24
+ 01EC 2A2D              mov R18,R10
+ 01EE 3327              clr R19
+ 01F0 8A01              movw R16,R20
+ 01F2 1DDF              xcall _getStringArrayDefaultElementValue
+ 01F4                   .dbline 164
+ 01F4           ;          param->set(ix, buffer);
+ 01F4 9E01              movw R18,R28
+ 01F6 2C5F              subi R18,252  ; offset = 4
+ 01F8 3F4F              sbci R19,255
+ 01FA 0A2D              mov R16,R10
+ 01FC 1127              clr R17
+ 01FE FA01              movw R30,R20
+ 0200 3796              adiw R30,7
+ 0202 0790              elpm R0,Z+
+ 0204 1690              elpm R1,Z
+ 0206 F001              movw R30,R0
+ 0208 0E940000          xcall xicallx
+ 020C                   .dbline 165
+ 020C           ;      }
+ 020C           L26:
+ 020C                   .dbline 161
+ 020C A394              inc R10
+ 020E           L28:
+ 020E                   .dbline 161
+ 020E 2A2C              mov R2,R10
+ 0210 3324              clr R3
+ 0212 2C14              cp R2,R12
+ 0214 3D04              cpc R3,R13
+ 0216 14F3              brlt L25
+ 0218           X9:
+ 0218                   .dbline 166
+ 0218           ;    }
+ 0218           L23:
+ 0218                   .dbline -2
+ 0218           L22:
+ 0218                   .dbline 0 ; func end
+ 0218 A496              adiw R28,36
+ 021A 0C940000          xjmp pop_xgset303C
+ 021E                   .dbsym l buffer 4 A[32:32]c
+ 021E                   .dbsym r ix 10 c
+ 021E                   .dbsym l maxElementSize 42 I
+ 021E                   .dbsym r numElements 12 I
+ 021E                   .dbsym r param 20 pkS[sStringArray]
+ 021E                   .dbend
+ 021E                   .dbfunc s encodeStringArray _encodeStringArray fc
+ 021E           ;         sarray -> R22,R23
+ 021E           ;     constraint -> R10,R11
+ 021E           ;         buffer -> R20,R21
+ 021E           ;          param -> R22,R23
+                        .even
+ 021E           _encodeStringArray:
+ 021E 0E940000          xcall push_xgsetF00C
+ 0222 A901              movw R20,R18
+ 0224 B801              movw R22,R16
+ 0226                   .dbline -1
+ 0226                   .dbline 174
+ 0226           ; }
+ 0226           ; 
+ 0226           ; /**
+ 0226           ;  *  encode the constraint info to the specified byte array
+ 0226           ;  *  implements ParamType.writeDesc().
+ 0226           ;  */
+ 0226           ; static uint8 encodeStringArray(Param *param, char* buffer)
+ 0226           ; {
+ 0226                   .dbline 175
+ 0226           ;    StringArray *sarray = (StringArray*) param->data;
+ 0226 FB01              movw R30,R22
+ 0228 3C96              adiw R30,12
+ 022A 6791              elpm R22,Z+
+ 022C 7691              elpm R23,Z
+ 022E                   .dbline 176
+ 022E           ;    StringConstraint *constraint = sarray->constraint;
+ 022E FB01              movw R30,R22
+ 0230 3996              adiw R30,9
+ 0232 A790              elpm R10,Z+
+ 0234 B690              elpm R11,Z
+ 0236                   .dbline 177
+ 0236           ;    if (constraint != NULL)
+ 0236 AA20              tst R10
+ 0238 11F4              brne X10
+ 023A BB20              tst R11
+ 023C 69F0              breq L30
+ 023E           X10:
+ 023E                   .dbline 178
+ 023E           ;    {
+ 023E                   .dbline 179
+ 023E           ;       return constraint->impl->encode(constraint, buffer);
+ 023E 9A01              movw R18,R20
+ 0240 8501              movw R16,R10
+ 0242 F501              movw R30,R10
+ 0244 0790              elpm R0,Z+
+ 0246 1690              elpm R1,Z
+ 0248 F001              movw R30,R0
+ 024A 3396              adiw R30,3
+ 024C 0790              elpm R0,Z+
+ 024E 1690              elpm R1,Z
+ 0250 F001              movw R30,R0
+ 0252 0E940000          xcall xicallx
+ 0256 05C0              xjmp L29
+ 0258           L30:
+ 0258                   .dbline 182
+ 0258           ;    }
+ 0258           ;    else
+ 0258           ;    {
+ 0258                   .dbline 183
+ 0258           ;       buffer[0] = NULL_CONSTRAINT;
+ 0258 2224              clr R2
+ 025A FA01              movw R30,R20
+ 025C 2082              std z+0,R2
+ 025E                   .dbline 184
+ 025E           ;       buffer[1] = NULL_LENGTH;
+ 025E 2182              std z+1,R2
+ 0260                   .dbline 185
+ 0260           ;       return 2;
+ 0260 02E0              ldi R16,2
+ 0262                   .dbline -2
+ 0262           L29:
+ 0262                   .dbline 0 ; func end
+ 0262 0C940000          xjmp pop_xgsetF00C
+ 0266                   .dbsym r sarray 22 pkS[sStringArray]
+ 0266                   .dbsym r constraint 10 pkS[sStringConstraint]
+ 0266                   .dbsym r buffer 20 pc
+ 0266                   .dbsym r param 22 pkS[sParam]
+ 0266                   .dbend
+ 0266                   .dbfunc s readStringArrayFromBuffer _readStringArrayFromBuffer fc
+ 0266           ;         length -> R20
+ 0266           ;    numElements -> R12
+ 0266           ;         sarray -> y+0
+ 0266           ;    nextReadIdx -> R22
+ 0266           ;       arrayIdx -> R10
+ 0266           ;        readIdx -> R14
+ 0266           ;            len -> R20
+ 0266           ;         buffer -> y+12
+ 0266           ;          param -> R12,R13
+                        .even
+ 0266           _readStringArrayFromBuffer:
+ 0266 3A93              st -y,r19
+ 0268 2A93              st -y,r18
+ 026A 0E940000          xcall push_xgsetF0FC
+ 026E 6801              movw R12,R16
+ 0270 2297              sbiw R28,2
+ 0272 4E85              ldd R20,y+14
+ 0274                   .dbline -1
+ 0274                   .dbline 194
+ 0274           ;    }
+ 0274           ; }
+ 0274           ; 
+ 0274           ; /**
+ 0274           ;  *  read the param value from the specified byte array
+ 0274           ;  *  implements ParamType.readValue().
+ 0274           ;  */
+ 0274           ; static boolean readStringArrayFromBuffer(Param *param, char* buffer, uint8 len)
+ 0274           ; {
+ 0274                   .dbline 195
+ 0274           ;    StringArray* sarray = (StringArray*) param->data;
+ 0274 F601              movw R30,R12
+ 0276 3C96              adiw R30,12
+ 0278 2790              elpm R2,Z+
+ 027A 3690              elpm R3,Z
+ 027C 3982              std y+1,R3
+ 027E 2882              std y+0,R2
+ 0280                   .dbline 197
+ 0280           ; 
+ 0280           ;    uint8 readIdx = 0; 
+ 0280 EE24              clr R14
+ 0282                   .dbline 198
+ 0282           ;    uint8 arrayIdx = 0;     
+ 0282 AA24              clr R10
+ 0284                   .dbline 200
+ 0284           ; 
+ 0284           ;    uint8 nextReadIdx = (uint8) buffer[readIdx] + 1;   
+ 0284 EE2D              mov R30,R14
+ 0286 FF27              clr R31
+ 0288 0C84              ldd R0,y+12
+ 028A 1D84              ldd R1,y+13
+ 028C E00D              add R30,R0
+ 028E F11D              adc R31,R1
+ 0290 6081              ldd R22,z+0
+ 0292 6F5F              subi R22,255    ; addi 1
+ 0294                   .dbline 202
+ 0294           ;    
+ 0294           ;    uint8 length = len < sarray->maxLen ? len : sarray->maxLen;
+ 0294 F101              movw R30,R2
+ 0296 3296              adiw R30,2
+ 0298 2690              elpm R2,Z
+ 029A 4215              cp R20,R2
+ 029C 10F4              brsh L33
+ 029E           X11:
+ 029E 5527              clr R21
+ 02A0 05C0              xjmp L34
+ 02A2           L33:
+ 02A2 E881              ldd R30,y+0
+ 02A4 F981              ldd R31,y+1
+ 02A6 3296              adiw R30,2
+ 02A8 4691              elpm R20,Z
+ 02AA 5527              clr R21
+ 02AC           L34:
+ 02AC                   .dbline 204
+ 02AC           ;    
+ 02AC           ;    uint8 numElements = getStringArrayNumElements (param);
+ 02AC 8601              movw R16,R12
+ 02AE A8DE              xcall _getStringArrayNumElements
+ 02B0 C02E              mov R12,R16
+ 02B2                   .dbline 207
+ 02B2           ;  
+ 02B2           ;    // if there is no set function, we cannot set
+ 02B2           ;    if (sarray->set == NULL)
+ 02B2 E881              ldd R30,y+0
+ 02B4 F981              ldd R31,y+1
+ 02B6 3796              adiw R30,7
+ 02B8 2790              elpm R2,Z+
+ 02BA 3690              elpm R3,Z
+ 02BC 2220              tst R2
+ 02BE 21F4              brne L35
+ 02C0 3320              tst R3
+ 02C2 11F4              brne L35
+ 02C4           X12:
+ 02C4                   .dbline 208
+ 02C4           ;    {
+ 02C4                   .dbline 209
+ 02C4           ;       return FALSE;
+ 02C4 0027              clr R16
+ 02C6 36C0              xjmp L32
+ 02C8           L35:
+ 02C8                   .dbline 213
+ 02C8           ;    }
+ 02C8           ;    
+ 02C8           ;    // check if there is enough data
+ 02C8           ;    if ((nextReadIdx > length) || (arrayIdx >= numElements))
+ 02C8 242E              mov R2,R20
+ 02CA 3324              clr R3
+ 02CC 462E              mov R4,R22
+ 02CE 5524              clr R5
+ 02D0 2414              cp R2,R4
+ 02D2 3504              cpc R3,R5
+ 02D4 14F0              brlt L39
+ 02D6           X13:
+ 02D6 AC14              cp R10,R12
+ 02D8 F8F0              brlo L41
+ 02DA           X14:
+ 02DA           L39:
+ 02DA                   .dbline 214
+ 02DA           ;    {
+ 02DA                   .dbline 215
+ 02DA           ;       return FALSE;
+ 02DA 0027              clr R16
+ 02DC 2BC0              xjmp L32
+ 02DE           L40:
+ 02DE                   .dbline 222
+ 02DE           ;    }
+ 02DE           ; 
+ 02DE           ;    // make sure all elements are valid
+ 02DE           ; 
+ 02DE           ;    // set all elements
+ 02DE           ;    while ((nextReadIdx <= length) && (arrayIdx < numElements))
+ 02DE           ;    {
+ 02DE                   .dbline 225
+ 02DE           ;       // buffer[readIdx] is the length of the element. readIdx + 1 is the
+ 02DE           ;         // start of the element value
+ 02DE           ;       sarray->set(arrayIdx, &buffer[readIdx + 1]);
+ 02DE 2E2D              mov R18,R14
+ 02E0 3327              clr R19
+ 02E2 0C84              ldd R0,y+12
+ 02E4 1D84              ldd R1,y+13
+ 02E6 200D              add R18,R0
+ 02E8 311D              adc R19,R1
+ 02EA 2F5F              subi R18,255  ; offset = 1
+ 02EC 3F4F              sbci R19,255
+ 02EE 0A2D              mov R16,R10
+ 02F0 1127              clr R17
+ 02F2 E881              ldd R30,y+0
+ 02F4 F981              ldd R31,y+1
+ 02F6 3796              adiw R30,7
+ 02F8 0790              elpm R0,Z+
+ 02FA 1690              elpm R1,Z
+ 02FC F001              movw R30,R0
+ 02FE 0E940000          xcall xicallx
+ 0302                   .dbline 226
+ 0302           ;       readIdx = nextReadIdx;
+ 0302 E62E              mov R14,R22
+ 0304                   .dbline 227
+ 0304           ;       nextReadIdx = readIdx + (uint8) buffer[readIdx] + 1;      
+ 0304 EE2D              mov R30,R14
+ 0306 FF27              clr R31
+ 0308 0C84              ldd R0,y+12
+ 030A 1D84              ldd R1,y+13
+ 030C E00D              add R30,R0
+ 030E F11D              adc R31,R1
+ 0310 2080              ldd R2,z+0
+ 0312 620D              add R22,R2
+ 0314 6F5F              subi R22,255    ; addi 1
+ 0316                   .dbline 228
+ 0316           ;       arrayIdx ++;
+ 0316 A394              inc R10
+ 0318                   .dbline 229
+ 0318           ;    }
+ 0318           L41:
+ 0318                   .dbline 221
+ 0318 242E              mov R2,R20
+ 031A 3324              clr R3
+ 031C 462E              mov R4,R22
+ 031E 5524              clr R5
+ 0320 2414              cp R2,R4
+ 0322 3504              cpc R3,R5
+ 0324 14F0              brlt L43
+ 0326           X15:
+ 0326 AC14              cp R10,R12
+ 0328 D0F2              brlo L40
+ 032A           X16:
+ 032A           L43:
+ 032A                   .dbline 231
+ 032A           ;    
+ 032A           ;    if (arrayIdx < numElements)
+ 032A AC14              cp R10,R12
+ 032C 10F4              brsh L44
+ 032E           X17:
+ 032E                   .dbline 232
+ 032E           ;    {
+ 032E                   .dbline 234
+ 032E           ;       // did not read all elements
+ 032E           ;       return FALSE;
+ 032E 0027              clr R16
+ 0330 01C0              xjmp L32
+ 0332           L44:
+ 0332                   .dbline 237
+ 0332           ;    }
+ 0332           ;    else
+ 0332           ;    {
+ 0332                   .dbline 238
+ 0332           ;       return TRUE;
+ 0332 01E0              ldi R16,1
+ 0334                   .dbline -2
+ 0334           L32:
+ 0334                   .dbline 0 ; func end
+ 0334 2296              adiw R28,2
+ 0336 0E940000          xcall pop_xgsetF0FC
+ 033A 2296              adiw R28,2
+ 033C 0895              ret
+ 033E                   .dbsym r length 20 c
+ 033E                   .dbsym r numElements 12 c
+ 033E                   .dbsym l sarray 0 pkS[sStringArray]
+ 033E                   .dbsym r nextReadIdx 22 c
+ 033E                   .dbsym r arrayIdx 10 c
+ 033E                   .dbsym r readIdx 14 c
+ 033E                   .dbsym r len 20 c
+ 033E                   .dbsym l buffer 12 pc
+ 033E                   .dbsym r param 12 pkS[sParam]
+ 033E                   .dbend
+ 033E                   .dbfunc s writeStringArrayToBuffer _writeStringArrayToBuffer fc
+ 033E           ;        element -> R14,R15
+ 033E           ;    elementSize -> R14
+ 033E           ;    numElements -> R20
+ 033E           ;         sarray -> R22,R23
+ 033E           ;             ix -> R12
+ 033E           ;          bytes -> R10
+ 033E           ;         buffer -> y+16
+ 033E           ;          param -> y+14
+                        .even
+ 033E           _writeStringArrayToBuffer:
+ 033E 0E940000          xcall push_arg4
+ 0342 0E940000          xcall push_xgsetF0FC
+ 0346 2497              sbiw R28,4
+ 0348                   .dbline -1
+ 0348                   .dbline 247
+ 0348           ;    }
+ 0348           ; }
+ 0348           ; 
+ 0348           ; /**
+ 0348           ;  *  write the param value to the specified byte array
+ 0348           ;  *  implements ParamType.writeValue().
+ 0348           ;  */
+ 0348           ; static uint8 writeStringArrayToBuffer(Param *param, char* buffer)
+ 0348           ; {
+ 0348                   .dbline 248
+ 0348           ;    StringArray* sarray = (StringArray*) param->data;
+ 0348 EE85              ldd R30,y+14
+ 034A FF85              ldd R31,y+15
+ 034C 3C96              adiw R30,12
+ 034E 6791              elpm R22,Z+
+ 0350 7691              elpm R23,Z
+ 0352                   .dbline 249
+ 0352           ;    uint8 ix, bytes = 0;
+ 0352 AA24              clr R10
+ 0354                   .dbline 250
+ 0354           ;    uint8 numElements = getStringArrayNumElements (param);
+ 0354 0E85              ldd R16,y+14
+ 0356 1F85              ldd R17,y+15
+ 0358 53DE              xcall _getStringArrayNumElements
+ 035A 402F              mov R20,R16
+ 035C                   .dbline 252
+ 035C           ;    
+ 035C           ;    for (ix = 0; ix < numElements; ix++)
+ 035C CC24              clr R12
+ 035E 24C0              xjmp L50
+ 0360           L47:
+ 0360                   .dbline 253
+ 0360           ;    {
+ 0360                   .dbline 255
+ 0360           ;       uint8 elementSize;         
+ 0360           ;       char* element = getStringArrayElement(sarray, ix, &buffer[bytes+1],
+ 0360 0E85              ldd R16,y+14
+ 0362 1F85              ldd R17,y+15
+ 0364 5FDE              xcall _getMaxElementSize
+ 0366 202E              mov R2,R16
+ 0368 3324              clr R3
+ 036A 3B82              std y+3,R3
+ 036C 2A82              std y+2,R2
+ 036E 8A2D              mov R24,R10
+ 0370 9927              clr R25
+ 0372 0888              ldd R0,y+16
+ 0374 1988              ldd R1,y+17
+ 0376 800D              add R24,R0
+ 0378 911D              adc R25,R1
+ 037A 0196              adiw R24,1
+ 037C 9983              std y+1,R25
+ 037E 8883              std y+0,R24
+ 0380 2C2D              mov R18,R12
+ 0382 3327              clr R19
+ 0384 8B01              movw R16,R22
+ 0386 AEDE              xcall _getStringArrayElement
+ 0388                   .dbline 257
+ 0388           ;                                               getMaxElementSize (param));
+ 0388           ;       elementSize = strlen (element) + 1;
+ 0388 0E940000          xcall _strlen
+ 038C 7801              movw R14,R16
+ 038E C701              movw R24,R14
+ 0390 0196              adiw R24,1
+ 0392 E82E              mov R14,R24
+ 0394                   .dbline 258
+ 0394           ;       buffer[bytes] = elementSize;
+ 0394 EA2D              mov R30,R10
+ 0396 FF27              clr R31
+ 0398 0888              ldd R0,y+16
+ 039A 1988              ldd R1,y+17
+ 039C E00D              add R30,R0
+ 039E F11D              adc R31,R1
+ 03A0 E082              std z+0,R14
+ 03A2                   .dbline 259
+ 03A2           ;       bytes += elementSize + 1;
+ 03A2 8F5F              subi R24,255    ; addi 1
+ 03A4 A80E              add R10,R24
+ 03A6                   .dbline 260
+ 03A6           ;    }
+ 03A6           L48:
+ 03A6                   .dbline 252
+ 03A6 C394              inc R12
+ 03A8           L50:
+ 03A8                   .dbline 252
+ 03A8 C416              cp R12,R20
+ 03AA D0F2              brlo L47
+ 03AC           X18:
+ 03AC                   .dbline 262
+ 03AC           ; 
+ 03AC           ;    return bytes;
+ 03AC 0A2D              mov R16,R10
+ 03AE                   .dbline -2
+ 03AE           L46:
+ 03AE                   .dbline 0 ; func end
+ 03AE 2496              adiw R28,4
+ 03B0 0E940000          xcall pop_xgsetF0FC
+ 03B4 2496              adiw R28,4
+ 03B6 0895              ret
+ 03B8                   .dbsym r element 14 pc
+ 03B8                   .dbsym r elementSize 14 c
+ 03B8                   .dbsym r numElements 20 c
+ 03B8                   .dbsym r sarray 22 pkS[sStringArray]
+ 03B8                   .dbsym r ix 12 c
+ 03B8                   .dbsym r bytes 10 c
+ 03B8                   .dbsym l buffer 16 pc
+ 03B8                   .dbsym l param 14 pkS[sParam]
+ 03B8                   .dbend
+ 03B8                   .dbfunc s readStringArrayElement _readStringArrayElement fc
+ 03B8           ;         sarray -> R10,R11
+ 03B8           ;    numElements -> R14
+ 03B8           ;     elmentSize -> R22
+ 03B8           ;            len -> y+18
+ 03B8           ;         buffer -> R20,R21
+ 03B8           ;          index -> R12
+ 03B8           ;          param -> y+12
+                        .even
+ 03B8           _readStringArrayElement:
+ 03B8 0E940000          xcall push_arg4
+ 03BC 0E940000          xcall push_xgsetF0FC
+ 03C0 C22E              mov R12,R18
+ 03C2 2297              sbiw R28,2
+ 03C4 4889              ldd R20,y+16
+ 03C6 5989              ldd R21,y+17
+ 03C8                   .dbline -1
+ 03C8                   .dbline 271
+ 03C8           ; }
+ 03C8           ; 
+ 03C8           ; /**
+ 03C8           ;  *  read the specified array element from the byte array
+ 03C8           ;  *  implements ParamType.readElement().
+ 03C8           ;  */
+ 03C8           ; static boolean readStringArrayElement(Param *param, uint8 index, char* buffer, 
+ 03C8           ;                                       uint8 len)
+ 03C8           ; {
+ 03C8                   .dbline 272
+ 03C8           ;    StringArray* sarray = (StringArray*) param->data;
+ 03C8 EC85              ldd R30,y+12
+ 03CA FD85              ldd R31,y+13
+ 03CC 3C96              adiw R30,12
+ 03CE A790              elpm R10,Z+
+ 03D0 B690              elpm R11,Z
+ 03D2                   .dbline 274
+ 03D2           ;    
+ 03D2           ;    uint8 elmentSize = (uint8)buffer[0];
+ 03D2 FA01              movw R30,R20
+ 03D4 6081              ldd R22,z+0
+ 03D6                   .dbline 276
+ 03D6           ;    
+ 03D6           ;    uint8 numElements = getStringArrayNumElements (param);   
+ 03D6 0C85              ldd R16,y+12
+ 03D8 1D85              ldd R17,y+13
+ 03DA 12DE              xcall _getStringArrayNumElements
+ 03DC E02E              mov R14,R16
+ 03DE                   .dbline 279
+ 03DE           ;    
+ 03DE           ;    // make sure there is enough data and index is in range   
+ 03DE           ;    if ((index < numElements) && (len >= (elmentSize + 1))
+ 03DE C016              cp R12,R16
+ 03E0 C8F4              brsh L52
+ 03E2           X19:
+ 03E2 862F              mov R24,R22
+ 03E4 8F5F              subi R24,255    ; addi 1
+ 03E6 0A88              ldd R0,y+18
+ 03E8 0816              cp R0,R24
+ 03EA A0F0              brlo L52
+ 03EC           X20:
+ 03EC 0C85              ldd R16,y+12
+ 03EE 1D85              ldd R17,y+13
+ 03F0 19DE              xcall _getMaxElementSize
+ 03F2 202E              mov R2,R16
+ 03F4 3324              clr R3
+ 03F6 462E              mov R4,R22
+ 03F8 5524              clr R5
+ 03FA 2414              cp R2,R4
+ 03FC 3504              cpc R3,R5
+ 03FE 54F0              brlt L52
+ 0400           X21:
+ 0400                   .dbline 281
+ 0400           ;        && (elmentSize <= getMaxElementSize (param)))
+ 0400           ;    {
+ 0400                   .dbline 284
+ 0400           ;       // buffer[0] is the length of the element, buffer[1] is the start 
+ 0400           ;         // of the element val    
+ 0400           ;       return setStringArrayElement(sarray, index, buffer + 1);
+ 0400 CA01              movw R24,R20
+ 0402 0196              adiw R24,1
+ 0404 9983              std y+1,R25
+ 0406 8883              std y+0,R24
+ 0408 2C2D              mov R18,R12
+ 040A 3327              clr R19
+ 040C 8501              movw R16,R10
+ 040E A3DE              xcall _setStringArrayElement
+ 0410 A02E              mov R10,R16
+ 0412 01C0              xjmp L51
+ 0414           L52:
+ 0414                   .dbline 287
+ 0414           ;    }
+ 0414           ;    else
+ 0414           ;       return FALSE;
+ 0414 0027              clr R16
+ 0416                   .dbline -2
+ 0416           L51:
+ 0416                   .dbline 0 ; func end
+ 0416 2296              adiw R28,2
+ 0418 0E940000          xcall pop_xgsetF0FC
+ 041C 2496              adiw R28,4
+ 041E 0895              ret
+ 0420                   .dbsym r sarray 10 pkS[sStringArray]
+ 0420                   .dbsym r numElements 14 c
+ 0420                   .dbsym r elmentSize 22 c
+ 0420                   .dbsym l len 18 c
+ 0420                   .dbsym r buffer 20 pc
+ 0420                   .dbsym r index 12 c
+ 0420                   .dbsym l param 12 pkS[sParam]
+ 0420                   .dbend
+ 0420                   .dbfunc s writeStringArrayElement _writeStringArrayElement fc
+ 0420           ;          value -> R10,R11
+ 0420           ;         sarray -> R10,R11
+ 0420           ;    numElements -> R14
+ 0420           ;         buffer -> R20,R21
+ 0420           ;          index -> R12
+ 0420           ;          param -> R22,R23
+                        .even
+ 0420           _writeStringArrayElement:
+ 0420 0E940000          xcall push_xgsetF0FC
+ 0424 C22E              mov R12,R18
+ 0426 B801              movw R22,R16
+ 0428 2497              sbiw R28,4
+ 042A 4E85              ldd R20,y+14
+ 042C 5F85              ldd R21,y+15
+ 042E                   .dbline -1
+ 042E                   .dbline 295
+ 042E           ; }
+ 042E           ; 
+ 042E           ; /**
+ 042E           ;  *  write the specified array element to the byte array
+ 042E           ;  *  implements ParamType.writeElement().
+ 042E           ;  */
+ 042E           ; static boolean writeStringArrayElement(Param *param, uint8 index, char* buffer)
+ 042E           ; {
+ 042E                   .dbline 296
+ 042E           ;    StringArray* sarray = (StringArray*) param->data;
+ 042E FB01              movw R30,R22
+ 0430 3C96              adiw R30,12
+ 0432 A790              elpm R10,Z+
+ 0434 B690              elpm R11,Z
+ 0436                   .dbline 298
+ 0436           ;    
+ 0436           ;    uint8 numElements = getStringArrayNumElements (param);   
+ 0436 8B01              movw R16,R22
+ 0438 E3DD              xcall _getStringArrayNumElements
+ 043A E02E              mov R14,R16
+ 043C                   .dbline 301
+ 043C           ; 
+ 043C           ;    // make sure that the index is in range   
+ 043C           ;    if (index < numElements)
+ 043C C016              cp R12,R16
+ 043E C8F4              brsh L55
+ 0440           X22:
+ 0440                   .dbline 302
+ 0440           ;    {
+ 0440                   .dbline 305
+ 0440           ;       // buffer[0] is the length of the element, buffer[1] is the start of the 
+ 0440           ;         // element val   
+ 0440           ;       char* value = getStringArrayElement(sarray, index, buffer + 1,
+ 0440 8B01              movw R16,R22
+ 0442 F0DD              xcall _getMaxElementSize
+ 0444 202E              mov R2,R16
+ 0446 3324              clr R3
+ 0448 3B82              std y+3,R3
+ 044A 2A82              std y+2,R2
+ 044C CA01              movw R24,R20
+ 044E 0196              adiw R24,1
+ 0450 9983              std y+1,R25
+ 0452 8883              std y+0,R24
+ 0454 2C2D              mov R18,R12
+ 0456 3327              clr R19
+ 0458 8501              movw R16,R10
+ 045A 44DE              xcall _getStringArrayElement
+ 045C 5801              movw R10,R16
+ 045E                   .dbline 307
+ 045E           ;                       getMaxElementSize (param));
+ 045E           ;       buffer[0] = strlen(value) + 1;
+ 045E 0E940000          xcall _strlen
+ 0462 B801              movw R22,R16
+ 0464 CB01              movw R24,R22
+ 0466 0196              adiw R24,1
+ 0468 FA01              movw R30,R20
+ 046A 8083              std z+0,R24
+ 046C                   .dbline 308
+ 046C           ;       return buffer[0] + 1;
+ 046C 0081              ldd R16,z+0
+ 046E 0F5F              subi R16,255    ; addi 1
+ 0470 01C0              xjmp L54
+ 0472           L55:
+ 0472                   .dbline 311
+ 0472           ;    }
+ 0472           ;    else
+ 0472           ;       return 0;
+ 0472 0027              clr R16
+ 0474                   .dbline -2
+ 0474           L54:
+ 0474                   .dbline 0 ; func end
+ 0474 2496              adiw R28,4
+ 0476 0C940000          xjmp pop_xgsetF0FC
+ 047A                   .dbsym r value 10 pc
+ 047A                   .dbsym r sarray 10 pkS[sStringArray]
+ 047A                   .dbsym r numElements 14 c
+ 047A                   .dbsym r buffer 20 pc
+ 047A                   .dbsym r index 12 c
+ 047A                   .dbsym r param 22 pkS[sParam]
+ 047A                   .dbend
+ 047A                   .dbfunc s setStringArrayRelative _setStringArrayRelative fV
+ 047A           ;          delta -> R1,R2
+ 047A           ;          param -> R0,R1
+                        .even
+ 047A           _setStringArrayRelative:
+ 047A                   .dbline -1
+ 047A                   .dbline 321
+ 047A           ; }
+ 047A           ; 
+ 047A           ; /**
+ 047A           ;  *  adjust the param value up or down the specified number of steps
+ 047A           ;  *  implements ParamType.adjustValue().
+ 047A           ;  *
+ 047A           ;  *  this adjusts the element selected by getIntArrayIndex() 
+ 047A           ;  */
+ 047A           ; static void setStringArrayRelative(Param *param, int delta)
+ 047A           ; {
+ 047A                   .dbline -2
+ 047A           L57:
+ 047A                   .dbline 0 ; func end
+ 047A 0895              ret
+ 047C                   .dbsym l delta 2 I
+ 047C                   .dbsym l param 0 pkS[sParam]
+ 047C                   .dbend
+ 047C                   .dbfunc s setStringArrayToDefault _setStringArrayToDefault fV
+ 047C           ;          param -> R20,R21
+                        .even
+ 047C           _setStringArrayToDefault:
+ 047C 4A93              st -y,R20
+ 047E 5A93              st -y,R21
+ 0480 A801              movw R20,R16
+ 0482 2297              sbiw R28,2
+ 0484                   .dbline -1
+ 0484                   .dbline 330
+ 0484           ;    // cannot perform relative set on a string
+ 0484           ; }
+ 0484           ; 
+ 0484           ; /**
+ 0484           ;  *  set the parameter to its default value
+ 0484           ;  *  implements ParamType.setDefault().
+ 0484           ;  */
+ 0484           ; static void setStringArrayToDefault(Param *param)
+ 0484           ; {
+ 0484                   .dbline 331
+ 0484           ;    defaultStringArray((StringArray*) param->data, 
+ 0484 8A01              movw R16,R20
+ 0486 BCDD              xcall _getStringArrayNumElements
+ 0488 402E              mov R4,R16
+ 048A 8A01              movw R16,R20
+ 048C 4F92              push R4
+ 048E CADD              xcall _getMaxElementSize
+ 0490 4F90              pop R4
+ 0492 202E              mov R2,R16
+ 0494 3324              clr R3
+ 0496 3982              std y+1,R3
+ 0498 2882              std y+0,R2
+ 049A 242D              mov R18,R4
+ 049C 3327              clr R19
+ 049E FA01              movw R30,R20
+ 04A0 3C96              adiw R30,12
+ 04A2 0791              elpm R16,Z+
+ 04A4 1691              elpm R17,Z
+ 04A6 8BDE              xcall _defaultStringArray
+ 04A8                   .dbline -2
+ 04A8           L58:
+ 04A8                   .dbline 0 ; func end
+ 04A8 2296              adiw R28,2
+ 04AA 5991              ld R21,y+
+ 04AC 4991              ld R20,y+
+ 04AE 0895              ret
+ 04B0                   .dbsym r param 20 pkS[sParam]
+ 04B0                   .dbend
+ 04B0                   .dbfunc s getStringArrayToString _getStringArrayToString fpc
+ 04B0           ;          index -> R12,R13
+ 04B0           ;         sarray -> R10,R11
+ 04B0           ;         buffer -> R14,R15
+ 04B0           ;          param -> R20,R21
+                        .even
+ 04B0           _getStringArrayToString:
+ 04B0 0E940000          xcall push_xgset30FC
+ 04B4 7901              movw R14,R18
+ 04B6 A801              movw R20,R16
+ 04B8 2497              sbiw R28,4
+ 04BA                   .dbline -1
+ 04BA                   .dbline 343
+ 04BA           ;                        getStringArrayNumElements(param),
+ 04BA           ;                        getMaxElementSize (param));
+ 04BA           ; }
+ 04BA           ; 
+ 04BA           ; /**
+ 04BA           ;  *  write the value as a formatted string
+ 04BA           ;  *  implements ParamType.toString().
+ 04BA           ;  *
+ 04BA           ;  *  this displays the element selected by getStringArrayIndex() 
+ 04BA           ;  */
+ 04BA           ; static char* getStringArrayToString(Param *param, char *buffer)
+ 04BA           ; {
+ 04BA                   .dbline 344
+ 04BA           ;    StringArray* sarray = (StringArray*) param->data;
+ 04BA FA01              movw R30,R20
+ 04BC 3C96              adiw R30,12
+ 04BE A790              elpm R10,Z+
+ 04C0 B690              elpm R11,Z
+ 04C2                   .dbline 345
+ 04C2           ;    int index = getStringArrayIndex(sarray, getStringArrayNumElements (param));
+ 04C2 8A01              movw R16,R20
+ 04C4 9DDD              xcall _getStringArrayNumElements
+ 04C6 202F              mov R18,R16
+ 04C8 8501              movw R16,R10
+ 04CA E8DD              xcall _getStringArrayIndex
+ 04CC 6801              movw R12,R16
+ 04CE                   .dbline 346
+ 04CE           ;    return getStringArrayElementString(sarray, index, buffer,
+ 04CE 8A01              movw R16,R20
+ 04D0 A9DD              xcall _getMaxElementSize
+ 04D2 402F              mov R20,R16
+ 04D4 242E              mov R2,R20
+ 04D6 3324              clr R3
+ 04D8 3B82              std y+3,R3
+ 04DA 2A82              std y+2,R2
+ 04DC F982              std y+1,R15
+ 04DE E882              std y+0,R14
+ 04E0 9601              movw R18,R12
+ 04E2 8501              movw R16,R10
+ 04E4 25DE              xcall _getStringArrayElementString
+ 04E6 5801              movw R10,R16
+ 04E8                   .dbline -2
+ 04E8           L59:
+ 04E8                   .dbline 0 ; func end
+ 04E8 2496              adiw R28,4
+ 04EA 0C940000          xjmp pop_xgset30FC
+ 04EE                   .dbsym r index 12 I
+ 04EE                   .dbsym r sarray 10 pkS[sStringArray]
+ 04EE                   .dbsym r buffer 14 pc
+ 04EE                   .dbsym r param 20 pkS[sParam]
+ 04EE                   .dbend
+ 04EE                   .dbfunc s getStringArraySize _getStringArraySize fc
+ 04EE           ;         sarray -> R20,R21
+ 04EE           ;          param -> R16,R17
+                        .even
+ 04EE           _getStringArraySize:
+ 04EE 4A93              st -y,R20
+ 04F0 5A93              st -y,R21
+ 04F2                   .dbline -1
+ 04F2                   .dbline 355
+ 04F2           ;                                       getMaxElementSize (param));
+ 04F2           ; }
+ 04F2           ; 
+ 04F2           ; /**
+ 04F2           ;  *  get the data size
+ 04F2           ;  *  implements ParamType.getSize().
+ 04F2           ;  */
+ 04F2           ; static uint8 getStringArraySize(Param *param)
+ 04F2           ; {
+ 04F2                   .dbline 356
+ 04F2           ;    StringArray* sarray = (StringArray*) param->data;
+ 04F2 F801              movw R30,R16
+ 04F4 3C96              adiw R30,12
+ 04F6 4791              elpm R20,Z+
+ 04F8 5691              elpm R21,Z
+ 04FA                   .dbline 357
+ 04FA           ;    return sarray->maxLen;
+ 04FA FA01              movw R30,R20
+ 04FC 3296              adiw R30,2
+ 04FE 0691              elpm R16,Z
+ 0500                   .dbline -2
+ 0500           L60:
+ 0500                   .dbline 0 ; func end
+ 0500 5991              ld R21,y+
+ 0502 4991              ld R20,y+
+ 0504 0895              ret
+ 0506                   .dbsym r sarray 20 pkS[sStringArray]
+ 0506                   .dbsym r param 16 pkS[sParam]
+ 0506                   .dbend
+                        .area lit(rom, con, rel)
+ 0000           _stringArrayType::
+ 0000 1000              .word PL_encodeStringArray
+ 0002 0E00              .word PL_readStringArrayFromBuffer
+ 0004 0C00              .word PL_writeStringArrayToBuffer
+ 0006 0A00              .word PL_readStringArrayElement
+ 0008 0800              .word PL_writeStringArrayElement
+ 000A 0600              .word PL_setStringArrayRelative
+ 000C 0400              .word PL_setStringArrayToDefault
+ 000E 0200              .word PL_getStringArrayToString
+ 0010 0000              .word PL_getStringArraySize
+ 0012 1100              .word 17
+ 0014                   .dbsym e stringArrayType _stringArrayType kS[sParamType]
+ 0014           L6:
+ 0014 202530327800      .byte 32,37,48,50,'x,0
+ 001A           ; }
+ 001A           ; 
+ 001A           ; /**
+ 001A           ;  *  Create a ParamType instance implementing IntArray
+ 001A           ;  */
+ 001A           ; ParamType stringArrayType =
+ 001A           ; {
+ 001A           ;    encodeStringArray,
+ 001A           ;    readStringArrayFromBuffer,
+ 001A           ;    writeStringArrayToBuffer,
+ 001A           ;    readStringArrayElement,
+ 001A           ;    writeStringArrayElement,
+ 001A           ;    setStringArrayRelative,
+ 001A           ;    setStringArrayToDefault,
+ 001A           ;    getStringArrayToString,
+ 001A           ;    getStringArraySize,
+ 001A           ;    STRING_ARRAY_TYPE,
+ 001A           ; };
+                        .area  func_lit
+ 0000 7702      PL_getStringArraySize:  .word `_getStringArraySize
+ 0002 5802      PL_getStringArrayToString:      .word `_getStringArrayToString
+ 0004 3E02      PL_setStringArrayToDefault:     .word `_setStringArrayToDefault
+ 0006 3D02      PL_setStringArrayRelative:      .word `_setStringArrayRelative
+ 0008 1002      PL_writeStringArrayElement:     .word `_writeStringArrayElement
+ 000A DC01      PL_readStringArrayElement:      .word `_readStringArrayElement
+ 000C 9F01      PL_writeStringArrayToBuffer:    .word `_writeStringArrayToBuffer
+ 000E 3301      PL_readStringArrayFromBuffer:   .word `_readStringArrayFromBuffer
+ 0010 0F01      PL_encodeStringArray:   .word `_encodeStringArray

@@ -1,0 +1,539 @@
+                        .module timers.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\common\timers.c
+                        .area data(ram, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\common\timers.c
+ 0000           _numTimers:
+ 0000                   .blkb 1
+                        .area idata
+ 0000 00                .byte 0
+                        .area data(ram, con, rel)
+ 0001                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\common\timers.c
+ 0001                   .dbsym s numTimers _numTimers c
+ 0001           _taskTimers:
+ 0001                   .blkb 2
+                        .area idata
+ 0001 0000              .word 0
+                        .area data(ram, con, rel)
+ 0003                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\common\timers.c
+ 0003                   .dbstruct 0 7 sTaskTimer
+ 0003                   .dbfield 0 task pfV
+ 0003                   .dbfield 2 taskid c
+ 0003                   .dbfield 3 ticks i
+ 0003                   .dbfield 5 countdown i
+ 0003                   .dbend
+ 0003                   .dbsym s taskTimers _taskTimers pS[sTaskTimer]
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\v602\M6205\zeuslib\common\timers.c
+ 0000                   .dbfunc s updateTaskTimers _updateTaskTimers fV
+ 0000           ;          timer -> R20,R21
+ 0000           ;             ix -> R10
+                        .even
+ 0000           _updateTaskTimers:
+ 0000 0E940000          xcall push_xgset300C
+ 0004                   .dbline -1
+ 0004                   .dbline 81
+ 0004           ; // Filename: timers.c
+ 0004           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0004           ; //                                                                          
+ 0004           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0004           ; //                                                                          
+ 0004           ; // This file is distributed under the terms of the License Agreement made   
+ 0004           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0004           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0004           ; // If you do not intend to be bound by the License, then you must immediately
+ 0004           ; // cease to use this file and delete all copies of it from your system and/or
+ 0004           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0004           ; // License and the statements made herein, the provisions of the License shall
+ 0004           ; // govern.                                                                  
+ 0004           ; //                                                                          
+ 0004           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0004           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0004           ; // and creation of design files limited to openGear devices or technologies. 
+ 0004           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0004           ; // technologies is expressly prohibited and immediately terminates your     
+ 0004           ; // license. You are prohibited from reverse engineering this file and from  
+ 0004           ; // modifying it in any way without the express prior written consent of     
+ 0004           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0004           ; // you of this file must acknowledge in writing that it is the property of  
+ 0004           ; // Ross Video Ltd and used under license.                                   
+ 0004           ; //                                                                          
+ 0004           ; // This file is provided without any express or implied warranties, including,
+ 0004           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0004           ; // for a particular purpose. It is not intended for use in life support     
+ 0004           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0004           ; // prohibited.                                                              
+ 0004           ; //                                                                          
+ 0004           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0004           ; // of, or the results of the use of, the software and documentation in terms 
+ 0004           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0004           ; // rely on the software, documentation and results solely at your own risk. 
+ 0004           ; //                                                                          
+ 0004           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0004           ; //                                                                          
+ 0004           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:48 $                            
+ 0004           ; //                                                                          
+ 0004           ; // Description:
+ 0004           ; //      Timer services for Zeus AVR Framework.
+ 0004           ; 
+ 0004           ; 
+ 0004           ; #include "common/types.h"
+ 0004           ; 
+ 0004           ; #include "common/clock.h"
+ 0004           ; #include "common/gearos.h"
+ 0004           ; #include "common/timers.h"
+ 0004           ; 
+ 0004           ; /*** VARIABLE DECLARATIONS    ***/
+ 0004           ; static uint8      numTimers = 0;       // number of task timers
+ 0004           ; static TaskTimer  *taskTimers = NULL;  // array of task timers for os
+ 0004           ; //Ali-Rem static OneShot    *oneShots = NULL;    // linked list of oneshot timers
+ 0004           ; 
+ 0004           ; /*****************************************************************************
+ 0004           ;  * NAME:
+ 0004           ;  *    updateTaskTimers
+ 0004           ;  *
+ 0004           ;  * SYNOPSYS:
+ 0004           ;  *    void updateTaskTimers(void)
+ 0004           ;  *
+ 0004           ;  * DESCRIPTION:
+ 0004           ;  *    Updates the task timers when a clock tick occurs.
+ 0004           ;  *    Decrements the countdown timer for each task timer, and signals
+ 0004           ;  *    the task for any timer which has expired.
+ 0004           ;  *
+ 0004           ;  * PARAMETERS:
+ 0004           ;  *    none
+ 0004           ;  *
+ 0004           ;  * OUTPUTS:
+ 0004           ;  *    none
+ 0004           ;  *
+ 0004           ;  * REVISION HISTORY:
+ 0004           ;  *    Scot Browne (10 Jan 2005)
+ 0004           ;  *        Created.
+ 0004           ;  *    Glenn Greig (30 Jun 2005)
+ 0004           ;  *        Integrated with other framework code.
+ 0004           ;  ****************************************************************************/
+ 0004           ; static void updateTaskTimers(void)
+ 0004           ; {
+ 0004                   .dbline 85
+ 0004           ;    uint8 ix;     // loop variable for timers
+ 0004           ; 
+ 0004           ;    // decrement task timers and notify task if timer has expired
+ 0004           ;    for (ix = 0; ix < numTimers; ix++)
+ 0004 AA24              clr R10
+ 0006 20C0              xjmp L8
+ 0008           L5:
+ 0008                   .dbline 86
+ 0008           ;    {
+ 0008                   .dbline 87
+ 0008           ;       TaskTimer *timer = &taskTimers[ix];
+ 0008 87E0              ldi R24,7
+ 000A 8A9D              mul R24,R10
+ 000C A001              movw R20,R0
+ 000E 20900100          lds R2,_taskTimers
+ 0012 30900200          lds R3,_taskTimers+1
+ 0016 420D              add R20,R2
+ 0018 531D              adc R21,R3
+ 001A                   .dbline 89
+ 001A           ; 
+ 001A           ;       timer->countdown--;
+ 001A CA01              movw R24,R20
+ 001C 0596              adiw R24,5
+ 001E FC01              movw R30,R24
+ 0020 8081              ldd R24,z+0
+ 0022 9181              ldd R25,z+1
+ 0024 0197              sbiw R24,1
+ 0026 9183              std z+1,R25
+ 0028 8083              std z+0,R24
+ 002A                   .dbline 92
+ 002A           ; 
+ 002A           ;       // if timer has expired, notify the OS and reset the timer
+ 002A           ;       if (timer->countdown == 0)
+ 002A FA01              movw R30,R20
+ 002C 2580              ldd R2,z+5
+ 002E 3680              ldd R3,z+6
+ 0030 2220              tst R2
+ 0032 49F4              brne L9
+ 0034 3320              tst R3
+ 0036 39F4              brne L9
+ 0038           X0:
+ 0038                   .dbline 93
+ 0038           ;       {
+ 0038                   .dbline 94
+ 0038           ;          timer->countdown = timer->ticks;
+ 0038 2380              ldd R2,z+3
+ 003A 3480              ldd R3,z+4
+ 003C 3682              std z+6,R3
+ 003E 2582              std z+5,R2
+ 0040                   .dbline 95
+ 0040           ;          osSignal(timer->taskid);
+ 0040 0281              ldd R16,z+2
+ 0042 0E940000          xcall _osSignal
+ 0046                   .dbline 96
+ 0046           ;       }
+ 0046           L9:
+ 0046                   .dbline 97
+ 0046           ;    }
+ 0046           L6:
+ 0046                   .dbline 85
+ 0046 A394              inc R10
+ 0048           L8:
+ 0048                   .dbline 85
+ 0048 20900000          lds R2,_numTimers
+ 004C A214              cp R10,R2
+ 004E 08F4              brsh X2
+ 0050 DBCF              xjmp L5
+ 0052           X2:
+ 0052           X1:
+ 0052                   .dbline -2
+ 0052           L4:
+ 0052                   .dbline 0 ; func end
+ 0052 0C940000          xjmp pop_xgset300C
+ 0056                   .dbsym r timer 20 pS[sTaskTimer]
+ 0056                   .dbsym r ix 10 c
+ 0056                   .dbend
+ 0056                   .dbfunc e updateTimers _updateTimers fV
+                        .even
+ 0056           _updateTimers::
+ 0056                   .dbline -1
+ 0056                   .dbline 213
+ 0056           ; }
+ 0056           ; 
+ 0056           ; /*****************************************************************************
+ 0056           ;  * NAME:
+ 0056           ;  *    resetTaskTimer
+ 0056           ;  *
+ 0056           ;  * SYNOPSYS:
+ 0056           ;  *    void resetTaskTimer(uint8 taskid)
+ 0056           ;  *
+ 0056           ;  * DESCRIPTION:
+ 0056           ;  *   resets task timer to its default tick value. Allows it to continue running as usual.
+ 0056           ;  *
+ 0056           ;  * PARAMETERS:
+ 0056           ;  *    none
+ 0056           ;  *
+ 0056           ;  * OUTPUTS:
+ 0056           ;  *    none
+ 0056           ;  *
+ 0056           ;  * REVISION HISTORY:
+ 0056           ;  *    Scot Browne (4 Aug 2005)
+ 0056           ;  *        Created.
+ 0056           ;  ****************************************************************************/
+ 0056           ; /*Ali-Rem Start void resetTaskTimer(uint8 taskid )
+ 0056           ; {
+ 0056           ;    uint8 ix;     // loop variable for timers
+ 0056           ; 
+ 0056           ;    // find the task timers and reset its counter
+ 0056           ;    for (ix = 0; ix < numTimers; ix++)
+ 0056           ;    {
+ 0056           ;       TaskTimer *timer = &taskTimers[ix];
+ 0056           ; 
+ 0056           ;       if (timer->taskid == taskid)              // found the task
+ 0056           ;       {
+ 0056           ;          timer->countdown = timer->ticks;       // resetting to default timeout
+ 0056           ;          break;
+ 0056           ;       }
+ 0056           ;    }
+ 0056           ; }//Ali-Rem End */
+ 0056           ; 
+ 0056           ; /*****************************************************************************
+ 0056           ;  * NAME:
+ 0056           ;  *    updateOneShots
+ 0056           ;  *
+ 0056           ;  * SYNOPSYS:
+ 0056           ;  *    void updateOneShots(void)
+ 0056           ;  *
+ 0056           ;  * DESCRIPTION:
+ 0056           ;  *    Updates all one-shot timers when a clock tick occurs.
+ 0056           ;  *    This decrements the counter for each timer.
+ 0056           ;  *    If a timer has expired, its action is performed and it is removed from the
+ 0056           ;  *    list of active oneshot timers.
+ 0056           ;  *
+ 0056           ;  * PARAMETERS:
+ 0056           ;  *    none
+ 0056           ;  *
+ 0056           ;  * OUTPUTS:
+ 0056           ;  *    none
+ 0056           ;  *
+ 0056           ;  * REVISION HISTORY:
+ 0056           ;  *    Scot Browne (10 Jan 2005)
+ 0056           ;  *        Created.
+ 0056           ;  *    Glenn Greig (30 Jun 2005)
+ 0056           ;  *        Integrated with other framework code.
+ 0056           ;  ****************************************************************************/
+ 0056           ; /*Ali-Rem Start static void updateOneShots(void)
+ 0056           ; {
+ 0056           ;    OneShot *timer    = oneShots;   // current timer in one-shot list
+ 0056           ;    OneShot **nextptr = &oneShots;  // pointer to timer (to remove from list)
+ 0056           ; 
+ 0056           ;    // search one-shot timers for expired timers
+ 0056           ;    while (timer != NULL)
+ 0056           ;    {
+ 0056           ;       timer->countdown--;
+ 0056           ; 
+ 0056           ;       // if timer has expired, write flag and remove it from the list
+ 0056           ;       if (timer->countdown == 0)
+ 0056           ;       {
+ 0056           ;          if (timer->action != NULL)
+ 0056           ;             timer->action();
+ 0056           ;          *nextptr = timer->next;
+ 0056           ;       }
+ 0056           ; 
+ 0056           ;       // otherwise just step through
+ 0056           ;       else
+ 0056           ;       {
+ 0056           ;          nextptr = &timer->next;
+ 0056           ;       }
+ 0056           ; 
+ 0056           ;       timer = timer->next;
+ 0056           ;    }
+ 0056           ; } //Ali-Rem End */
+ 0056           ; 
+ 0056           ; /*****************************************************************************
+ 0056           ;  * NAME:
+ 0056           ;  *    updateTimers
+ 0056           ;  *
+ 0056           ;  * SYNOPSYS:
+ 0056           ;  *    void updateTimers(void)
+ 0056           ;  *
+ 0056           ;  * DESCRIPTION:
+ 0056           ;  *    Updates both repeating and one-shot timers when a clock tick occurs.
+ 0056           ;  *
+ 0056           ;  * PARAMETERS:
+ 0056           ;  *    none
+ 0056           ;  *
+ 0056           ;  * OUTPUTS:
+ 0056           ;  *    none
+ 0056           ;  *
+ 0056           ;  * REVISION HISTORY:
+ 0056           ;  *    Scot Browne (10 Jan 2005)
+ 0056           ;  *        Created.
+ 0056           ;  *    Glenn Greig (30 Jun 2005)
+ 0056           ;  *        Integrated with other framework code.
+ 0056           ;  ****************************************************************************/
+ 0056           ; void updateTimers(void)
+ 0056           ; {
+ 0056                   .dbline 214
+ 0056           ;    updateTaskTimers();
+ 0056 D4DF              xcall _updateTaskTimers
+ 0058                   .dbline -2
+ 0058           L11:
+ 0058                   .dbline 0 ; func end
+ 0058 0895              ret
+ 005A                   .dbend
+ 005A                   .dbfunc e initTaskTimers _initTaskTimers fV
+ 005A           ;          timer -> R20,R21
+ 005A           ;             ix -> R10
+ 005A           ;     timerCount -> R12
+ 005A           ;         timers -> R10,R11
+                        .even
+ 005A           _initTaskTimers::
+ 005A 0E940000          xcall push_xgset303C
+ 005E C22E              mov R12,R18
+ 0060 5801              movw R10,R16
+ 0062                   .dbline -1
+ 0062                   .dbline 244
+ 0062           ;    //Ali-Rem updateOneShots();
+ 0062           ; }
+ 0062           ; 
+ 0062           ; /*****************************************************************************
+ 0062           ;  * NAME:
+ 0062           ;  *    initTaskTimers
+ 0062           ;  *
+ 0062           ;  * SYNOPSYS:
+ 0062           ;  *    void initTaskTimers(TaskTimer *timers, uint8 timerCount)
+ 0062           ;  *
+ 0062           ;  * DESCRIPTION:
+ 0062           ;  *    This initializes the task timers used by the GearOs.
+ 0062           ;  *    It stores a pointer to array of task timers, initializes each one
+ 0062           ;  *    with its task ID, and sets the countdown timer to its initial value.
+ 0062           ;  *
+ 0062           ;  * PARAMETERS:
+ 0062           ;  *    timers - an array of task timers
+ 0062           ;  *    timerCount - number of timers in the array
+ 0062           ;  *
+ 0062           ;  * OUTPUTS:
+ 0062           ;  *    none
+ 0062           ;  *
+ 0062           ;  * REVISION HISTORY:
+ 0062           ;  *    Scot Browne (10 Jan 2005)
+ 0062           ;  *        Created.
+ 0062           ;  *    Glenn Greig (30 Jun 2005)
+ 0062           ;  *        Integrated with other framework code.
+ 0062           ;  ****************************************************************************/
+ 0062           ; void initTaskTimers(TaskTimer *timers, uint8 timerCount)
+ 0062           ; {
+ 0062                   .dbline 247
+ 0062           ;    uint8 ix;  // loop variable
+ 0062           ; 
+ 0062           ;    taskTimers = timers;
+ 0062 B0920200          sts _taskTimers+1,R11
+ 0066 A0920100          sts _taskTimers,R10
+ 006A                   .dbline 248
+ 006A           ;    numTimers  = timerCount;
+ 006A C0920000          sts _numTimers,R12
+ 006E                   .dbline 249
+ 006E           ;    if (timers == NULL)
+ 006E AA20              tst R10
+ 0070 29F4              brne L13
+ 0072 BB20              tst R11
+ 0074 19F4              brne L13
+ 0076           X3:
+ 0076                   .dbline 250
+ 0076           ;       numTimers = 0;
+ 0076 2224              clr R2
+ 0078 20920000          sts _numTimers,R2
+ 007C           L13:
+ 007C                   .dbline 253
+ 007C           ; 
+ 007C           ;    // initialize all task timers
+ 007C           ;    for (ix = 0; ix < numTimers; ix++)
+ 007C AA24              clr R10
+ 007E 15C0              xjmp L18
+ 0080           L15:
+ 0080                   .dbline 254
+ 0080           ;    {
+ 0080                   .dbline 255
+ 0080           ;       TaskTimer *timer = &taskTimers[ix];
+ 0080 87E0              ldi R24,7
+ 0082 8A9D              mul R24,R10
+ 0084 A001              movw R20,R0
+ 0086 20900100          lds R2,_taskTimers
+ 008A 30900200          lds R3,_taskTimers+1
+ 008E 420D              add R20,R2
+ 0090 531D              adc R21,R3
+ 0092                   .dbline 256
+ 0092           ;       timer->taskid = osGetTaskID(timer->task);
+ 0092 FA01              movw R30,R20
+ 0094 0081              ldd R16,z+0
+ 0096 1181              ldd R17,z+1
+ 0098 0E940000          xcall _osGetTaskID
+ 009C FA01              movw R30,R20
+ 009E 0283              std z+2,R16
+ 00A0                   .dbline 257
+ 00A0           ;       timer->countdown = timer->ticks;
+ 00A0 2380              ldd R2,z+3
+ 00A2 3480              ldd R3,z+4
+ 00A4 3682              std z+6,R3
+ 00A6 2582              std z+5,R2
+ 00A8                   .dbline 258
+ 00A8           ;    }
+ 00A8           L16:
+ 00A8                   .dbline 253
+ 00A8 A394              inc R10
+ 00AA           L18:
+ 00AA                   .dbline 253
+ 00AA 20900000          lds R2,_numTimers
+ 00AE A214              cp R10,R2
+ 00B0 38F3              brlo L15
+ 00B2           X4:
+ 00B2                   .dbline 261
+ 00B2           ; 
+ 00B2           ;    // install update function to be called every millisecond
+ 00B2           ;    setTickHandler(updateTimers);
+ 00B2 00E0              ldi R16,<PL_updateTimers
+ 00B4 10E0              ldi R17,>PL_updateTimers
+ 00B6 0E940000          xcall _setTickHandler
+ 00BA                   .dbline -2
+ 00BA           L12:
+ 00BA                   .dbline 0 ; func end
+ 00BA 0C940000          xjmp pop_xgset303C
+ 00BE                   .dbsym r timer 20 pS[sTaskTimer]
+ 00BE                   .dbsym r ix 10 c
+ 00BE                   .dbsym r timerCount 12 c
+ 00BE                   .dbsym r timers 10 pS[sTaskTimer]
+ 00BE                   .dbend
+ 00BE           ; }
+ 00BE           ; 
+ 00BE           ; /*****************************************************************************
+ 00BE           ;  * NAME:
+ 00BE           ;  *    startOneShot
+ 00BE           ;  *
+ 00BE           ;  * SYNOPSYS:
+ 00BE           ;  *    void startOneShot(OneShot *timer, ActionFunc action, uint16 wait)
+ 00BE           ;  *
+ 00BE           ;  * DESCRIPTION:
+ 00BE           ;  *    Starts a one-shot timer to schedule an action to be performed later.
+ 00BE           ;  *    The action will be performed during the clock update and MUST be tiny.
+ 00BE           ;  *    Permitted action functions are:
+ 00BE           ;  *       1. signal a task to run
+ 00BE           ;  *       2. set a flag
+ 00BE           ;  *       3. turn a LED on or off
+ 00BE           ;  *
+ 00BE           ;  * PARAMETERS:
+ 00BE           ;  *    timer  - structure holding info about this oneshot timer.
+ 00BE           ;  *    action - function to be performed when the timer expires.
+ 00BE           ;  *    wait   - timer duration in milliseconds.
+ 00BE           ;  *
+ 00BE           ;  * OUTPUTS:
+ 00BE           ;  *    none
+ 00BE           ;  *
+ 00BE           ;  * REVISION HISTORY:
+ 00BE           ;  *    Scot Browne (30 May 2005)
+ 00BE           ;  *        Created.
+ 00BE           ;  *    Glenn Greig (30 Jun 2005)
+ 00BE           ;  *        Integrated with other framework code.
+ 00BE           ;  *    Glenn Greig (17 Aug 2005)
+ 00BE           ;  *        Changed parameters - now uses an action function.
+ 00BE           ;  ****************************************************************************/
+ 00BE           ; /*Ali-Rem Start void startOneShot(OneShot *timer, ActionFunc action, uint16 wait)
+ 00BE           ; {
+ 00BE           ;    // start the timer only if an action is provided
+ 00BE           ;    if (action != NULL)
+ 00BE           ;    {
+ 00BE           ;       OneShot **ptr = &oneShots;
+ 00BE           ; 
+ 00BE           ;       while (*ptr != NULL )        // look for end of chain
+ 00BE           ;       {
+ 00BE           ;          if (*ptr != timer )    // make sure request isn't already in list
+ 00BE           ;          {
+ 00BE           ;             ptr = &((*ptr)->next);
+ 00BE           ;          }
+ 00BE           ;          else
+ 00BE           ;          {
+ 00BE           ;             // re-initialize an existing timeout request
+ 00BE           ;             timer->action = action;
+ 00BE           ;             timer->countdown = wait;
+ 00BE           ;             return;
+ 00BE           ;          }
+ 00BE           ;       }
+ 00BE           ; 
+ 00BE           ;       // new timer - initialize it and add to the end of the list
+ 00BE           ;       timer->action = action;
+ 00BE           ;       timer->countdown = wait;
+ 00BE           ;       timer->next = NULL;
+ 00BE           ;       *ptr = timer;
+ 00BE           ;    }
+ 00BE           ; }//Ali-Rem End */
+ 00BE           ; 
+ 00BE           ; /*****************************************************************************
+ 00BE           ;  * NAME:
+ 00BE           ;  *    spinDelay
+ 00BE           ;  *
+ 00BE           ;  * SYNOPSYS:
+ 00BE           ;  *    void spinDelay(uint16 micros)
+ 00BE           ;  *
+ 00BE           ;  * DESCRIPTION:
+ 00BE           ;  *    Brute force blocking delay spins CPU cycles for the given timeout.
+ 00BE           ;  *    The delay is accurate to about 10% for the AVR at 8MHz.
+ 00BE           ;  *
+ 00BE           ;  * PARAMETERS:
+ 00BE           ;  *    micros - approx delay in microseconds.
+ 00BE           ;  *
+ 00BE           ;  * OUTPUTS:
+ 00BE           ;  *    none
+ 00BE           ;  *
+ 00BE           ;  * REVISION HISTORY:
+ 00BE           ;  *    Glenn Greig (28 May 2007)
+ 00BE           ;  *        Created.
+ 00BE           ;  ****************************************************************************/
+ 00BE           ; /*Ali-Rem Start void spinDelay(uint16 micros)
+ 00BE           ; {
+ 00BE           ;    // AVR at 8MHz gives about 1.25 loops per microsecond
+ 00BE           ;    micros += micros / 4;
+ 00BE           ;    while (micros--)
+ 00BE           ;    {
+ 00BE           ;       // do nothing
+ 00BE           ;    }
+ 00BE           ; }//Ali-Rem End */
+                        .area  func_lit
+ 0000 2B00      PL_updateTimers:        .word `_updateTimers

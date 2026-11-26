@@ -1,0 +1,476 @@
+                        .module adclib.c
+                        .area text(rom, con, rel)
+ 0000                   .dbfile C:\Ali\Projects\M62053Gdts\Atmel\M6205\zeuslib\common\adclib.c
+ 0000                   .dbfunc e getAdcValue _getAdcValue fi
+ 0000           ;        channel -> R16
+                        .even
+ 0000           _getAdcValue::
+ 0000                   .dbline -1
+ 0000                   .dbline 75
+ 0000           ; // Filename: adclib.c
+ 0000           ; // Project: OGP-SDK-AVR openGear AVR Software Development Kit for the ZTC-8399
+ 0000           ; //                                                                          
+ 0000           ; // Copyright (c) 2009 Ross Video Limited. www.rossvideo.com                 
+ 0000           ; //                                                                          
+ 0000           ; // This file is distributed under the terms of the License Agreement made   
+ 0000           ; // between Ross Video Limited and you, as licensee, (the "License"). Use of 
+ 0000           ; // this file by you constitutes your agreement to be bound by the License.  
+ 0000           ; // If you do not intend to be bound by the License, then you must immediately
+ 0000           ; // cease to use this file and delete all copies of it from your system and/or
+ 0000           ; // equipment. In the event of any conflict or inconsistency between the      
+ 0000           ; // License and the statements made herein, the provisions of the License shall
+ 0000           ; // govern.                                                                  
+ 0000           ; //                                                                          
+ 0000           ; // This file is owned and controlled by and the property of Ross Video Ltd. 
+ 0000           ; // and may be reproduced by you solely for design, simulation, implementation
+ 0000           ; // and creation of design files limited to openGear devices or technologies. 
+ 0000           ; // Any unauthorized use, including use with non-openGear devices or          
+ 0000           ; // technologies is expressly prohibited and immediately terminates your     
+ 0000           ; // license. You are prohibited from reverse engineering this file and from  
+ 0000           ; // modifying it in any way without the express prior written consent of     
+ 0000           ; // Ross Video Ltd, which may be withheld for any reason. Any reproduction by
+ 0000           ; // you of this file must acknowledge in writing that it is the property of  
+ 0000           ; // Ross Video Ltd and used under license.                                   
+ 0000           ; //                                                                          
+ 0000           ; // This file is provided without any express or implied warranties, including,
+ 0000           ; // but not limited to, the implied warranties of merchantability and fitness
+ 0000           ; // for a particular purpose. It is not intended for use in life support     
+ 0000           ; // appliances, devices, or systems. Use in such applications is expressly   
+ 0000           ; // prohibited.                                                              
+ 0000           ; //                                                                          
+ 0000           ; // Ross Video Inc. makes no guarantee or representations regarding the use  
+ 0000           ; // of, or the results of the use of, the software and documentation in terms 
+ 0000           ; // of correctness, accuracy, reliability, currency, or otherwise; and you   
+ 0000           ; // rely on the software, documentation and results solely at your own risk. 
+ 0000           ; //                                                                          
+ 0000           ; // "openGear" is a trade-mark of Ross Video Limited.  All rights reserved. 
+ 0000           ; //                                                                          
+ 0000           ; // $Revision: 1.1 $ $Date: 2009/05/08 16:00:47 $                            
+ 0000           ; //                                                                          
+ 0000           ; // Description:
+ 0000           ; //      Driver for the AVR internal 10-bit ADC.
+ 0000           ; 
+ 0000           ; 
+ 0000           ; #include <ioCAN128v.h>
+ 0000           ; #include <macros.h>
+ 0000           ; 
+ 0000           ; #include "common/adclib.h"
+ 0000           ; 
+ 0000           ; #define ADC_BIN      32  // bin size in counts
+ 0000           ; #define MAX_BIN      32  // number of bins in 10-bit register
+ 0000           ; #define ADC_ROUND    16  // half-bin used for rounding
+ 0000           ; 
+ 0000           ; /*****************************************************************************
+ 0000           ;  * NAME:
+ 0000           ;  *    getAdcValue
+ 0000           ;  *
+ 0000           ;  * SYNOPSYS:
+ 0000           ;  *    unsigned int getAdcValue(unsigned char channel)
+ 0000           ;  *
+ 0000           ;  * DESCRIPTION:
+ 0000           ;  *    Reads the specified ADC channel
+ 0000           ;  *
+ 0000           ;  * PARAMETERS:
+ 0000           ;  *    channel - which channel to read (0-7)
+ 0000           ;  *
+ 0000           ;  * RETURNS:
+ 0000           ;  *    Returns the 10-bit value as an unsigned int
+ 0000           ;  *
+ 0000           ;  * REVISION HISTORY:
+ 0000           ;  *    Glenn Greig (15 Feb 2005)
+ 0000           ;  *        Created.
+ 0000           ;  ****************************************************************************/
+ 0000           ; unsigned int getAdcValue(unsigned char channel)
+ 0000           ; {
+ 0000                   .dbline 76
+ 0000           ;    if (channel < ADC_CHANNELS)
+ 0000 0830              cpi R16,8
+ 0002 B0F4              brsh L2
+ 0004           X0:
+ 0004                   .dbline 77
+ 0004           ;    {
+ 0004                   .dbline 79
+ 0004           ;       // select the channel and external Vcc reference
+ 0004           ;       ADMUX  = BIT(REFS0) | (channel & 0x07);
+ 0004 802F              mov R24,R16
+ 0006 8770              andi R24,7
+ 0008 8064              ori R24,64
+ 000A 80937C00          sts 124,R24
+ 000E                   .dbline 81
+ 000E           ;       // turn on the ADC and set the clock divisor
+ 000E           ;       ADCSRA = BIT(ADEN) | BIT(ADPS2) | BIT(ADPS1) | BIT(ADPS0);
+ 000E 87E8              ldi R24,135
+ 0010 80937A00          sts 122,R24
+ 0014                   .dbline 83
+ 0014           ;       // start the conversion
+ 0014           ;       ADCSRA |= BIT(ADSC);
+ 0014 80917A00          lds R24,122
+ 0018 8064              ori R24,64
+ 001A 80937A00          sts 122,R24
+ 001E           L4:
+ 001E                   .dbline 87
+ 001E           ;       
+ 001E           ;       // spin until it is done
+ 001E           ;       while (ADCSRA & BIT(ADSC))
+ 001E           ;          ;
+ 001E           L5:
+ 001E                   .dbline 86
+ 001E 20907A00          lds R2,122
+ 0022 26FC              sbrc R2,6
+ 0024 FCCF              rjmp L4
+ 0026           X1:
+ 0026                   .dbline 88
+ 0026           ;       return ADC;
+ 0026 00917800          lds R16,120
+ 002A 10917900          lds R17,120+1
+ 002E 02C0              xjmp L1
+ 0030           L2:
+ 0030                   .dbline 91
+ 0030           ;    }
+ 0030           ;    
+ 0030           ;    return 0;
+ 0030 0027              clr R16
+ 0032 1127              clr R17
+ 0034                   .dbline -2
+ 0034           L1:
+ 0034                   .dbline 0 ; func end
+ 0034 0895              ret
+ 0036                   .dbsym r channel 16 c
+ 0036                   .dbend
+ 0036                   .dbfunc e getAdcBin _getAdcBin fi
+ 0036           ;        channel -> R10
+                        .even
+ 0036           _getAdcBin::
+ 0036 AA92              st -y,R10
+ 0038 A02E              mov R10,R16
+ 003A                   .dbline -1
+ 003A                   .dbline 116
+ 003A           ; }
+ 003A           ; 
+ 003A           ; /*****************************************************************************
+ 003A           ;  * NAME:
+ 003A           ;  *    getAdcBin
+ 003A           ;  *
+ 003A           ;  * SYNOPSYS:
+ 003A           ;  *    unsigned int getAdcBin(unsigned char channel)
+ 003A           ;  *
+ 003A           ;  * DESCRIPTION:
+ 003A           ;  *    Reads the specified ADC channel and converts it to a bin using
+ 003A           ;  *    the Zeus standard resistor values.
+ 003A           ;  *
+ 003A           ;  * PARAMETERS:
+ 003A           ;  *    channel - which channel to read (0-7)
+ 003A           ;  *
+ 003A           ;  * RETURNS:
+ 003A           ;  *    Returns the scaled value (0 to 31)
+ 003A           ;  *
+ 003A           ;  * REVISION HISTORY:
+ 003A           ;  *    Glenn Greig (15 Feb 2005)
+ 003A           ;  *        Created.
+ 003A           ;  ****************************************************************************/
+ 003A           ; unsigned int getAdcBin(unsigned char channel)
+ 003A           ; {
+ 003A                   .dbline 117
+ 003A           ;    return MAX_BIN - (getAdcValue(channel) + ADC_ROUND) / ADC_BIN;
+ 003A 0A2D              mov R16,R10
+ 003C E1DF              xcall _getAdcValue
+ 003E 25E0              ldi R18,5
+ 0040 30E0              ldi R19,0
+ 0042 005F              subi R16,240  ; offset = 16
+ 0044 1F4F              sbci R17,255
+ 0046 0E940000          xcall lsr16
+ 004A 1801              movw R2,R16
+ 004C 00E2              ldi R16,32
+ 004E 10E0              ldi R17,0
+ 0050 0219              sub R16,R2
+ 0052 1309              sbc R17,R3
+ 0054                   .dbline -2
+ 0054           L7:
+ 0054                   .dbline 0 ; func end
+ 0054 A990              ld R10,y+
+ 0056 0895              ret
+ 0058                   .dbsym r channel 10 c
+ 0058                   .dbend
+ 0058                   .dbfunc e getAdcLetter _getAdcLetter fc
+ 0058           ;            adc -> R12,R13
+ 0058           ;        channel -> R10
+                        .even
+ 0058           _getAdcLetter::
+ 0058 0E940000          xcall push_xgset003C
+ 005C A02E              mov R10,R16
+ 005E                   .dbline -1
+ 005E                   .dbline 142
+ 005E           ; }
+ 005E           ; 
+ 005E           ; /*****************************************************************************
+ 005E           ;  * NAME:
+ 005E           ;  *    getAdcBin
+ 005E           ;  *
+ 005E           ;  * SYNOPSYS:
+ 005E           ;  *    unsigned int getAdcBin(unsigned char channel)
+ 005E           ;  *
+ 005E           ;  * DESCRIPTION:
+ 005E           ;  *    Reads the specified ADC channel and converts it to a letter using
+ 005E           ;  *    the Zeus standard resistor values.  Used for board type and rev.
+ 005E           ;  *
+ 005E           ;  * PARAMETERS:
+ 005E           ;  *    channel - which channel to read (0-7)
+ 005E           ;  *
+ 005E           ;  * RETURNS:
+ 005E           ;  *    Returns the scaled value (@, A, B, etc.)
+ 005E           ;  *
+ 005E           ;  * REVISION HISTORY:
+ 005E           ;  *    Glenn Greig (15 Feb 2005)
+ 005E           ;  *        Created.
+ 005E           ;  ****************************************************************************/
+ 005E           ; unsigned char getAdcLetter(unsigned char channel)
+ 005E           ; {
+ 005E                   .dbline 143
+ 005E           ;    unsigned int   adc = getAdcBin(channel);
+ 005E 0A2D              mov R16,R10
+ 0060 EADF              xcall _getAdcBin
+ 0062 6801              movw R12,R16
+ 0064                   .dbline 145
+ 0064           ;    
+ 0064           ;    if ( adc )
+ 0064 0030              cpi R16,0
+ 0066 0107              cpc R16,R17
+ 0068 29F0              breq L9
+ 006A           X2:
+ 006A                   .dbline 146
+ 006A           ;         return '@' + getAdcBin(channel);
+ 006A 0A2D              mov R16,R10
+ 006C E4DF              xcall _getAdcBin
+ 006E 005C              subi R16,192  ; offset = 64
+ 0070 1F4F              sbci R17,255
+ 0072 01C0              xjmp L8
+ 0074           L9:
+ 0074                   .dbline 148
+ 0074           ;    else
+ 0074           ;         return ' ';
+ 0074 00E2              ldi R16,32
+ 0076                   .dbline -2
+ 0076           L8:
+ 0076                   .dbline 0 ; func end
+ 0076 0C940000          xjmp pop_xgset003C
+ 007A                   .dbsym r adc 12 i
+ 007A                   .dbsym r channel 10 c
+ 007A                   .dbend
+ 007A                   .dbfunc e getSlotID _getSlotID fc
+                        .even
+ 007A           _getSlotID::
+ 007A                   .dbline -1
+ 007A                   .dbline 172
+ 007A           ; }
+ 007A           ; 
+ 007A           ; /*****************************************************************************
+ 007A           ;  * NAME:
+ 007A           ;  *    getSlotID
+ 007A           ;  *
+ 007A           ;  * SYNOPSYS:
+ 007A           ;  *    unsigned char getSlotID(void)
+ 007A           ;  *
+ 007A           ;  * DESCRIPTION:
+ 007A           ;  *    Reads the slot ID from ADC channel 0.
+ 007A           ;  *
+ 007A           ;  * PARAMETERS:
+ 007A           ;  *    none
+ 007A           ;  *
+ 007A           ;  * RETURNS:
+ 007A           ;  *    Returns the slot ID (1 to 32) - or 0 for the FINC
+ 007A           ;  *
+ 007A           ;  * REVISION HISTORY:
+ 007A           ;  *    Glenn Greig (15 Feb 2005)
+ 007A           ;  *        Created.
+ 007A           ;  ****************************************************************************/
+ 007A           ; unsigned char getSlotID(void)
+ 007A           ; {
+ 007A                   .dbline 174
+ 007A           ; #ifndef FINC_AVR
+ 007A           ;    return 1 + getAdcBin(ADC_SLOTID);
+ 007A 0027              clr R16
+ 007C DCDF              xcall _getAdcBin
+ 007E 0F5F              subi R16,255  ; offset = 1
+ 0080 1F4F              sbci R17,255
+ 0082                   .dbline -2
+ 0082           L11:
+ 0082                   .dbline 0 ; func end
+ 0082 0895              ret
+ 0084                   .dbend
+ 0084                   .dbfunc e getRearModuleType _getRearModuleType fI
+                        .even
+ 0084           _getRearModuleType::
+ 0084                   .dbline -1
+ 0084                   .dbline 201
+ 0084           ; #else
+ 0084           ;    return 0;
+ 0084           ; #endif
+ 0084           ; }
+ 0084           ; 
+ 0084           ; /*****************************************************************************
+ 0084           ;  * NAME:
+ 0084           ;  *    getRearModuleType
+ 0084           ;  *
+ 0084           ;  * SYNOPSYS:
+ 0084           ;  *    int getRearModuleType(void)
+ 0084           ;  *
+ 0084           ;  * DESCRIPTION:
+ 0084           ;  *    Reads the rear module type from ADC channel 1.
+ 0084           ;  *
+ 0084           ;  * PARAMETERS:
+ 0084           ;  *    none
+ 0084           ;  *
+ 0084           ;  * RETURNS:
+ 0084           ;  *    Returns the rear module type (0 to 31); 0 = none.
+ 0084           ;  *
+ 0084           ;  * REVISION HISTORY:
+ 0084           ;  *    Glenn Greig (16 Apr 2006)
+ 0084           ;  *        Created.
+ 0084           ;  ****************************************************************************/
+ 0084           ; int getRearModuleType(void)
+ 0084           ; {
+ 0084                   .dbline 202
+ 0084           ;    return getAdcBin(ADC_BMTYPE);
+ 0084 01E0              ldi R16,1
+ 0086 D7DF              xcall _getAdcBin
+ 0088                   .dbline -2
+ 0088           L12:
+ 0088                   .dbline 0 ; func end
+ 0088 0895              ret
+ 008A                   .dbend
+ 008A                   .dbfunc e getOptionCardType _getOptionCardType fI
+                        .even
+ 008A           _getOptionCardType::
+ 008A                   .dbline -1
+ 008A                   .dbline 226
+ 008A           ; }
+ 008A           ; 
+ 008A           ; /*****************************************************************************
+ 008A           ;  * NAME:
+ 008A           ;  *    getOptionCardType
+ 008A           ;  *
+ 008A           ;  * SYNOPSYS:
+ 008A           ;  *    int getOptionCardType(void)
+ 008A           ;  *
+ 008A           ;  * DESCRIPTION:
+ 008A           ;  *    Reads the option card type from ADC channel 4.
+ 008A           ;  *
+ 008A           ;  * PARAMETERS:
+ 008A           ;  *    none
+ 008A           ;  *
+ 008A           ;  * RETURNS:
+ 008A           ;  *    Returns the option card type (0 to 31); 0 = none.
+ 008A           ;  *
+ 008A           ;  * REVISION HISTORY:
+ 008A           ;  *    Glenn Greig (16 Apr 2006)
+ 008A           ;  *        Created.
+ 008A           ;  ****************************************************************************/
+ 008A           ; int getOptionCardType(void)
+ 008A           ; {
+ 008A                   .dbline 227
+ 008A           ;    return getAdcBin(ADC_DAUGHTER);
+ 008A 04E0              ldi R16,4
+ 008C D4DF              xcall _getAdcBin
+ 008E                   .dbline -2
+ 008E           L13:
+ 008E                   .dbline 0 ; func end
+ 008E 0895              ret
+ 0090                   .dbend
+ 0090                   .dbfunc e getBoardType _getBoardType fI
+                        .even
+ 0090           _getBoardType::
+ 0090                   .dbline -1
+ 0090                   .dbline 234
+ 0090           ; }
+ 0090           ; 
+ 0090           ; /**
+ 0090           ;  * Read the board type from ADC channel 5.
+ 0090           ;  */
+ 0090           ; int getBoardType(void)
+ 0090           ; {
+ 0090                   .dbline 235
+ 0090           ;    return getAdcBin(ADC_BOARDTYPE);
+ 0090 05E0              ldi R16,5
+ 0092 D1DF              xcall _getAdcBin
+ 0094                   .dbline -2
+ 0094           L14:
+ 0094                   .dbline 0 ; func end
+ 0094 0895              ret
+ 0096                   .dbend
+ 0096                   .dbfunc e getBoardIssue _getBoardIssue fI
+                        .even
+ 0096           _getBoardIssue::
+ 0096                   .dbline -1
+ 0096                   .dbline 259
+ 0096           ; }
+ 0096           ; 
+ 0096           ; /*****************************************************************************
+ 0096           ;  * NAME:
+ 0096           ;  *    getBoardIssue
+ 0096           ;  *
+ 0096           ;  * SYNOPSYS:
+ 0096           ;  *    int getBoardIssue(void)
+ 0096           ;  *
+ 0096           ;  * DESCRIPTION:
+ 0096           ;  *    Reads the board issue from ADC.
+ 0096           ;  *
+ 0096           ;  * PARAMETERS:
+ 0096           ;  *    none
+ 0096           ;  *
+ 0096           ;  * RETURNS:
+ 0096           ;  *    Returns the board issue.
+ 0096           ;  *
+ 0096           ;  * REVISION HISTORY:
+ 0096           ;  *    Joel Duggan (25 Feb 2008)
+ 0096           ;  *        Created.
+ 0096           ;  ****************************************************************************/
+ 0096           ; int getBoardIssue(void)
+ 0096           ; {
+ 0096                   .dbline 260
+ 0096           ;    return getAdcBin(ADC_BOARDISSUE);
+ 0096 07E0              ldi R16,7
+ 0098 CEDF              xcall _getAdcBin
+ 009A                   .dbline -2
+ 009A           L15:
+ 009A                   .dbline 0 ; func end
+ 009A 0895              ret
+ 009C                   .dbend
+ 009C                   .dbfunc e getBoardRevision _getBoardRevision fI
+                        .even
+ 009C           _getBoardRevision::
+ 009C                   .dbline -1
+ 009C                   .dbline 284
+ 009C           ; }
+ 009C           ; 
+ 009C           ; /*****************************************************************************
+ 009C           ;  * NAME:
+ 009C           ;  *    getBoardRevision
+ 009C           ;  *
+ 009C           ;  * SYNOPSYS:
+ 009C           ;  *    int getBoardRevision(void)
+ 009C           ;  *
+ 009C           ;  * DESCRIPTION:
+ 009C           ;  *    Reads the board revision from ADC.
+ 009C           ;  *
+ 009C           ;  * PARAMETERS:
+ 009C           ;  *    none
+ 009C           ;  *
+ 009C           ;  * RETURNS:
+ 009C           ;  *    Returns the board revision.
+ 009C           ;  *
+ 009C           ;  * REVISION HISTORY:
+ 009C           ;  *    Joel Duggan (25 Feb 2008)
+ 009C           ;  *        Created.
+ 009C           ;  ****************************************************************************/
+ 009C           ; int getBoardRevision(void)
+ 009C           ; {
+ 009C                   .dbline 285
+ 009C           ;    return getAdcBin(ADC_BOARDREV);
+ 009C 06E0              ldi R16,6
+ 009E CBDF              xcall _getAdcBin
+ 00A0                   .dbline -2
+ 00A0           L16:
+ 00A0                   .dbline 0 ; func end
+ 00A0 0895              ret
+ 00A2                   .dbend
+ 00A2           ; }
