@@ -8,4 +8,4 @@ _Ward-Beck AV6201A openGear 1x8 Analog Video Distribution Amplifier_
 - Seen on: eBay
 - Link: https://www.ebay.com/itm/316525349701
 
-![AV6201A - openGear 1x8 Analog Video Distribution Amplifier - 316525349701 - 01.jpg](<AV6201A - openGear 1x8 Analog Video Distribution Amplifier - 316525349701 - 01.jpg>)
+![AV6201A - openGear 1x8 Analog Video Distribution Amplifier - 316525349701 - 01.jpg](<316525349701 - 01.jpg>)
